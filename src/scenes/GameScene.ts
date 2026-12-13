@@ -1,0 +1,1058 @@
+import Phaser from 'phaser';
+import {
+  BOSS_NAMES, COMMON_POWERS, MAP_ORDER, NORMAL_LEVELS, powerDesc, CharDef, CharId, Difficulty, DiffDef, DIFFICULTIES, FONT, GRAVITY, GROUND_Y, H, HIT,
+  HP_MAX, HURT_INVULN_MS, LIVES, MAP_NAMES, MapId, POWERS, PowerId, T, W, charById, jumpPx, speedPx,
+} from '../constants';
+import { buildLevel, EnemyKind, LAKE_FLOOR, LAKE_SURFACE, LevelDef, PIT_SURFACE, solidAt } from '../game/level';
+import { Enemy, isBlocker } from '../game/enemies';
+import { Boss, BossKind } from '../game/bosses';
+import { saveProgress, clearProgress } from '../save';
+import { ActionKeys, keysLabel, loadBindings } from '../controls';
+import { sfx } from '../sfx';
+
+export interface GameData {
+  map: MapId;
+  level: number;
+  character: CharId;
+  difficulty: Difficulty;
+  lives?: number;
+  score?: number;
+}
+
+type Body = Phaser.Physics.Arcade.Body;
+type Foe = Enemy | Boss;
+type Shot = Phaser.Physics.Arcade.Sprite & {
+  dmg: number; pierce: boolean; expireAt: number; hitSet: Set<Foe>; explode?: boolean; noSolid?: boolean;
+  follow?: number; grow?: boolean; hits?: number; lava?: boolean; born: number;
+};
+type TimedPower = 'pink' | 'blue' | 'rainbow';
+
+/** Per-map textures and colours. Maps not built yet fall back to the desert look. */
+interface Theme { top: string; fill: string; pit: string; plat: string; crack: string; sky: string; boss: BossKind }
+const THEMES: Partial<Record<MapId, Theme>> = {
+  desert: { top: 'sand_top', fill: 'sand_fill', pit: 'lava', plat: 'plat_desert', crack: 'crack_top', sky: '#41a6f6', boss: 'lavaboss' },
+  tundra: { top: 'ice_top', fill: 'ice_fill', pit: 'icewater', plat: 'plat_tundra', crack: 'crack_top', sky: '#14184a', boss: 'queen' },
+  cloud: { top: 'cloud_top', fill: 'cloud_fill', pit: 'skygap', plat: 'plat_cloud', crack: 'cloud_thin', sky: '#76b9f3', boss: 'stormking' },
+};
+const themeFor = (m: MapId): Theme => THEMES[m] ?? THEMES.desert!;
+const GUST_PERIOD = 3600;
+const GUST_ON = 1800;
+
+interface Crack { img: Phaser.GameObjects.Image; rect: Phaser.GameObjects.Rectangle; stepAt: number; brokenAt: number }
+
+export default class GameScene extends Phaser.Scene {
+  def!: LevelDef;
+  map!: MapId;
+  level!: number;
+  difficulty!: Difficulty;
+  diff!: DiffDef;
+  charDef!: CharDef;
+  player!: Phaser.Physics.Arcade.Sprite;
+  hp = HP_MAX;
+  lives = LIVES;
+  score = 0;
+
+  solids!: Phaser.GameObjects.Group;
+  plats!: Phaser.GameObjects.Group;
+  hazards!: Phaser.GameObjects.Group;
+  enemies!: Phaser.GameObjects.Group;
+  enemyShots!: Phaser.GameObjects.Group;
+  playerShots!: Phaser.GameObjects.Group;
+  pickups!: Phaser.GameObjects.Group;
+  boss?: Boss;
+  cracks: Crack[] = [];
+
+  ctl!: ActionKeys;
+  private escKey!: Phaser.Input.Keyboard.Key;
+  private specialLabel = '';
+  facing = 1;
+  invulnUntil = 0;
+  attackReadyAt = 0;
+  specialReadyAt = 0;
+  specialCooldown = 1;
+  burrowUntil = 0;
+  hoverUntil = 0;
+  slideUntil = 0;
+  dashUntil = 0;
+  doubleJumped = false;
+  lastGroundAt = 0;
+  powers: Record<TimedPower, number> = { pink: 0, blue: 0, rainbow: 0 };
+  checkpointReached = false;
+  lastSafe = { x: 0, y: 0 };
+  gateSolved = false;
+  puzzleOpen = false;
+  nextSpawn = 0;
+  levelDone = false;
+  dying = false;
+  inWater = false;
+  hazardCooldownUntil = 0;
+  private bossWindDir = 0;
+  private bossWindUntil = 0;
+  private windGfx!: Phaser.GameObjects.Graphics;
+
+  private bg: Phaser.GameObjects.TileSprite[] = [];
+  private animated: Phaser.GameObjects.TileSprite[] = [];
+  private gate?: Phaser.GameObjects.TileSprite;
+  private gateBody?: Phaser.GameObjects.Rectangle;
+  private totem?: Phaser.GameObjects.Image;
+  private flag?: Phaser.GameObjects.Image;
+  private exitDoor?: Phaser.GameObjects.Image;
+  private aura!: Phaser.GameObjects.Graphics;
+  private hud!: Phaser.GameObjects.Graphics;
+  private hudText: Record<string, Phaser.GameObjects.Text> = {};
+  private hudIcon!: Phaser.GameObjects.Image;
+  private banner!: Phaser.GameObjects.Text;
+
+  constructor() {
+    super('Game');
+  }
+
+  init(data: GameData) {
+    this.map = data.map;
+    this.level = data.level;
+    this.difficulty = data.difficulty;
+    this.diff = DIFFICULTIES[data.difficulty];
+    this.charDef = charById(data.character);
+    this.lives = data.lives ?? LIVES;
+    this.score = data.score ?? 0;
+    this.hp = HP_MAX; // life bar refills at the start of every level
+    this.cracks = [];
+    this.powers = { pink: 0, blue: 0, rainbow: 0 };
+    this.checkpointReached = false;
+    this.gateSolved = false;
+    this.puzzleOpen = false;
+    this.levelDone = false;
+    this.dying = false;
+    this.boss = undefined;
+    this.flag = this.totem = this.exitDoor = undefined;
+    this.gate = undefined;
+    this.gateBody = undefined;
+    this.bg = [];
+    this.animated = [];
+    this.facing = 1;
+    this.invulnUntil = 0;
+    this.attackReadyAt = 0;
+    this.specialReadyAt = 0;
+    this.burrowUntil = this.hoverUntil = this.slideUntil = this.dashUntil = 0;
+  }
+
+  create() {
+    this.def = buildLevel(this.map, this.level);
+    saveProgress({ map: this.map, level: this.level, character: this.charDef.id, difficulty: this.difficulty });
+
+    this.physics.world.gravity.y = GRAVITY;
+    this.physics.world.setBounds(0, -400, this.def.length, H + 800);
+    this.physics.world.setBoundsCollision(true, true, false, false);
+
+    this.solids = this.add.group();
+    this.plats = this.add.group();
+    this.hazards = this.add.group();
+    this.enemies = this.add.group();
+    this.enemyShots = this.add.group();
+    this.playerShots = this.add.group();
+    this.pickups = this.add.group();
+
+    this.buildBackground();
+    this.buildTerrain();
+    this.buildPlayer();
+    this.buildColliders();
+
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, this.def.length, H);
+    cam.startFollow(this.player, true, 0.12, 0, -W * 0.12, 0);
+    cam.setBackgroundColor(themeFor(this.map).sky);
+    this.windGfx = this.add.graphics().setDepth(6);
+    this.bossWindUntil = 0;
+
+    // Keys come from the player's saved bindings (Controls screen); Esc always pauses
+    const bindings = loadBindings();
+    this.ctl = new ActionKeys(this, bindings);
+    this.escKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    this.specialLabel = keysLabel(bindings, 'special');
+    this.input.keyboard!.addCapture([37, 38, 39, 40, 32]);
+
+    this.buildHud();
+    const label = this.def.boss
+      ? `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`
+      : `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
+    this.showBanner(label, 2000);
+    this.nextSpawn = this.time.now + 2500;
+
+    this.events.off('resume', this.onResume, this);
+    this.events.on('resume', this.onResume, this);
+  }
+
+  private onResume() {
+    this.puzzleOpen = false;
+    this.input.keyboard?.resetKeys();
+  }
+
+  // ---------------------------------------------------------------- building
+  private buildBackground() {
+    const pre = `bg_${this.map}`;
+    for (const [key, depth] of [[`${pre}_sky`, -10], [`${pre}_far`, -9], [`${pre}_near`, -8]] as const) {
+      this.bg.push(this.add.tileSprite(0, 0, W, H, key).setOrigin(0).setScrollFactor(0).setDepth(depth));
+    }
+    if (this.def.boss && this.map === 'tundra') {
+      this.add.image(W / 2 + 120, GROUND_Y - 30, 'ship').setOrigin(0.5, 1).setDepth(-7).setScale(1.6);
+    }
+  }
+
+  private solidRect(x: number, y: number, w: number, h: number) {
+    const r = this.add.rectangle(x + w / 2, y + h / 2, w, h).setVisible(false);
+    this.physics.add.existing(r, true);
+    this.solids.add(r);
+    return r;
+  }
+
+  private buildTerrain() {
+    const d = this.def;
+    const theme = themeFor(this.map);
+    const top = theme.top;
+    const fill = theme.fill;
+    for (const s of d.segs) {
+      this.add.tileSprite(s.x, GROUND_Y, s.w, T, top).setOrigin(0);
+      this.add.tileSprite(s.x, GROUND_Y + T, s.w, H - GROUND_Y - T, fill).setOrigin(0);
+      this.solidRect(s.x, GROUND_Y, s.w, H - GROUND_Y);
+    }
+    const pitTex = theme.pit;
+    const addPit = (x: number, w: number) => {
+      this.animated.push(this.add.tileSprite(x, PIT_SURFACE, w, H - PIT_SURFACE, pitTex).setOrigin(0).setDepth(1));
+      const r = this.add.rectangle(x + w / 2, (PIT_SURFACE + 6 + H) / 2, w, H - PIT_SURFACE - 6).setVisible(false);
+      this.physics.add.existing(r, true);
+      this.hazards.add(r);
+    };
+    for (const p of d.pits) addPit(p.x, p.w);
+    for (const cx of d.cracks) {
+      addPit(cx, T);
+      const img = this.add.image(cx, GROUND_Y, theme.crack).setOrigin(0);
+      const rect = this.add.rectangle(cx + T / 2, GROUND_Y + T / 4, T, T / 2).setVisible(false);
+      this.physics.add.existing(rect, true);
+      this.solids.add(rect);
+      this.cracks.push({ img, rect, stepAt: 0, brokenAt: 0 });
+    }
+    for (const l of d.lakes) {
+      this.add.tileSprite(l.x, LAKE_FLOOR, l.w, H - LAKE_FLOOR, 'sand_top').setOrigin(0);
+      this.solidRect(l.x, LAKE_FLOOR, l.w, H - LAKE_FLOOR);
+      this.animated.push(this.add.tileSprite(l.x, LAKE_SURFACE, l.w, LAKE_FLOOR - LAKE_SURFACE, 'water').setOrigin(0).setDepth(7));
+    }
+    const platTex = theme.plat;
+    for (const p of d.plats) {
+      this.add.tileSprite(p.x, p.y, p.w, 24, platTex).setOrigin(0).setDepth(1);
+      const r = this.add.rectangle(p.x + p.w / 2, p.y + 6, p.w, 12).setVisible(false);
+      this.physics.add.existing(r, true);
+      const b = r.body as Phaser.Physics.Arcade.StaticBody;
+      b.checkCollision.down = false;
+      b.checkCollision.left = false;
+      b.checkCollision.right = false;
+      this.plats.add(r);
+    }
+    for (const s of d.statics) {
+      const e = this.spawnEnemy(s.kind, s.x, GROUND_Y - 40);
+      e.data2.static = 1;
+    }
+    for (const p of d.pickups) this.dropPower(p.kind, p.x, p.y, true);
+
+    if (!d.boss) {
+      this.flag = this.add.image(d.checkpointX, GROUND_Y, 'flag_off').setOrigin(0.5, 1).setDepth(2);
+      this.totem = this.add.image(d.totemX + T / 2, GROUND_Y, 'totem').setOrigin(0.5, 1).setDepth(2);
+      this.physics.add.existing(this.totem, true);
+      this.gate = this.add.tileSprite(d.gateX, 0, T, GROUND_Y, 'gate').setOrigin(0).setDepth(2);
+      this.gateBody = this.solidRect(d.gateX, -400, T, GROUND_Y + 400);
+      this.exitDoor = this.add.image(d.exitX, GROUND_Y, `exit_${this.map}`).setOrigin(0.5, 1).setDepth(2);
+      this.physics.add.existing(this.exitDoor, true);
+      this.add.text(d.totemX + T / 2, GROUND_Y - 70, 'PUZZLE', this.textStyle(14, '#fee761')).setOrigin(0.5).setDepth(2);
+    } else {
+      const hpTotal = Math.round(60 * this.diff.bossHp);
+      this.boss = new Boss(this, theme.boss, hpTotal);
+    }
+  }
+
+  private buildPlayer() {
+    this.player = this.physics.add.sprite(3 * T, GROUND_Y - 40, `${this.charDef.id}_0`);
+    const b = this.player.body as Body;
+    b.setSize(30, 42).setOffset(9, 6);
+    b.setCollideWorldBounds(true);
+    b.setMaxVelocityY(1100);
+    this.player.setDepth(5);
+    this.lastSafe = { x: this.player.x, y: this.player.y };
+    this.aura = this.add.graphics().setDepth(6);
+    this.applyCharacterCooldown();
+  }
+
+  private applyCharacterCooldown() {
+    const cd: Record<CharId, number> = { ant: 4000, penguin: 2500, fairy: 3000, elfvis: 5000, santa: 3500, mermaid: 8000 };
+    this.specialCooldown = cd[this.charDef.id];
+  }
+
+  private buildColliders() {
+    const p = this.player;
+    this.physics.add.collider(p, this.solids);
+    this.physics.add.collider(p, this.plats, undefined, () => (p.body as Body).velocity.y >= 0);
+    // Lava can be walked on with the blue power-up.
+    this.physics.add.collider(p, this.hazards, undefined, () => this.map === 'desert' && this.has('blue'));
+    this.physics.add.overlap(p, this.hazards, () => this.hazardHit());
+
+    const enemySolid = (e: any) => e.solid;
+    this.physics.add.collider(this.enemies, this.solids, undefined, enemySolid);
+    this.physics.add.collider(this.enemies, this.plats, undefined, (e: any) => e.solid && e.body.velocity.y >= 0);
+    // Seals block the way unless the pink power-up is active.
+    this.physics.add.collider(p, this.enemies, (_p, e) => this.touchSeal(e as Enemy),
+      (_p, e) => isBlocker((e as Enemy).kind) && !this.has('pink') && !this.has('rainbow') && this.time.now > this.burrowUntil);
+    this.physics.add.overlap(p, this.enemies, (_p, e) => this.touchEnemy(e as Foe));
+
+    this.physics.add.overlap(this.playerShots, this.enemies, (s, e) => this.shotHits(s as Shot, e as Foe));
+    this.physics.add.overlap(p, this.enemyShots, (_p, s) => this.enemyShotHits(s as Shot));
+    this.physics.add.collider(this.playerShots, this.solids, (s) => this.shotLands(s as Shot), (s: any) => !s.noSolid && !s.follow);
+    this.physics.add.collider(this.enemyShots, this.solids, (s) => this.shotLands(s as Shot));
+    this.physics.add.overlap(p, this.pickups, (_p, pk) => this.collectPower(pk as Phaser.Physics.Arcade.Sprite));
+
+    if (this.boss) {
+      this.physics.add.collider(this.boss, this.solids);
+      this.physics.add.overlap(p, this.boss, () => this.touchEnemy(this.boss!));
+      this.physics.add.overlap(this.boss, this.playerShots, (_b, s) => this.shotHits(s as Shot, this.boss!));
+    }
+    if (this.totem) this.physics.add.overlap(p, this.totem, () => this.openPuzzle());
+    if (this.exitDoor) this.physics.add.overlap(p, this.exitDoor, () => this.completeLevel());
+  }
+
+  // ---------------------------------------------------------------- HUD
+  textStyle(size: number, color = '#ffffff'): Phaser.Types.GameObjects.Text.TextStyle {
+    return { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#1a1a2e', strokeThickness: Math.max(3, size / 5) };
+  }
+
+  private buildHud() {
+    this.hud = this.add.graphics().setScrollFactor(0).setDepth(100);
+    this.hudIcon = this.add.image(34, 34, `${this.charDef.id}_0`).setScrollFactor(0).setDepth(101);
+    const t = (key: string, x: number, y: number, size: number, color?: string, ox = 0) =>
+      (this.hudText[key] = this.add.text(x, y, '', this.textStyle(size, color)).setScrollFactor(0).setDepth(101).setOrigin(ox, 0));
+    t('name', 66, 8, 16);
+    t('lives', 66, 50, 16, '#ffffff');
+    t('stage', W / 2, 8, 18, '#fee761', 0.5);
+    t('score', W - 16, 8, 16, '#ffffff', 1);
+    t('diff', W - 16, 30, 13, '#c0cbdc', 1);
+    t('powers', 16, 76, 14, '#ffffff');
+    t('special', 16, 98, 13, '#c0cbdc');
+    t('boss', W / 2, 40, 14, '#ffffff', 0.5);
+    this.banner = this.add.text(W / 2, H / 2 - 60, '', { ...this.textStyle(40, '#fee761'), align: 'center' })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(110).setAlpha(0);
+  }
+
+  showBanner(text: string, ms = 1500) {
+    this.banner.setText(text).setAlpha(1).setScale(0.6);
+    this.tweens.killTweensOf(this.banner);
+    this.tweens.add({ targets: this.banner, scale: 1, duration: 250, ease: 'Back.out' });
+    this.tweens.add({ targets: this.banner, alpha: 0, delay: ms, duration: 400 });
+  }
+
+  private drawHud(t: number) {
+    const g = this.hud;
+    g.clear();
+    g.fillStyle(0x1a1a2e, 0.92).fillRoundedRect(6, 4, 300, 70, 8);
+    // Life bar: 10 segments, each one hit
+    for (let i = 0; i < 10; i++) {
+      const x = 66 + i * 23, y = 32;
+      g.fillStyle(0x1a1a2e).fillRect(x - 1, y - 1, 21, 15);
+      const v = this.hp - i * HIT;
+      g.fillStyle(0x3a4466).fillRect(x, y, 19, 13);
+      if (v >= HIT) g.fillStyle(this.hp <= 6 ? 0xfeae34 : 0xe43b44).fillRect(x, y, 19, 13);
+      else if (v > 0) g.fillStyle(0xe43b44).fillRect(x, y, 9, 13);
+    }
+    this.hudText.name.setText(this.charDef.name);
+    this.hudText.lives.setText(`LIVES x${this.lives}`);
+    this.hudText.stage.setText(this.def.boss ? `${MAP_NAMES[this.map]} - BOSS` : `${MAP_NAMES[this.map]}  LEVEL ${this.level}/${NORMAL_LEVELS}`);
+    this.hudText.score.setText(`SCORE ${String(this.score).padStart(6, '0')}`);
+    this.hudText.diff.setText(`${this.diff.label}   [P] PAUSE`);
+    const pw: string[] = [];
+    (['pink', 'blue', 'rainbow'] as TimedPower[]).forEach((k) => {
+      const left = this.powers[k] - t;
+      if (left > 0) pw.push(`${POWERS[k].label} ${Math.ceil(left / 1000)}s`);
+    });
+    this.hudText.powers.setText(pw.join('   '));
+    const cd = this.specialReadyAt - t;
+    this.hudText.special.setText(cd > 0 ? `SPECIAL [${this.specialLabel}] ${Math.ceil(cd / 1000)}s` : `SPECIAL [${this.specialLabel}] READY`);
+    this.hudText.special.setColor(cd > 0 ? '#8b9bb4' : '#63c74d');
+    if (this.boss && this.boss.active) {
+      const bw = 360, x = W / 2 - bw / 2, y = 62;
+      g.fillStyle(0x1a1a2e).fillRect(x - 3, y - 3, bw + 6, 18);
+      g.fillStyle(0x3a4466).fillRect(x, y, bw, 12);
+      g.fillStyle(this.map === 'desert' ? 0xf77622 : 0xb55088).fillRect(x, y, bw * Math.max(0, this.boss.hp / this.boss.maxHp), 12);
+      this.hudText.boss.setText(BOSS_NAMES[this.map]);
+    } else this.hudText.boss.setText('');
+  }
+
+  // ---------------------------------------------------------------- helpers
+  has(p: TimedPower) {
+    return this.time.now < this.powers[p];
+  }
+
+
+  sfxBite() {
+    sfx.enemyHit();
+  }
+
+  burst(tex: string, x: number, y: number, scale = 1) {
+    const s = this.add.image(x, y, tex).setDepth(8).setScale(scale * 0.6);
+    this.tweens.add({ targets: s, scale: scale * 1.4, alpha: 0, duration: 380, onComplete: () => s.destroy() });
+  }
+
+  groundWarning(x: number, ms: number) {
+    const s = this.add.image(x, GROUND_Y - 4, 'shadow').setDepth(3);
+    this.tweens.add({ targets: s, alpha: 0.2, yoyo: true, repeat: -1, duration: 90 });
+    this.time.delayedCall(ms, () => s.destroy());
+  }
+
+  lavaColumn(x: number) {
+    sfx.boom();
+    for (let i = 0; i < 4; i++) this.enemyShot('lavaball', x + (Math.random() - 0.5) * 30, GROUND_Y - 12, (Math.random() - 0.5) * 120, -650 - i * 110, true, 1, true);
+    this.burst('boom', x, GROUND_Y - 10, 1.2);
+  }
+
+  drawWhirl(e: Enemy, t: number) {
+    let g = e.getData('gfx') as Phaser.GameObjects.Graphics | undefined;
+    if (!g) {
+      g = this.add.graphics().setDepth(4);
+      e.setData('gfx', g);
+      e.once('destroy', () => g!.destroy());
+    }
+    g.clear();
+    for (let i = 0; i < 8; i++) {
+      const w = 12 + i * 6;
+      const y = e.y + 28 - i * 9;
+      const off = Math.sin(t / 60 + i) * 6;
+      const cols = e.kind === 'windsprite' ? [0xffffff, 0xc0cbdc] : [0xead4aa, 0xe4a672];
+      g.fillStyle(cols[i % 2], 0.9).fillRect(Math.round(e.x - w / 2 + off), Math.round(y), w, 4);
+    }
+  }
+
+  // ---------------------------------------------------------------- enemies
+  spawnEnemy(kind: EnemyKind, x: number, y: number) {
+    const e = new Enemy(this, kind, x, y);
+    this.enemies.add(e);
+    return e;
+  }
+
+  private spawnTick(t: number) {
+    const d = this.def;
+    if (d.boss || this.puzzleOpen || t < this.nextSpawn) return;
+    const interval = (d.spawnEveryMs / this.diff.spawnRate) * (0.7 + Math.random() * 0.6);
+    this.nextSpawn = t + interval;
+    const alive = (this.enemies.getChildren() as Enemy[]).filter((e) => e.active && !e.data2.static).length;
+    if (alive >= Math.round(d.maxAlive * this.diff.maxAlive)) return;
+    if (this.player.x > d.exitX - 500) return;
+    const total = d.spawnTable.reduce((a, [, w]) => a + w, 0);
+    let roll = Math.random() * total;
+    let kind: EnemyKind = d.spawnTable[0][0];
+    for (const [k, w] of d.spawnTable) { if ((roll -= w) <= 0) { kind = k; break; } }
+    const cam = this.cameras.main;
+    const p = this.player;
+    const edge = (preferRight: boolean) => {
+      for (const right of [preferRight, !preferRight]) {
+        let x = right ? cam.scrollX + W + 40 : cam.scrollX - 40;
+        if (x < 60 || x > d.length - 60) continue;
+        for (let i = 0; i < 4; i++) {
+          if (solidAt(d, x)) return { x, dir: right ? -1 : 1 };
+          x += right ? T : -T;
+        }
+      }
+      return null;
+    };
+    switch (kind) {
+      case 'vulture':
+      case 'harpy': this.spawnEnemy(kind, p.x + (Math.random() * 500 - 150), -40); break;
+      case 'thundercloud': {
+        const right = Math.random() < 0.7;
+        this.spawnEnemy(kind, right ? cam.scrollX + W + 50 : Math.max(60, cam.scrollX - 50), 105);
+        break;
+      }
+      case 'icicle': this.spawnEnemy(kind, p.x + (p.body as Body).velocity.x * 0.45 + (Math.random() * 120 - 40), 30); break;
+      case 'sandworm': {
+        const x = p.x + this.facing * (60 + Math.random() * 120);
+        if (solidAt(d, x)) this.spawnEnemy(kind, x, GROUND_Y + 60);
+        break;
+      }
+      case 'whirlwind':
+      case 'windsprite': {
+        const at = edge(Math.random() < 0.6);
+        if (at) { const e = this.spawnEnemy(kind, at.x, GROUND_Y - 32); e.dir = at.dir; }
+        break;
+      }
+      default: {
+        const at = edge(kind === 'snowman' ? true : Math.random() < 0.65);
+        if (at) { const e = this.spawnEnemy(kind, at.x, GROUND_Y - 50); e.dir = at.dir; }
+      }
+    }
+  }
+
+  enemyShot(tex: string, x: number, y: number, vx: number, vy: number, gravity: boolean, hits = 1, lava = false) {
+    const s = this.physics.add.sprite(x, y, tex) as Shot;
+    this.enemyShots.add(s);
+    (s.body as Body).setAllowGravity(gravity);
+    s.setVelocity(vx, vy).setDepth(6);
+    s.hits = hits;
+    s.lava = lava;
+    s.expireAt = this.time.now + 6000;
+    s.born = this.time.now;
+    return s;
+  }
+
+  onEnemyKilled(e: Enemy) {
+    this.score += e.def.score;
+    sfx.kill();
+    this.burst('poof', e.x, e.y);
+    const r = Math.random();
+    const common = Phaser.Utils.Array.GetRandom(COMMON_POWERS[this.map]) as PowerId;
+    if (r < 0.1) this.dropPower(common, e.x, e.y - 10);
+    else if (r < 0.12) this.dropPower('gold', e.x, e.y - 10);
+    else if (r < 0.127) this.dropPower('rainbow', e.x, e.y - 10);
+    e.destroy();
+  }
+
+  onBossDefeated(b: Boss) {
+    this.score += 5000;
+    this.levelDone = true;
+    sfx.win();
+    for (let i = 0; i < 8; i++) this.time.delayedCall(i * 160, () => { this.burst('boom', b.x + (Math.random() - 0.5) * 120, b.y + (Math.random() - 0.5) * 120, 2); sfx.boom(); });
+    (this.enemies.getChildren() as Enemy[]).slice().forEach((e) => e.destroy());
+    this.enemyShots.clear(true, true);
+    this.time.delayedCall(1300, () => b.destroy());
+    this.showBanner(`${BOSS_NAMES[this.map]}\nDEFEATED!`, 2600);
+    this.time.delayedCall(3400, () => {
+      const next = MAP_ORDER[MAP_ORDER.indexOf(this.map) + 1];
+      if (next) {
+        this.scene.start('Game', { map: next, level: 1, character: this.charDef.id, difficulty: this.difficulty, lives: this.lives, score: this.score });
+      } else {
+        clearProgress();
+        this.scene.start('Victory', { character: this.charDef.id, score: this.score, difficulty: this.difficulty });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- power-ups
+  dropPower(kind: PowerId, x: number, y: number, placed = false) {
+    const s = this.physics.add.sprite(x, y, `pw_${kind}`);
+    this.pickups.add(s);
+    (s.body as Body).setAllowGravity(false);
+    s.setDepth(3).setData('kind', kind).setData('baseY', y);
+    if (!placed) this.time.delayedCall(12000, () => s.active && s.destroy());
+    this.tweens.add({ targets: s, y: y - 8, yoyo: true, repeat: -1, duration: 600, ease: 'Sine.inOut' });
+  }
+
+  private collectPower(s: Phaser.Physics.Arcade.Sprite) {
+    if (this.dying || this.levelDone) return;
+    const kind = s.getData('kind') as PowerId;
+    s.destroy();
+    sfx.power();
+    this.score += 50;
+    if (kind === 'gold') {
+      this.showBanner('GOLD POWER-UP!', 900);
+      this.time.delayedCall(600, () => {
+        this.banner.setAlpha(0);
+        this.scene.launch('Select', { mode: 'switch', current: this.charDef.id, difficulty: this.difficulty });
+        this.scene.bringToTop('Select'); // overlays must draw above the paused game
+        this.scene.pause();
+      });
+      return;
+    }
+    this.powers[kind] = this.time.now + POWERS[kind].ms;
+    this.showBanner(`${POWERS[kind].label}: ${powerDesc(kind, this.map).toUpperCase()}`, 1100);
+  }
+
+  /** Called by the gold power-up overlay. No id (or the same hero) means the player kept their hero. */
+  finishGoldSwitch(id?: CharId) {
+    this.invulnUntil = this.time.now + 1500;
+    if (!id || id === this.charDef.id) {
+      this.showBanner(`KEEPING ${this.charDef.name}`, 900);
+      return;
+    }
+    this.charDef = charById(id);
+    this.player.setTexture(`${id}_0`);
+    this.hudIcon.setTexture(`${id}_0`);
+    this.applyCharacterCooldown();
+    this.specialReadyAt = 0;
+    this.showBanner(`NOW PLAYING AS ${this.charDef.name}`, 1100);
+  }
+
+  // ---------------------------------------------------------------- puzzles
+  private openPuzzle() {
+    if (this.gateSolved || this.puzzleOpen || this.dying) return;
+    this.puzzleOpen = true;
+    (this.player.body as Body).setVelocity(0, 0);
+    this.player.x = this.def.totemX - 10;
+    // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
+    const kind = (['riddle', 'teaser', 'hangman'] as const)[(this.level - 1) % 3];
+    this.banner.setAlpha(0);
+    this.scene.launch('Puzzle', { kind });
+    this.scene.bringToTop('Puzzle');
+    this.scene.pause();
+  }
+
+  /** Called by the puzzle overlay. Each wrong answer costs one hit but never the last bit of health. */
+  puzzleSolved(mistakes: number) {
+    this.gateSolved = true;
+    this.hp = Math.max(1, this.hp - mistakes * HIT);
+    sfx.confirm();
+    this.score += Math.max(100, 500 - mistakes * 100);
+    if (this.gate) this.tweens.add({ targets: this.gate, y: -GROUND_Y, duration: 900, ease: 'Quad.in' });
+    this.gateBody?.destroy();
+    this.totem?.setTint(0x63c74d);
+    const r = Math.random();
+    const reward: PowerId = r < 0.7 ? (Phaser.Utils.Array.GetRandom(COMMON_POWERS[this.map]) as PowerId) : r < 0.9 ? 'gold' : 'rainbow';
+    this.dropPower(reward, this.def.totemX + T * 1.5, GROUND_Y - 60, true);
+    this.showBanner('GATE OPEN!', 1000);
+  }
+
+  // ---------------------------------------------------------------- damage
+  private damagePerHit() {
+    if (this.charDef.strong.includes(this.map)) return 1;
+    if (this.charDef.weak.includes(this.map)) return 3;
+    return HIT;
+  }
+
+  hurtPlayer(hits = 1, knockFromX?: number) {
+    const t = this.time.now;
+    if (this.dying || this.levelDone || t < this.invulnUntil || this.has('rainbow') || t < this.burrowUntil) return;
+    this.hp -= hits * this.damagePerHit();
+    this.invulnUntil = t + HURT_INVULN_MS;
+    sfx.hit();
+    this.cameras.main.shake(120, 0.005);
+    if (knockFromX !== undefined) {
+      const dir = Math.sign(this.player.x - knockFromX) || -this.facing;
+      (this.player.body as Body).setVelocity(dir * 260, -280);
+    }
+    if (this.hp <= 0) this.loseLife();
+  }
+
+  private hazardHit() {
+    const t = this.time.now;
+    if (this.dying || this.levelDone || t < this.hazardCooldownUntil) return;
+    if (this.map === 'desert' && this.has('blue')) return;
+    this.hazardCooldownUntil = t + 600;
+    if (!this.has('rainbow')) {
+      this.hp -= 3 * this.damagePerHit();
+      sfx.hit();
+      this.cameras.main.shake(160, 0.006);
+    }
+    this.burst(this.map === 'desert' ? 'boom' : 'poof', this.player.x, this.player.y);
+    if (this.hp <= 0) { this.loseLife(); return; }
+    this.player.setPosition(this.lastSafe.x, this.lastSafe.y - 20);
+    (this.player.body as Body).setVelocity(0, 0);
+    this.invulnUntil = t + 1500;
+  }
+
+  private touchSeal(e: Enemy) {
+    this.hurtPlayer(1, e.x);
+  }
+
+  private touchEnemy(e: Foe) {
+    const t = this.time.now;
+    if (this.dying || this.levelDone || !e.active) return;
+    if (e.kind === 'whirlwind' || e.kind === 'windsprite') {
+      if (t < this.burrowUntil) return;
+      const dir = Math.sign(this.player.x - e.x) || (e as Enemy).dir;
+      (this.player.body as Body).setVelocity(dir * 520, -220);
+      return;
+    }
+    if (isBlocker(e.kind) || !e.harmful) return;
+    if (this.has('rainbow') || t < this.slideUntil || t < this.dashUntil) {
+      if (t - e.lastContactHit > 350) {
+        e.lastContactHit = t;
+        e.takeDamage(e.isBoss ? 2 : this.has('rainbow') ? 99 : 3 * this.attackMult());
+        sfx.enemyHit();
+      }
+      return;
+    }
+    if (t < this.burrowUntil) return;
+    this.hurtPlayer(1, e.x);
+  }
+
+  private enemyShotHits(s: Shot) {
+    if (!s.active || this.dying) return;
+    const t = this.time.now;
+    if (t < this.burrowUntil) return;
+    if (this.has('rainbow') || (s.lava && this.has('blue'))) { this.burst('poof', s.x, s.y, 0.6); s.destroy(); return; }
+    if (t < this.invulnUntil) return;
+    this.hurtPlayer(s.hits ?? 1, s.x);
+    this.burst('poof', s.x, s.y, 0.6);
+    s.destroy();
+  }
+
+  private loseLife() {
+    if (this.dying) return;
+    this.dying = true;
+    this.lives -= 1;
+    this.hp = 0;
+    sfx.lifeLost();
+    const p = this.player;
+    (p.body as Body).setVelocity(0, -500).setAllowGravity(true);
+    (p.body as Body).checkCollision.none = true;
+    p.setTint(0xe43b44);
+    this.tweens.add({ targets: p, angle: 360, duration: 900 });
+    this.time.delayedCall(1300, () => {
+      if (this.lives > 0) this.respawn();
+      else this.scene.start('GameOver', { map: this.map, character: this.charDef.id, difficulty: this.difficulty, score: this.score });
+    });
+  }
+
+  private respawn() {
+    const p = this.player;
+    (this.enemies.getChildren() as Enemy[]).slice().forEach((e) => { if (!e.data2.static) e.destroy(); });
+    this.enemyShots.clear(true, true);
+    this.playerShots.clear(true, true);
+    const x = this.def.boss ? 2 * T : this.checkpointReached ? this.def.checkpointX : 3 * T;
+    p.setPosition(x, GROUND_Y - 40).setAngle(0).clearTint();
+    (p.body as Body).checkCollision.none = false;
+    (p.body as Body).setVelocity(0, 0);
+    this.lastSafe = { x, y: GROUND_Y - 40 };
+    this.hp = HP_MAX;
+    this.invulnUntil = this.time.now + 2000;
+    this.nextSpawn = this.time.now + 2500;
+    this.dying = false;
+    this.showBanner(`${this.lives} ${this.lives === 1 ? 'LIFE' : 'LIVES'} LEFT`, 1200);
+  }
+
+  private completeLevel() {
+    if (this.levelDone || this.dying) return;
+    this.levelDone = true;
+    (this.player.body as Body).setVelocity(0, 0);
+    sfx.win();
+    this.score += 1000;
+    this.showBanner('LEVEL CLEAR!', 1600);
+    this.tweens.add({ targets: this.player, alpha: 0, scale: 0.2, duration: 700, delay: 300 });
+    this.time.delayedCall(2000, () => {
+      this.scene.start('Game', {
+        map: this.map, level: this.level + 1, character: this.charDef.id, difficulty: this.difficulty, lives: this.lives, score: this.score,
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- player attacks
+  private attackMult() {
+    return 0.6 + this.charDef.attack * 0.2;
+  }
+
+  private playerShot(tex: string, vx: number, vy: number, dmg: number, opts: Partial<Shot> = {}, ttl = 1200) {
+    const p = this.player;
+    const s = this.physics.add.sprite(p.x + this.facing * 22, p.y - 4, tex) as Shot;
+    this.playerShots.add(s);
+    (s.body as Body).setAllowGravity(false);
+    s.setVelocity(vx, vy).setDepth(6).setFlipX(this.facing < 0);
+    s.dmg = dmg * this.attackMult();
+    s.pierce = false;
+    s.hitSet = new Set();
+    s.expireAt = this.time.now + ttl;
+    s.born = this.time.now;
+    Object.assign(s, opts);
+    return s;
+  }
+
+  private attack(t: number) {
+    const id = this.charDef.id;
+    const up = this.ctl.isDown('aim');
+    const f = this.facing;
+    const aim = (speed: number) => (up ? { vx: f * speed * 0.7, vy: -speed * 0.7 } : { vx: f * speed, vy: 0 });
+    let cd = 300;
+    switch (id) {
+      case 'ant': {
+        const s = this.playerShot('bite', 0, 0, 2, { pierce: true, follow: 1 }, 140);
+        s.setPosition(this.player.x + f * 30, this.player.y);
+        cd = 280;
+        break;
+      }
+      case 'penguin': { const v = aim(520); this.playerShot('fish', v.vx, v.vy, 1.5).setAngle(up ? -45 * f : 0); cd = 340; break; }
+      case 'fairy': { const v = aim(640); this.playerShot('sparkle', v.vx, v.vy, 1, {}, 1300); cd = 220; break; }
+      case 'elfvis': { const v = aim(430); this.playerShot('wave', v.vx, v.vy, 2, { pierce: true, grow: true }, 380); cd = 420; break; }
+      case 'santa': {
+        const s = this.playerShot('gift', f * 330, up ? -620 : -380, 3, { explode: true }, 3000);
+        (s.body as Body).setAllowGravity(true);
+        cd = 620;
+        break;
+      }
+      case 'mermaid': { const v = aim(470); this.playerShot('bubble', v.vx, v.vy, 1.5); cd = this.inWater ? 180 : 320; break; }
+    }
+    sfx.attack();
+    this.attackReadyAt = t + cd;
+  }
+
+  private special(t: number) {
+    const id = this.charDef.id;
+    const p = this.player;
+    const b = p.body as Body;
+    this.specialReadyAt = t + this.specialCooldown;
+    sfx.confirm();
+    switch (id) {
+      case 'ant': this.burrowUntil = t + 1000; this.burst('poof', p.x, p.y + 16); break;
+      case 'penguin': this.slideUntil = t + 600; break;
+      case 'fairy': this.hoverUntil = t + 1500; break;
+      case 'santa': this.dashUntil = t + 450; this.invulnUntil = Math.max(this.invulnUntil, t + 450); break;
+      case 'elfvis': {
+        const ring = this.add.circle(p.x, p.y, 20).setStrokeStyle(4, 0x2ce8f5).setDepth(8);
+        this.tweens.add({ targets: ring, scale: 11, alpha: 0, duration: 450, onComplete: () => ring.destroy() });
+        const foes: Foe[] = [...(this.enemies.getChildren() as Enemy[])];
+        if (this.boss?.active) foes.push(this.boss);
+        foes.forEach((e) => {
+          if (e.active && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 230) {
+            e.stunnedUntil = t + (e.isBoss ? 900 : 2000);
+            e.takeDamage(1);
+          }
+        });
+        break;
+      }
+      case 'mermaid': {
+        const s = this.playerShot('tidal', this.facing * 560, 0, 3, { pierce: true, noSolid: true }, 1500);
+        s.setScale(1.6).setPosition(p.x, GROUND_Y - 40);
+        break;
+      }
+    }
+    void b;
+  }
+
+  private shotHits(s: Shot, e: Foe) {
+    if (!s.active || !e.active || s.hitSet.has(e)) return;
+    if (e.kind === 'sandworm' && e.state !== 'up') return;
+    if (e.invulnerable) {
+      if (!s.pierce && e.kind !== 'whirlwind') { this.burst('poof', s.x, s.y, 0.5); s.destroy(); }
+      return;
+    }
+    s.hitSet.add(e);
+    if (s.explode) { this.explode(s); return; }
+    e.takeDamage(s.dmg);
+    sfx.enemyHit();
+    if (!s.pierce) { this.burst('poof', s.x, s.y, 0.5); s.destroy(); }
+  }
+
+  private shotLands(s: Shot) {
+    if (!s.active) return;
+    if (s.explode) { this.explode(s); return; }
+    this.burst('poof', s.x, s.y, 0.5);
+    s.destroy();
+  }
+
+  private explode(s: Shot) {
+    const x = s.x, y = s.y, dmg = s.dmg;
+    s.destroy();
+    sfx.boom();
+    this.burst('boom', x, y, 1.6);
+    const foes: Foe[] = [...(this.enemies.getChildren() as Enemy[])];
+    if (this.boss?.active) foes.push(this.boss);
+    foes.forEach((e) => { if (e.active && Phaser.Math.Distance.Between(x, y, e.x, e.y) < 90) e.takeDamage(dmg); });
+  }
+
+  // ---------------------------------------------------------------- update
+  update(t: number, dtMs: number) {
+    const dt = Math.min(dtMs, 50) / 1000;
+    for (const [i, s] of this.bg.entries()) s.tilePositionX = this.cameras.main.scrollX * [0.05, 0.2, 0.45][i] / 3;
+    for (const a of this.animated) a.tilePositionX += dt * 20;
+
+    if (this.ctl.pressed('mute')) sfx.toggleMute();
+    const pauseHit = this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey);
+    if (!this.dying && !this.levelDone && pauseHit) {
+      this.scene.launch('Pause');
+      this.scene.bringToTop('Pause');
+      this.scene.pause();
+      return;
+    }
+
+    this.updateShots(t);
+    (this.enemies.getChildren() as Enemy[]).slice().forEach((e) => e.active && e.update(t, dtMs));
+    this.enemyShots.getChildren().slice().forEach((o) => {
+      const s = o as Shot;
+      if (s.y > H + 60 || t > s.expireAt) s.destroy();
+      else if (s.texture.key === 'bullet' || s.texture.key === 'cannonball' || s.texture.key === 'bolt') return;
+      else s.angle += dt * 360;
+    });
+    if (this.boss?.active) this.boss.update(t);
+
+    if (!this.dying && !this.levelDone) {
+      this.updatePlayer(t, dt);
+      this.updateCracks(t);
+      this.spawnTick(t);
+      if (this.flag && !this.checkpointReached && this.player.x >= this.def.checkpointX) {
+        this.checkpointReached = true;
+        this.flag.setTexture('flag_on');
+        sfx.confirm();
+        this.showBanner('CHECKPOINT!', 900);
+      }
+    }
+    this.drawAura(t);
+    this.drawWind(t);
+    this.drawHud(t);
+  }
+
+  // ---------------------------------------------------------------- wind (Cloud Palace)
+  /** Called by the Storm King: blow the player in one direction for a while. */
+  bossWind(dir: number, ms: number) {
+    this.bossWindDir = dir;
+    this.bossWindUntil = this.time.now + ms;
+  }
+
+  private gustOn(w: { x: number }, t: number) {
+    return (t + w.x * 3) % GUST_PERIOD < GUST_ON;
+  }
+
+  /** Extra horizontal speed from wind gusts at the player's position. */
+  private windPush(t: number) {
+    let push = 0;
+    if (t < this.bossWindUntil) push += this.bossWindDir * 260;
+    const p = this.player;
+    for (const w of this.def.winds) {
+      if (p.x > w.x && p.x < w.x + w.w + T && this.gustOn(w, t)) push += w.dir * 190;
+    }
+    return push;
+  }
+
+  private drawWind(t: number) {
+    const g = this.windGfx;
+    g.clear();
+    const cam = this.cameras.main;
+    const streaks = (x0: number, x1: number, dir: number, alpha: number) => {
+      for (let i = 0; i < 12; i++) {
+        const span = x1 - x0;
+        const x = x0 + ((((t * 0.5 * dir + i * 137) % span) + span) % span);
+        const y = 150 + ((i * 53) % (GROUND_Y - 160));
+        g.fillStyle(0xffffff, alpha).fillRect(Math.round(x), y, 36, 3);
+      }
+    };
+    if (t < this.bossWindUntil) streaks(cam.scrollX, cam.scrollX + W, this.bossWindDir, 0.7);
+    for (const w of this.def.winds) {
+      if (w.x + w.w < cam.scrollX - 50 || w.x > cam.scrollX + W + 50) continue;
+      const phase = (t + w.x * 3) % GUST_PERIOD;
+      if (phase < GUST_ON) streaks(w.x, w.x + w.w + T, w.dir, 0.75);
+      else if (phase > GUST_PERIOD - 500) streaks(w.x, w.x + w.w + T, w.dir, 0.2); // warning before the next gust
+    }
+  }
+
+  private updateShots(t: number) {
+    this.playerShots.getChildren().slice().forEach((o) => {
+      const s = o as Shot;
+      if (t > s.expireAt || s.y > H + 60) { if (s.explode) this.explode(s); else s.destroy(); return; }
+      if (s.follow) s.setPosition(this.player.x + this.facing * 30, this.player.y).setFlipX(this.facing < 0);
+      if (s.grow) s.setScale(1 + ((t - s.born) / 380) * 1.2);
+      if (s.texture.key === 'sparkle' || s.texture.key === 'gift') s.angle += 12;
+    });
+  }
+
+  private updatePlayer(t: number, dt: number) {
+    const p = this.player;
+    const b = p.body as Body;
+    const c = this.charDef;
+    const onGround = b.blocked.down || b.touching.down;
+    if (onGround) { this.lastGroundAt = t; this.doubleJumped = false; }
+    const lake = this.def.lakes.find((l) => p.x > l.x && p.x < l.x + l.w);
+    this.inWater = !!lake && p.y > LAKE_SURFACE;
+    const onIce = this.map === 'tundra' && onGround;
+    // Respawn points are never inside a windy stretch, so a gust can't blow you straight back into the gap
+    const inWind = this.def.winds.some((w) => p.x > w.x - T && p.x < w.x + w.w + T);
+    if (onGround && !this.inWater && !inWind && (solidAt(this.def, p.x) || p.y < GROUND_Y - 60)) this.lastSafe = { x: p.x, y: p.y };
+
+    // Horizontal movement
+    let dir = 0;
+    if (this.ctl.isDown('left')) dir -= 1;
+    if (this.ctl.isDown('right')) dir += 1;
+    if (dir) this.facing = dir;
+    let stat = c.speed;
+    if (onIce && c.iceSpeed) stat = c.iceSpeed;
+    let vmax = speedPx(stat);
+    if (this.inWater) vmax = c.waterSpeed ? speedPx(c.waterSpeed) : speedPx(c.speed) * 0.55;
+    let target = dir * vmax + this.windPush(t);
+    let rate = onGround ? (onIce ? (c.iceSpeed ? 9 : 4.5) : 22) : 10;
+    if (t < this.slideUntil) { target = this.facing * 720; rate = 30; }
+    if (t < this.dashUntil) { target = this.facing * 820; rate = 40; }
+    b.setVelocityX(b.velocity.x + (target - b.velocity.x) * (1 - Math.exp(-rate * dt)));
+
+    // Gravity modes: water, hover
+    const hovering = t < this.hoverUntil;
+    b.setAllowGravity(!hovering);
+    if (hovering) b.setVelocityY(Math.min(b.velocity.y, 0) * 0.9);
+    b.setGravityY(this.inWater ? -GRAVITY * 0.75 : 0);
+    if (this.inWater && b.velocity.y > 170) b.setVelocityY(170);
+
+    // Jumping
+    if (this.ctl.pressed('jump')) {
+      if (this.inWater) {
+        const atSurface = p.y - 24 < LAKE_SURFACE + 16;
+        b.setVelocityY(atSurface ? -jumpPx(c.jump) * 0.95 : -330);
+        sfx.jump();
+      } else if (onGround || t - this.lastGroundAt < 100) {
+        b.setVelocityY(-jumpPx(c.jump));
+        this.lastGroundAt = 0;
+        sfx.jump();
+      } else if (c.id === 'fairy' && !this.doubleJumped) {
+        this.doubleJumped = true;
+        b.setVelocityY(-jumpPx(c.jump) * 0.85);
+        this.burst('sparkle', p.x, p.y + 20, 1.5);
+        sfx.jump();
+      }
+    }
+    if (this.ctl.released('jump')) {
+      if (b.velocity.y < -260 && !this.inWater) b.setVelocityY(-260);
+    }
+
+    // Attacks and specials
+    const burrowed = t < this.burrowUntil;
+    if (this.ctl.isDown('attack') && t >= this.attackReadyAt && !burrowed) this.attack(t);
+    if (this.ctl.pressed('special') && t >= this.specialReadyAt) this.special(t);
+
+    // Falling off the bottom of the world (safety net)
+    if (p.y > H + 40) this.hazardHit();
+
+    // Look
+    p.setFlipX(this.facing < 0);
+    const moving = Math.abs(b.velocity.x) > 30 && onGround;
+    p.setTexture(`${c.id}_${moving ? Math.floor(t / 120) % 2 : 0}`);
+    p.setAngle(t < this.slideUntil ? this.facing * 80 : 0);
+    let alpha = 1;
+    if (burrowed) alpha = 0.3;
+    else if (t < this.invulnUntil) alpha = Math.floor(t / 70) % 2 ? 0.35 : 1;
+    p.setAlpha(alpha);
+    if (this.has('rainbow')) p.setTint([0xff8080, 0xffd080, 0xffff80, 0x80ff80, 0x80c0ff, 0xd080ff][Math.floor(t / 90) % 6]);
+    else p.clearTint();
+    if (t < this.dashUntil && Math.random() < 0.5) this.burst('poof', p.x - this.facing * 20, p.y + 12, 0.6);
+    if (hovering && Math.random() < 0.3) this.burst('sparkle', p.x + (Math.random() - 0.5) * 30, p.y + 22, 0.7);
+  }
+
+  private updateCracks(t: number) {
+    const p = this.player;
+    const b = p.body as Body;
+    const onGround = b.blocked.down || b.touching.down;
+    for (const c of this.cracks) {
+      const rb = c.rect.body as Phaser.Physics.Arcade.StaticBody;
+      if (c.brokenAt) {
+        if (t - c.brokenAt > 5000) {
+          c.brokenAt = 0;
+          c.stepAt = 0;
+          rb.enable = true;
+          c.img.setAlpha(1).setY(GROUND_Y);
+        }
+        continue;
+      }
+      const standing = onGround && Math.abs(b.bottom - GROUND_Y) < 6 && p.x > c.img.x - 10 && p.x < c.img.x + T + 10;
+      if (standing && !c.stepAt) c.stepAt = t;
+      if (c.stepAt) {
+        c.img.x = Math.round(c.rect.x - T / 2 + Math.sin(t / 25) * 2);
+        if (t - c.stepAt > 450) {
+          c.brokenAt = t;
+          rb.enable = false;
+          c.img.setX(c.rect.x - T / 2);
+          this.tweens.add({ targets: c.img, y: GROUND_Y + 40, alpha: 0, duration: 300 });
+          this.burst('poof', c.rect.x, GROUND_Y + 10);
+        }
+      }
+    }
+  }
+
+  private drawAura(t: number) {
+    const g = this.aura;
+    g.clear();
+    if (this.dying) return;
+    const p = this.player;
+    let ring = 0;
+    (['pink', 'blue'] as TimedPower[]).forEach((k) => {
+      const left = this.powers[k] - t;
+      if (left > 0 && (left > 2000 || Math.floor(t / 120) % 2)) {
+        g.lineStyle(3, POWERS[k].color, 0.85).strokeCircle(p.x, p.y, 32 + ring * 6);
+        ring++;
+      }
+    });
+  }
+}

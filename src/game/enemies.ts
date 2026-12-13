@@ -1,0 +1,353 @@
+// Enemy behaviours for both maps.
+import Phaser from 'phaser';
+import { GROUND_Y, H } from '../constants';
+import type { EnemyKind } from './level';
+import type GameScene from '../scenes/GameScene';
+
+interface KindDef {
+  tex: string;
+  hp: number;
+  gravity: boolean;
+  invulnerable?: boolean;
+  /** Collides with the ground and platforms. */
+  solid?: boolean;
+  body: [number, number, number, number]; // w, h, offX, offY in screen px
+  score: number;
+  /** Damage dealt on contact, in hits. 0 = harmless on contact. */
+  contact: number;
+  /** Enemy belongs to the desert/heat side (for ant/penguin resistances). */
+}
+
+const KINDS: Record<EnemyKind, KindDef> = {
+  scorpion: { tex: 'scorpion', hp: 3, gravity: true, solid: true, body: [42, 27, 3, 12], score: 100, contact: 1 },
+  cactus: { tex: 'cactus', hp: 1, gravity: true, solid: true, invulnerable: true, body: [36, 36, 6, 6], score: 0, contact: 1 },
+  sandworm: { tex: 'sandworm', hp: 4, gravity: false, body: [24, 44, 9, 0], score: 150, contact: 1 },
+  vulture: { tex: 'vulture', hp: 2, gravity: false, body: [36, 27, 3, 6], score: 120, contact: 1 },
+  whirlwind: { tex: 'whirlwind', hp: 1, gravity: false, invulnerable: true, body: [36, 60, 6, 0], score: 0, contact: 0 },
+  imp: { tex: 'imp', hp: 2, gravity: true, solid: true, body: [30, 27, 9, 6], score: 80, contact: 1 },
+  yeti: { tex: 'yeti', hp: 9, gravity: true, solid: true, body: [48, 66, 12, 3], score: 300, contact: 1 },
+  bear: { tex: 'bear', hp: 5, gravity: true, solid: true, body: [60, 30, 3, 12], score: 200, contact: 1 },
+  snowman: { tex: 'snowman', hp: 3, gravity: true, solid: true, body: [36, 42, 3, 3], score: 120, contact: 1 },
+  icicle: { tex: 'icicle', hp: 1, gravity: false, invulnerable: true, body: [12, 42, 3, 3], score: 0, contact: 1 },
+  seal: { tex: 'seal', hp: 1, gravity: true, solid: true, invulnerable: true, body: [42, 18, 3, 9], score: 0, contact: 1 },
+  deckhand: { tex: 'deckhand', hp: 3, gravity: true, solid: true, body: [24, 39, 12, 6], score: 100, contact: 1 },
+  thundercloud: { tex: 'thundercloud', hp: 3, gravity: false, body: [54, 27, 3, 3], score: 150, contact: 1 },
+  harpy: { tex: 'harpy', hp: 2, gravity: false, body: [36, 30, 6, 6], score: 120, contact: 1 },
+  windsprite: { tex: 'windsprite', hp: 1, gravity: false, invulnerable: true, body: [36, 60, 6, 0], score: 0, contact: 0 },
+  gargoyle: { tex: 'gargoyle', hp: 4, gravity: true, solid: true, body: [36, 36, 6, 6], score: 180, contact: 1 },
+  statue: { tex: 'statue', hp: 1, gravity: true, solid: true, invulnerable: true, body: [36, 48, 6, 3], score: 0, contact: 1 },
+  stormimp: { tex: 'stormimp', hp: 2, gravity: true, solid: true, body: [24, 24, 6, 6], score: 80, contact: 1 },
+};
+
+/** Gusty enemies drawn with graphics instead of a sprite texture. */
+export const isWind = (k: string) => k === 'whirlwind' || k === 'windsprite';
+/** Obstacles that block the way and can only be passed with the pink power-up. */
+export const isBlocker = (k: string) => k === 'seal' || k === 'statue';
+
+/** Texture keys every enemy kind needs (frames _0 and _1). Used by a dev-only check at boot. */
+export const enemyTextureKeys = () =>
+  Object.entries(KINDS).filter(([k]) => !isWind(k)).flatMap(([, d]) => [`${d.tex}_0`, `${d.tex}_1`]);
+
+export class Enemy extends Phaser.Physics.Arcade.Sprite {
+  kind: EnemyKind;
+  hp: number;
+  maxHp: number;
+  def: KindDef;
+  game2: GameScene;
+  state = 'idle';
+  stateAt = 0;
+  nextAction = 0;
+  stunnedUntil = 0;
+  dir = -1;
+  isBoss = false;
+  lastContactHit = 0;
+  data2: Record<string, number> = {};
+
+  constructor(scene: GameScene, kind: EnemyKind, x: number, y: number) {
+    const d = KINDS[kind];
+    super(scene, x, y, isWind(kind) ? 'poof' : `${d.tex}_0`);
+    this.kind = kind;
+    this.def = d;
+    this.game2 = scene;
+    this.hp = d.hp;
+    this.maxHp = d.hp;
+    scene.add.existing(this);
+    scene.physics.add.existing(this);
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    b.setAllowGravity(d.gravity);
+    b.setSize(d.body[0], d.body[1]);
+    b.setOffset(d.body[2], d.body[3]);
+    // Seals and statues are walls: the player can't shove them along
+    if (isBlocker(kind)) {
+      b.setImmovable(true);
+      b.pushable = false;
+      b.setAllowGravity(false);
+      // stand exactly on the ground (immovable bodies can't be pushed up out of it by gravity)
+      this.y = GROUND_Y - (d.body[3] + d.body[1]) + this.height / 2;
+    }
+    this.setDepth(4);
+    this.stateAt = scene.time.now;
+    this.nextAction = scene.time.now + 800 + Math.random() * 1200;
+    if (isWind(kind)) this.setVisible(false);
+  }
+
+  get solid() {
+    return !!this.def.solid;
+  }
+
+  get invulnerable() {
+    return !!this.def.invulnerable || (this.kind === 'gargoyle' && this.state === 'stone');
+  }
+
+  /** Harmful when touched right now? */
+  get harmful() {
+    if (this.kind === 'cactus') return this.state === 'spiky';
+    if (this.kind === 'sandworm') return this.state === 'up';
+    if (isWind(this.kind)) return false;
+    if (this.kind === 'gargoyle') return this.state !== 'stone';
+    return this.def.contact > 0;
+  }
+
+  takeDamage(amount: number) {
+    if (this.invulnerable || !this.active) return false;
+    if (this.kind === 'sandworm' && this.state !== 'up') return false;
+    this.hp -= amount;
+    this.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.scene.time.delayedCall(70, () => this.active && this.clearTint().setTintMode(Phaser.TintModes.MULTIPLY));
+    if (this.hp <= 0) {
+      this.game2.onEnemyKilled(this);
+      return true;
+    }
+    return false;
+  }
+
+  anim2(t: number, speed = 180) {
+    if (isWind(this.kind)) return;
+    this.setTexture(`${this.def.tex}_${Math.floor(t / speed) % 2}`);
+  }
+
+  update(t: number, dt: number) {
+    const g = this.game2;
+    const p = g.player;
+    const ms = g.diff.enemySpeed;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const stunned = t < this.stunnedUntil;
+    if (stunned) {
+      if (this.kind !== 'sandworm') b.setVelocityX(0);
+      this.angle = Math.sin(t / 40) * 8;
+      return;
+    }
+    this.angle = 0;
+    const dx = p.x - this.x;
+    const toward = Math.sign(dx) || 1;
+    const onGround = b.blocked.down || b.touching.down;
+
+    switch (this.kind) {
+      case 'scorpion': {
+        if (this.state === 'spit') {
+          b.setVelocityX(0);
+          if (t - this.stateAt > 450) this.setState2('walk', t);
+        } else {
+          this.dir = toward;
+          b.setVelocityX(this.dir * 75 * ms);
+          this.anim2(t);
+          if (t > this.nextAction && Math.abs(dx) < 450) {
+            this.setState2('spit', t);
+            this.nextAction = t + 2400 / ms;
+            g.enemyShot('poison', this.x + this.dir * 10, this.y - 20, this.dir * 230 * ms, -380, true);
+          }
+        }
+        this.setFlipX(this.dir > 0 ? false : true);
+        break;
+      }
+      case 'cactus': {
+        if (t > this.nextAction) {
+          if (this.state === 'spiky') { this.setState2('idle', t); this.nextAction = t + 2500 + Math.random() * 3500; }
+          else { this.setState2('spiky', t); this.nextAction = t + 1500; }
+        }
+        // short warning wobble before spikes grow
+        const warn = this.state !== 'spiky' && this.nextAction - t < 400;
+        this.angle = warn ? Math.sin(t / 30) * 6 : 0;
+        this.setTexture(this.state === 'spiky' ? 'cactus_1' : 'cactus_0');
+        b.setVelocityX(0);
+        break;
+      }
+      case 'sandworm': {
+        const age = t - this.stateAt;
+        const restY = GROUND_Y + 60;
+        const upY = GROUND_Y - 20;
+        if (this.state === 'idle') {
+          this.y = restY;
+          if (!this.data2.marker) { this.data2.marker = 1; g.groundWarning(this.x, 650); }
+          if (age > 650) this.setState2('rise', t);
+        } else if (this.state === 'rise') {
+          this.y = Phaser.Math.Linear(restY, upY, Math.min(1, age / 220));
+          if (age > 220) { this.setState2('up', t); g.sfxBite(); }
+        } else if (this.state === 'up') {
+          this.y = upY + Math.sin(age / 60) * 3;
+          this.setFlipX(dx > 0);
+          if (age > 1100 / ms) this.setState2('sink', t);
+        } else if (this.state === 'sink') {
+          this.y = Phaser.Math.Linear(upY, restY + 20, Math.min(1, age / 300));
+          if (age > 300) this.destroy();
+        }
+        break;
+      }
+      case 'vulture':
+      case 'harpy': {
+        this.anim2(t, 120);
+        if (this.state === 'idle') {
+          this.data2.tx = p.x;
+          this.data2.ty = Math.min(p.y, GROUND_Y - 30);
+          this.setState2('dive', t);
+        }
+        if (this.state === 'dive') {
+          const v = new Phaser.Math.Vector2(this.data2.tx - this.x, this.data2.ty - this.y).normalize().scale(300 * ms);
+          b.setVelocity(v.x, v.y);
+          if (this.y >= this.data2.ty - 10 || t - this.stateAt > 2200) this.setState2('climb', t);
+        } else if (this.state === 'climb') {
+          b.setVelocity((this.x < this.data2.tx ? 1 : -1) * 200 * ms, -220 * ms);
+          if (this.y < -60) this.destroy();
+        }
+        this.setFlipX((b.velocity.x || dx) < 0);
+        break;
+      }
+      case 'whirlwind':
+      case 'windsprite': {
+        b.setVelocityX(this.dir * 150 * ms);
+        g.drawWhirl(this, t);
+        if (Math.abs(this.x - g.cameras.main.midPoint.x) > 900) this.destroy();
+        break;
+      }
+      case 'imp':
+      case 'stormimp': {
+        this.anim2(t, 140);
+        if (onGround) {
+          b.setVelocityX(0);
+          if (t > this.nextAction) {
+            b.setVelocity(toward * 170 * ms, -430);
+            this.nextAction = t + 900 / ms;
+          }
+        }
+        this.setFlipX(toward < 0);
+        break;
+      }
+      case 'bear': {
+        if (this.state === 'charge') {
+          b.setVelocityX(this.dir * 390 * ms);
+          this.anim2(t, 80);
+          if (t - this.stateAt > 1200) this.setState2('rest', t);
+        } else if (this.state === 'rest') {
+          b.setVelocityX(0);
+          if (t - this.stateAt > 900 / ms) this.setState2('walk', t);
+        } else {
+          this.dir = toward;
+          b.setVelocityX(this.dir * 70 * ms);
+          this.anim2(t, 220);
+          if (Math.abs(dx) < 340 && Math.abs(p.y - this.y) < 80 && t > this.nextAction) {
+            this.setState2('charge', t);
+            this.nextAction = t + 2500;
+          }
+        }
+        this.setFlipX(this.dir < 0);
+        break;
+      }
+      case 'snowman': {
+        b.setVelocityX(0);
+        this.setFlipX(dx < 0);
+        if (t > this.nextAction && Math.abs(dx) < 520) {
+          this.nextAction = t + 2200 / ms;
+          const flight = Math.max(0.6, Math.abs(dx) / 360);
+          g.enemyShot('snowball', this.x, this.y - 20, (dx / flight) * 0.9, -GRAV_HALF * flight, true);
+        }
+        break;
+      }
+      case 'yeti': {
+        this.dir = toward;
+        b.setVelocityX(onGround ? this.dir * 45 * ms : b.velocity.x);
+        this.anim2(t, 260);
+        this.setFlipX(this.dir < 0);
+        if (t > this.nextAction && Math.abs(dx) < 560) {
+          this.nextAction = t + 3300 / ms;
+          const flight = Math.max(0.7, Math.abs(dx) / 330);
+          g.enemyShot('boulder', this.x, this.y - 40, (dx / flight) * 0.9, -GRAV_HALF * flight, true, 1);
+        }
+        break;
+      }
+      case 'icicle': {
+        if (this.state === 'idle') {
+          this.x += Math.sin(t / 25) * 0.8;
+          b.setVelocity(0, 0);
+          if (t - this.stateAt > 650) { this.setState2('fall', t); b.setAllowGravity(true); }
+        } else if (b.blocked.down || b.touching.down || this.y > GROUND_Y - 10) {
+          g.burst('poof', this.x, this.y + 10);
+          this.destroy();
+        }
+        break;
+      }
+      case 'seal':
+      case 'statue': {
+        b.setVelocityX(0);
+        this.anim2(t, 500);
+        this.setFlipX(dx > 0);
+        break;
+      }
+      case 'thundercloud': {
+        // Drifts above the player, flashes, then drops a lightning bolt
+        if (!this.data2.off) this.data2.off = (Math.random() - 0.5) * 160 || 1;
+        const tx = p.x + this.data2.off;
+        b.setVelocity(Phaser.Math.Clamp((tx - this.x) * 1.2, -95 * ms, 95 * ms), 0);
+        this.y = 105 + Math.sin(t / 420 + this.x) * 8;
+        if (this.state === 'charge') {
+          this.setTexture(Math.floor(t / 80) % 2 ? 'thundercloud_1' : 'thundercloud_0');
+          if (t - this.stateAt > 600) {
+            g.enemyShot('bolt', this.x, this.y + 30, 0, 720 * ms, false, 1, true);
+            this.setState2('idle', t);
+            this.nextAction = t + 2700 / ms;
+          }
+        } else {
+          this.setTexture('thundercloud_0');
+          if (t > this.nextAction && Math.abs(dx) < 260) this.setState2('charge', t);
+        }
+        if (Math.abs(this.x - g.cameras.main.midPoint.x) > 1100) this.destroy();
+        break;
+      }
+      case 'gargoyle': {
+        // Walks and swipes, then turns to stone (cannot be hurt) for a moment
+        if (this.state === 'stone') {
+          b.setVelocityX(0);
+          this.setTexture('gargoyle_stone');
+          if (t - this.stateAt > 1400) this.setState2('walk', t);
+        } else {
+          this.dir = toward;
+          b.setVelocityX(this.dir * 85 * ms);
+          this.anim2(t, 160);
+          this.setFlipX(this.dir < 0);
+          if (t - this.stateAt > 2600) this.setState2('stone', t);
+        }
+        break;
+      }
+      case 'deckhand': {
+        this.dir = toward;
+        b.setVelocityX(this.dir * 110 * ms);
+        this.anim2(t, 150);
+        this.setFlipX(this.dir < 0);
+        if (onGround && t > this.nextAction && Math.abs(dx) < 200 && Math.random() < 0.02) {
+          b.setVelocityY(-420);
+          this.nextAction = t + 1500;
+        }
+        break;
+      }
+    }
+    if (this.active && (this.y > H + 120)) this.destroy();
+    void dt;
+  }
+
+  setState2(s: string, t: number) {
+    this.state = s;
+    this.stateAt = t;
+  }
+}
+
+/** Half of gravity, used for lob calculations (vy = g*t/2 to land after t seconds). */
+const GRAV_HALF = 750;

@@ -1,0 +1,357 @@
+// Boot, title, character select, pause, game over and victory screens.
+import Phaser from 'phaser';
+import {
+  BOSS_LEVEL, CHARACTERS, CharId, MAP_TITLES, DIFFICULTIES, Difficulty, FONT, H, MAP_NAMES, MapId, W, charById,
+} from '../constants';
+import { generateArt } from '../art';
+import { enemyTextureKeys } from '../game/enemies';
+import { clearProgress, loadProgress } from '../save';
+import { keysLabel, loadBindings, moveLabel } from '../controls';
+import { sfx } from '../sfx';
+import type GameScene from './GameScene';
+
+export const style = (size: number, color = '#ffffff', extra: Phaser.Types.GameObjects.Text.TextStyle = {}) => ({
+  fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#1a1a2e', strokeThickness: Math.max(3, size / 5), ...extra,
+});
+
+const C = Phaser.Input.Keyboard.KeyCodes;
+
+/** Shared keyboard helper: arrows/WASD to move, Enter/Space/J to confirm, Esc to go back. */
+function menuKeys(scene: Phaser.Scene) {
+  const kb = scene.input.keyboard!;
+  const k = (c: number) => kb.addKey(c);
+  const keys = {
+    up: [k(C.UP), k(C.W)], down: [k(C.DOWN), k(C.S)], left: [k(C.LEFT), k(C.A)], right: [k(C.RIGHT), k(C.D)],
+    ok: [k(C.ENTER), k(C.SPACE)], back: [k(C.ESC)],
+  };
+  return (name: keyof typeof keys) => keys[name].some((key) => Phaser.Input.Keyboard.JustDown(key));
+}
+
+function backdrop(scene: Phaser.Scene, map: MapId = 'desert') {
+  scene.add.image(0, 0, `bg_${map}_sky`).setOrigin(0);
+  scene.add.image(0, 0, `bg_${map}_far`).setOrigin(0);
+  scene.add.image(0, 0, `bg_${map}_near`).setOrigin(0);
+  scene.add.rectangle(0, 0, W, H, 0x0b0b16, 0.45).setOrigin(0);
+}
+
+export class BootScene extends Phaser.Scene {
+  constructor() { super('Boot'); }
+  create() {
+    generateArt(this);
+    if (import.meta.env.DEV) {
+      const missing = enemyTextureKeys().filter((k) => !this.textures.exists(k));
+      if (missing.length) console.error('Missing enemy textures:', missing);
+    }
+    // Developer shortcut (dev server only, removed from production builds):
+    // ?map=tundra&level=6&char=santa&diff=hard (level 6 is the boss)
+    const params = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+    if (params?.get('level')) {
+      this.scene.start('Game', {
+        map: (params.get('map') as MapId) || 'desert', level: Number(params.get('level')),
+        character: (params.get('char') as CharId) || 'ant', difficulty: (params.get('diff') as Difficulty) || 'normal',
+      });
+      return;
+    }
+    this.scene.start('Title');
+  }
+}
+
+export class TitleScene extends Phaser.Scene {
+  private items: { key: string; label: string; text: Phaser.GameObjects.Text }[] = [];
+  private index = 0;
+  private difficulty: Difficulty = 'normal';
+  private pressed!: ReturnType<typeof menuKeys>;
+
+  constructor() { super('Title'); }
+
+  create() {
+    const save = loadProgress();
+    this.difficulty = save?.difficulty ?? 'normal';
+    backdrop(this, 'desert');
+    // Right half of the title screen shows the tundra
+    for (const k of ['sky', 'far', 'near']) this.add.image(0, 0, `bg_tundra_${k}`).setOrigin(0).setCrop(W / 2, 0, W / 2, H);
+    this.add.rectangle(W / 2, 0, W / 2, H, 0x0b0b16, 0.45).setOrigin(0);
+    this.add.text(W / 2, 70, 'BUBBA GAMES PRESENTS', style(18, '#c0cbdc')).setOrigin(0.5);
+    const title = this.add.text(W / 2, 130, 'BIOMEBOUND', style(56, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
+    this.tweens.add({ targets: title, y: 138, yoyo: true, repeat: -1, duration: 1200, ease: 'Sine.inOut' });
+    CHARACTERS.forEach((c, i) => {
+      const s = this.add.image(W / 2 - 250 + i * 100, 220, `${c.id}_0`).setScale(1.3);
+      this.tweens.add({ targets: s, y: 212, yoyo: true, repeat: -1, duration: 400 + i * 60, ease: 'Sine.inOut' });
+    });
+
+    this.items = [];
+    const opts: [string, string][] = [];
+    if (save) opts.push(['continue', `CONTINUE  (${MAP_NAMES[save.map]} ${save.level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${save.level}`}, ${charById(save.character).name})`]);
+    opts.push(['new', 'NEW GAME'], ['diff', ''], ['controls', 'CONTROLS'], ['sound', '']);
+    if (save) opts.push(['reset', 'RESET PROGRESS']);
+    opts.forEach(([key, label], i) => {
+      const text = this.add.text(W / 2, 268 + i * 31, label, style(21)).setOrigin(0.5);
+      this.items.push({ key, label, text });
+    });
+    this.index = 0;
+    const kb = loadBindings();
+    const L = (a: Parameters<typeof keysLabel>[1]) => keysLabel(kb, a);
+    this.add.text(W / 2, H - 52, `MOVE: ${moveLabel(kb)}    JUMP: ${L('jump')}    ATTACK: ${L('attack')}    SPECIAL: ${L('special')}    PAUSE: ${L('pause')}    SOUND: ${L('mute')}`, style(13, '#c0cbdc')).setOrigin(0.5);
+    this.add.text(W / 2, H - 28, `Hold ${L('aim')} while attacking to aim upward.  Change keys in CONTROLS.`, style(13, '#8b9bb4')).setOrigin(0.5);
+    this.pressed = menuKeys(this);
+    this.refresh();
+  }
+
+  private refresh() {
+    this.items.forEach((it, i) => {
+      let label = it.label;
+      if (it.key === 'diff') label = `DIFFICULTY:  < ${DIFFICULTIES[this.difficulty].label} >`;
+      if (it.key === 'sound') label = `SOUND: ${sfx.isMuted() ? 'OFF' : 'ON'}`;
+      const sel = i === this.index;
+      it.text.setText(sel ? `> ${label} <` : label).setColor(sel ? '#fee761' : '#ffffff').setScale(sel ? 1.08 : 1);
+    });
+  }
+
+  private cycleDifficulty(step: number) {
+    const order: Difficulty[] = ['easy', 'normal', 'hard'];
+    this.difficulty = order[(order.indexOf(this.difficulty) + step + 3) % 3];
+    sfx.select();
+  }
+
+  update() {
+    const item = this.items[this.index];
+    const up = this.pressed('up'), down = this.pressed('down'), left = this.pressed('left'), right = this.pressed('right'), ok = this.pressed('ok');
+    if (up) { this.index = (this.index + this.items.length - 1) % this.items.length; sfx.select(); }
+    if (down) { this.index = (this.index + 1) % this.items.length; sfx.select(); }
+    if (item.key === 'diff' && (left || right)) this.cycleDifficulty(left ? -1 : 1);
+    if (ok) {
+      sfx.confirm();
+      const save = loadProgress();
+      switch (item.key) {
+        case 'continue':
+          if (save) this.scene.start('Game', { map: save.map, level: save.level, character: save.character, difficulty: this.difficulty });
+          return;
+        case 'new':
+          this.scene.start('Select', { mode: 'new', difficulty: this.difficulty });
+          return;
+        case 'diff': this.cycleDifficulty(1); break;
+        case 'sound': sfx.toggleMute(); break;
+        case 'controls': this.scene.start('Controls'); return;
+        case 'reset': clearProgress(); this.scene.restart(); return;
+      }
+    }
+    if (up || down || left || right || ok) this.refresh();
+  }
+}
+
+interface SelectData { mode: 'new' | 'switch'; difficulty: Difficulty; current?: CharId }
+
+export class SelectScene extends Phaser.Scene {
+  private index = 0;
+  private data2!: SelectData;
+  private cards: Phaser.GameObjects.Container[] = [];
+  private info!: Phaser.GameObjects.Text;
+  private bars!: Phaser.GameObjects.Graphics;
+  private pressed!: ReturnType<typeof menuKeys>;
+  /** Gold power-up flow: first ask whether to switch at all, then show the heroes. */
+  private step: 'confirm' | 'choose' = 'choose';
+  private chooser: Phaser.GameObjects.GameObject[] = [];
+  private confirmUi: Phaser.GameObjects.GameObject[] = [];
+  private yesNo = 0; // 0 = yes, 1 = no
+  private buttons: { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[] = [];
+  private yKey!: Phaser.Input.Keyboard.Key;
+  private binds = loadBindings();
+  private nKey!: Phaser.Input.Keyboard.Key;
+
+  constructor() { super('Select'); }
+
+  init(data: SelectData) {
+    this.data2 = data;
+    this.index = data.current ? CHARACTERS.findIndex((c) => c.id === data.current) : 0;
+    this.step = data.mode === 'switch' ? 'confirm' : 'choose';
+    this.binds = loadBindings();
+    this.yesNo = 0;
+    this.chooser = [];
+    this.confirmUi = [];
+    this.buttons = [];
+  }
+
+  create() {
+    const sw = this.data2.mode === 'switch';
+    if (sw) this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.93).setOrigin(0);
+    else backdrop(this, 'desert');
+    const track = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.chooser.push(o); return o; };
+    track(this.add.text(W / 2, 40, sw ? 'CHOOSE YOUR NEW HERO' : 'CHOOSE YOUR HERO', style(30, '#fee761')).setOrigin(0.5));
+    track(this.add.text(W / 2, 76, sw ? 'You keep your life bar and lives. Take your time.' : 'You keep this hero for the whole game (a gold power-up lets you switch).', style(14, '#c0cbdc')).setOrigin(0.5));
+    this.cards = CHARACTERS.map((c, i) => {
+      const x = 95 + i * 154;
+      const box = this.add.rectangle(0, 0, 136, 150, 0x1a1a2e, 0.85).setStrokeStyle(3, 0x5a6988);
+      const img = this.add.image(0, -14, `${c.id}_big`).setScale(0.75);
+      const name = this.add.text(0, 54, c.name + (sw && c.id === this.data2.current ? ' (NOW)' : ''), style(16)).setOrigin(0.5);
+      return track(this.add.container(x, 190, [box, img, name]));
+    });
+    this.bars = track(this.add.graphics());
+    this.info = track(this.add.text(70, 290, '', style(16, '#ffffff', { lineSpacing: 6, wordWrap: { width: 820 } })));
+    track(this.add.text(W / 2, H - 14, sw ? 'LEFT / RIGHT to choose    ENTER to confirm    ESC to keep your current hero' : 'LEFT / RIGHT to choose    ENTER to start    ESC to go back', style(14, '#c0cbdc')).setOrigin(0.5));
+    this.pressed = menuKeys(this);
+    this.yKey = this.input.keyboard!.addKey(C.Y);
+    this.nKey = this.input.keyboard!.addKey(C.N);
+    if (sw) this.buildConfirm();
+    this.showStep();
+    this.refresh();
+  }
+
+  private buildConfirm() {
+    const cur = charById(this.data2.current!);
+    const ui = (o: Phaser.GameObjects.GameObject) => { this.confirmUi.push(o); return o; };
+    ui(this.add.rectangle(W / 2, H / 2, 640, 330, 0x262b44, 0.98).setStrokeStyle(4, 0xfee761));
+    ui(this.add.image(W / 2 - 230, H / 2 - 95, 'pw_gold').setScale(2));
+    ui(this.add.text(W / 2 + 20, H / 2 - 110, 'GOLD POWER-UP!', style(34, '#fee761')).setOrigin(0.5));
+    ui(this.add.text(W / 2, H / 2 - 40, `Do you want to switch your hero?\nYou are playing as ${cur.name}.`, style(20, '#ffffff', { align: 'center' })).setOrigin(0.5));
+    ui(this.add.image(W / 2, H / 2 + 10, `${cur.id}_0`));
+    ['YES, SWITCH', 'NO, KEEP ' + cur.name].forEach((t, i) => {
+      const x = W / 2 + (i === 0 ? -150 : 150);
+      const box = ui(this.add.rectangle(x, H / 2 + 80, 260, 52, 0x1a1a2e).setStrokeStyle(3, 0x5a6988)) as Phaser.GameObjects.Rectangle;
+      const label = ui(this.add.text(x, H / 2 + 80, t, style(18)).setOrigin(0.5)) as Phaser.GameObjects.Text;
+      this.buttons.push({ box, label });
+    });
+    ui(this.add.text(W / 2, H / 2 + 135, 'LEFT / RIGHT and ENTER, or press Y / N', style(14, '#c0cbdc')).setOrigin(0.5));
+    this.drawButtons();
+  }
+
+  private drawButtons() {
+    this.buttons.forEach((b, i) => {
+      const sel = i === this.yesNo;
+      b.box.setStrokeStyle(sel ? 5 : 3, sel ? 0xfee761 : 0x5a6988);
+      b.label.setColor(sel ? '#fee761' : '#ffffff');
+    });
+  }
+
+  private showStep() {
+    const confirm = this.step === 'confirm';
+    this.confirmUi.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(confirm));
+    this.chooser.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(!confirm));
+  }
+
+  /** Close the gold power-up overlay and return to the game. */
+  private finishSwitch(id?: CharId) {
+    sfx.confirm();
+    const game = this.scene.get('Game') as GameScene;
+    game.finishGoldSwitch(id);
+    this.scene.stop();
+    this.scene.resume('Game');
+  }
+
+  private refresh() {
+    const c = CHARACTERS[this.index];
+    this.cards.forEach((card, i) => {
+      const box = card.list[0] as Phaser.GameObjects.Rectangle;
+      const sel = i === this.index;
+      box.setStrokeStyle(sel ? 5 : 3, sel ? 0xfee761 : 0x5a6988);
+      card.setScale(sel ? 1.08 : 1);
+      card.setY(sel ? 184 : 190);
+    });
+    const g = this.bars;
+    g.clear();
+    const stats: [string, number][] = [['SPEED', c.speed], ['JUMP', c.jump], ['ATTACK', c.attack]];
+    stats.forEach(([, v], i) => {
+      for (let p = 0; p < 5; p++) {
+        g.fillStyle(p < v ? 0xfee761 : 0x3a4466).fillRect(190 + p * 34, 296 + i * 28, 28, 16);
+        g.lineStyle(2, 0x1a1a2e).strokeRect(190 + p * 34, 296 + i * 28, 28, 16);
+      }
+    });
+    const extra = [
+      c.iceSpeed ? `Speed on ice: ${c.iceSpeed}` : '',
+      c.waterSpeed ? `Speed in water: ${c.waterSpeed}` : '',
+    ].filter(Boolean).join('.  ');
+    const affinity = `Strong in: ${c.strong.map((m) => MAP_TITLES[m]).join(', ')}.   Weak in: ${c.weak.map((m) => MAP_TITLES[m]).join(', ')}.`;
+    this.info.setText([
+      'SPEED', 'JUMP', 'ATTACK', '',
+      `ATTACK [${keysLabel(this.binds, 'attack')}]:  ${c.attackName}`,
+      `SPECIAL [${keysLabel(this.binds, 'special')}]:  ${c.specialName}`,
+      c.blurb + (extra ? `  ${extra}.` : ''),
+      affinity,
+    ].join('\n'));
+    this.info.setLineSpacing(6);
+    this.info.setY(292);
+  }
+
+  update() {
+    if (this.step === 'confirm') {
+      // Read each key once per frame: JustDown is consumed when it is checked.
+      const left = this.pressed('left'), right = this.pressed('right'), ok = this.pressed('ok'), back = this.pressed('back');
+      const yKey = Phaser.Input.Keyboard.JustDown(this.yKey), nKey = Phaser.Input.Keyboard.JustDown(this.nKey);
+      if (left || right) { this.yesNo = 1 - this.yesNo; sfx.select(); this.drawButtons(); }
+      const yes = yKey || (ok && this.yesNo === 0);
+      const no = nKey || back || (ok && this.yesNo === 1);
+      if (yes) { sfx.confirm(); this.step = 'choose'; this.showStep(); this.refresh(); }
+      else if (no) this.finishSwitch();
+      return;
+    }
+    const left = this.pressed('left'), right = this.pressed('right'), ok = this.pressed('ok'), back = this.pressed('back');
+    if (left) { this.index = (this.index + CHARACTERS.length - 1) % CHARACTERS.length; sfx.select(); this.refresh(); }
+    if (right) { this.index = (this.index + 1) % CHARACTERS.length; sfx.select(); this.refresh(); }
+    if (back) {
+      if (this.data2.mode === 'new') this.scene.start('Title');
+      else this.finishSwitch();
+      return;
+    }
+    if (ok) {
+      const id = CHARACTERS[this.index].id;
+      if (this.data2.mode === 'new') {
+        sfx.confirm();
+        this.scene.start('Game', { map: 'desert', level: 1, character: id, difficulty: this.data2.difficulty });
+      } else this.finishSwitch(id);
+    }
+  }
+}
+
+export class PauseScene extends Phaser.Scene {
+  constructor() { super('Pause'); }
+  create() {
+    this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.7).setOrigin(0);
+    this.add.text(W / 2, H / 2 - 70, 'PAUSED', style(48, '#fee761')).setOrigin(0.5);
+    const sound = this.add.text(W / 2, H / 2 + 50, '', style(18)).setOrigin(0.5);
+    const b = loadBindings();
+    const quitKey = [...b.pause, ...b.mute].includes(C.X) ? C.BACKSPACE : C.X;
+    const draw = () => sound.setText(`${keysLabel(b, 'pause')} - RESUME     ${keysLabel(b, 'mute')} - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     ${quitKey === C.X ? 'X' : 'BACKSPACE'} - QUIT TO TITLE`);
+    draw();
+    const kb = this.input.keyboard!;
+    const resume = () => { this.scene.stop(); this.scene.resume('Game'); };
+    b.pause.forEach((code) => code !== null && kb.addKey(code).on('down', resume));
+    kb.addKey(C.ESC).on('down', resume);
+    b.mute.forEach((code) => code !== null && kb.addKey(code).on('down', () => { sfx.toggleMute(); draw(); }));
+    kb.addKey(quitKey).on('down', () => { this.scene.stop('Game'); this.scene.start('Title'); });
+  }
+}
+
+export class GameOverScene extends Phaser.Scene {
+  private pressed!: ReturnType<typeof menuKeys>;
+  private info!: { map: MapId; character: CharId; difficulty: Difficulty; score: number };
+  constructor() { super('GameOver'); }
+  update() {
+    if (this.pressed('ok')) this.scene.start('Game', { map: this.info.map, level: 1, character: this.info.character, difficulty: this.info.difficulty });
+    else if (this.pressed('back')) this.scene.start('Title');
+  }
+  create(data: { map: MapId; character: CharId; difficulty: Difficulty; score: number }) {
+    this.info = data;
+    backdrop(this, data.map);
+    this.add.text(W / 2, 150, 'GAME OVER', style(64, '#e43b44', { strokeThickness: 10 })).setOrigin(0.5);
+    this.add.text(W / 2, 230, `SCORE ${String(data.score).padStart(6, '0')}`, style(22)).setOrigin(0.5);
+    this.add.text(W / 2, 300, `ENTER - TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1`, style(22, '#fee761')).setOrigin(0.5);
+    this.add.text(W / 2, 340, 'ESC - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5);
+    this.pressed = menuKeys(this);
+  }
+}
+
+export class VictoryScene extends Phaser.Scene {
+  private pressed!: ReturnType<typeof menuKeys>;
+  constructor() { super('Victory'); }
+  update() { if (this.pressed('ok')) this.scene.start('Title'); }
+  create(data: { character: CharId; score: number }) {
+    backdrop(this, 'tundra');
+    this.add.text(W / 2, 90, 'YOU WIN!', style(64, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
+    this.add.text(W / 2, 160, 'Every boss is defeated. The land is safe again!', style(18)).setOrigin(0.5);
+    const hero = this.add.image(W / 2, 290, `${data.character}_big`);
+    this.tweens.add({ targets: hero, y: 270, yoyo: true, repeat: -1, duration: 500, ease: 'Sine.inOut' });
+    this.add.text(W / 2, 400, `FINAL SCORE ${String(data.score).padStart(6, '0')}`, style(24)).setOrigin(0.5);
+    this.add.text(W / 2, 460, 'ENTER - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5);
+    sfx.win();
+    this.pressed = menuKeys(this);
+  }
+}
