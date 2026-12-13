@@ -9,5 +9,8 @@
     "directory": "./dist"
   },
   // Public address: https://bubbagames.deiyanfott.workers.dev
-  "workers_dev": true
+  "workers_dev": true,
+  // No public per-version links (<version>-bubbagames.deiyanfott.workers.dev).
+  // Without this, version URLs follow workers_dev and are on.
+  "preview_urls": false
 }

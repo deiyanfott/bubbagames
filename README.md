@@ -68,7 +68,7 @@ On the dev server only, you can jump straight to a level: `http://localhost:5173
 The game is hosted free on **Cloudflare Workers** (static assets) at **https://bubbagames.deiyanfott.workers.dev**. Cloudflare's Git integration (Workers Builds) builds and deploys automatically:
 
 - every merge to `main` goes live;
-- preview builds for other branches are off; they can be enabled in the Worker's **Settings -> Build**.
+- preview builds for other branches are off, and per-version preview URLs are disabled in `wrangler.jsonc` (`"preview_urls": false`).
 
 Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file.
 
