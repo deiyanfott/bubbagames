@@ -527,8 +527,10 @@ export default class GameScene extends Phaser.Scene {
     this.score += 50;
     if (kind === 'gold') {
       this.showBanner('GOLD POWER-UP!', 900);
-      this.time.delayedCall(250, () => {
+      this.time.delayedCall(600, () => {
+        this.banner.setAlpha(0);
         this.scene.launch('Select', { mode: 'switch', current: this.charDef.id, difficulty: this.difficulty });
+        this.scene.bringToTop('Select'); // overlays must draw above the paused game
         this.scene.pause();
       });
       return;
@@ -537,14 +539,19 @@ export default class GameScene extends Phaser.Scene {
     this.showBanner(`${POWERS[kind].label}: ${POWERS[kind].desc.toUpperCase()}`, 1100);
   }
 
-  /** Called by the character select overlay after a gold power-up. */
-  switchCharacter(id: CharId) {
+  /** Called by the gold power-up overlay. No id (or the same hero) means the player kept their hero. */
+  finishGoldSwitch(id?: CharId) {
+    this.invulnUntil = this.time.now + 1500;
+    if (!id || id === this.charDef.id) {
+      this.showBanner(`KEEPING ${this.charDef.name}`, 900);
+      return;
+    }
     this.charDef = charById(id);
     this.player.setTexture(`${id}_0`);
     this.hudIcon.setTexture(`${id}_0`);
     this.applyCharacterCooldown();
     this.specialReadyAt = 0;
-    this.invulnUntil = this.time.now + 1500;
+    this.showBanner(`NOW PLAYING AS ${this.charDef.name}`, 1100);
   }
 
   // ---------------------------------------------------------------- puzzles
@@ -556,6 +563,7 @@ export default class GameScene extends Phaser.Scene {
     const kind = this.level === 1 ? 'riddle' : this.level === 2 ? 'teaser' : 'hangman';
     this.banner.setAlpha(0);
     this.scene.launch('Puzzle', { kind });
+    this.scene.bringToTop('Puzzle');
     this.scene.pause();
   }
 
@@ -819,6 +827,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.justDown('mute')) sfx.toggleMute();
     if (!this.dying && !this.levelDone && this.justDown('pause', 'esc')) {
       this.scene.launch('Pause');
+      this.scene.bringToTop('Pause');
       this.scene.pause();
       return;
     }
