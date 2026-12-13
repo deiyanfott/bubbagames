@@ -48,9 +48,26 @@ On the dev server only, you can jump straight to a level: `http://localhost:5173
 
 ## Deployment
 
-`.github/workflows/deploy.yml` builds the game and publishes it to GitHub Pages on every push to `main`. To turn it on, go to **Settings -> Pages -> Build and deployment -> Source** and choose **GitHub Actions**.
+The site is hosted on **Cloudflare Pages**, which builds and deploys automatically:
 
-To use a custom domain such as `bubbagames.com`, add the domain under **Settings -> Pages -> Custom domain**, then point its DNS at GitHub Pages as described in [GitHub's custom-domain guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
+- every push or merge to `main` goes live at the production site;
+- every pull request gets its own preview link.
+
+One-time Cloudflare setup (**Workers & Pages -> Create -> Pages -> Connect to Git**):
+
+| Setting | Value |
+|---|---|
+| Repository | `deiyanfott/bubbagames` (grant access to this repo only) |
+| Production branch | `main` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Node version | from `.nvmrc` (22) |
+
+Then add `bubbagames.com` under the project's **Custom domains**.
+
+Security headers (Content Security Policy and others) are set in `public/_headers`, which Cloudflare Pages reads from the build output.
+
+`.github/workflows/ci.yml` type-checks, builds and runs `npm audit` on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions.
 
 ## License
 

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import './style.css';
 import { H, W } from './constants';
 import GameScene from './scenes/GameScene';
 import PuzzleScene from './scenes/PuzzleScene';

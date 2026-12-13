@@ -67,6 +67,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
     this.setTexture(`${this.bossKind}_${Math.floor(t / 300) % 2}`);
+    if (this.hp <= 0) { b.setVelocity(0, 0); return; }
     if (t < this.stunnedUntil) { b.setVelocityX(0); return; }
 
     if (this.state === 'intro') {

@@ -162,8 +162,13 @@ export default class GameScene extends Phaser.Scene {
     this.showBanner(label, 2000);
     this.nextSpawn = this.time.now + 2500;
 
-    this.events.off('resume');
-    this.events.on('resume', () => { this.puzzleOpen = false; this.input.keyboard?.resetKeys(); });
+    this.events.off('resume', this.onResume, this);
+    this.events.on('resume', this.onResume, this);
+  }
+
+  private onResume() {
+    this.puzzleOpen = false;
+    this.input.keyboard?.resetKeys();
   }
 
   // ---------------------------------------------------------------- building
@@ -326,7 +331,7 @@ export default class GameScene extends Phaser.Scene {
   private drawHud(t: number) {
     const g = this.hud;
     g.clear();
-    g.fillStyle(0x1a1a2e, 0.8).fillRoundedRect(6, 4, 300, 70, 8);
+    g.fillStyle(0x1a1a2e, 0.92).fillRoundedRect(6, 4, 300, 70, 8);
     // Life bar: 10 segments, each one hit
     for (let i = 0; i < 10; i++) {
       const x = 66 + i * 23, y = 32;
