@@ -1,0 +1,13 @@
+{
+  // Cloudflare Workers settings for Biomebound (static site, no server code).
+  // The name must match the Worker name in the Cloudflare dashboard.
+  "name": "bubbagames",
+  "compatibility_date": "2026-12-13",
+  // Serve the Vite build output. public/_headers is copied into dist and
+  // applied by Cloudflare to every response.
+  "assets": {
+    "directory": "./dist"
+  },
+  // Public address: https://bubbagames.deiyanfott.workers.dev
+  "workers_dev": true
+}
