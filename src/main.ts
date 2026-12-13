@@ -8,6 +8,7 @@ import { BootScene, GameOverScene, PauseScene, SelectScene, TitleScene, VictoryS
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
+  banner: false,
   parent: 'game',
   width: W,
   height: H,
