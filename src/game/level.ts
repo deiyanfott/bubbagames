@@ -1,0 +1,162 @@
+// Builds the layout of each level from a fixed seed, so every level is the same each time it is played.
+import { BOSS_LEVEL, GROUND_Y, H, MapId, PowerId, T, W } from '../constants';
+
+export interface Seg { x: number; w: number }
+export interface Pit { x: number; w: number }
+export interface Lake { x: number; w: number }
+export interface Plat { x: number; y: number; w: number }
+export interface Pickup { x: number; y: number; kind: PowerId }
+export type EnemyKind =
+  | 'scorpion' | 'cactus' | 'sandworm' | 'vulture' | 'whirlwind' | 'imp'
+  | 'yeti' | 'bear' | 'snowman' | 'icicle' | 'seal' | 'deckhand';
+
+export interface LevelDef {
+  map: MapId;
+  level: number;
+  boss: boolean;
+  length: number;
+  segs: Seg[]; // solid ground, top at GROUND_Y
+  cracks: number[]; // x of single crumbly ice tiles (top at GROUND_Y)
+  pits: Pit[]; // lava (desert) or freezing water (tundra)
+  lakes: Lake[]; // swimmable water basins
+  plats: Plat[];
+  statics: { kind: EnemyKind; x: number }[]; // cacti, seals, snowmen placed in the level
+  pickups: Pickup[];
+  checkpointX: number;
+  totemX: number;
+  gateX: number;
+  exitX: number;
+  spawnTable: [EnemyKind, number][];
+  spawnEveryMs: number;
+  maxAlive: number;
+}
+
+export const LAKE_SURFACE = GROUND_Y + 12;
+export const LAKE_FLOOR = GROUND_Y + 2 * T;
+export const PIT_SURFACE = GROUND_Y + T;
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const SPAWNS: Record<MapId, [EnemyKind, number][][]> = {
+  desert: [
+    [['scorpion', 4], ['vulture', 1], ['whirlwind', 1], ['sandworm', 1]],
+    [['scorpion', 3], ['vulture', 2], ['whirlwind', 1], ['sandworm', 2]],
+    [['scorpion', 3], ['vulture', 3], ['whirlwind', 2], ['sandworm', 3]],
+  ],
+  tundra: [
+    [['bear', 3], ['snowman', 1], ['icicle', 2]],
+    [['bear', 3], ['snowman', 2], ['icicle', 2], ['yeti', 1]],
+    [['bear', 3], ['snowman', 2], ['icicle', 3], ['yeti', 2]],
+  ],
+};
+
+export function buildLevel(map: MapId, level: number): LevelDef {
+  if (level === BOSS_LEVEL) return buildBossArena(map);
+  const r = rng((map === 'desert' ? 1000 : 2000) + level * 37);
+  const tiles = 60 + level * 14; // 74, 88, 102 tiles long
+  const length = tiles * T;
+  const def: LevelDef = {
+    map, level, boss: false, length,
+    segs: [], cracks: [], pits: [], lakes: [], plats: [], statics: [], pickups: [],
+    checkpointX: 0, totemX: 0, gateX: 0, exitX: (tiles - 4) * T,
+    spawnTable: SPAWNS[map][level - 1],
+    spawnEveryMs: [2600, 2100, 1700][level - 1],
+    maxAlive: [4, 6, 7][level - 1],
+  };
+  const checkpointTile = Math.floor(tiles * 0.45);
+  const gateTile = Math.floor(tiles * 0.72);
+  def.checkpointX = checkpointTile * T + T / 2;
+  def.gateX = gateTile * T;
+  def.totemX = (gateTile - 3) * T;
+
+  const reserved = (t0: number, t1: number) =>
+    (t1 >= checkpointTile - 3 && t0 <= checkpointTile + 3) || (t1 >= gateTile - 6 && t0 <= gateTile + 3) || t1 >= tiles - 9;
+
+  // Every level gets a guaranteed mix of features, shuffled into evenly spaced slots.
+  type Feature = 'pit' | 'lake' | 'cracks' | 'deco' | 'deco2';
+  const features: Feature[] = [];
+  const addN = (f: Feature, n: number) => { for (let i = 0; i < n; i++) features.push(f); };
+  if (map === 'desert') { addN('pit', 1 + level); addN('lake', level === 3 ? 2 : 1); addN('deco', 2 + level); }
+  else { addN('pit', level); addN('cracks', 1 + level); addN('deco', 2 + level); addN('deco2', level); }
+  for (let i = features.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [features[i], features[j]] = [features[j], features[i]]; }
+
+  let segStart = 0;
+  const closeSeg = (end: number) => { if (end > segStart) def.segs.push({ x: segStart * T, w: (end - segStart) * T }); };
+  const width = (f: Feature) => (f === 'pit' ? 2 + Math.floor(r() * 2) : f === 'lake' ? 5 + Math.floor(r() * 2) : f === 'cracks' ? 2 + Math.floor(r() * 2) : 4);
+  let t = 11;
+  for (const f of features) {
+    const w = width(f);
+    while (t < tiles && reserved(t - 1, t + w + 1)) t++;
+    if (t + w >= tiles - 9) break;
+    if (f === 'pit') {
+      closeSeg(t);
+      def.pits.push({ x: t * T, w: w * T });
+      if (r() < 0.5) def.plats.push({ x: t * T, y: GROUND_Y - 120, w: w * T });
+      segStart = t + w;
+    } else if (f === 'lake') {
+      closeSeg(t);
+      def.lakes.push({ x: t * T, w: w * T });
+      segStart = t + w;
+    } else if (f === 'cracks') {
+      closeSeg(t);
+      for (let i = 0; i < w; i++) def.cracks.push((t + i) * T);
+      segStart = t + w;
+    } else {
+      const kind: EnemyKind = map === 'desert' ? 'cactus' : f === 'deco' ? 'seal' : 'snowman';
+      def.statics.push({ kind, x: (t + 2) * T + T / 2 });
+      if (r() < 0.6) {
+        const high = r() < 0.4;
+        def.plats.push({ x: t * T, y: GROUND_Y - (high ? 230 : 125), w: (2 + Math.floor(r() * 2)) * T });
+      }
+    }
+    t += w + 3 + Math.floor(r() * 3);
+  }
+  closeSeg(tiles);
+  // Make sure there are high platforms for the placed gold/rainbow power-ups
+  if (!def.plats.some((p) => p.y < GROUND_Y - 200)) def.plats.push({ x: Math.floor(tiles * 0.3) * T, y: GROUND_Y - 230, w: 3 * T });
+
+  // Placed power-ups: a tutorial one on level 1, a rare gold on level 2, a legendary rainbow on level 3.
+  const common: PowerId = map === 'desert' ? 'blue' : 'pink';
+  const highPlat = def.plats.filter((p) => p.y < GROUND_Y - 200);
+  const pickOnPlat = (kind: PowerId, from: number) => {
+    const p = highPlat.find((q) => q.x > from) ?? def.plats.find((q) => q.x > from) ?? highPlat[highPlat.length - 1];
+    if (p) def.pickups.push({ x: p.x + p.w / 2, y: p.y - 30, kind });
+    else def.pickups.push({ x: from, y: GROUND_Y - 40, kind });
+  };
+  if (level === 1) def.pickups.push({ x: 7 * T, y: GROUND_Y - 40, kind: common });
+  if (level === 2) pickOnPlat('gold', length * 0.2);
+  if (level === 3) pickOnPlat('rainbow', length * 0.5);
+  def.pickups.push({ x: def.checkpointX + 2 * T, y: GROUND_Y - 40, kind: common });
+  return def;
+}
+
+function buildBossArena(map: MapId): LevelDef {
+  return {
+    map, level: BOSS_LEVEL, boss: true, length: W,
+    segs: [{ x: 0, w: W }], cracks: [], pits: [], lakes: [],
+    plats: [
+      { x: 2 * T, y: GROUND_Y - 135, w: 3 * T },
+      { x: W - 5 * T, y: GROUND_Y - 135, w: 3 * T },
+      { x: W / 2 - 1.5 * T, y: GROUND_Y - 250, w: 3 * T },
+    ],
+    statics: [], pickups: [{ x: W / 2, y: GROUND_Y - 290, kind: map === 'desert' ? 'blue' : 'pink' }],
+    checkpointX: -1, totemX: -1, gateX: -1, exitX: -1,
+    spawnTable: [], spawnEveryMs: 0, maxAlive: 0,
+  };
+}
+
+/** True when there is walkable ground (not a pit or lake) at x. */
+export function solidAt(def: LevelDef, x: number) {
+  return def.segs.some((s) => x >= s.x && x < s.x + s.w);
+}
+
+export const WORLD_BOTTOM = H;

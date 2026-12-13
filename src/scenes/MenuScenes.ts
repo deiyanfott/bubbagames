@@ -1,0 +1,275 @@
+// Boot, title, character select, pause, game over and victory screens.
+import Phaser from 'phaser';
+import {
+  CHARACTERS, CharId, DIFFICULTIES, Difficulty, FONT, H, MAP_NAMES, MapId, W, charById,
+} from '../constants';
+import { generateArt } from '../art';
+import { clearProgress, loadProgress } from '../save';
+import { sfx } from '../sfx';
+import type GameScene from './GameScene';
+
+export const style = (size: number, color = '#ffffff', extra: Phaser.Types.GameObjects.Text.TextStyle = {}) => ({
+  fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#1a1a2e', strokeThickness: Math.max(3, size / 5), ...extra,
+});
+
+const C = Phaser.Input.Keyboard.KeyCodes;
+
+/** Shared keyboard helper: arrows/WASD to move, Enter/Space/J to confirm, Esc to go back. */
+function menuKeys(scene: Phaser.Scene) {
+  const kb = scene.input.keyboard!;
+  const k = (c: number) => kb.addKey(c);
+  const keys = {
+    up: [k(C.UP), k(C.W)], down: [k(C.DOWN), k(C.S)], left: [k(C.LEFT), k(C.A)], right: [k(C.RIGHT), k(C.D)],
+    ok: [k(C.ENTER), k(C.SPACE), k(C.J)], back: [k(C.ESC)],
+  };
+  return (name: keyof typeof keys) => keys[name].some((key) => Phaser.Input.Keyboard.JustDown(key));
+}
+
+function backdrop(scene: Phaser.Scene, map: MapId = 'desert') {
+  scene.add.image(0, 0, `bg_${map}_sky`).setOrigin(0);
+  scene.add.image(0, 0, `bg_${map}_far`).setOrigin(0);
+  scene.add.image(0, 0, `bg_${map}_near`).setOrigin(0);
+  scene.add.rectangle(0, 0, W, H, 0x0b0b16, 0.45).setOrigin(0);
+}
+
+export class BootScene extends Phaser.Scene {
+  constructor() { super('Boot'); }
+  create() {
+    generateArt(this);
+    const params = new URLSearchParams(window.location.search);
+    // Developer shortcut (dev server only): ?map=tundra&level=4&char=santa&diff=hard
+    if (import.meta.env.DEV && params.get('level')) {
+      this.scene.start('Game', {
+        map: (params.get('map') as MapId) || 'desert', level: Number(params.get('level')),
+        character: (params.get('char') as CharId) || 'ant', difficulty: (params.get('diff') as Difficulty) || 'normal',
+      });
+      return;
+    }
+    this.scene.start('Title');
+  }
+}
+
+export class TitleScene extends Phaser.Scene {
+  private items: { key: string; label: string; text: Phaser.GameObjects.Text }[] = [];
+  private index = 0;
+  private difficulty: Difficulty = 'normal';
+  private pressed!: ReturnType<typeof menuKeys>;
+
+  constructor() { super('Title'); }
+
+  create() {
+    const save = loadProgress();
+    this.difficulty = save?.difficulty ?? 'normal';
+    backdrop(this, 'desert');
+    // Right half of the title screen shows the tundra
+    for (const k of ['sky', 'far', 'near']) this.add.image(0, 0, `bg_tundra_${k}`).setOrigin(0).setCrop(W / 2, 0, W / 2, H);
+    this.add.rectangle(W / 2, 0, W / 2, H, 0x0b0b16, 0.45).setOrigin(0);
+    this.add.text(W / 2, 70, 'BUBBA GAMES PRESENTS', style(18, '#c0cbdc')).setOrigin(0.5);
+    const title = this.add.text(W / 2, 130, 'DESERT & TUNDRA RUN', style(56, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
+    this.tweens.add({ targets: title, y: 138, yoyo: true, repeat: -1, duration: 1200, ease: 'Sine.inOut' });
+    CHARACTERS.forEach((c, i) => {
+      const s = this.add.image(W / 2 - 250 + i * 100, 220, `${c.id}_0`).setScale(1.3);
+      this.tweens.add({ targets: s, y: 212, yoyo: true, repeat: -1, duration: 400 + i * 60, ease: 'Sine.inOut' });
+    });
+
+    this.items = [];
+    const opts: [string, string][] = [];
+    if (save) opts.push(['continue', `CONTINUE  (${MAP_NAMES[save.map]} ${save.level === 4 ? 'BOSS' : `LEVEL ${save.level}`}, ${charById(save.character).name})`]);
+    opts.push(['new', 'NEW GAME'], ['diff', ''], ['sound', '']);
+    if (save) opts.push(['reset', 'RESET PROGRESS']);
+    opts.forEach(([key, label], i) => {
+      const text = this.add.text(W / 2, 290 + i * 36, label, style(22)).setOrigin(0.5);
+      this.items.push({ key, label, text });
+    });
+    this.index = 0;
+    this.add.text(W / 2, H - 52, 'MOVE: ARROWS / WASD    JUMP: K or SPACE    ATTACK: J    SPECIAL: L    PAUSE: P    SOUND: M', style(13, '#c0cbdc')).setOrigin(0.5);
+    this.add.text(W / 2, H - 28, 'Hold UP / W while attacking to aim upward', style(13, '#8b9bb4')).setOrigin(0.5);
+    this.pressed = menuKeys(this);
+    this.input.keyboard!.addKey(C.M).on('down', () => { sfx.toggleMute(); this.refresh(); });
+    this.refresh();
+  }
+
+  private refresh() {
+    this.items.forEach((it, i) => {
+      let label = it.label;
+      if (it.key === 'diff') label = `DIFFICULTY:  < ${DIFFICULTIES[this.difficulty].label} >`;
+      if (it.key === 'sound') label = `SOUND: ${sfx.isMuted() ? 'OFF' : 'ON'}`;
+      const sel = i === this.index;
+      it.text.setText(sel ? `> ${label} <` : label).setColor(sel ? '#fee761' : '#ffffff').setScale(sel ? 1.08 : 1);
+    });
+  }
+
+  private cycleDifficulty(step: number) {
+    const order: Difficulty[] = ['easy', 'normal', 'hard'];
+    this.difficulty = order[(order.indexOf(this.difficulty) + step + 3) % 3];
+    sfx.select();
+  }
+
+  update() {
+    const item = this.items[this.index];
+    const up = this.pressed('up'), down = this.pressed('down'), left = this.pressed('left'), right = this.pressed('right'), ok = this.pressed('ok');
+    if (up) { this.index = (this.index + this.items.length - 1) % this.items.length; sfx.select(); }
+    if (down) { this.index = (this.index + 1) % this.items.length; sfx.select(); }
+    if (item.key === 'diff' && (left || right)) this.cycleDifficulty(left ? -1 : 1);
+    if (ok) {
+      sfx.confirm();
+      const save = loadProgress();
+      switch (item.key) {
+        case 'continue':
+          if (save) this.scene.start('Game', { map: save.map, level: save.level, character: save.character, difficulty: this.difficulty });
+          return;
+        case 'new':
+          this.scene.start('Select', { mode: 'new', difficulty: this.difficulty });
+          return;
+        case 'diff': this.cycleDifficulty(1); break;
+        case 'sound': sfx.toggleMute(); break;
+        case 'reset': clearProgress(); this.scene.restart(); return;
+      }
+    }
+    if (up || down || left || right || ok) this.refresh();
+  }
+}
+
+interface SelectData { mode: 'new' | 'switch'; difficulty: Difficulty; current?: CharId }
+
+export class SelectScene extends Phaser.Scene {
+  private index = 0;
+  private data2!: SelectData;
+  private cards: Phaser.GameObjects.Container[] = [];
+  private info!: Phaser.GameObjects.Text;
+  private bars!: Phaser.GameObjects.Graphics;
+  private pressed!: ReturnType<typeof menuKeys>;
+
+  constructor() { super('Select'); }
+
+  init(data: SelectData) {
+    this.data2 = data;
+    this.index = data.current ? CHARACTERS.findIndex((c) => c.id === data.current) : 0;
+  }
+
+  create() {
+    const sw = this.data2.mode === 'switch';
+    if (sw) this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.85).setOrigin(0);
+    else backdrop(this, 'desert');
+    this.add.text(W / 2, 40, sw ? 'GOLD POWER-UP!  CHOOSE YOUR NEW HERO' : 'CHOOSE YOUR HERO', style(30, '#fee761')).setOrigin(0.5);
+    this.add.text(W / 2, 76, sw ? 'You keep your life bar and lives. Take your time.' : 'You keep this hero for the whole game (a gold power-up lets you switch once).', style(14, '#c0cbdc')).setOrigin(0.5);
+    this.cards = CHARACTERS.map((c, i) => {
+      const x = 95 + i * 154;
+      const box = this.add.rectangle(0, 0, 136, 150, 0x1a1a2e, 0.85).setStrokeStyle(3, 0x5a6988);
+      const img = this.add.image(0, -14, `${c.id}_big`).setScale(0.75);
+      const name = this.add.text(0, 54, c.name, style(16)).setOrigin(0.5);
+      return this.add.container(x, 190, [box, img, name]);
+    });
+    this.bars = this.add.graphics();
+    this.info = this.add.text(70, 290, '', style(16, '#ffffff', { lineSpacing: 6, wordWrap: { width: 820 } }));
+    this.add.text(W / 2, H - 14, sw ? 'LEFT / RIGHT to choose    ENTER to confirm' : 'LEFT / RIGHT to choose    ENTER to start    ESC to go back', style(14, '#c0cbdc')).setOrigin(0.5);
+    this.pressed = menuKeys(this);
+    this.refresh();
+  }
+
+  private refresh() {
+    const c = CHARACTERS[this.index];
+    this.cards.forEach((card, i) => {
+      const box = card.list[0] as Phaser.GameObjects.Rectangle;
+      const sel = i === this.index;
+      box.setStrokeStyle(sel ? 5 : 3, sel ? 0xfee761 : 0x5a6988);
+      card.setScale(sel ? 1.08 : 1);
+      card.setY(sel ? 184 : 190);
+    });
+    const g = this.bars;
+    g.clear();
+    const stats: [string, number][] = [['SPEED', c.speed], ['JUMP', c.jump], ['ATTACK', c.attack]];
+    stats.forEach(([, v], i) => {
+      for (let p = 0; p < 5; p++) {
+        g.fillStyle(p < v ? 0xfee761 : 0x3a4466).fillRect(190 + p * 34, 296 + i * 28, 28, 16);
+        g.lineStyle(2, 0x1a1a2e).strokeRect(190 + p * 34, 296 + i * 28, 28, 16);
+      }
+    });
+    const extra = [
+      c.iceSpeed ? `Speed on ice: ${c.iceSpeed}` : '',
+      c.waterSpeed ? `Speed in water: ${c.waterSpeed}` : '',
+      c.strong ? `Takes half damage in the ${MAP_NAMES[c.strong].toLowerCase()}` : '',
+      c.weak ? `Takes extra damage in the ${MAP_NAMES[c.weak].toLowerCase()}` : '',
+    ].filter(Boolean).join('.  ');
+    this.info.setText([
+      'SPEED', 'JUMP', 'ATTACK', '',
+      `ATTACK [J]:   ${c.attackName}`,
+      `SPECIAL [L]:  ${c.specialName}`,
+      c.blurb,
+      extra,
+    ].join('\n'));
+    this.info.setLineSpacing(6);
+    this.info.setY(292);
+  }
+
+  update() {
+    if (this.pressed('left')) { this.index = (this.index + CHARACTERS.length - 1) % CHARACTERS.length; sfx.select(); this.refresh(); }
+    if (this.pressed('right')) { this.index = (this.index + 1) % CHARACTERS.length; sfx.select(); this.refresh(); }
+    if (this.pressed('back') && this.data2.mode === 'new') this.scene.start('Title');
+    if (this.pressed('ok')) {
+      sfx.confirm();
+      const id = CHARACTERS[this.index].id;
+      if (this.data2.mode === 'new') {
+        this.scene.start('Game', { map: 'desert', level: 1, character: id, difficulty: this.data2.difficulty });
+      } else {
+        const game = this.scene.get('Game') as GameScene;
+        game.switchCharacter(id);
+        this.scene.stop();
+        this.scene.resume('Game');
+      }
+    }
+  }
+}
+
+export class PauseScene extends Phaser.Scene {
+  constructor() { super('Pause'); }
+  create() {
+    this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.7).setOrigin(0);
+    this.add.text(W / 2, H / 2 - 70, 'PAUSED', style(48, '#fee761')).setOrigin(0.5);
+    const sound = this.add.text(W / 2, H / 2 + 50, '', style(18)).setOrigin(0.5);
+    const draw = () => sound.setText(`P - RESUME     M - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     Q - QUIT TO TITLE`);
+    draw();
+    const kb = this.input.keyboard!;
+    const resume = () => { this.scene.stop(); this.scene.resume('Game'); };
+    kb.addKey(C.P).on('down', resume);
+    kb.addKey(C.ESC).on('down', resume);
+    kb.addKey(C.M).on('down', () => { sfx.toggleMute(); draw(); });
+    kb.addKey(C.Q).on('down', () => { this.scene.stop('Game'); this.scene.start('Title'); });
+  }
+}
+
+export class GameOverScene extends Phaser.Scene {
+  private pressed!: ReturnType<typeof menuKeys>;
+  private info!: { map: MapId; character: CharId; difficulty: Difficulty; score: number };
+  constructor() { super('GameOver'); }
+  update() {
+    if (this.pressed('ok')) this.scene.start('Game', { map: this.info.map, level: 1, character: this.info.character, difficulty: this.info.difficulty });
+    else if (this.pressed('back')) this.scene.start('Title');
+  }
+  create(data: { map: MapId; character: CharId; difficulty: Difficulty; score: number }) {
+    this.info = data;
+    backdrop(this, data.map);
+    this.add.text(W / 2, 150, 'GAME OVER', style(64, '#e43b44', { strokeThickness: 10 })).setOrigin(0.5);
+    this.add.text(W / 2, 230, `SCORE ${String(data.score).padStart(6, '0')}`, style(22)).setOrigin(0.5);
+    this.add.text(W / 2, 300, `ENTER - TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1`, style(22, '#fee761')).setOrigin(0.5);
+    this.add.text(W / 2, 340, 'ESC - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5);
+    this.pressed = menuKeys(this);
+  }
+}
+
+export class VictoryScene extends Phaser.Scene {
+  private pressed!: ReturnType<typeof menuKeys>;
+  constructor() { super('Victory'); }
+  update() { if (this.pressed('ok')) this.scene.start('Title'); }
+  create(data: { character: CharId; score: number }) {
+    backdrop(this, 'tundra');
+    this.add.text(W / 2, 90, 'YOU WIN!', style(64, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
+    this.add.text(W / 2, 160, 'The Lava Monster and the Evil Pirate Queen are defeated!', style(18)).setOrigin(0.5);
+    const hero = this.add.image(W / 2, 290, `${data.character}_big`);
+    this.tweens.add({ targets: hero, y: 270, yoyo: true, repeat: -1, duration: 500, ease: 'Sine.inOut' });
+    this.add.text(W / 2, 400, `FINAL SCORE ${String(data.score).padStart(6, '0')}`, style(24)).setOrigin(0.5);
+    this.add.text(W / 2, 460, 'ENTER - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5);
+    sfx.win();
+    this.pressed = menuKeys(this);
+  }
+}
