@@ -65,22 +65,26 @@ On the dev server only, you can jump straight to a level: `http://localhost:5173
 
 ## Deployment
 
-The site is hosted on **Cloudflare Pages**, which builds and deploys automatically:
+The game is hosted free on **Cloudflare Pages** at **https://bubbagames.pages.dev**. Cloudflare builds and deploys automatically:
 
-- every push or merge to `main` goes live at the production site;
-- every pull request gets its own preview link.
+- every merge to `main` goes live at `bubbagames.pages.dev`;
+- every pull request gets its own preview link (unless previews are turned off in the project settings).
 
-One-time Cloudflare setup (**Workers & Pages -> Create -> Pages -> Connect to Git**):
+One-time Cloudflare setup (**Workers & Pages -> Create application -> Pages -> Import an existing Git repository**):
 
 | Setting | Value |
 |---|---|
 | Repository | `deiyanfott/bubbagames` (grant access to this repo only) |
+| Project name | `bubbagames` (sets the `bubbagames.pages.dev` address) |
 | Production branch | `main` |
+| Framework preset | None |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
 | Node version | from `.nvmrc` (22) |
 
-Then add `bubbagames.com` under the project's **Custom domains**.
+No custom domain is used. A domain such as `bubbagames.com` can be added later under the project's **Custom domains** without changing anything else; `bubbagames.pages.dev` keeps working.
+
+To roll back a bad release: Cloudflare project -> **Deployments** -> three-dot menu on the last good production deployment -> **Rollback to this deployment**.
 
 Security headers (Content Security Policy and others) are set in `public/_headers`, which Cloudflare Pages reads from the build output.
 
