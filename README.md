@@ -68,7 +68,7 @@ On the dev server only, you can jump straight to a level: `http://localhost:5173
 The game is hosted free on **Cloudflare Workers** (static assets) at **https://bubbagames.deiyanfott.workers.dev**. Cloudflare's Git integration (Workers Builds) builds and deploys automatically:
 
 - every merge to `main` goes live;
-- other branches get preview builds, if preview builds are enabled in the Worker's settings.
+- preview builds for other branches are off; they can be enabled in the Worker's **Settings -> Build**.
 
 Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file.
 
@@ -81,6 +81,7 @@ One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git r
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
 | Preview command | `npx wrangler preview` (default) |
+| Enable Preview builds | Off (avoids public preview links and builds for every Dependabot branch) |
 | Path (advanced) | `/` |
 | Node version | from `.nvmrc` (22) |
 

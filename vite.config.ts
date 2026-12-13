@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
-// Relative base so the same build works on <user>.github.io/bubbagames/ and on a custom domain.
+// Relative asset paths, so the build works on workers.dev and on any custom domain added later.
 export default defineConfig({
   base: './',
   build: {
