@@ -151,7 +151,7 @@ export default class GameScene extends Phaser.Scene {
     this.keys = {
       left: k(C.LEFT), right: k(C.RIGHT), up: k(C.UP), down: k(C.DOWN),
       a: k(C.A), d: k(C.D), w: k(C.W), s: k(C.S),
-      attack: k(C.J), jump: k(C.K), space: k(C.SPACE), special: k(C.L), pause: k(C.P), esc: k(C.ESC), mute: k(C.M),
+      attack: k(C.Q), jump: k(C.K), space: k(C.SPACE), special: k(C.E), pause: k(C.P), esc: k(C.ESC), mute: k(C.M),
     };
     kb.addCapture([C.UP, C.DOWN, C.LEFT, C.RIGHT, C.SPACE]);
 
@@ -348,7 +348,7 @@ export default class GameScene extends Phaser.Scene {
     });
     this.hudText.powers.setText(pw.join('   '));
     const cd = this.specialReadyAt - t;
-    this.hudText.special.setText(cd > 0 ? `SPECIAL [L] ${Math.ceil(cd / 1000)}s` : `SPECIAL [L] READY`);
+    this.hudText.special.setText(cd > 0 ? `SPECIAL [E] ${Math.ceil(cd / 1000)}s` : `SPECIAL [E] READY`);
     this.hudText.special.setColor(cd > 0 ? '#8b9bb4' : '#63c74d');
     if (this.boss && this.boss.active) {
       const bw = 360, x = W / 2 - bw / 2, y = 62;
