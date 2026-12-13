@@ -82,10 +82,10 @@ export class TitleScene extends Phaser.Scene {
       this.items.push({ key, label, text });
     });
     this.index = 0;
-    this.add.text(W / 2, H - 52, 'MOVE: ARROWS / WASD    JUMP: SPACE or K    ATTACK: Q    SPECIAL: E    PAUSE: P    SOUND: M', style(13, '#c0cbdc')).setOrigin(0.5);
-    this.add.text(W / 2, H - 28, 'Hold UP / W while attacking to aim upward', style(13, '#8b9bb4')).setOrigin(0.5);
+    this.add.text(W / 2, H - 52, 'MOVE: ARROWS / A D    JUMP: SPACE or UP    ATTACK: SHIFT    SPECIAL: M    PAUSE: P    SOUND: N', style(13, '#c0cbdc')).setOrigin(0.5);
+    this.add.text(W / 2, H - 28, 'Hold W while attacking to aim upward', style(13, '#8b9bb4')).setOrigin(0.5);
     this.pressed = menuKeys(this);
-    this.input.keyboard!.addKey(C.M).on('down', () => { sfx.toggleMute(); this.refresh(); });
+    this.input.keyboard!.addKey(C.N).on('down', () => { sfx.toggleMute(); this.refresh(); });
     this.refresh();
   }
 
@@ -193,8 +193,8 @@ export class SelectScene extends Phaser.Scene {
     ].filter(Boolean).join('.  ');
     this.info.setText([
       'SPEED', 'JUMP', 'ATTACK', '',
-      `ATTACK [Q]:   ${c.attackName}`,
-      `SPECIAL [E]:  ${c.specialName}`,
+      `ATTACK [SHIFT]:  ${c.attackName}`,
+      `SPECIAL [M]:     ${c.specialName}`,
       c.blurb,
       extra,
     ].join('\n'));
@@ -227,13 +227,13 @@ export class PauseScene extends Phaser.Scene {
     this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.7).setOrigin(0);
     this.add.text(W / 2, H / 2 - 70, 'PAUSED', style(48, '#fee761')).setOrigin(0.5);
     const sound = this.add.text(W / 2, H / 2 + 50, '', style(18)).setOrigin(0.5);
-    const draw = () => sound.setText(`P - RESUME     M - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     X - QUIT TO TITLE`);
+    const draw = () => sound.setText(`P - RESUME     N - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     X - QUIT TO TITLE`);
     draw();
     const kb = this.input.keyboard!;
     const resume = () => { this.scene.stop(); this.scene.resume('Game'); };
     kb.addKey(C.P).on('down', resume);
     kb.addKey(C.ESC).on('down', resume);
-    kb.addKey(C.M).on('down', () => { sfx.toggleMute(); draw(); });
+    kb.addKey(C.N).on('down', () => { sfx.toggleMute(); draw(); });
     kb.addKey(C.X).on('down', () => { this.scene.stop('Game'); this.scene.start('Title'); });
   }
 }

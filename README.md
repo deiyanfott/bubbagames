@@ -7,7 +7,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 - **Two maps.** The Desert has 3 levels and then the **Lava Monster** boss. The Tundra has 3 levels and then the **Evil Pirate Queen** boss.
 - **Six heroes**, each with its own speed, jump, attack and special move. You keep one hero for the whole game; a gold power-up lets you switch once.
 
-  | Hero | Speed | Jump | Attack | Attack [Q] | Special [E] |
+  | Hero | Speed | Jump | Attack | Attack [Shift] | Special [M] |
   |---|---|---|---|---|---|
   | Ant | 3 | 2 | 4 | Mandible bite | Burrow (dodge) |
   | Penguin | 2 (5 on ice) | 2 | 3 | Fish throw | Belly-slide charge |
@@ -27,12 +27,13 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 | Action | Keys |
 |---|---|
-| Move | Arrow keys or W A S D |
-| Jump / swim | Space or K |
-| Attack (hold to repeat; hold Up/W to aim up) | Q |
-| Special move | E |
+| Move | Left/Right arrows or A / D |
+| Jump / swim | Space or Up arrow |
+| Attack (hold to repeat) | Shift |
+| Aim upward while attacking | Hold W |
+| Special move | M |
 | Pause | P or Esc (X quits to title while paused) |
-| Sound on/off | M |
+| Sound on/off | N |
 
 ## Development
 

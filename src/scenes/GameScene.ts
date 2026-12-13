@@ -149,9 +149,9 @@ export default class GameScene extends Phaser.Scene {
     const k = (code: number) => kb.addKey(code);
     const C = Phaser.Input.Keyboard.KeyCodes;
     this.keys = {
-      left: k(C.LEFT), right: k(C.RIGHT), up: k(C.UP), down: k(C.DOWN),
+      left: k(C.LEFT), right: k(C.RIGHT), down: k(C.DOWN),
       a: k(C.A), d: k(C.D), w: k(C.W), s: k(C.S),
-      attack: k(C.Q), jump: k(C.K), space: k(C.SPACE), special: k(C.E), pause: k(C.P), esc: k(C.ESC), mute: k(C.M),
+      attack: k(C.SHIFT), jump: k(C.UP), space: k(C.SPACE), special: k(C.M), pause: k(C.P), esc: k(C.ESC), mute: k(C.N),
     };
     kb.addCapture([C.UP, C.DOWN, C.LEFT, C.RIGHT, C.SPACE]);
 
@@ -353,7 +353,7 @@ export default class GameScene extends Phaser.Scene {
     });
     this.hudText.powers.setText(pw.join('   '));
     const cd = this.specialReadyAt - t;
-    this.hudText.special.setText(cd > 0 ? `SPECIAL [E] ${Math.ceil(cd / 1000)}s` : `SPECIAL [E] READY`);
+    this.hudText.special.setText(cd > 0 ? `SPECIAL [M] ${Math.ceil(cd / 1000)}s` : `SPECIAL [M] READY`);
     this.hudText.special.setColor(cd > 0 ? '#8b9bb4' : '#63c74d');
     if (this.boss && this.boss.active) {
       const bw = 360, x = W / 2 - bw / 2, y = 62;
@@ -720,7 +720,7 @@ export default class GameScene extends Phaser.Scene {
 
   private attack(t: number) {
     const id = this.charDef.id;
-    const up = this.down('up', 'w');
+    const up = this.down('w');
     const f = this.facing;
     const aim = (speed: number) => (up ? { vx: f * speed * 0.7, vy: -speed * 0.7 } : { vx: f * speed, vy: 0 });
     let cd = 300;
