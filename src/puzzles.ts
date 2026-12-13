@@ -46,4 +46,9 @@ export const HANGMAN_WORDS: { word: string; hint: string }[] = [
   { word: 'WALRUS', hint: 'A sea animal with long tusks' },
   { word: 'TREASURE', hint: 'Pirates look for it' },
   { word: 'VOLCANO', hint: 'A mountain with lava inside' },
+  { word: 'RAINBOW', hint: 'Seven colours across the sky' },
+  { word: 'THUNDER', hint: 'The boom after lightning' },
+  { word: 'FEATHER', hint: 'Birds are covered in them' },
+  { word: 'PALACE', hint: 'Where a king or queen lives' },
+  { word: 'CLOUD', hint: 'Fluffy and white, floats in the sky' },
 ];

@@ -177,6 +177,113 @@ const TOTEM: Rows = [
   '.kEEEEEEEEEEEEk.', 'kEEEEEEEEEEEEEEk', 'kEEEEEEEEEEEEEEk', 'kkkkkkkkkkkkkkkk',
 ];
 
+
+// ---------- Cloud Palace ----------
+const THUNDERCLOUD: Rows = [
+  '......mmmm..........', '....mmEEEEmm..mmm...', '...mEEEEEEEEmmEEEm..', '..mEEEEEEEEEEEEEEEm.',
+  '.mEEwkEEEEEEwkEEEEm.', '.mEEkkEEEEEEkkEEEEEm', 'mEEEEEEEEEEEEEEEEEEm', 'mEEEEEkkkkkkEEEEEEEm',
+  '.mEEEEEEEEEEEEEEEEm.', '..mmEEmmmEEEmmmEEm..', '....mm...yy...mm....', '..........y.........',
+];
+const HARPY: Rows = [
+  '................', '.......yyy......', '......ysssk.....', '......sskss.....',
+  '..vv...sss...vv.', '.vPPv.PPPP.vPPv.', 'vPPPPvPPPPvPPPPv', 'vPpPPPPPPPPPPpPv',
+  '.vPPPPPPPPPPPPv.', '..vv.PPPPPP.vv..', '.....PpPPpP.....', '......P..P......',
+  '.....yy..yy.....', '................',
+];
+const HARPY_UP: Rows = [
+  'vv............vv', 'vPv...yyy....vPv', '.vPv.ysssk..vPv.', '..vPvsskss.vPv..',
+  '...vPPsssPPPv...', '....PPPPPPPP....', '....PPPPPPPP....', '....PpPPPPpP....',
+  '.....PPPPPP.....', '.....PPPPPP.....', '.....PpPPpP.....', '......P..P......',
+  '.....yy..yy.....', '................',
+];
+const GARGOYLE: Rows = [
+  '..k..........k..', '..Ek.kkkkkk.kE..', '..EEkeeeeeekEE..', '.EEEeEreerEeEEE.',
+  'EEEEeeeeeeeeEEEE', 'EEE.eekkkkee.EEE', 'EE...eeeeee...EE', 'E...eeEEEEee...E',
+  '....eEEEEEEe....', '...eeEEEEEEee...', '...eEEeeeeEEe...', '...eEe....eEe...',
+  '..eEEe....eEEe..', '..kkkk....kkkk..',
+];
+const STORMIMP: Rows = [
+  '....y..y....', '...yYyyYy...', '..yYYYYYYy..', '.yYkYYYYkYy.', '.yYYYYYYYYy.',
+  'yYYkkkkkkYYy', '.yYYYYYYYYy.', '..yyYYYYyy..', '...y.yy.y...', '..y..yy..y..',
+];
+const KING: Rows = [
+  '......y...y...y...y.....', '......yy.yyy.yyy.yy.....', '......yyyyyyyyyyyyy.....', '......yYrYyyyyyYrYy.....',
+  '.....kssssssssssssk.....', '.....kswksssssswksk.....', '.....ksssssssssssssk....', '.....kssssskkssssssk....',
+  '....wwwssssssssssswww...', '...wwwwwwwkkkkkwwwwww...', '...wwwwwwwwwwwwwwwwww...', '....wwwwwwwwwwwwwwww....',
+  '...bBBwwwwwwwwwwwwBBb...', '..bBBBBwwwwwwwwwwBBBBb..', '.bBBBBBBwwwwwwwwBBBBBBb.', '.sBBBBBBBwwwwwwBBBBBBBs.',
+  '.sBBBBBBBByYYyBBBBBBBBs.', '..BBBBBBBByYYyBBBBBBBB..', '..BBBBBBBBBBBBBBBBBBBB..', '.iiwwwiiiwwwwwwiiwwwwii.',
+  'iwwwwwwwwwwwwwwwwwwwwwwi', 'iwwiwwwwwiwwwwwwwiwwwwwi', '.iiwwwiiiwwiiiwwwiiwwii.', '..iii..iii..iii...iii...',
+];
+
+function cloudArt(scene: Phaser.Scene) {
+  add(scene, 'thundercloud_0', canvasFrom(THUNDERCLOUD));
+  add(scene, 'thundercloud_1', canvasFrom(THUNDERCLOUD, PX, (r) => r.map((row) => row.replace(/E/g, 'e').replace(/\.y/g, 'Yy'))));
+  add(scene, 'harpy_0', canvasFrom(HARPY));
+  add(scene, 'harpy_1', canvasFrom(HARPY_UP));
+  add(scene, 'gargoyle_0', canvasFrom(GARGOYLE));
+  add(scene, 'gargoyle_1', canvasFrom(GARGOYLE, PX, walk(2)));
+  add(scene, 'gargoyle_stone', canvasFrom(GARGOYLE, PX, (r) => r.map((row) => row.replace(/r/g, 'e'))));
+  const statue = (r: Rows) => [...r.map((row) => row.replace(/r/g, 'e').replace(/e/g, 'i').replace(/E/g, 'e')), '.kEEEEEEEEEEEEk.', 'kEeeeeeeeeeeeeEk', 'kkkkkkkkkkkkkkkk'];
+  add(scene, 'statue_0', canvasFrom(GARGOYLE, PX, statue));
+  add(scene, 'statue_1', canvasFrom(GARGOYLE, PX, statue));
+  add(scene, 'stormimp_0', canvasFrom(STORMIMP));
+  add(scene, 'stormimp_1', canvasFrom(STORMIMP, PX, walk(1)));
+  add(scene, 'stormking_0', canvasFrom(KING, PX * 2));
+  add(scene, 'stormking_1', canvasFrom(KING, PX * 2, (r) => r.map((row, i) => (i >= 19 ? '.' + row.slice(0, -1) : row))));
+
+  add(scene, 'bolt', pixelCanvas(6, 18, (c) => {
+    const xs = [3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 3];
+    xs.forEach((x, y) => { dot(c, PAL.Y, x - 1, y, 3, 1); dot(c, PAL.w, x, y, 1, 1); });
+  }));
+  add(scene, 'hail', pixelCanvas(6, 6, (c) => { circle(c, 3, 3, 2, PAL.c); dot(c, PAL.w, 2, 2, 2, 2); }));
+
+  const L = '#e9e4ff', S = '#c9c0f0', D = '#a99fe0';
+  add(scene, 'cloud_top', pixelCanvas(16, 16, (c) => {
+    dot(c, L, 0, 3, 16, 13);
+    for (let x = 0; x < 16; x++) { const h = 3 - Math.round(Math.abs(Math.sin((x / 16) * Math.PI * 2)) * 3); dot(c, PAL.w, x, h, 1, 4 - h); }
+    dot(c, S, 0, 12, 16, 4); dot(c, S, 3, 9, 3, 1); dot(c, S, 11, 7, 2, 1);
+  }));
+  add(scene, 'cloud_fill', pixelCanvas(16, 16, (c) => { noiseFill(c, 16, 16, S, [L, D], 9); }));
+  add(scene, 'cloud_thin', pixelCanvas(16, 16, (c) => {
+    for (let x = 0; x < 16; x++) { const h = 3 - Math.round(Math.abs(Math.sin((x / 16) * Math.PI * 2)) * 3); dot(c, 'rgba(255,255,255,0.75)', x, h, 1, 7 - h); }
+    for (let x = 1; x < 16; x += 3) dot(c, D, x, 8, 2, 1);
+    dot(c, 'rgba(201,192,240,0.55)', 0, 9, 16, 3);
+  }));
+  add(scene, 'skygap', pixelCanvas(16, 16, (c) => {
+    dot(c, 'rgba(255,255,255,0.12)', 0, 0, 16, 16);
+    dot(c, 'rgba(255,255,255,0.35)', 2, 6, 6, 2); dot(c, 'rgba(255,255,255,0.3)', 9, 12, 5, 2);
+  }));
+  add(scene, 'plat_cloud', pixelCanvas(16, 8, (c) => {
+    dot(c, PAL.w, 1, 0, 14, 5); dot(c, PAL.w, 0, 1, 16, 3); dot(c, S, 1, 4, 14, 2); dot(c, PAL.y, 0, 6, 16, 2); dot(c, PAL.Y, 0, 6, 16, 1);
+  }));
+
+  const aw = W / PX, ah = H / PX;
+  add(scene, 'bg_cloud_sky', pixelCanvas(aw, ah, (c) => {
+    const cols = ['#5ba8f0', '#76b9f3', '#94c9f5', '#b4d8f7', '#d7dcf5', '#f3d6ea'];
+    cols.forEach((col, i) => dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1));
+    const bow = ['#e43b44', '#f77622', '#feae34', '#63c74d', '#0099db', '#68386c'];
+    bow.forEach((col, i) => {
+      const r = 120 - i * 4;
+      for (let a = 0; a <= 180; a += 0.4) { const rad = (a * Math.PI) / 180; dot(c, col, Math.round(230 + Math.cos(rad) * r), Math.round(170 - Math.sin(rad) * r), 2, 2); }
+    });
+    circle(c, 60, 30, 10, '#fff7b0');
+  }));
+  add(scene, 'bg_cloud_far', pixelCanvas(aw, ah, (c) => {
+    const tower = (x: number, w: number, h: number) => {
+      dot(c, '#d9d2f5', x, ah - h, w, h); dot(c, '#bfb4ea', x + w - 3, ah - h, 3, h);
+      for (let y = ah - h + 8; y < ah - 10; y += 14) dot(c, '#7f74c4', x + Math.floor(w / 2) - 1, y, 3, 5);
+      for (let i = 0; i < Math.ceil(w / 2) + 2; i++) dot(c, '#feae34', x + Math.floor(w / 2) - i, ah - h - i * 0 - Math.ceil(w / 2) - 2 + i, i * 2 + 1, 1);
+      dot(c, '#fee761', x + Math.floor(w / 2), ah - h - Math.ceil(w / 2) - 8, 1, 6);
+    };
+    tower(40, 16, 90); tower(70, 22, 120); tower(110, 14, 80); tower(200, 20, 110); tower(240, 30, 140); tower(285, 14, 85);
+    dot(c, '#d9d2f5', 60, ah - 60, 60, 60); dot(c, '#d9d2f5', 190, ah - 70, 90, 70);
+  }));
+  add(scene, 'bg_cloud_near', pixelCanvas(aw, ah, (c) => {
+    for (let i = 0; i < 9; i++) { const x = i * 40 + 10; circle(c, x, ah - 18, 22, '#ffffff'); circle(c, x + 18, ah - 10, 18, '#f1eeff'); }
+    dot(c, '#f1eeff', 0, ah - 12, aw, 12);
+  }));
+}
+
 export function generateArt(scene: Phaser.Scene) {
   for (const [id, rows] of Object.entries(HEROES)) {
     add(scene, `${id}_0`, canvasFrom(rows));
@@ -211,6 +318,7 @@ export function generateArt(scene: Phaser.Scene) {
   drawShapes(scene);
   drawTiles(scene);
   drawBackgrounds(scene);
+  cloudArt(scene);
 }
 
 function cv(w: number, h: number) {
@@ -311,6 +419,7 @@ function drawShapes(scene: Phaser.Scene) {
   }));
   door('exit_desert', PAL.U, PAL.y);
   door('exit_tundra', PAL.i, PAL.c);
+  door('exit_cloud', PAL.y, PAL.p);
   add(scene, 'ship', pixelCanvas(80, 30, (c) => {
     dot(c, PAL.N, 4, 18, 72, 8); dot(c, PAL.n, 0, 14, 80, 5); dot(c, PAL.N, 10, 26, 60, 3); dot(c, PAL.k, 0, 14, 80, 1);
     for (let x = 8; x < 76; x += 10) dot(c, PAL.k, x, 21, 3, 3);

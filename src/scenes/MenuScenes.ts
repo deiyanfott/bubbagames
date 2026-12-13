@@ -1,7 +1,7 @@
 // Boot, title, character select, pause, game over and victory screens.
 import Phaser from 'phaser';
 import {
-  BOSS_LEVEL, CHARACTERS, CharId, DIFFICULTIES, Difficulty, FONT, H, MAP_NAMES, MapId, W, charById,
+  BOSS_LEVEL, CHARACTERS, CharId, MAP_TITLES, DIFFICULTIES, Difficulty, FONT, H, MAP_NAMES, MapId, W, charById,
 } from '../constants';
 import { generateArt } from '../art';
 import { enemyTextureKeys } from '../game/enemies';
@@ -252,15 +252,14 @@ export class SelectScene extends Phaser.Scene {
     const extra = [
       c.iceSpeed ? `Speed on ice: ${c.iceSpeed}` : '',
       c.waterSpeed ? `Speed in water: ${c.waterSpeed}` : '',
-      c.strong ? `Takes half damage in the ${MAP_NAMES[c.strong].toLowerCase()}` : '',
-      c.weak ? `Takes extra damage in the ${MAP_NAMES[c.weak].toLowerCase()}` : '',
     ].filter(Boolean).join('.  ');
+    const affinity = `Strong in: ${c.strong.map((m) => MAP_TITLES[m]).join(', ')}.   Weak in: ${c.weak.map((m) => MAP_TITLES[m]).join(', ')}.`;
     this.info.setText([
       'SPEED', 'JUMP', 'ATTACK', '',
       `ATTACK [SHIFT]:  ${c.attackName}`,
       `SPECIAL [M]:     ${c.specialName}`,
-      c.blurb,
-      extra,
+      c.blurb + (extra ? `  ${extra}.` : ''),
+      affinity,
     ].join('\n'));
     this.info.setLineSpacing(6);
     this.info.setY(292);
@@ -339,7 +338,7 @@ export class VictoryScene extends Phaser.Scene {
   create(data: { character: CharId; score: number }) {
     backdrop(this, 'tundra');
     this.add.text(W / 2, 90, 'YOU WIN!', style(64, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
-    this.add.text(W / 2, 160, 'The Lava Monster and the Evil Pirate Queen are defeated!', style(18)).setOrigin(0.5);
+    this.add.text(W / 2, 160, 'Every boss is defeated. The land is safe again!', style(18)).setOrigin(0.5);
     const hero = this.add.image(W / 2, 290, `${data.character}_big`);
     this.tweens.add({ targets: hero, y: 270, yoyo: true, repeat: -1, duration: 500, ease: 'Sine.inOut' });
     this.add.text(W / 2, 400, `FINAL SCORE ${String(data.score).padStart(6, '0')}`, style(24)).setOrigin(0.5);

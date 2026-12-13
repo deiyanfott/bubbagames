@@ -3,11 +3,13 @@ import Phaser from 'phaser';
 import { GROUND_Y, T, W } from '../constants';
 import type GameScene from '../scenes/GameScene';
 
+export type BossKind = 'lavaboss' | 'queen' | 'stormking';
+
 export class Boss extends Phaser.Physics.Arcade.Sprite {
   hp: number;
   maxHp: number;
   game2: GameScene;
-  bossKind: 'lavaboss' | 'queen';
+  bossKind: BossKind;
   state = 'intro';
   stateAt = 0;
   step = 0;
@@ -20,8 +22,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   kind = 'boss';
   private queue: string[] = [];
 
-  constructor(scene: GameScene, kind: 'lavaboss' | 'queen', hp: number) {
-    super(scene, W - 170, GROUND_Y - 80, `${kind}_0`);
+  constructor(scene: GameScene, kind: BossKind, hp: number) {
+    super(scene, W - 170, kind === 'stormking' ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
     this.bossKind = kind;
     this.game2 = scene;
     this.hp = hp;
@@ -30,7 +32,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     scene.physics.add.existing(this);
     const b = this.body as Phaser.Physics.Arcade.Body;
     if (kind === 'lavaboss') { b.setSize(110, 120); b.setOffset(17, 18); }
-    else { b.setSize(80, 118); b.setOffset(28, 20); }
+    else if (kind === 'queen') { b.setSize(80, 118); b.setOffset(28, 20); }
+    else { b.setSize(100, 120); b.setOffset(22, 12); b.setAllowGravity(false); }
     this.setDepth(4);
     this.stateAt = scene.time.now;
   }
@@ -52,7 +55,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     if (!this.queue.length) {
       this.queue = this.bossKind === 'lavaboss'
         ? ['throw', 'walk', 'erupt', 'walk', 'summon', 'throw', 'erupt']
-        : ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon'];
+        : this.bossKind === 'queen'
+          ? ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon']
+          : ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'];
     }
     this.state = this.queue.shift()!;
     this.stateAt = t;
@@ -69,6 +74,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.setTexture(`${this.bossKind}_${Math.floor(t / 300) % 2}`);
     if (this.hp <= 0) { b.setVelocity(0, 0); return; }
     if (t < this.stunnedUntil) { b.setVelocityX(0); return; }
+
+    if (this.bossKind === 'stormking') { this.updateKing(t, age, toward, ms); return; }
 
     if (this.state === 'intro') {
       b.setVelocityX(0);
@@ -188,5 +195,72 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       }
     }
     this.x = Phaser.Math.Clamp(this.x, T, W - T);
+  }
+
+  /** The Storm King floats above the arena and only comes down to swoop. */
+  private updateKing(t: number, age: number, toward: number, ms: number) {
+    const g = this.game2;
+    const p = g.player;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const hoverY = GROUND_Y - 190;
+    b.setVelocity(0, 0);
+    if (this.state !== 'swoop') this.y = Phaser.Math.Linear(this.y, hoverY + Math.sin(t / 500) * 10, 0.08);
+    this.setFlipX(toward < 0);
+    switch (this.state) {
+      case 'intro':
+        if (age > 1600) this.next(t);
+        break;
+      case 'drift': {
+        const tx = Phaser.Math.Clamp(p.x, 140, W - 140);
+        b.setVelocityX(Phaser.Math.Clamp((tx - this.x) * 2, -150 * ms, 150 * ms));
+        if (age > 1500) this.next(t);
+        break;
+      }
+      case 'bolts': {
+        if (this.step === 0) {
+          this.step = 1;
+          const n = this.rage ? 5 : 3;
+          const xs: number[] = [p.x];
+          for (let i = 1; i < n; i++) xs.push(60 + Math.random() * (W - 120));
+          xs.forEach((x, i) => {
+            g.groundWarning(x, 800 + i * 160);
+            g.time.delayedCall(800 + i * 160, () => this.active && g.enemyShot('bolt', x, -10, 0, 1100 * ms, false, 1, true).setScale(1.6));
+          });
+        }
+        if (age > 1900) this.next(t);
+        break;
+      }
+      case 'swoop': {
+        // Dives down to the ground (this is the chance for close-range heroes), then rises again
+        const low = GROUND_Y - 80;
+        if (age < 450) this.y = Phaser.Math.Linear(hoverY, low, age / 450);
+        else if (age < 2300) { this.y = low; b.setVelocityX(toward * 70 * ms); }
+        else this.y = Phaser.Math.Linear(low, hoverY, Math.min(1, (age - 2300) / 450));
+        if (age > 2800) this.next(t);
+        break;
+      }
+      case 'wind': {
+        if (this.step === 0) { this.step = 1; g.bossWind(Math.sign(p.x - this.x) || 1, 1800); }
+        if (age > 2000) this.next(t);
+        break;
+      }
+      case 'hail': {
+        const every = this.rage ? 110 : 160;
+        if (age < 1700 && age > this.step * every) {
+          this.step++;
+          g.enemyShot('hail', 30 + Math.random() * (W - 60), -10, 0, 260 * ms, true, 1);
+        }
+        if (age > 2100) this.next(t);
+        break;
+      }
+      case 'summon':
+        if (this.step === 0) {
+          this.step = 1;
+          if (g.enemies.countActive() < 4) { g.spawnEnemy('stormimp', 40, GROUND_Y - 40); g.spawnEnemy('stormimp', W - 40, GROUND_Y - 40); }
+        }
+        if (age > 900) this.next(t);
+        break;
+    }
+    this.x = Phaser.Math.Clamp(this.x, 100, W - 100);
   }
 }

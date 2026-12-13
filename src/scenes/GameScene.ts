@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import {
-  BOSS_NAMES, NORMAL_LEVELS, CharDef, CharId, Difficulty, DiffDef, DIFFICULTIES, FONT, GRAVITY, GROUND_Y, H, HIT,
+  BOSS_NAMES, COMMON_POWERS, MAP_ORDER, NORMAL_LEVELS, powerDesc, CharDef, CharId, Difficulty, DiffDef, DIFFICULTIES, FONT, GRAVITY, GROUND_Y, H, HIT,
   HP_MAX, HURT_INVULN_MS, LIVES, MAP_NAMES, MapId, POWERS, PowerId, T, W, charById, jumpPx, speedPx,
 } from '../constants';
 import { buildLevel, EnemyKind, LAKE_FLOOR, LAKE_SURFACE, LevelDef, PIT_SURFACE, solidAt } from '../game/level';
-import { Enemy } from '../game/enemies';
-import { Boss } from '../game/bosses';
+import { Enemy, isBlocker } from '../game/enemies';
+import { Boss, BossKind } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { sfx } from '../sfx';
 
@@ -25,6 +25,17 @@ type Shot = Phaser.Physics.Arcade.Sprite & {
   follow?: number; grow?: boolean; hits?: number; lava?: boolean; born: number;
 };
 type TimedPower = 'pink' | 'blue' | 'rainbow';
+
+/** Per-map textures and colours. Maps not built yet fall back to the desert look. */
+interface Theme { top: string; fill: string; pit: string; plat: string; crack: string; sky: string; boss: BossKind }
+const THEMES: Partial<Record<MapId, Theme>> = {
+  desert: { top: 'sand_top', fill: 'sand_fill', pit: 'lava', plat: 'plat_desert', crack: 'crack_top', sky: '#41a6f6', boss: 'lavaboss' },
+  tundra: { top: 'ice_top', fill: 'ice_fill', pit: 'icewater', plat: 'plat_tundra', crack: 'crack_top', sky: '#14184a', boss: 'queen' },
+  cloud: { top: 'cloud_top', fill: 'cloud_fill', pit: 'skygap', plat: 'plat_cloud', crack: 'cloud_thin', sky: '#76b9f3', boss: 'stormking' },
+};
+const themeFor = (m: MapId): Theme => THEMES[m] ?? THEMES.desert!;
+const GUST_PERIOD = 3600;
+const GUST_ON = 1800;
 
 interface Crack { img: Phaser.GameObjects.Image; rect: Phaser.GameObjects.Rectangle; stepAt: number; brokenAt: number }
 
@@ -72,6 +83,9 @@ export default class GameScene extends Phaser.Scene {
   dying = false;
   inWater = false;
   hazardCooldownUntil = 0;
+  private bossWindDir = 0;
+  private bossWindUntil = 0;
+  private windGfx!: Phaser.GameObjects.Graphics;
 
   private bg: Phaser.GameObjects.TileSprite[] = [];
   private animated: Phaser.GameObjects.TileSprite[] = [];
@@ -143,7 +157,9 @@ export default class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.def.length, H);
     cam.startFollow(this.player, true, 0.12, 0, -W * 0.12, 0);
-    cam.setBackgroundColor(this.map === 'desert' ? '#41a6f6' : '#14184a');
+    cam.setBackgroundColor(themeFor(this.map).sky);
+    this.windGfx = this.add.graphics().setDepth(6);
+    this.bossWindUntil = 0;
 
     const kb = this.input.keyboard!;
     const k = (code: number) => kb.addKey(code);
@@ -191,14 +207,15 @@ export default class GameScene extends Phaser.Scene {
 
   private buildTerrain() {
     const d = this.def;
-    const top = this.map === 'desert' ? 'sand_top' : 'ice_top';
-    const fill = this.map === 'desert' ? 'sand_fill' : 'ice_fill';
+    const theme = themeFor(this.map);
+    const top = theme.top;
+    const fill = theme.fill;
     for (const s of d.segs) {
       this.add.tileSprite(s.x, GROUND_Y, s.w, T, top).setOrigin(0);
       this.add.tileSprite(s.x, GROUND_Y + T, s.w, H - GROUND_Y - T, fill).setOrigin(0);
       this.solidRect(s.x, GROUND_Y, s.w, H - GROUND_Y);
     }
-    const pitTex = this.map === 'desert' ? 'lava' : 'icewater';
+    const pitTex = theme.pit;
     const addPit = (x: number, w: number) => {
       this.animated.push(this.add.tileSprite(x, PIT_SURFACE, w, H - PIT_SURFACE, pitTex).setOrigin(0).setDepth(1));
       const r = this.add.rectangle(x + w / 2, (PIT_SURFACE + 6 + H) / 2, w, H - PIT_SURFACE - 6).setVisible(false);
@@ -208,7 +225,7 @@ export default class GameScene extends Phaser.Scene {
     for (const p of d.pits) addPit(p.x, p.w);
     for (const cx of d.cracks) {
       addPit(cx, T);
-      const img = this.add.image(cx, GROUND_Y, 'crack_top').setOrigin(0);
+      const img = this.add.image(cx, GROUND_Y, theme.crack).setOrigin(0);
       const rect = this.add.rectangle(cx + T / 2, GROUND_Y + T / 4, T, T / 2).setVisible(false);
       this.physics.add.existing(rect, true);
       this.solids.add(rect);
@@ -219,7 +236,7 @@ export default class GameScene extends Phaser.Scene {
       this.solidRect(l.x, LAKE_FLOOR, l.w, H - LAKE_FLOOR);
       this.animated.push(this.add.tileSprite(l.x, LAKE_SURFACE, l.w, LAKE_FLOOR - LAKE_SURFACE, 'water').setOrigin(0).setDepth(7));
     }
-    const platTex = this.map === 'desert' ? 'plat_desert' : 'plat_tundra';
+    const platTex = theme.plat;
     for (const p of d.plats) {
       this.add.tileSprite(p.x, p.y, p.w, 24, platTex).setOrigin(0).setDepth(1);
       const r = this.add.rectangle(p.x + p.w / 2, p.y + 6, p.w, 12).setVisible(false);
@@ -247,7 +264,7 @@ export default class GameScene extends Phaser.Scene {
       this.add.text(d.totemX + T / 2, GROUND_Y - 70, 'PUZZLE', this.textStyle(14, '#fee761')).setOrigin(0.5).setDepth(2);
     } else {
       const hpTotal = Math.round(60 * this.diff.bossHp);
-      this.boss = new Boss(this, this.map === 'desert' ? 'lavaboss' : 'queen', hpTotal);
+      this.boss = new Boss(this, theme.boss, hpTotal);
     }
   }
 
@@ -281,7 +298,7 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.enemies, this.plats, undefined, (e: any) => e.solid && e.body.velocity.y >= 0);
     // Seals block the way unless the pink power-up is active.
     this.physics.add.collider(p, this.enemies, (_p, e) => this.touchSeal(e as Enemy),
-      (_p, e) => (e as Enemy).kind === 'seal' && !this.has('pink') && !this.has('rainbow') && this.time.now > this.burrowUntil);
+      (_p, e) => isBlocker((e as Enemy).kind) && !this.has('pink') && !this.has('rainbow') && this.time.now > this.burrowUntil);
     this.physics.add.overlap(p, this.enemies, (_p, e) => this.touchEnemy(e as Foe));
 
     this.physics.add.overlap(this.playerShots, this.enemies, (s, e) => this.shotHits(s as Shot, e as Foe));
@@ -410,7 +427,8 @@ export default class GameScene extends Phaser.Scene {
       const w = 12 + i * 6;
       const y = e.y + 28 - i * 9;
       const off = Math.sin(t / 60 + i) * 6;
-      g.fillStyle(i % 2 ? 0xead4aa : 0xe4a672, 0.9).fillRect(Math.round(e.x - w / 2 + off), Math.round(y), w, 4);
+      const cols = e.kind === 'windsprite' ? [0xffffff, 0xc0cbdc] : [0xead4aa, 0xe4a672];
+      g.fillStyle(cols[i % 2], 0.9).fillRect(Math.round(e.x - w / 2 + off), Math.round(y), w, 4);
     }
   }
 
@@ -447,14 +465,21 @@ export default class GameScene extends Phaser.Scene {
       return null;
     };
     switch (kind) {
-      case 'vulture': this.spawnEnemy(kind, p.x + (Math.random() * 500 - 150), -40); break;
+      case 'vulture':
+      case 'harpy': this.spawnEnemy(kind, p.x + (Math.random() * 500 - 150), -40); break;
+      case 'thundercloud': {
+        const right = Math.random() < 0.7;
+        this.spawnEnemy(kind, right ? cam.scrollX + W + 50 : Math.max(60, cam.scrollX - 50), 105);
+        break;
+      }
       case 'icicle': this.spawnEnemy(kind, p.x + (p.body as Body).velocity.x * 0.45 + (Math.random() * 120 - 40), 30); break;
       case 'sandworm': {
         const x = p.x + this.facing * (60 + Math.random() * 120);
         if (solidAt(d, x)) this.spawnEnemy(kind, x, GROUND_Y + 60);
         break;
       }
-      case 'whirlwind': {
+      case 'whirlwind':
+      case 'windsprite': {
         const at = edge(Math.random() < 0.6);
         if (at) { const e = this.spawnEnemy(kind, at.x, GROUND_Y - 32); e.dir = at.dir; }
         break;
@@ -483,7 +508,7 @@ export default class GameScene extends Phaser.Scene {
     sfx.kill();
     this.burst('poof', e.x, e.y);
     const r = Math.random();
-    const common: PowerId = this.map === 'desert' ? 'blue' : 'pink';
+    const common = Phaser.Utils.Array.GetRandom(COMMON_POWERS[this.map]) as PowerId;
     if (r < 0.1) this.dropPower(common, e.x, e.y - 10);
     else if (r < 0.12) this.dropPower('gold', e.x, e.y - 10);
     else if (r < 0.127) this.dropPower('rainbow', e.x, e.y - 10);
@@ -500,8 +525,9 @@ export default class GameScene extends Phaser.Scene {
     this.time.delayedCall(1300, () => b.destroy());
     this.showBanner(`${BOSS_NAMES[this.map]}\nDEFEATED!`, 2600);
     this.time.delayedCall(3400, () => {
-      if (this.map === 'desert') {
-        this.scene.start('Game', { map: 'tundra', level: 1, character: this.charDef.id, difficulty: this.difficulty, lives: this.lives, score: this.score });
+      const next = MAP_ORDER[MAP_ORDER.indexOf(this.map) + 1];
+      if (next) {
+        this.scene.start('Game', { map: next, level: 1, character: this.charDef.id, difficulty: this.difficulty, lives: this.lives, score: this.score });
       } else {
         clearProgress();
         this.scene.start('Victory', { character: this.charDef.id, score: this.score, difficulty: this.difficulty });
@@ -536,7 +562,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     this.powers[kind] = this.time.now + POWERS[kind].ms;
-    this.showBanner(`${POWERS[kind].label}: ${POWERS[kind].desc.toUpperCase()}`, 1100);
+    this.showBanner(`${POWERS[kind].label}: ${powerDesc(kind, this.map).toUpperCase()}`, 1100);
   }
 
   /** Called by the gold power-up overlay. No id (or the same hero) means the player kept their hero. */
@@ -578,15 +604,15 @@ export default class GameScene extends Phaser.Scene {
     this.gateBody?.destroy();
     this.totem?.setTint(0x63c74d);
     const r = Math.random();
-    const reward: PowerId = r < 0.7 ? (this.map === 'desert' ? 'blue' : 'pink') : r < 0.9 ? 'gold' : 'rainbow';
+    const reward: PowerId = r < 0.7 ? (Phaser.Utils.Array.GetRandom(COMMON_POWERS[this.map]) as PowerId) : r < 0.9 ? 'gold' : 'rainbow';
     this.dropPower(reward, this.def.totemX + T * 1.5, GROUND_Y - 60, true);
     this.showBanner('GATE OPEN!', 1000);
   }
 
   // ---------------------------------------------------------------- damage
   private damagePerHit() {
-    if (this.charDef.strong === this.map) return 1;
-    if (this.charDef.weak === this.map) return 3;
+    if (this.charDef.strong.includes(this.map)) return 1;
+    if (this.charDef.weak.includes(this.map)) return 3;
     return HIT;
   }
 
@@ -628,13 +654,13 @@ export default class GameScene extends Phaser.Scene {
   private touchEnemy(e: Foe) {
     const t = this.time.now;
     if (this.dying || this.levelDone || !e.active) return;
-    if (e.kind === 'whirlwind') {
+    if (e.kind === 'whirlwind' || e.kind === 'windsprite') {
       if (t < this.burrowUntil) return;
       const dir = Math.sign(this.player.x - e.x) || (e as Enemy).dir;
       (this.player.body as Body).setVelocity(dir * 520, -220);
       return;
     }
-    if (e.kind === 'seal' || !e.harmful) return;
+    if (isBlocker(e.kind) || !e.harmful) return;
     if (this.has('rainbow') || t < this.slideUntil || t < this.dashUntil) {
       if (t - e.lastContactHit > 350) {
         e.lastContactHit = t;
@@ -838,7 +864,7 @@ export default class GameScene extends Phaser.Scene {
     this.enemyShots.getChildren().slice().forEach((o) => {
       const s = o as Shot;
       if (s.y > H + 60 || t > s.expireAt) s.destroy();
-      else if (s.texture.key === 'bullet' || s.texture.key === 'cannonball') return;
+      else if (s.texture.key === 'bullet' || s.texture.key === 'cannonball' || s.texture.key === 'bolt') return;
       else s.angle += dt * 360;
     });
     if (this.boss?.active) this.boss.update(t);
@@ -855,7 +881,51 @@ export default class GameScene extends Phaser.Scene {
       }
     }
     this.drawAura(t);
+    this.drawWind(t);
     this.drawHud(t);
+  }
+
+  // ---------------------------------------------------------------- wind (Cloud Palace)
+  /** Called by the Storm King: blow the player in one direction for a while. */
+  bossWind(dir: number, ms: number) {
+    this.bossWindDir = dir;
+    this.bossWindUntil = this.time.now + ms;
+  }
+
+  private gustOn(w: { x: number }, t: number) {
+    return (t + w.x * 3) % GUST_PERIOD < GUST_ON;
+  }
+
+  /** Extra horizontal speed from wind gusts at the player's position. */
+  private windPush(t: number) {
+    let push = 0;
+    if (t < this.bossWindUntil) push += this.bossWindDir * 260;
+    const p = this.player;
+    for (const w of this.def.winds) {
+      if (p.x > w.x && p.x < w.x + w.w + T && this.gustOn(w, t)) push += w.dir * 190;
+    }
+    return push;
+  }
+
+  private drawWind(t: number) {
+    const g = this.windGfx;
+    g.clear();
+    const cam = this.cameras.main;
+    const streaks = (x0: number, x1: number, dir: number, alpha: number) => {
+      for (let i = 0; i < 12; i++) {
+        const span = x1 - x0;
+        const x = x0 + ((((t * 0.5 * dir + i * 137) % span) + span) % span);
+        const y = 150 + ((i * 53) % (GROUND_Y - 160));
+        g.fillStyle(0xffffff, alpha).fillRect(Math.round(x), y, 36, 3);
+      }
+    };
+    if (t < this.bossWindUntil) streaks(cam.scrollX, cam.scrollX + W, this.bossWindDir, 0.7);
+    for (const w of this.def.winds) {
+      if (w.x + w.w < cam.scrollX - 50 || w.x > cam.scrollX + W + 50) continue;
+      const phase = (t + w.x * 3) % GUST_PERIOD;
+      if (phase < GUST_ON) streaks(w.x, w.x + w.w + T, w.dir, 0.75);
+      else if (phase > GUST_PERIOD - 500) streaks(w.x, w.x + w.w + T, w.dir, 0.2); // warning before the next gust
+    }
   }
 
   private updateShots(t: number) {
@@ -877,7 +947,9 @@ export default class GameScene extends Phaser.Scene {
     const lake = this.def.lakes.find((l) => p.x > l.x && p.x < l.x + l.w);
     this.inWater = !!lake && p.y > LAKE_SURFACE;
     const onIce = this.map === 'tundra' && onGround;
-    if (onGround && !this.inWater && (solidAt(this.def, p.x) || p.y < GROUND_Y - 60)) this.lastSafe = { x: p.x, y: p.y };
+    // Respawn points are never inside a windy stretch, so a gust can't blow you straight back into the gap
+    const inWind = this.def.winds.some((w) => p.x > w.x - T && p.x < w.x + w.w + T);
+    if (onGround && !this.inWater && !inWind && (solidAt(this.def, p.x) || p.y < GROUND_Y - 60)) this.lastSafe = { x: p.x, y: p.y };
 
     // Horizontal movement
     let dir = 0;
@@ -888,7 +960,7 @@ export default class GameScene extends Phaser.Scene {
     if (onIce && c.iceSpeed) stat = c.iceSpeed;
     let vmax = speedPx(stat);
     if (this.inWater) vmax = c.waterSpeed ? speedPx(c.waterSpeed) : speedPx(c.speed) * 0.55;
-    let target = dir * vmax;
+    let target = dir * vmax + this.windPush(t);
     let rate = onGround ? (onIce ? (c.iceSpeed ? 9 : 4.5) : 22) : 10;
     if (t < this.slideUntil) { target = this.facing * 720; rate = 30; }
     if (t < this.dashUntil) { target = this.facing * 820; rate = 40; }

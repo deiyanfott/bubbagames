@@ -31,11 +31,22 @@ const KINDS: Record<EnemyKind, KindDef> = {
   icicle: { tex: 'icicle', hp: 1, gravity: false, invulnerable: true, body: [12, 42, 3, 3], score: 0, contact: 1 },
   seal: { tex: 'seal', hp: 1, gravity: true, solid: true, invulnerable: true, body: [42, 18, 3, 9], score: 0, contact: 1 },
   deckhand: { tex: 'deckhand', hp: 3, gravity: true, solid: true, body: [24, 39, 12, 6], score: 100, contact: 1 },
+  thundercloud: { tex: 'thundercloud', hp: 3, gravity: false, body: [54, 27, 3, 3], score: 150, contact: 1 },
+  harpy: { tex: 'harpy', hp: 2, gravity: false, body: [36, 30, 6, 6], score: 120, contact: 1 },
+  windsprite: { tex: 'windsprite', hp: 1, gravity: false, invulnerable: true, body: [36, 60, 6, 0], score: 0, contact: 0 },
+  gargoyle: { tex: 'gargoyle', hp: 4, gravity: true, solid: true, body: [36, 36, 6, 6], score: 180, contact: 1 },
+  statue: { tex: 'statue', hp: 1, gravity: true, solid: true, invulnerable: true, body: [36, 48, 6, 3], score: 0, contact: 1 },
+  stormimp: { tex: 'stormimp', hp: 2, gravity: true, solid: true, body: [24, 24, 6, 6], score: 80, contact: 1 },
 };
+
+/** Gusty enemies drawn with graphics instead of a sprite texture. */
+export const isWind = (k: string) => k === 'whirlwind' || k === 'windsprite';
+/** Obstacles that block the way and can only be passed with the pink power-up. */
+export const isBlocker = (k: string) => k === 'seal' || k === 'statue';
 
 /** Texture keys every enemy kind needs (frames _0 and _1). Used by a dev-only check at boot. */
 export const enemyTextureKeys = () =>
-  Object.entries(KINDS).filter(([k]) => k !== 'whirlwind').flatMap(([, d]) => [`${d.tex}_0`, `${d.tex}_1`]);
+  Object.entries(KINDS).filter(([k]) => !isWind(k)).flatMap(([, d]) => [`${d.tex}_0`, `${d.tex}_1`]);
 
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   kind: EnemyKind;
@@ -54,7 +65,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   constructor(scene: GameScene, kind: EnemyKind, x: number, y: number) {
     const d = KINDS[kind];
-    super(scene, x, y, kind === 'whirlwind' ? 'poof' : `${d.tex}_0`);
+    super(scene, x, y, isWind(kind) ? 'poof' : `${d.tex}_0`);
     this.kind = kind;
     this.def = d;
     this.game2 = scene;
@@ -66,10 +77,18 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     b.setAllowGravity(d.gravity);
     b.setSize(d.body[0], d.body[1]);
     b.setOffset(d.body[2], d.body[3]);
+    // Seals and statues are walls: the player can't shove them along
+    if (isBlocker(kind)) {
+      b.setImmovable(true);
+      b.pushable = false;
+      b.setAllowGravity(false);
+      // stand exactly on the ground (immovable bodies can't be pushed up out of it by gravity)
+      this.y = GROUND_Y - (d.body[3] + d.body[1]) + this.height / 2;
+    }
     this.setDepth(4);
     this.stateAt = scene.time.now;
     this.nextAction = scene.time.now + 800 + Math.random() * 1200;
-    if (kind === 'whirlwind') this.setVisible(false);
+    if (isWind(kind)) this.setVisible(false);
   }
 
   get solid() {
@@ -77,14 +96,15 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   get invulnerable() {
-    return !!this.def.invulnerable;
+    return !!this.def.invulnerable || (this.kind === 'gargoyle' && this.state === 'stone');
   }
 
   /** Harmful when touched right now? */
   get harmful() {
     if (this.kind === 'cactus') return this.state === 'spiky';
     if (this.kind === 'sandworm') return this.state === 'up';
-    if (this.kind === 'whirlwind') return false;
+    if (isWind(this.kind)) return false;
+    if (this.kind === 'gargoyle') return this.state !== 'stone';
     return this.def.contact > 0;
   }
 
@@ -102,7 +122,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   anim2(t: number, speed = 180) {
-    if (this.kind === 'whirlwind') return;
+    if (isWind(this.kind)) return;
     this.setTexture(`${this.def.tex}_${Math.floor(t / speed) % 2}`);
   }
 
@@ -173,7 +193,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         }
         break;
       }
-      case 'vulture': {
+      case 'vulture':
+      case 'harpy': {
         this.anim2(t, 120);
         if (this.state === 'idle') {
           this.data2.tx = p.x;
@@ -191,13 +212,15 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.setFlipX((b.velocity.x || dx) < 0);
         break;
       }
-      case 'whirlwind': {
+      case 'whirlwind':
+      case 'windsprite': {
         b.setVelocityX(this.dir * 150 * ms);
         g.drawWhirl(this, t);
         if (Math.abs(this.x - g.cameras.main.midPoint.x) > 900) this.destroy();
         break;
       }
-      case 'imp': {
+      case 'imp':
+      case 'stormimp': {
         this.anim2(t, 140);
         if (onGround) {
           b.setVelocityX(0);
@@ -262,10 +285,46 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         }
         break;
       }
-      case 'seal': {
+      case 'seal':
+      case 'statue': {
         b.setVelocityX(0);
         this.anim2(t, 500);
         this.setFlipX(dx > 0);
+        break;
+      }
+      case 'thundercloud': {
+        // Drifts above the player, flashes, then drops a lightning bolt
+        if (!this.data2.off) this.data2.off = (Math.random() - 0.5) * 160 || 1;
+        const tx = p.x + this.data2.off;
+        b.setVelocity(Phaser.Math.Clamp((tx - this.x) * 1.2, -95 * ms, 95 * ms), 0);
+        this.y = 105 + Math.sin(t / 420 + this.x) * 8;
+        if (this.state === 'charge') {
+          this.setTexture(Math.floor(t / 80) % 2 ? 'thundercloud_1' : 'thundercloud_0');
+          if (t - this.stateAt > 600) {
+            g.enemyShot('bolt', this.x, this.y + 30, 0, 720 * ms, false, 1, true);
+            this.setState2('idle', t);
+            this.nextAction = t + 2700 / ms;
+          }
+        } else {
+          this.setTexture('thundercloud_0');
+          if (t > this.nextAction && Math.abs(dx) < 260) this.setState2('charge', t);
+        }
+        if (Math.abs(this.x - g.cameras.main.midPoint.x) > 1100) this.destroy();
+        break;
+      }
+      case 'gargoyle': {
+        // Walks and swipes, then turns to stone (cannot be hurt) for a moment
+        if (this.state === 'stone') {
+          b.setVelocityX(0);
+          this.setTexture('gargoyle_stone');
+          if (t - this.stateAt > 1400) this.setState2('walk', t);
+        } else {
+          this.dir = toward;
+          b.setVelocityX(this.dir * 85 * ms);
+          this.anim2(t, 160);
+          this.setFlipX(this.dir < 0);
+          if (t - this.stateAt > 2600) this.setState2('stone', t);
+        }
         break;
       }
       case 'deckhand': {

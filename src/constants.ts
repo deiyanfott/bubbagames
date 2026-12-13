@@ -16,8 +16,9 @@ export const HIT = 2;
 export const LIVES = 3;
 export const HURT_INVULN_MS = 1000;
 
-export type MapId = 'desert' | 'tundra';
-export const MAP_ORDER: MapId[] = ['desert', 'tundra'];
+export type MapId = 'desert' | 'tundra' | 'cloud' | 'coral' | 'forest' | 'candy';
+/** Maps in play order. Only maps that have been built are listed. */
+export const MAP_ORDER: MapId[] = ['desert', 'tundra', 'cloud'];
 /** Levels 1-5 are normal stages, level 6 is the boss arena. */
 export const NORMAL_LEVELS = 5;
 export const BOSS_LEVEL = NORMAL_LEVELS + 1;
@@ -37,10 +38,10 @@ export interface CharDef {
   waterSpeed?: number;
   attackName: string;
   specialName: string;
-  /** Map where this character takes half damage. */
-  strong?: MapId;
-  /** Map where this character takes extra damage. */
-  weak?: MapId;
+  /** Maps where this character takes half damage. */
+  strong: MapId[];
+  /** Maps where this character takes extra damage. */
+  weak: MapId[];
   blurb: string;
 }
 
@@ -48,33 +49,37 @@ export const CHARACTERS: CharDef[] = [
   {
     id: 'ant', name: 'ANT', speed: 3, jump: 2, attack: 4,
     attackName: 'Mandible bite (close range)', specialName: 'Burrow: dodge underground',
-    strong: 'desert', weak: 'tundra',
-    blurb: 'Best in the desert. Ice and water are its weakness.',
+    strong: ['desert', 'forest'], weak: ['tundra', 'coral'],
+    blurb: 'Tough in the desert and the forest. Ice and water are its weakness.',
   },
   {
     id: 'penguin', name: 'PENGUIN', speed: 2, jump: 2, attack: 3, iceSpeed: 5,
     attackName: 'Fish throw', specialName: 'Belly-slide charge',
-    strong: 'tundra', weak: 'desert',
-    blurb: 'Best in the tundra and zooms on ice. Heat is its weakness.',
+    strong: ['tundra', 'coral'], weak: ['desert', 'forest'],
+    blurb: 'Zooms on ice and loves the sea. Heat is its weakness.',
   },
   {
     id: 'fairy', name: 'FAIRY', speed: 4, jump: 5, attack: 2,
     attackName: 'Wand sparkle (long range)', specialName: 'Hover in the air',
+    strong: ['cloud', 'candy'], weak: ['coral', 'tundra'],
     blurb: 'Quick and can double-jump, but fragile.',
   },
   {
     id: 'elfvis', name: 'ELFVIS', speed: 3, jump: 3, attack: 3,
     attackName: 'Guitar soundwave (short cone)', specialName: 'Hip shake: stun nearby enemies',
+    strong: ['forest', 'tundra'], weak: ['cloud', 'desert'],
     blurb: 'The rock-and-roll elf. A good all-rounder.',
   },
   {
     id: 'santa', name: 'SANTA', speed: 2, jump: 2, attack: 5,
     attackName: 'Gift bomb (lobbed)', specialName: 'Sleigh dash',
+    strong: ['tundra', 'candy'], weak: ['cloud', 'forest'],
     blurb: 'Hits hardest of all, but the slowest.',
   },
   {
     id: 'mermaid', name: 'MERMAID', speed: 2, jump: 3, attack: 3, waterSpeed: 5,
     attackName: 'Bubble shot', specialName: 'Tidal wave across the screen',
+    strong: ['tundra', 'coral'], weak: ['desert', 'candy'],
     blurb: 'Slow on land, very fast in the lakes.',
   },
 ];
@@ -100,13 +105,33 @@ export const DIFFICULTIES: Record<Difficulty, DiffDef> = {
 
 export type PowerId = 'pink' | 'blue' | 'gold' | 'rainbow';
 export const POWERS: Record<PowerId, { label: string; ms: number; color: number; desc: string }> = {
-  pink: { label: 'PINK', ms: 10000, color: 0xf6757a, desc: 'Pass through seals' },
-  blue: { label: 'BLUE', ms: 10000, color: 0x0099db, desc: 'Resist lava' },
+  pink: { label: 'PINK', ms: 10000, color: 0xf6757a, desc: 'Pass through blockers' },
+  blue: { label: 'BLUE', ms: 10000, color: 0x0099db, desc: 'Resist the elements' },
   gold: { label: 'GOLD', ms: 0, color: 0xfeae34, desc: 'Switch character (once)' },
   rainbow: { label: 'RAINBOW', ms: 30000, color: 0xffffff, desc: 'Invincible' },
 };
 
-export const MAP_NAMES: Record<MapId, string> = { desert: 'DESERT', tundra: 'TUNDRA' };
-export const BOSS_NAMES: Record<MapId, string> = { desert: 'THE LAVA MONSTER', tundra: 'THE EVIL PIRATE QUEEN' };
+/** What the pink and blue power-ups do on each map. */
+export const POWER_DESC: Partial<Record<MapId, Partial<Record<PowerId, string>>>> = {
+  desert: { blue: 'Resist lava' },
+  tundra: { pink: 'Pass through seals' },
+  cloud: { pink: 'Pass through statues', blue: 'Resist lightning' },
+};
+export const powerDesc = (kind: PowerId, map: MapId) => POWER_DESC[map]?.[kind] ?? POWERS[kind].desc;
+/** The everyday power-ups that drop on each map. */
+export const COMMON_POWERS: Record<MapId, PowerId[]> = {
+  desert: ['blue'], tundra: ['pink'], cloud: ['pink', 'blue'], coral: ['pink', 'blue'], forest: ['pink', 'blue'], candy: ['pink', 'blue'],
+};
+
+export const MAP_NAMES: Record<MapId, string> = {
+  desert: 'DESERT', tundra: 'TUNDRA', cloud: 'CLOUD PALACE', coral: 'CORAL REEF', forest: 'FOREST GROVE', candy: 'CANDYLAND',
+};
+export const MAP_TITLES: Record<MapId, string> = {
+  desert: 'Desert', tundra: 'Tundra', cloud: 'Cloud Palace', coral: 'Coral Reef', forest: 'Forest Grove', candy: 'Candyland',
+};
+export const BOSS_NAMES: Record<MapId, string> = {
+  desert: 'THE LAVA MONSTER', tundra: 'THE EVIL PIRATE QUEEN', cloud: 'THE STORM KING',
+  coral: 'TBD', forest: 'TBD', candy: 'TBD',
+};
 
 export const FONT = '"Courier New", Courier, monospace';
