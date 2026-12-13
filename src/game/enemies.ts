@@ -33,6 +33,10 @@ const KINDS: Record<EnemyKind, KindDef> = {
   deckhand: { tex: 'deckhand', hp: 3, gravity: true, solid: true, body: [24, 39, 12, 6], score: 100, contact: 1 },
 };
 
+/** Texture keys every enemy kind needs (frames _0 and _1). Used by a dev-only check at boot. */
+export const enemyTextureKeys = () =>
+  Object.entries(KINDS).filter(([k]) => k !== 'whirlwind').flatMap(([, d]) => [`${d.tex}_0`, `${d.tex}_1`]);
+
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   kind: EnemyKind;
   hp: number;

@@ -4,6 +4,7 @@ import {
   CHARACTERS, CharId, DIFFICULTIES, Difficulty, FONT, H, MAP_NAMES, MapId, W, charById,
 } from '../constants';
 import { generateArt } from '../art';
+import { enemyTextureKeys } from '../game/enemies';
 import { clearProgress, loadProgress } from '../save';
 import { sfx } from '../sfx';
 import type GameScene from './GameScene';
@@ -36,6 +37,10 @@ export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
     generateArt(this);
+    if (import.meta.env.DEV) {
+      const missing = enemyTextureKeys().filter((k) => !this.textures.exists(k));
+      if (missing.length) console.error('Missing enemy textures:', missing);
+    }
     const params = new URLSearchParams(window.location.search);
     // Developer shortcut (dev server only): ?map=tundra&level=4&char=santa&diff=hard
     if (import.meta.env.DEV && params.get('level')) {

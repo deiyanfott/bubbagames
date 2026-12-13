@@ -277,9 +277,19 @@ function drawShapes(scene: Phaser.Scene) {
   }));
 
   // Icicle (6x16), checkpoint flags, exit door, heart, puzzle gate
-  add(scene, 'icicle', pixelCanvas(6, 16, (c) => {
-    for (let y = 0; y < 16; y++) { const w = Math.max(1, Math.round(6 - y * 0.36)); const x = Math.floor((6 - w) / 2); dot(c, PAL.i, x, y, w, 1); dot(c, PAL.w, x, y, 1, 1); }
-  }));
+  // Falling icicle (enemy texture keys are <name>_0 / <name>_1)
+  const icicle = pixelCanvas(6, 16, (c) => {
+    dot(c, PAL.k, 0, 0, 6, 1);
+    for (let y = 1; y < 16; y++) {
+      const w = Math.max(1, Math.round(6 - y * 0.36));
+      const x = Math.floor((6 - w) / 2);
+      dot(c, PAL.c, x, y, w, 1);
+      if (w > 2) dot(c, PAL.i, x + 1, y, w - 2, 1);
+      dot(c, PAL.w, x + (w > 2 ? 1 : 0), y, 1, 1);
+    }
+  });
+  add(scene, 'icicle_0', icicle);
+  add(scene, 'icicle_1', icicle);
   const flag = (key: string, col: string) => add(scene, key, pixelCanvas(12, 24, (c) => {
     dot(c, PAL.E, 1, 0, 2, 24); dot(c, PAL.e, 1, 0, 1, 24); dot(c, col, 3, 1, 8, 6); dot(c, PAL.k, 3, 7, 8, 1);
   }));
