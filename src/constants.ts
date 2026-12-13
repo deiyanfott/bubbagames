@@ -1,4 +1,4 @@
-// Core tuning values for Pixel Adventure.
+// Core tuning values for Biomebound.
 
 export const W = 960;
 export const H = 540;

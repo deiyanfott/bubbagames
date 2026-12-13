@@ -42,9 +42,10 @@ export class BootScene extends Phaser.Scene {
       const missing = enemyTextureKeys().filter((k) => !this.textures.exists(k));
       if (missing.length) console.error('Missing enemy textures:', missing);
     }
-    const params = new URLSearchParams(window.location.search);
-    // Developer shortcut (dev server only): ?map=tundra&level=6&char=santa&diff=hard (level 6 is the boss)
-    if (import.meta.env.DEV && params.get('level')) {
+    // Developer shortcut (dev server only, removed from production builds):
+    // ?map=tundra&level=6&char=santa&diff=hard (level 6 is the boss)
+    const params = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+    if (params?.get('level')) {
       this.scene.start('Game', {
         map: (params.get('map') as MapId) || 'desert', level: Number(params.get('level')),
         character: (params.get('char') as CharId) || 'ant', difficulty: (params.get('diff') as Difficulty) || 'normal',
@@ -71,7 +72,7 @@ export class TitleScene extends Phaser.Scene {
     for (const k of ['sky', 'far', 'near']) this.add.image(0, 0, `bg_tundra_${k}`).setOrigin(0).setCrop(W / 2, 0, W / 2, H);
     this.add.rectangle(W / 2, 0, W / 2, H, 0x0b0b16, 0.45).setOrigin(0);
     this.add.text(W / 2, 70, 'BUBBA GAMES PRESENTS', style(18, '#c0cbdc')).setOrigin(0.5);
-    const title = this.add.text(W / 2, 130, 'PIXEL ADVENTURE', style(56, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
+    const title = this.add.text(W / 2, 130, 'BIOMEBOUND', style(56, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
     this.tweens.add({ targets: title, y: 138, yoyo: true, repeat: -1, duration: 1200, ease: 'Sine.inOut' });
     CHARACTERS.forEach((c, i) => {
       const s = this.add.image(W / 2 - 250 + i * 100, 220, `${c.id}_0`).setScale(1.3);
@@ -93,7 +94,6 @@ export class TitleScene extends Phaser.Scene {
     this.add.text(W / 2, H - 52, `MOVE: ${moveLabel(kb)}    JUMP: ${L('jump')}    ATTACK: ${L('attack')}    SPECIAL: ${L('special')}    PAUSE: ${L('pause')}    SOUND: ${L('mute')}`, style(13, '#c0cbdc')).setOrigin(0.5);
     this.add.text(W / 2, H - 28, `Hold ${L('aim')} while attacking to aim upward.  Change keys in CONTROLS.`, style(13, '#8b9bb4')).setOrigin(0.5);
     this.pressed = menuKeys(this);
-    kb.mute.forEach((code) => code !== null && this.input.keyboard!.addKey(code).on('down', () => { sfx.toggleMute(); this.refresh(); }));
     this.refresh();
   }
 

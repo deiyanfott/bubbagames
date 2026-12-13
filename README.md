@@ -1,4 +1,4 @@
-# Bubba Games: Pixel Adventure
+# Bubba Games: Biomebound
 
 A retro pixel-art, side-scrolling action game that runs in the web browser. There are no downloads, no accounts, and no personal information is collected.
 
