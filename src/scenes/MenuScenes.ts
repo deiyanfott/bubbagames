@@ -6,6 +6,7 @@ import {
 import { generateArt } from '../art';
 import { enemyTextureKeys } from '../game/enemies';
 import { clearProgress, loadProgress } from '../save';
+import { keysLabel, loadBindings, moveLabel } from '../controls';
 import { sfx } from '../sfx';
 import type GameScene from './GameScene';
 
@@ -80,17 +81,19 @@ export class TitleScene extends Phaser.Scene {
     this.items = [];
     const opts: [string, string][] = [];
     if (save) opts.push(['continue', `CONTINUE  (${MAP_NAMES[save.map]} ${save.level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${save.level}`}, ${charById(save.character).name})`]);
-    opts.push(['new', 'NEW GAME'], ['diff', ''], ['sound', '']);
+    opts.push(['new', 'NEW GAME'], ['diff', ''], ['controls', 'CONTROLS'], ['sound', '']);
     if (save) opts.push(['reset', 'RESET PROGRESS']);
     opts.forEach(([key, label], i) => {
-      const text = this.add.text(W / 2, 290 + i * 36, label, style(22)).setOrigin(0.5);
+      const text = this.add.text(W / 2, 268 + i * 31, label, style(21)).setOrigin(0.5);
       this.items.push({ key, label, text });
     });
     this.index = 0;
-    this.add.text(W / 2, H - 52, 'MOVE: ARROWS / A D    JUMP: SPACE or UP    ATTACK: SHIFT    SPECIAL: M    PAUSE: P    SOUND: N', style(13, '#c0cbdc')).setOrigin(0.5);
-    this.add.text(W / 2, H - 28, 'Hold W while attacking to aim upward', style(13, '#8b9bb4')).setOrigin(0.5);
+    const kb = loadBindings();
+    const L = (a: Parameters<typeof keysLabel>[1]) => keysLabel(kb, a);
+    this.add.text(W / 2, H - 52, `MOVE: ${moveLabel(kb)}    JUMP: ${L('jump')}    ATTACK: ${L('attack')}    SPECIAL: ${L('special')}    PAUSE: ${L('pause')}    SOUND: ${L('mute')}`, style(13, '#c0cbdc')).setOrigin(0.5);
+    this.add.text(W / 2, H - 28, `Hold ${L('aim')} while attacking to aim upward.  Change keys in CONTROLS.`, style(13, '#8b9bb4')).setOrigin(0.5);
     this.pressed = menuKeys(this);
-    this.input.keyboard!.addKey(C.N).on('down', () => { sfx.toggleMute(); this.refresh(); });
+    kb.mute.forEach((code) => code !== null && this.input.keyboard!.addKey(code).on('down', () => { sfx.toggleMute(); this.refresh(); }));
     this.refresh();
   }
 
@@ -128,6 +131,7 @@ export class TitleScene extends Phaser.Scene {
           return;
         case 'diff': this.cycleDifficulty(1); break;
         case 'sound': sfx.toggleMute(); break;
+        case 'controls': this.scene.start('Controls'); return;
         case 'reset': clearProgress(); this.scene.restart(); return;
       }
     }
@@ -151,6 +155,7 @@ export class SelectScene extends Phaser.Scene {
   private yesNo = 0; // 0 = yes, 1 = no
   private buttons: { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[] = [];
   private yKey!: Phaser.Input.Keyboard.Key;
+  private binds = loadBindings();
   private nKey!: Phaser.Input.Keyboard.Key;
 
   constructor() { super('Select'); }
@@ -159,6 +164,7 @@ export class SelectScene extends Phaser.Scene {
     this.data2 = data;
     this.index = data.current ? CHARACTERS.findIndex((c) => c.id === data.current) : 0;
     this.step = data.mode === 'switch' ? 'confirm' : 'choose';
+    this.binds = loadBindings();
     this.yesNo = 0;
     this.chooser = [];
     this.confirmUi = [];
@@ -256,8 +262,8 @@ export class SelectScene extends Phaser.Scene {
     const affinity = `Strong in: ${c.strong.map((m) => MAP_TITLES[m]).join(', ')}.   Weak in: ${c.weak.map((m) => MAP_TITLES[m]).join(', ')}.`;
     this.info.setText([
       'SPEED', 'JUMP', 'ATTACK', '',
-      `ATTACK [SHIFT]:  ${c.attackName}`,
-      `SPECIAL [M]:     ${c.specialName}`,
+      `ATTACK [${keysLabel(this.binds, 'attack')}]:  ${c.attackName}`,
+      `SPECIAL [${keysLabel(this.binds, 'special')}]:  ${c.specialName}`,
       c.blurb + (extra ? `  ${extra}.` : ''),
       affinity,
     ].join('\n'));
@@ -301,14 +307,16 @@ export class PauseScene extends Phaser.Scene {
     this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.7).setOrigin(0);
     this.add.text(W / 2, H / 2 - 70, 'PAUSED', style(48, '#fee761')).setOrigin(0.5);
     const sound = this.add.text(W / 2, H / 2 + 50, '', style(18)).setOrigin(0.5);
-    const draw = () => sound.setText(`P - RESUME     N - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     X - QUIT TO TITLE`);
+    const b = loadBindings();
+    const quitKey = [...b.pause, ...b.mute].includes(C.X) ? C.BACKSPACE : C.X;
+    const draw = () => sound.setText(`${keysLabel(b, 'pause')} - RESUME     ${keysLabel(b, 'mute')} - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     ${quitKey === C.X ? 'X' : 'BACKSPACE'} - QUIT TO TITLE`);
     draw();
     const kb = this.input.keyboard!;
     const resume = () => { this.scene.stop(); this.scene.resume('Game'); };
-    kb.addKey(C.P).on('down', resume);
+    b.pause.forEach((code) => code !== null && kb.addKey(code).on('down', resume));
     kb.addKey(C.ESC).on('down', resume);
-    kb.addKey(C.N).on('down', () => { sfx.toggleMute(); draw(); });
-    kb.addKey(C.X).on('down', () => { this.scene.stop('Game'); this.scene.start('Title'); });
+    b.mute.forEach((code) => code !== null && kb.addKey(code).on('down', () => { sfx.toggleMute(); draw(); }));
+    kb.addKey(quitKey).on('down', () => { this.scene.stop('Game'); this.scene.start('Title'); });
   }
 }
 

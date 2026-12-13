@@ -7,6 +7,7 @@ import { buildLevel, EnemyKind, LAKE_FLOOR, LAKE_SURFACE, LevelDef, PIT_SURFACE,
 import { Enemy, isBlocker } from '../game/enemies';
 import { Boss, BossKind } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
+import { ActionKeys, keysLabel, loadBindings } from '../controls';
 import { sfx } from '../sfx';
 
 export interface GameData {
@@ -61,7 +62,9 @@ export default class GameScene extends Phaser.Scene {
   boss?: Boss;
   cracks: Crack[] = [];
 
-  keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  ctl!: ActionKeys;
+  private escKey!: Phaser.Input.Keyboard.Key;
+  private specialLabel = '';
   facing = 1;
   invulnUntil = 0;
   attackReadyAt = 0;
@@ -161,15 +164,12 @@ export default class GameScene extends Phaser.Scene {
     this.windGfx = this.add.graphics().setDepth(6);
     this.bossWindUntil = 0;
 
-    const kb = this.input.keyboard!;
-    const k = (code: number) => kb.addKey(code);
-    const C = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = {
-      left: k(C.LEFT), right: k(C.RIGHT), down: k(C.DOWN),
-      a: k(C.A), d: k(C.D), w: k(C.W), s: k(C.S),
-      attack: k(C.SHIFT), jump: k(C.UP), space: k(C.SPACE), special: k(C.M), pause: k(C.P), esc: k(C.ESC), mute: k(C.N),
-    };
-    kb.addCapture([C.UP, C.DOWN, C.LEFT, C.RIGHT, C.SPACE]);
+    // Keys come from the player's saved bindings (Controls screen); Esc always pauses
+    const bindings = loadBindings();
+    this.ctl = new ActionKeys(this, bindings);
+    this.escKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    this.specialLabel = keysLabel(bindings, 'special');
+    this.input.keyboard!.addCapture([37, 38, 39, 40, 32]);
 
     this.buildHud();
     const label = this.def.boss
@@ -370,7 +370,7 @@ export default class GameScene extends Phaser.Scene {
     });
     this.hudText.powers.setText(pw.join('   '));
     const cd = this.specialReadyAt - t;
-    this.hudText.special.setText(cd > 0 ? `SPECIAL [M] ${Math.ceil(cd / 1000)}s` : `SPECIAL [M] READY`);
+    this.hudText.special.setText(cd > 0 ? `SPECIAL [${this.specialLabel}] ${Math.ceil(cd / 1000)}s` : `SPECIAL [${this.specialLabel}] READY`);
     this.hudText.special.setColor(cd > 0 ? '#8b9bb4' : '#63c74d');
     if (this.boss && this.boss.active) {
       const bw = 360, x = W / 2 - bw / 2, y = 62;
@@ -386,13 +386,6 @@ export default class GameScene extends Phaser.Scene {
     return this.time.now < this.powers[p];
   }
 
-  private down(...names: string[]) {
-    return names.some((n) => this.keys[n].isDown);
-  }
-
-  private justDown(...names: string[]) {
-    return names.some((n) => Phaser.Input.Keyboard.JustDown(this.keys[n]));
-  }
 
   sfxBite() {
     sfx.enemyHit();
@@ -755,7 +748,7 @@ export default class GameScene extends Phaser.Scene {
 
   private attack(t: number) {
     const id = this.charDef.id;
-    const up = this.down('w');
+    const up = this.ctl.isDown('aim');
     const f = this.facing;
     const aim = (speed: number) => (up ? { vx: f * speed * 0.7, vy: -speed * 0.7 } : { vx: f * speed, vy: 0 });
     let cd = 300;
@@ -851,8 +844,9 @@ export default class GameScene extends Phaser.Scene {
     for (const [i, s] of this.bg.entries()) s.tilePositionX = this.cameras.main.scrollX * [0.05, 0.2, 0.45][i] / 3;
     for (const a of this.animated) a.tilePositionX += dt * 20;
 
-    if (this.justDown('mute')) sfx.toggleMute();
-    if (!this.dying && !this.levelDone && this.justDown('pause', 'esc')) {
+    if (this.ctl.pressed('mute')) sfx.toggleMute();
+    const pauseHit = this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey);
+    if (!this.dying && !this.levelDone && pauseHit) {
       this.scene.launch('Pause');
       this.scene.bringToTop('Pause');
       this.scene.pause();
@@ -953,8 +947,8 @@ export default class GameScene extends Phaser.Scene {
 
     // Horizontal movement
     let dir = 0;
-    if (this.down('left', 'a')) dir -= 1;
-    if (this.down('right', 'd')) dir += 1;
+    if (this.ctl.isDown('left')) dir -= 1;
+    if (this.ctl.isDown('right')) dir += 1;
     if (dir) this.facing = dir;
     let stat = c.speed;
     if (onIce && c.iceSpeed) stat = c.iceSpeed;
@@ -974,7 +968,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.inWater && b.velocity.y > 170) b.setVelocityY(170);
 
     // Jumping
-    if (this.justDown('jump', 'space')) {
+    if (this.ctl.pressed('jump')) {
       if (this.inWater) {
         const atSurface = p.y - 24 < LAKE_SURFACE + 16;
         b.setVelocityY(atSurface ? -jumpPx(c.jump) * 0.95 : -330);
@@ -990,14 +984,14 @@ export default class GameScene extends Phaser.Scene {
         sfx.jump();
       }
     }
-    if (Phaser.Input.Keyboard.JustUp(this.keys.jump) || Phaser.Input.Keyboard.JustUp(this.keys.space)) {
+    if (this.ctl.released('jump')) {
       if (b.velocity.y < -260 && !this.inWater) b.setVelocityY(-260);
     }
 
     // Attacks and specials
     const burrowed = t < this.burrowUntil;
-    if (this.down('attack') && t >= this.attackReadyAt && !burrowed) this.attack(t);
-    if (this.justDown('special') && t >= this.specialReadyAt) this.special(t);
+    if (this.ctl.isDown('attack') && t >= this.attackReadyAt && !burrowed) this.attack(t);
+    if (this.ctl.pressed('special') && t >= this.specialReadyAt) this.special(t);
 
     // Falling off the bottom of the world (safety net)
     if (p.y > H + 40) this.hazardHit();

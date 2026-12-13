@@ -15,7 +15,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
   Coral Reef, Forest Grove and Candyland are planned next. Levels get longer, with more enemies and hazards, as you go.
 - **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game; a gold power-up offers a switch (you can say no).
 
-  | Hero | Speed | Jump | Attack | Attack [Shift] | Special [M] | Strong in | Weak in |
+  | Hero | Speed | Jump | Attack | Attack [Q] | Special [E] | Strong in | Weak in |
   |---|---|---|---|---|---|---|---|
   | Ant | 3 | 2 | 4 | Mandible bite | Burrow (dodge) | Desert, Forest Grove | Tundra, Coral Reef |
   | Penguin | 2 (5 on ice) | 2 | 3 | Fish throw | Belly-slide charge | Tundra, Coral Reef | Desert, Forest Grove |
@@ -39,14 +39,16 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 ## Controls (keyboard)
 
-| Action | Keys |
+Defaults are below. Players can change any of them (two keys per action) on the **Controls** screen from the title menu. Their choice is saved in this browser only.
+
+| Action | Default keys |
 |---|---|
 | Move | Left/Right arrows or A / D |
 | Jump / swim | Space or Up arrow |
-| Attack (hold to repeat) | Shift |
+| Attack (hold to repeat) | Q |
 | Aim upward while attacking | Hold W |
-| Special move | M |
-| Pause | P or Esc (X quits to title while paused) |
+| Special move | E |
+| Pause | P (Esc always pauses too; X quits to title while paused) |
 | Sound on/off | N |
 
 ## Development
