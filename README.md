@@ -65,28 +65,31 @@ On the dev server only, you can jump straight to a level: `http://localhost:5173
 
 ## Deployment
 
-The game is hosted free on **Cloudflare Pages** at **https://bubbagames.pages.dev**. Cloudflare builds and deploys automatically:
+The game is hosted free on **Cloudflare Workers** (static assets) at **https://bubbagames.deiyanfott.workers.dev**. Cloudflare's Git integration (Workers Builds) builds and deploys automatically:
 
-- every merge to `main` goes live at `bubbagames.pages.dev`;
-- every pull request gets its own preview link (unless previews are turned off in the project settings).
+- every merge to `main` goes live;
+- preview builds for other branches are off; they can be enabled in the Worker's **Settings -> Build**.
 
-One-time Cloudflare setup (**Workers & Pages -> Create application -> Pages -> Import an existing Git repository**):
+Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file.
+
+One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git repository -> Continue with GitHub**):
 
 | Setting | Value |
 |---|---|
 | Repository | `deiyanfott/bubbagames` (grant access to this repo only) |
-| Project name | `bubbagames` (sets the `bubbagames.pages.dev` address) |
-| Production branch | `main` |
-| Framework preset | None |
+| Project name | `bubbagames` |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
+| Deploy command | `npx wrangler deploy` |
+| Preview command | `npx wrangler preview` (default) |
+| Enable Preview builds | Off (avoids public preview links and builds for every Dependabot branch) |
+| Path (advanced) | `/` |
 | Node version | from `.nvmrc` (22) |
 
-No custom domain is used. A domain such as `bubbagames.com` can be added later under the project's **Custom domains** without changing anything else; `bubbagames.pages.dev` keeps working.
+No custom domain is used. A domain such as `bubbagames.com` can be added later under the Worker's **Settings -> Domains & Routes**, once the domain's nameservers are on Cloudflare.
 
-To roll back a bad release: Cloudflare project -> **Deployments** -> three-dot menu on the last good production deployment -> **Rollback to this deployment**.
+To roll back a bad release: Worker -> **Deployments** -> three-dot menu on the last good version -> **Rollback**.
 
-Security headers (Content Security Policy and others) are set in `public/_headers`, which Cloudflare Pages reads from the build output.
+Security headers (Content Security Policy and others) are set in `public/_headers`. Vite copies it into `dist`, and Cloudflare applies it to every response.
 
 `.github/workflows/ci.yml` type-checks, builds and runs `npm audit` on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions.
 

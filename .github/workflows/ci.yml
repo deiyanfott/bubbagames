@@ -1,7 +1,7 @@
 name: Build check
 
 # Type-checks and builds every pull request so a broken change can't reach main.
-# Deployment itself is done by Cloudflare Pages.
+# Deployment itself is done by Cloudflare Workers Builds (see wrangler.jsonc).
 on:
   pull_request:
   push:
