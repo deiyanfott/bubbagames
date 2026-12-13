@@ -1,7 +1,7 @@
 // Boot, title, character select, pause, game over and victory screens.
 import Phaser from 'phaser';
 import {
-  CHARACTERS, CharId, DIFFICULTIES, Difficulty, FONT, H, MAP_NAMES, MapId, W, charById,
+  BOSS_LEVEL, CHARACTERS, CharId, DIFFICULTIES, Difficulty, FONT, H, MAP_NAMES, MapId, W, charById,
 } from '../constants';
 import { generateArt } from '../art';
 import { enemyTextureKeys } from '../game/enemies';
@@ -42,7 +42,7 @@ export class BootScene extends Phaser.Scene {
       if (missing.length) console.error('Missing enemy textures:', missing);
     }
     const params = new URLSearchParams(window.location.search);
-    // Developer shortcut (dev server only): ?map=tundra&level=4&char=santa&diff=hard
+    // Developer shortcut (dev server only): ?map=tundra&level=6&char=santa&diff=hard (level 6 is the boss)
     if (import.meta.env.DEV && params.get('level')) {
       this.scene.start('Game', {
         map: (params.get('map') as MapId) || 'desert', level: Number(params.get('level')),
@@ -70,7 +70,7 @@ export class TitleScene extends Phaser.Scene {
     for (const k of ['sky', 'far', 'near']) this.add.image(0, 0, `bg_tundra_${k}`).setOrigin(0).setCrop(W / 2, 0, W / 2, H);
     this.add.rectangle(W / 2, 0, W / 2, H, 0x0b0b16, 0.45).setOrigin(0);
     this.add.text(W / 2, 70, 'BUBBA GAMES PRESENTS', style(18, '#c0cbdc')).setOrigin(0.5);
-    const title = this.add.text(W / 2, 130, 'DESERT & TUNDRA RUN', style(56, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
+    const title = this.add.text(W / 2, 130, 'PIXEL ADVENTURE', style(56, '#fee761', { strokeThickness: 10 })).setOrigin(0.5);
     this.tweens.add({ targets: title, y: 138, yoyo: true, repeat: -1, duration: 1200, ease: 'Sine.inOut' });
     CHARACTERS.forEach((c, i) => {
       const s = this.add.image(W / 2 - 250 + i * 100, 220, `${c.id}_0`).setScale(1.3);
@@ -79,7 +79,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.items = [];
     const opts: [string, string][] = [];
-    if (save) opts.push(['continue', `CONTINUE  (${MAP_NAMES[save.map]} ${save.level === 4 ? 'BOSS' : `LEVEL ${save.level}`}, ${charById(save.character).name})`]);
+    if (save) opts.push(['continue', `CONTINUE  (${MAP_NAMES[save.map]} ${save.level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${save.level}`}, ${charById(save.character).name})`]);
     opts.push(['new', 'NEW GAME'], ['diff', ''], ['sound', '']);
     if (save) opts.push(['reset', 'RESET PROGRESS']);
     opts.forEach(([key, label], i) => {
@@ -171,7 +171,7 @@ export class SelectScene extends Phaser.Scene {
     else backdrop(this, 'desert');
     const track = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.chooser.push(o); return o; };
     track(this.add.text(W / 2, 40, sw ? 'CHOOSE YOUR NEW HERO' : 'CHOOSE YOUR HERO', style(30, '#fee761')).setOrigin(0.5));
-    track(this.add.text(W / 2, 76, sw ? 'You keep your life bar and lives. Take your time.' : 'You keep this hero for the whole game (a gold power-up lets you switch once).', style(14, '#c0cbdc')).setOrigin(0.5));
+    track(this.add.text(W / 2, 76, sw ? 'You keep your life bar and lives. Take your time.' : 'You keep this hero for the whole game (a gold power-up lets you switch).', style(14, '#c0cbdc')).setOrigin(0.5));
     this.cards = CHARACTERS.map((c, i) => {
       const x = 95 + i * 154;
       const box = this.add.rectangle(0, 0, 136, 150, 0x1a1a2e, 0.85).setStrokeStyle(3, 0x5a6988);

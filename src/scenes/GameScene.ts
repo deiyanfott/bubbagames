@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  BOSS_NAMES, CharDef, CharId, Difficulty, DiffDef, DIFFICULTIES, FONT, GRAVITY, GROUND_Y, H, HIT,
+  BOSS_NAMES, NORMAL_LEVELS, CharDef, CharId, Difficulty, DiffDef, DIFFICULTIES, FONT, GRAVITY, GROUND_Y, H, HIT,
   HP_MAX, HURT_INVULN_MS, LIVES, MAP_NAMES, MapId, POWERS, PowerId, T, W, charById, jumpPx, speedPx,
 } from '../constants';
 import { buildLevel, EnemyKind, LAKE_FLOOR, LAKE_SURFACE, LevelDef, PIT_SURFACE, solidAt } from '../game/level';
@@ -343,7 +343,7 @@ export default class GameScene extends Phaser.Scene {
     }
     this.hudText.name.setText(this.charDef.name);
     this.hudText.lives.setText(`LIVES x${this.lives}`);
-    this.hudText.stage.setText(this.def.boss ? `${MAP_NAMES[this.map]} - BOSS` : `${MAP_NAMES[this.map]}  LEVEL ${this.level}/3`);
+    this.hudText.stage.setText(this.def.boss ? `${MAP_NAMES[this.map]} - BOSS` : `${MAP_NAMES[this.map]}  LEVEL ${this.level}/${NORMAL_LEVELS}`);
     this.hudText.score.setText(`SCORE ${String(this.score).padStart(6, '0')}`);
     this.hudText.diff.setText(`${this.diff.label}   [P] PAUSE`);
     const pw: string[] = [];
@@ -560,7 +560,8 @@ export default class GameScene extends Phaser.Scene {
     this.puzzleOpen = true;
     (this.player.body as Body).setVelocity(0, 0);
     this.player.x = this.def.totemX - 10;
-    const kind = this.level === 1 ? 'riddle' : this.level === 2 ? 'teaser' : 'hangman';
+    // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
+    const kind = (['riddle', 'teaser', 'hangman'] as const)[(this.level - 1) % 3];
     this.banner.setAlpha(0);
     this.scene.launch('Puzzle', { kind });
     this.scene.bringToTop('Puzzle');

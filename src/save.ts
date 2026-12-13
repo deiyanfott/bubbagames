@@ -10,7 +10,7 @@ export interface Progress {
   difficulty: Difficulty;
 }
 
-const KEY = 'bubbagames.desertTundraRun.v1';
+const KEY = 'bubbagames.pixelAdventure.v1';
 
 export function loadProgress(): Progress | null {
   try {

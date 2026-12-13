@@ -1,4 +1,4 @@
-// Core tuning values for Desert & Tundra Run.
+// Core tuning values for Pixel Adventure.
 
 export const W = 960;
 export const H = 540;
@@ -18,9 +18,10 @@ export const HURT_INVULN_MS = 1000;
 
 export type MapId = 'desert' | 'tundra';
 export const MAP_ORDER: MapId[] = ['desert', 'tundra'];
-/** Levels 1-3 are normal stages, level 4 is the boss arena. */
-export const LEVELS_PER_MAP = 4;
-export const BOSS_LEVEL = 4;
+/** Levels 1-5 are normal stages, level 6 is the boss arena. */
+export const NORMAL_LEVELS = 5;
+export const BOSS_LEVEL = NORMAL_LEVELS + 1;
+export const LEVELS_PER_MAP = BOSS_LEVEL;
 
 export type CharId = 'ant' | 'penguin' | 'fairy' | 'elfvis' | 'santa' | 'mermaid';
 

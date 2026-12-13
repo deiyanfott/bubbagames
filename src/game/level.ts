@@ -51,26 +51,30 @@ const SPAWNS: Record<MapId, [EnemyKind, number][][]> = {
     [['scorpion', 4], ['vulture', 1], ['whirlwind', 1], ['sandworm', 1]],
     [['scorpion', 3], ['vulture', 2], ['whirlwind', 1], ['sandworm', 2]],
     [['scorpion', 3], ['vulture', 3], ['whirlwind', 2], ['sandworm', 3]],
+    [['scorpion', 3], ['vulture', 3], ['whirlwind', 2], ['sandworm', 3], ['imp', 1]],
+    [['scorpion', 3], ['vulture', 4], ['whirlwind', 2], ['sandworm', 4], ['imp', 2]],
   ],
   tundra: [
     [['bear', 3], ['snowman', 1], ['icicle', 2]],
     [['bear', 3], ['snowman', 2], ['icicle', 2], ['yeti', 1]],
     [['bear', 3], ['snowman', 2], ['icicle', 3], ['yeti', 2]],
+    [['bear', 3], ['snowman', 2], ['icicle', 3], ['yeti', 2], ['deckhand', 1]],
+    [['bear', 4], ['snowman', 2], ['icicle', 4], ['yeti', 3], ['deckhand', 2]],
   ],
 };
 
 export function buildLevel(map: MapId, level: number): LevelDef {
   if (level === BOSS_LEVEL) return buildBossArena(map);
   const r = rng((map === 'desert' ? 1000 : 2000) + level * 37);
-  const tiles = 60 + level * 14; // 74, 88, 102 tiles long
+  const tiles = 62 + level * 12; // 74, 86, 98, 110, 122 tiles long
   const length = tiles * T;
   const def: LevelDef = {
     map, level, boss: false, length,
     segs: [], cracks: [], pits: [], lakes: [], plats: [], statics: [], pickups: [],
     checkpointX: 0, totemX: 0, gateX: 0, exitX: (tiles - 4) * T,
     spawnTable: SPAWNS[map][level - 1],
-    spawnEveryMs: [2600, 2100, 1700][level - 1],
-    maxAlive: [4, 6, 7][level - 1],
+    spawnEveryMs: [2600, 2200, 1900, 1650, 1450][level - 1],
+    maxAlive: [4, 5, 6, 7, 8][level - 1],
   };
   const checkpointTile = Math.floor(tiles * 0.45);
   const gateTile = Math.floor(tiles * 0.72);
@@ -85,7 +89,7 @@ export function buildLevel(map: MapId, level: number): LevelDef {
   type Feature = 'pit' | 'lake' | 'cracks' | 'deco' | 'deco2';
   const features: Feature[] = [];
   const addN = (f: Feature, n: number) => { for (let i = 0; i < n; i++) features.push(f); };
-  if (map === 'desert') { addN('pit', 1 + level); addN('lake', level === 3 ? 2 : 1); addN('deco', 2 + level); }
+  if (map === 'desert') { addN('pit', 1 + level); addN('lake', level >= 3 ? 2 : 1); addN('deco', 2 + level); }
   else { addN('pit', level); addN('cracks', 1 + level); addN('deco', 2 + level); addN('deco2', level); }
   for (let i = features.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [features[i], features[j]] = [features[j], features[i]]; }
 
@@ -133,8 +137,9 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     else def.pickups.push({ x: from, y: GROUND_Y - 40, kind });
   };
   if (level === 1) def.pickups.push({ x: 7 * T, y: GROUND_Y - 40, kind: common });
-  if (level === 2) pickOnPlat('gold', length * 0.2);
-  if (level === 3) pickOnPlat('rainbow', length * 0.5);
+  // Rare and legendary power-ups are spread across the five levels.
+  if (level === 2 || level === 4) pickOnPlat('gold', length * 0.2);
+  if (level === 3 || level === 5) pickOnPlat('rainbow', length * 0.5);
   def.pickups.push({ x: def.checkpointX + 2 * T, y: GROUND_Y - 40, kind: common });
   return def;
 }

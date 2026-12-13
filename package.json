@@ -2,7 +2,7 @@
   "name": "bubbagames",
   "private": true,
   "version": "0.1.0",
-  "description": "Desert & Tundra Run - a retro pixel-art side-scrolling browser game by Bubba Games",
+  "description": "Pixel Adventure - a retro pixel-art side-scrolling browser game by Bubba Games",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {

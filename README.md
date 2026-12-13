@@ -1,11 +1,11 @@
-# Bubba Games: Desert & Tundra Run
+# Bubba Games: Pixel Adventure
 
 A retro pixel-art, side-scrolling action game that runs in the web browser. There are no downloads, no accounts, and no personal information is collected.
 
 ## The game
 
-- **Two maps.** The Desert has 3 levels and then the **Lava Monster** boss. The Tundra has 3 levels and then the **Evil Pirate Queen** boss.
-- **Six heroes**, each with its own speed, jump, attack and special move. You keep one hero for the whole game; a gold power-up lets you switch once.
+- **Two maps.** The Desert has 5 levels and then the **Lava Monster** boss. The Tundra has 5 levels and then the **Evil Pirate Queen** boss. Levels get longer, with more enemies and hazards, as you go.
+- **Six heroes**, each with its own speed, jump, attack and special move. You keep one hero for the whole game; a gold power-up offers a switch (you can say no).
 
   | Hero | Speed | Jump | Attack | Attack [Shift] | Special [M] |
   |---|---|---|---|---|---|
@@ -18,8 +18,8 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
   The Ant takes half damage in the desert and extra damage in the tundra. The Penguin is the opposite.
 - **Lives:** the life bar holds 10 hits and you have 3 lives. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
-- **Power-ups:** Pink lets you pass through seals for 10 s. Blue lets you resist lava for 10 s. Gold lets you switch hero once. Rainbow makes you invincible for 30 s.
-- **Puzzles:** a riddle, a brain teaser or hangman opens the gate in each level.
+- **Power-ups:** Pink lets you pass through seals for 10 s. Blue lets you resist lava for 10 s. Gold offers a hero switch (levels 2 and 4 each hide one). Rainbow makes you invincible for 30 s (levels 3 and 5 each hide one). Enemies and puzzles can also drop them.
+- **Puzzles:** a puzzle gate in every level cycles through riddle, brain teaser and hangman (levels 1-5: riddle, teaser, hangman, riddle, teaser).
 - **Difficulty:** Easy, Normal or Hard.
 - **Saving:** the game remembers only your map, level, hero and difficulty. They are stored in this browser's `localStorage` on your device and never sent anywhere.
 
@@ -45,7 +45,7 @@ npm run dev       # http://localhost:5173
 npm run build     # type-check and build to dist/
 ```
 
-On the dev server only, you can jump straight to a level: `http://localhost:5173/?map=tundra&level=4&char=santa&diff=hard` (level 4 is the boss).
+On the dev server only, you can jump straight to a level: `http://localhost:5173/?map=tundra&level=6&char=santa&diff=hard` (level 6 is the boss).
 
 ## Deployment
 
