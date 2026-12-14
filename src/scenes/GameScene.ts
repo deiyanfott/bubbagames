@@ -31,7 +31,7 @@ import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
 import { sfx } from '../sfx';
-import { touchOnly } from '../touch';
+import { specialProgress, touchOnly } from '../touch';
 import { TouchControls } from '../ui/TouchControls';
 
 export interface GameData {
@@ -271,14 +271,7 @@ export class GameScene extends Phaser.Scene {
     this.touchUi = touchOnly
       ? new TouchControls(
           this,
-          (now) => ({
-            ready: now >= this.specialReadyAt,
-            progress: Phaser.Math.Clamp(
-              1 - (this.specialReadyAt - now) / this.specialCooldown,
-              0,
-              1,
-            ),
-          }),
+          (now) => specialProgress(now, this.specialReadyAt, this.specialCooldown),
           () => {
             this.menuRequested = true;
           },
@@ -292,6 +285,18 @@ export class GameScene extends Phaser.Scene {
 
     this.events.off('resume', this.onResume);
     this.events.on('resume', this.onResume);
+  }
+
+  /**
+   * Opens an overlay scene above the game and pauses the game under it. Fingers are let go first:
+   * a paused scene gets no touch events, so a finger lifted during the overlay would otherwise
+   * stay held when the game resumes.
+   */
+  private pauseUnder(key: 'Pause' | 'Puzzle' | 'Select', data?: object) {
+    this.touchUi?.releaseAll();
+    this.scene.launch(key, data);
+    this.scene.bringToTop(key); // overlays must draw above the paused game
+    this.scene.pause();
   }
 
   // An arrow function, so it can be passed to events.on and off without losing `this`.
@@ -874,13 +879,11 @@ export class GameScene extends Phaser.Scene {
       this.showBanner('GOLD POWER-UP!', 900);
       this.time.delayedCall(600, () => {
         this.banner.setAlpha(0);
-        this.scene.launch('Select', {
+        this.pauseUnder('Select', {
           mode: 'switch',
           current: this.charDef.id,
           difficulty: this.difficulty,
         });
-        this.scene.bringToTop('Select'); // overlays must draw above the paused game
-        this.scene.pause();
       });
       return;
     }
@@ -912,9 +915,7 @@ export class GameScene extends Phaser.Scene {
     // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
     const kind = (['riddle', 'teaser', 'hangman'] as const)[(this.level - 1) % 3];
     this.banner.setAlpha(0);
-    this.scene.launch('Puzzle', { kind });
-    this.scene.bringToTop('Puzzle');
-    this.scene.pause();
+    this.pauseUnder('Puzzle', { kind });
   }
 
   /** Called by the puzzle overlay. Each wrong answer costs one hit but never the last bit of health. */
@@ -1286,9 +1287,7 @@ export class GameScene extends Phaser.Scene {
     const pauseHit =
       this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey) || menuTap;
     if (!this.dying && !this.levelDone && pauseHit) {
-      this.scene.launch('Pause');
-      this.scene.bringToTop('Pause');
-      this.scene.pause();
+      this.pauseUnder('Pause');
       return;
     }
 

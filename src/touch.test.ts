@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TAP_MIN, TapTracker } from './touch';
+import {
+  JOY_AIM,
+  JOY_DEAD_ZONE,
+  TAP_MIN,
+  TapTracker,
+  clampKnob,
+  joystickActions,
+  specialProgress,
+} from './touch';
 
 interface Device {
   maxTouchPoints?: number;
@@ -152,5 +160,71 @@ describe('TAP_MIN', () => {
   it('is 44 CSS px at the smallest supported phone scale', () => {
     const scale = Math.min(844 / 960, 390 / 540);
     expect(TAP_MIN * scale).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe('joystickActions', () => {
+  const R = 70;
+  const at = (jx: number, jy: number) => joystickActions(jx * R, jy * R, R);
+
+  it('does nothing inside the dead zone', () => {
+    expect(at(0.29, 0)).toEqual({ left: false, right: false, aim: false });
+    expect(at(-0.29, 0)).toEqual({ left: false, right: false, aim: false });
+  });
+
+  it('walks just past the dead zone', () => {
+    expect(at(0.31, 0).right).toBe(true);
+    expect(at(-0.31, 0).left).toBe(true);
+  });
+
+  it('aims only past the aim line', () => {
+    expect(at(0, -0.54).aim).toBe(false);
+    expect(at(0, -0.56).aim).toBe(true);
+    expect(at(0, 0.9).aim).toBe(false);
+  });
+
+  it('walks and aims together on an up diagonal', () => {
+    const d = Math.SQRT1_2;
+    expect(at(d, -d)).toEqual({ left: false, right: true, aim: true });
+  });
+
+  it('uses the thresholds from JOY_DEAD_ZONE and JOY_AIM', () => {
+    expect(JOY_DEAD_ZONE).toBe(0.3);
+    expect(JOY_AIM).toBe(0.55);
+  });
+});
+
+describe('clampKnob', () => {
+  it('leaves a knob inside the circle alone', () => {
+    expect(clampKnob(30, -40, 70)).toEqual({ dx: 30, dy: -40 });
+  });
+
+  it('pulls a knob outside the circle back to its edge, keeping the direction', () => {
+    const k = clampKnob(300, -400, 70);
+    expect(Math.hypot(k.dx, k.dy)).toBeCloseTo(70);
+    expect(k.dx / k.dy).toBeCloseTo(-0.75);
+  });
+});
+
+describe('specialProgress', () => {
+  it('is 0 just after use', () => {
+    expect(specialProgress(1000, 5000, 4000)).toBe(0);
+  });
+
+  it('is halfway at half the cooldown', () => {
+    expect(specialProgress(3000, 5000, 4000)).toBe(0.5);
+  });
+
+  it('is 1 (ready) once the ready time is reached', () => {
+    expect(specialProgress(5000, 5000, 4000)).toBe(1);
+    expect(specialProgress(9000, 5000, 4000)).toBe(1);
+  });
+
+  it('clamps when the ready time is further off than one cooldown', () => {
+    expect(specialProgress(0, 9000, 4000)).toBe(0);
+  });
+
+  it('is ready when there is no cooldown', () => {
+    expect(specialProgress(0, 10, 0)).toBe(1);
   });
 });

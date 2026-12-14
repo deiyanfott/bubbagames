@@ -3,7 +3,7 @@
 //     makes the game fullscreen and locks the screen to landscape.
 //  2. Everywhere else (Safari on iPhone and iPad), when the device is held upright the page
 //     turns the game sideways with CSS, so it still fills the screen.
-// Phaser 4.3 maps taps through CSS rotation itself; the only fix needed here is the size it
+// Phaser 4.3 maps taps through CSS rotation itself. The only fix needed here is the size it
 // measures for the rotated box.
 import type Phaser from 'phaser';
 
@@ -20,6 +20,11 @@ function isPortrait() {
   return window.innerHeight > window.innerWidth;
 }
 
+/**
+ * Keeps the game landscape on a touch-only device: fullscreen and an orientation lock where the
+ * browser allows them, otherwise a CSS rotation while the device is upright. Call once after the
+ * game is created, on touch-only devices only. It adds `touch` and `rotated` classes to the body.
+ */
 export function setupLandscape(game: Phaser.Game) {
   const body = document.body;
   body.classList.add('touch');

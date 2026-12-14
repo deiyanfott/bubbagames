@@ -49,6 +49,15 @@ class TouchState {
     return this.justUp.delete(a);
   }
 
+  /**
+   * Forgets presses and releases nobody read this frame. Without this, a press of an action the
+   * game only reads now and then (such as aim) would still count frames later.
+   */
+  endFrame() {
+    this.justDown.clear();
+    this.justUp.clear();
+  }
+
   /** Let go of everything, e.g. when a scene starts or the game resumes. */
   reset() {
     this.down.clear();
@@ -58,6 +67,41 @@ class TouchState {
 }
 
 export const touch = new TouchState();
+
+/** How far sideways, as a share of the joystick radius, the knob moves before the hero walks. */
+export const JOY_DEAD_ZONE = 0.3;
+/**
+ * How far up, as a share of the radius, the knob moves before the hero aims upward. It is above
+ * the dead zone so a thumb drifting up while walking doesn't aim by accident.
+ */
+export const JOY_AIM = 0.55;
+
+/** Keeps the joystick knob inside the joystick's circle. Offsets are in game pixels. */
+export function clampKnob(dx: number, dy: number, radius: number): { dx: number; dy: number } {
+  const len = Math.hypot(dx, dy);
+  if (len <= radius) return { dx, dy };
+  return { dx: (dx / len) * radius, dy: (dy / len) * radius };
+}
+
+/** The actions a knob offset (game pixels from the centre, already clamped) stands for. */
+export function joystickActions(
+  dx: number,
+  dy: number,
+  radius: number,
+): { left: boolean; right: boolean; aim: boolean } {
+  const jx = dx / radius,
+    jy = dy / radius;
+  return { left: jx < -JOY_DEAD_ZONE, right: jx > JOY_DEAD_ZONE, aim: jy < -JOY_AIM };
+}
+
+/**
+ * How far the special attack has recharged, from 0 just after use to 1 when it is ready.
+ * `now` and `readyAt` are scene times in milliseconds.
+ */
+export function specialProgress(now: number, readyAt: number, cooldownMs: number): number {
+  if (now >= readyAt || cooldownMs <= 0) return 1;
+  return Math.min(1, Math.max(0, 1 - (readyAt - now) / cooldownMs));
+}
 
 /**
  * Smallest touch target in game pixels. 44 CSS px is the accessibility minimum, and the smallest
