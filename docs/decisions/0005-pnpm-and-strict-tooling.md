@@ -12,6 +12,12 @@ Status: accepted (2026-12-14)
   level generation and puzzle data). `autoUpdate` raises the thresholds as coverage grows.
 - Playwright journeys for scenes and controls, plus production header checks.
 
+- New package versions must be public for a day before pnpm installs them (`minimumReleaseAge`
+  in `pnpm-workspace.yaml`), and Dependabot waits 3 days before proposing them (`cooldown`). This
+  guards against malicious releases, which are usually pulled within hours, and keeps our lockfile
+  within the rule Dependabot's pnpm applies (added 2026-12-15 after a Dependabot run failed on a
+  10-hour-old Prettier release).
+
 ## Options considered
 
 | Package manager | For                                                                                            | Against                                                 |
