@@ -11,8 +11,6 @@
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check` and `pr-title`, block force
   pushes and deletions).
-- PR #8 touch controls: touch target size, RESET PROGRESS confirmation, pinch zoom, and a finger
-  held through pause and resume (Q1 to Q4 in docs/reviews/2026-12-15-touch-controls-fixes.md).
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
@@ -38,3 +36,13 @@
       rejects). Errors are already caught and the real-device check covers it for now.
 - [ ] Run loaded key bindings through the duplicate-key check. Only reachable by editing storage,
       and Controls reset recovers.
+
+### Deferred from the PR #8 re-review (docs/reviews/2026-12-15-touch-controls-rereview-fixes.md)
+
+- [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect.
+- [ ] One loop over `owners` in TouchControls `sync()` and no result objects per touch event.
+- [ ] Recentre the joystick knob when fingers are released on pause. Cosmetic.
+- [ ] Keep "PAUSED" clear of the fading level banner. Cosmetic.
+- [ ] Hide the touch pads behind the hangman panel and enlarge the landscape Title footer hint.
+      Check both on the real-device pass.
+- [ ] A journey that reaches GAME OVER through real damage (for example a pit level).

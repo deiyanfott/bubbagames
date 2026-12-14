@@ -22,6 +22,10 @@ a key that another action uses swaps the two.
 Menus use the arrows or WASD to move, Enter or Space to confirm and Esc to go back. Puzzles take
 1 to 4 (or arrows and Enter) and, for hangman, the letters A to Z.
 
+RESET PROGRESS on the title screen opens a YES/NO prompt with NO selected, on keyboard and touch.
+Only YES erases the save. On the keyboard, LEFT or RIGHT moves to YES and Enter confirms. Esc
+keeps the save.
+
 ## Touch (touch-only devices)
 
 A touch-only device has a touchscreen and no fine pointer (no mouse or trackpad). Phones and most
@@ -43,15 +47,24 @@ no touch controls. See ADR 0007.
 - Joystick: the knob must move 30% of the radius sideways before the hero walks, and 55% upward
   before the hero aims up.
 - Every finger is released before an overlay opens (Pause, a puzzle, the gold power-up) and when
-  the game resumes, so nothing stays held. A finger still on the joystick takes it back on its next
-  move. Jump, ATTACK and SPECIAL need a fresh touch.
+  the game resumes, so nothing stays held. A finger held through the overlay takes the joystick on
+  its next move inside the joystick zone. This is usually the thumb that was already on it, but a
+  finger that slides in from elsewhere counts too, the same as a fresh touch there. Jump, ATTACK
+  and SPECIAL need a fresh touch.
 - Menus, hero select (tap a hero to pick it, tap it again to start), the gold power-up Yes/No,
   game over and victory are tappable. Riddles and teasers take a tap anywhere in the answer's cell.
   Hangman shows an A to Z keyboard.
 - Every tap target is at least 44 CSS pixels on the smallest supported landscape phone (844 by
   390), which is 61 game pixels (`TAP_MIN` in `src/touch.ts`). Title rows span the menu's width.
 - A tap counts only when the same finger goes down and comes up on the target. A finger held
-  during play and lifted over a button that opened under it does nothing.
+  during play and lifted over a button that opened under it does nothing. A touch the system
+  cancels (an edge swipe, palm rejection, pulling down the notification shade) never counts as a
+  tap.
+- Each tap target judges only its own finger. Other fingers on the screen don't block it, so a
+  deliberate tap on YES in the RESET PROGRESS prompt erases the save even while another finger
+  rests on NO or the dimmed background. The prompt still needs a fresh tap on YES after it opens,
+  so a finger already down when it opened can't confirm it.
+- The hero select shows the attack and special names without keyboard keys.
 - The Controls screen is hidden on touch devices, because it rebinds keyboard keys.
 
 ## Landscape
