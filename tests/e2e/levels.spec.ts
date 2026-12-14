@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { clearStorage, gameSnapshot, hold, openGame, waitForScene } from './helpers';
+import { clearStorage, gameSnapshot, holdUntil, openGame, press, waitForScene } from './helpers';
 
 /** Moves the hero just before a point and makes them safe from enemies for the test. */
 async function placeHero(page: Page, where: 'totem' | 'exit') {
@@ -26,21 +26,29 @@ test('solving the riddle opens the gate, a wrong answer costs one hit', async ({
   const hpBefore = (await gameSnapshot(page)).hp;
 
   await placeHero(page, 'totem');
-  await hold(page, 'd', 1200);
+  await holdUntil(page, 'd', () => window.__game.scene.isActive('Puzzle'));
   await waitForScene(page, 'Puzzle');
   const answer = await page.evaluate(
     () =>
       (window.__game.scene.getScene('Puzzle') as unknown as { puzzle: { answer: number } }).puzzle
         .answer,
   );
-  await page.keyboard.press(String(((answer + 1) % 4) + 1)); // a wrong answer
-  await page.waitForTimeout(2300); // the next puzzle appears after the feedback
+  await press(page, String(((answer + 1) % 4) + 1)); // a wrong answer
+  // The next puzzle appears once the feedback has been shown.
+  await page.waitForFunction(
+    () => {
+      const p = window.__game.scene.getScene('Puzzle') as unknown as { busy: boolean };
+      return !p.busy;
+    },
+    undefined,
+    { timeout: 15_000 },
+  );
   const next = await page.evaluate(
     () =>
       (window.__game.scene.getScene('Puzzle') as unknown as { puzzle: { answer: number } }).puzzle
         .answer,
   );
-  await page.keyboard.press(String(next + 1));
+  await press(page, String(next + 1));
   await waitForScene(page, 'Game');
 
   const g = await gameSnapshot(page);
@@ -53,12 +61,12 @@ test('hangman is solved by typing letters', async ({ page }) => {
   await waitForScene(page, 'Game');
 
   await placeHero(page, 'totem');
-  await hold(page, 'd', 1200);
+  await holdUntil(page, 'd', () => window.__game.scene.isActive('Puzzle'));
   await waitForScene(page, 'Puzzle');
   const word = await page.evaluate(
     () => (window.__game.scene.getScene('Puzzle') as unknown as { word: string }).word,
   );
-  for (const ch of new Set(word)) await page.keyboard.press(ch);
+  for (const ch of new Set(word)) await press(page, ch);
   await waitForScene(page, 'Game');
 
   expect((await gameSnapshot(page)).gateSolved).toBe(true);
@@ -72,11 +80,10 @@ test('reaching the exit starts the next level and saves progress', async ({ page
   });
 
   await placeHero(page, 'exit');
-  await hold(page, 'd', 900);
-  await page.waitForFunction(
+  await holdUntil(
+    page,
+    'd',
     () => (window.__game.scene.getScene('Game') as unknown as { level: number }).level === 3,
-    undefined,
-    { timeout: 10_000 },
   );
 
   const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));

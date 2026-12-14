@@ -60,11 +60,25 @@ export async function openGame(page: Page, query = '') {
   await page.locator('canvas').click({ position: { x: 5, y: 5 } });
 }
 
-/** Holds a key down for a while, like a player would. */
-export async function hold(page: Page, key: string, ms: number) {
+/**
+ * Presses a key the way a player does: held across a few frames, so the game sees it even when
+ * frames are slow (CI runners draw much more slowly than a laptop).
+ */
+export async function press(page: Page, key: string) {
   await page.keyboard.down(key);
-  await page.waitForTimeout(ms);
+  await page.waitForTimeout(120);
   await page.keyboard.up(key);
+  await page.waitForTimeout(60);
+}
+
+/** Holds a key until something happens in the game, instead of for a fixed time. */
+export async function holdUntil(page: Page, key: string, done: () => boolean, timeout = 20_000) {
+  await page.keyboard.down(key);
+  try {
+    await page.waitForFunction(done, undefined, { timeout, polling: 100 });
+  } finally {
+    await page.keyboard.up(key);
+  }
 }
 
 /** Clears saves and key bindings so every test starts from a fresh browser. */
