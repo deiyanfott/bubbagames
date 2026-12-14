@@ -29,3 +29,6 @@ Status: accepted (2026-12-15)
 - Playwright runs the touch journeys on an emulated phone held upright and sideways
   (`phone-portrait`, `phone-landscape` projects).
 - Orientation lock and Safari's behaviour can only be confirmed on real devices.
+- Some Android phones with a built-in stylus (Galaxy S Ultra, Note) may report
+  `(any-pointer: fine)`. They would get keyboard mode and no touch controls. Not yet checked on a
+  device (docs/STATUS.md, PR #8 review).

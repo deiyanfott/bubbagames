@@ -25,6 +25,15 @@ The game makes no network requests after the page loads. The Content Security Po
 `public/_headers` enforces this (`connect-src 'self'`, and every other source `'self'` only), and
 the production journeys check the policy is sent.
 
+## Device information
+
+To choose keyboard or touch controls and the landscape layout, the game reads
+`navigator.maxTouchPoints`, `'ontouchstart' in window`, `matchMedia('(any-pointer: fine)')`, the
+window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). The results stay in
+memory for the current visit. They are never stored or sent. Finger positions and pointer ids are
+also kept in memory only and cleared on release, pause, resume and scene shutdown. Reading any
+other device information needs the architect to add it here first.
+
 ## Hosting
 
 Cloudflare serves the static files. The game adds no Cloudflare analytics or logging of its own.

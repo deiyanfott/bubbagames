@@ -11,6 +11,8 @@
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check` and `pr-title`, block force
   pushes and deletions).
+- PR #8 touch controls: touch target size, RESET PROGRESS confirmation, pinch zoom, and a finger
+  held through pause and resume (Q1 to Q4 in docs/reviews/2026-12-15-touch-controls-fixes.md).
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
@@ -24,3 +26,15 @@
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
+
+### Deferred from the PR #8 review (docs/reviews/2026-12-15-touch-controls-fixes.md)
+
+- [ ] Check a stylus Android phone (Galaxy S Ultra or Note). If `(any-pointer: fine)` hides the
+      touch controls, narrow the detection (Q5 in the fix list). Needs a real device.
+- [ ] Coalesce `scale.refresh()` calls on rotation into one rAF. A short burst on rotation only.
+- [ ] Build the hangman keys once per PuzzleScene, not per puzzle. A one-off cost of a few ms.
+- [ ] Set the HUD special text visibility once and skip `setText` on touch. Negligible cost.
+- [ ] Journey for the fullscreen and orientation-lock fallback (no `requestFullscreen`, `lock`
+      rejects). Errors are already caught and the real-device check covers it for now.
+- [ ] Run loaded key bindings through the duplicate-key check. Only reachable by editing storage,
+      and Controls reset recovers.
