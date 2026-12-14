@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TAP_MIN, TapTracker } from './touch';
 
 interface Device {
   maxTouchPoints?: number;
@@ -108,5 +109,48 @@ describe('on-screen button state', () => {
 
     expect(touch.isDown('right')).toBe(false);
     expect(touch.pressed('aim')).toBe(false);
+  });
+});
+
+describe('TapTracker', () => {
+  it('counts a tap when the same finger goes down and up', () => {
+    const t = new TapTracker();
+    t.press(1);
+    expect(t.isPressed()).toBe(true);
+    expect(t.release(1)).toBe(true);
+    expect(t.isPressed()).toBe(false);
+  });
+
+  it('ignores a finger that went down somewhere else', () => {
+    const t = new TapTracker();
+    expect(t.release(3)).toBe(false);
+  });
+
+  it('ignores a different finger lifting over the target', () => {
+    const t = new TapTracker();
+    t.press(1);
+    expect(t.release(2)).toBe(false);
+    expect(t.isPressed()).toBe(true);
+  });
+
+  it('forgets a finger that slid off the target', () => {
+    const t = new TapTracker();
+    t.press(1);
+    t.cancel(1);
+    expect(t.release(1)).toBe(false);
+  });
+
+  it('counts each finger once', () => {
+    const t = new TapTracker();
+    t.press(1);
+    expect(t.release(1)).toBe(true);
+    expect(t.release(1)).toBe(false);
+  });
+});
+
+describe('TAP_MIN', () => {
+  it('is 44 CSS px at the smallest supported phone scale', () => {
+    const scale = Math.min(844 / 960, 390 / 540);
+    expect(TAP_MIN * scale).toBeGreaterThanOrEqual(44);
   });
 });

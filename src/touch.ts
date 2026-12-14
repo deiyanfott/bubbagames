@@ -58,3 +58,34 @@ class TouchState {
 }
 
 export const touch = new TouchState();
+
+/**
+ * Smallest touch target in game pixels. 44 CSS px is the accessibility minimum, and the smallest
+ * landscape phone we support (844x390) draws the 960x540 game at a scale of about 0.72.
+ */
+export const TAP_MIN = 61;
+
+/**
+ * Tracks which fingers went down on a target. A tap only counts when the same finger goes down
+ * and comes up on it, so a finger held during play and lifted over a new overlay does nothing.
+ */
+export class TapTracker {
+  private readonly down = new Set<number>();
+
+  press(pointerId: number) {
+    this.down.add(pointerId);
+  }
+
+  /** Returns true when this release completes a tap. */
+  release(pointerId: number): boolean {
+    return this.down.delete(pointerId);
+  }
+
+  cancel(pointerId: number) {
+    this.down.delete(pointerId);
+  }
+
+  isPressed(): boolean {
+    return this.down.size > 0;
+  }
+}

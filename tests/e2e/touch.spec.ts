@@ -7,6 +7,7 @@ import {
   openTouchGame,
   waitForMoveRight,
   waitForScene,
+  titleRow,
   waitUntilStill,
 } from './helpers';
 import { Fingers, PAD } from './touch-helpers';
@@ -41,7 +42,8 @@ test('a new game starts by tapping the menu and a hero', async ({ page }) => {
   await waitForScene(page, 'Title');
   const fingers = await Fingers.on(page);
 
-  await fingers.tap(480, 268); // NEW GAME is first when there is no save
+  const newGame = await titleRow(page, 'new');
+  await fingers.tap(newGame.x, newGame.y);
   await waitForScene(page, 'Select');
   await fingers.tap(95 + 154, 190); // Penguin: the first tap picks it
   await fingers.tap(95 + 154, 190); // the second tap starts

@@ -35,9 +35,9 @@ export default defineConfig({
         'src/orientation.ts',
       ],
       thresholds: {
-        lines: 99.32,
+        lines: 99.33,
         functions: 100,
-        statements: 99.15,
+        statements: 99.16,
         branches: 97.32,
         // Thresholds only ever go up: Vitest raises them when coverage improves.
         autoUpdate: true,

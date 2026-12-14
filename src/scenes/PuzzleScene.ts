@@ -4,12 +4,25 @@ import { H, W } from '../constants';
 import type { ChoicePuzzle } from '../puzzles';
 import { HANGMAN_WORDS, RIDDLES, TEASERS } from '../puzzles';
 import { sfx } from '../sfx';
-import { onTap, style } from './MenuScenes';
+import { style } from './MenuScenes';
+import { tapZone } from '../ui/tap';
 import { gameSceneOf } from './GameScene';
 import { keyboardOf } from '../controls';
-import { touchOnly } from '../touch';
+import { TAP_MIN, touchOnly } from '../touch';
 
 type Kind = 'riddle' | 'teaser' | 'hangman';
+
+/** Riddle answer grid: two columns, each cell at least TAP_MIN tall. */
+const OPTION_COL_W = 300;
+const OPTION_ROW_H = 64;
+const OPTION_TOP = 250;
+/** Hangman keys on touch: three rows of nine, each key TAP_MIN wide, beside the gallows. */
+const KEY_PITCH = 64;
+const KEYS_LEFT = 330;
+const KEYS_TOP = 266;
+const HELP_Y = 452;
+const HANGMAN_TOUCH_FEEDBACK_Y = 446;
+const HANGMAN_TOUCH_HELP_Y = 468;
 
 const pick = <T>(arr: T[], not?: T) => {
   const pool = arr.length > 1 && not ? arr.filter((a) => a !== not) : arr;
@@ -32,8 +45,13 @@ export class PuzzleScene extends Phaser.Scene {
   private gallows!: Phaser.GameObjects.Graphics;
   private letterKeys = new Map<
     string,
-    { box: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }
+    {
+      box: Phaser.GameObjects.Rectangle;
+      text: Phaser.GameObjects.Text;
+      zone: Phaser.GameObjects.Zone;
+    }
   >();
+  private optionZones: Phaser.GameObjects.Zone[] = [];
 
   private title!: Phaser.GameObjects.Text;
   private body!: Phaser.GameObjects.Text;
@@ -48,6 +66,10 @@ export class PuzzleScene extends Phaser.Scene {
     this.kind = data.kind;
     this.mistakes = 0;
     this.busy = false;
+    // The scene object is reused, so drop references to keys and zones from the last puzzle.
+    this.letterKeys = new Map();
+    this.optionTexts = [];
+    this.optionZones = [];
   }
 
   create() {
@@ -58,7 +80,7 @@ export class PuzzleScene extends Phaser.Scene {
       .text(W / 2, 150, '', style(22, '#ffffff', { align: 'center', wordWrap: { width: 740 } }))
       .setOrigin(0.5, 0);
     this.feedback = this.add.text(W / 2, 410, '', style(22, '#63c74d')).setOrigin(0.5);
-    this.help = this.add.text(W / 2, 452, '', style(14, '#c0cbdc')).setOrigin(0.5);
+    this.help = this.add.text(W / 2, HELP_Y, '', style(14, '#c0cbdc')).setOrigin(0.5);
     this.gallows = this.add.graphics();
     this.newPuzzle();
     keyboardOf(this).on('keydown', (ev: KeyboardEvent) => {
@@ -72,9 +94,14 @@ export class PuzzleScene extends Phaser.Scene {
       t.destroy();
     });
     this.optionTexts = [];
+    this.optionZones.forEach((z) => {
+      z.destroy();
+    });
+    this.optionZones = [];
     this.letterKeys.forEach((k) => {
       k.box.destroy();
       k.text.destroy();
+      k.zone.destroy();
     });
     this.letterKeys.clear();
     this.gallows.clear();
@@ -90,39 +117,44 @@ export class PuzzleScene extends Phaser.Scene {
       this.title.setText('HANGMAN');
       this.help.setText(
         touchOnly
-          ? ''
+          ? 'Tap letters to guess the word.  6 wrong guesses and you get a new word.'
           : 'Type letters A-Z to guess the word.  6 wrong guesses and you get a new word.',
       );
-      this.feedback.setY(touchOnly ? 445 : 410);
+      this.feedback.setY(touchOnly ? HANGMAN_TOUCH_FEEDBACK_Y : 410);
+      this.help.setY(touchOnly ? HANGMAN_TOUCH_HELP_Y : HELP_Y);
       if (touchOnly) this.buildLetterKeys();
       this.drawHangman();
       return;
     }
     this.feedback.setY(410);
+    this.help.setY(HELP_Y);
     const bank = this.kind === 'riddle' ? RIDDLES : TEASERS;
     this.puzzle = pick(bank, this.puzzle);
     this.choice = 0;
     this.title.setText(this.kind === 'riddle' ? 'RIDDLE' : 'BRAIN TEASER');
     this.body.setText(this.puzzle.question).setY(140);
     this.puzzle.options.forEach((o, i) => {
-      const text = this.add
-        .text(
-          W / 2 - 220 + (i % 2) * 300,
-          250 + Math.floor(i / 2) * 60,
-          `${i + 1}. ${o}`,
-          style(22),
-        )
-        .setOrigin(0, 0.5);
-      onTap(
-        text,
-        () => {
-          if (this.busy) return;
-          this.choice = i;
-          this.drawChoice();
-          this.answer();
-        },
-        14,
-      );
+      const x = W / 2 - 220 + (i % 2) * OPTION_COL_W,
+        y = OPTION_TOP + Math.floor(i / 2) * OPTION_ROW_H;
+      const text = this.add.text(x, y, `${i + 1}. ${o}`, style(22)).setOrigin(0, 0.5);
+      // The whole column cell is the tap target, not just the words, so short answers are easy
+      // to hit.
+      if (touchOnly) {
+        const zone = tapZone(
+          this,
+          x - 10 + OPTION_COL_W / 2,
+          y,
+          OPTION_COL_W - 4,
+          OPTION_ROW_H - 2,
+          () => {
+            if (this.busy) return;
+            this.choice = i;
+            this.drawChoice();
+            this.answer();
+          },
+        );
+        this.optionZones.push(zone);
+      }
       this.optionTexts.push(text);
     });
     this.help.setText(
@@ -144,14 +176,16 @@ export class PuzzleScene extends Phaser.Scene {
     'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((ch, i) => {
       const row = Math.floor(i / 9),
         col = i % 9;
-      const x = 330 + col * 60 + (row === 2 ? 30 : 0),
-        y = 270 + row * 60;
-      const box = this.add.rectangle(x, y, 54, 54, 0x1a1a2e, 0.95).setStrokeStyle(2, 0x5a6988);
+      const x = KEYS_LEFT + col * KEY_PITCH + (row === 2 ? KEY_PITCH / 2 : 0),
+        y = KEYS_TOP + row * KEY_PITCH;
+      const box = this.add
+        .rectangle(x, y, TAP_MIN, TAP_MIN, 0x1a1a2e, 0.95)
+        .setStrokeStyle(2, 0x5a6988);
       const text = this.add.text(x, y, ch, style(22)).setOrigin(0.5);
-      onTap(box, () => {
+      const zone = tapZone(this, x, y, TAP_MIN, TAP_MIN, () => {
         this.guess(ch);
       });
-      this.letterKeys.set(ch, { box, text });
+      this.letterKeys.set(ch, { box, text, zone });
     });
   }
 

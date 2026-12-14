@@ -139,3 +139,15 @@ export async function waitForMoveRight(page: Page, px: number) {
     { timeout: 15_000 },
   );
 }
+
+/** Game position of a Title menu row, read from the scene so layout changes don't break tests. */
+export async function titleRow(page: Page, key: string): Promise<{ x: number; y: number }> {
+  return page.evaluate((k) => {
+    const t = window.__game.scene.getScene('Title') as unknown as {
+      items: { key: string; text: { x: number; y: number } }[];
+    };
+    const row = t.items.find((it) => it.key === k);
+    if (!row) throw new Error(`No Title row "${k}"`);
+    return { x: row.text.x, y: row.text.y };
+  }, key);
+}
