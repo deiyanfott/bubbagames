@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { GROUND_Y, H } from '../constants';
 import type { EnemyKind } from './level';
-import type GameScene from '../scenes/GameScene';
+import type { GameScene } from '../scenes/GameScene';
 
 interface KindDef {
   tex: string;
@@ -19,24 +19,153 @@ interface KindDef {
 }
 
 const KINDS: Record<EnemyKind, KindDef> = {
-  scorpion: { tex: 'scorpion', hp: 3, gravity: true, solid: true, body: [42, 27, 3, 12], score: 100, contact: 1 },
-  cactus: { tex: 'cactus', hp: 1, gravity: true, solid: true, invulnerable: true, body: [36, 36, 6, 6], score: 0, contact: 1 },
-  sandworm: { tex: 'sandworm', hp: 4, gravity: false, body: [24, 44, 9, 0], score: 150, contact: 1 },
+  scorpion: {
+    tex: 'scorpion',
+    hp: 3,
+    gravity: true,
+    solid: true,
+    body: [42, 27, 3, 12],
+    score: 100,
+    contact: 1,
+  },
+  cactus: {
+    tex: 'cactus',
+    hp: 1,
+    gravity: true,
+    solid: true,
+    invulnerable: true,
+    body: [36, 36, 6, 6],
+    score: 0,
+    contact: 1,
+  },
+  sandworm: {
+    tex: 'sandworm',
+    hp: 4,
+    gravity: false,
+    body: [24, 44, 9, 0],
+    score: 150,
+    contact: 1,
+  },
   vulture: { tex: 'vulture', hp: 2, gravity: false, body: [36, 27, 3, 6], score: 120, contact: 1 },
-  whirlwind: { tex: 'whirlwind', hp: 1, gravity: false, invulnerable: true, body: [36, 60, 6, 0], score: 0, contact: 0 },
-  imp: { tex: 'imp', hp: 2, gravity: true, solid: true, body: [30, 27, 9, 6], score: 80, contact: 1 },
-  yeti: { tex: 'yeti', hp: 9, gravity: true, solid: true, body: [48, 66, 12, 3], score: 300, contact: 1 },
-  bear: { tex: 'bear', hp: 5, gravity: true, solid: true, body: [60, 30, 3, 12], score: 200, contact: 1 },
-  snowman: { tex: 'snowman', hp: 3, gravity: true, solid: true, body: [36, 42, 3, 3], score: 120, contact: 1 },
-  icicle: { tex: 'icicle', hp: 1, gravity: false, invulnerable: true, body: [12, 42, 3, 3], score: 0, contact: 1 },
-  seal: { tex: 'seal', hp: 1, gravity: true, solid: true, invulnerable: true, body: [42, 18, 3, 9], score: 0, contact: 1 },
-  deckhand: { tex: 'deckhand', hp: 3, gravity: true, solid: true, body: [24, 39, 12, 6], score: 100, contact: 1 },
-  thundercloud: { tex: 'thundercloud', hp: 3, gravity: false, body: [54, 27, 3, 3], score: 150, contact: 1 },
+  whirlwind: {
+    tex: 'whirlwind',
+    hp: 1,
+    gravity: false,
+    invulnerable: true,
+    body: [36, 60, 6, 0],
+    score: 0,
+    contact: 0,
+  },
+  imp: {
+    tex: 'imp',
+    hp: 2,
+    gravity: true,
+    solid: true,
+    body: [30, 27, 9, 6],
+    score: 80,
+    contact: 1,
+  },
+  yeti: {
+    tex: 'yeti',
+    hp: 9,
+    gravity: true,
+    solid: true,
+    body: [48, 66, 12, 3],
+    score: 300,
+    contact: 1,
+  },
+  bear: {
+    tex: 'bear',
+    hp: 5,
+    gravity: true,
+    solid: true,
+    body: [60, 30, 3, 12],
+    score: 200,
+    contact: 1,
+  },
+  snowman: {
+    tex: 'snowman',
+    hp: 3,
+    gravity: true,
+    solid: true,
+    body: [36, 42, 3, 3],
+    score: 120,
+    contact: 1,
+  },
+  icicle: {
+    tex: 'icicle',
+    hp: 1,
+    gravity: false,
+    invulnerable: true,
+    body: [12, 42, 3, 3],
+    score: 0,
+    contact: 1,
+  },
+  seal: {
+    tex: 'seal',
+    hp: 1,
+    gravity: true,
+    solid: true,
+    invulnerable: true,
+    body: [42, 18, 3, 9],
+    score: 0,
+    contact: 1,
+  },
+  deckhand: {
+    tex: 'deckhand',
+    hp: 3,
+    gravity: true,
+    solid: true,
+    body: [24, 39, 12, 6],
+    score: 100,
+    contact: 1,
+  },
+  thundercloud: {
+    tex: 'thundercloud',
+    hp: 3,
+    gravity: false,
+    body: [54, 27, 3, 3],
+    score: 150,
+    contact: 1,
+  },
   harpy: { tex: 'harpy', hp: 2, gravity: false, body: [36, 30, 6, 6], score: 120, contact: 1 },
-  windsprite: { tex: 'windsprite', hp: 1, gravity: false, invulnerable: true, body: [36, 60, 6, 0], score: 0, contact: 0 },
-  gargoyle: { tex: 'gargoyle', hp: 4, gravity: true, solid: true, body: [36, 36, 6, 6], score: 180, contact: 1 },
-  statue: { tex: 'statue', hp: 1, gravity: true, solid: true, invulnerable: true, body: [36, 48, 6, 3], score: 0, contact: 1 },
-  stormimp: { tex: 'stormimp', hp: 2, gravity: true, solid: true, body: [24, 24, 6, 6], score: 80, contact: 1 },
+  windsprite: {
+    tex: 'windsprite',
+    hp: 1,
+    gravity: false,
+    invulnerable: true,
+    body: [36, 60, 6, 0],
+    score: 0,
+    contact: 0,
+  },
+  gargoyle: {
+    tex: 'gargoyle',
+    hp: 4,
+    gravity: true,
+    solid: true,
+    body: [36, 36, 6, 6],
+    score: 180,
+    contact: 1,
+  },
+  statue: {
+    tex: 'statue',
+    hp: 1,
+    gravity: true,
+    solid: true,
+    invulnerable: true,
+    body: [36, 48, 6, 3],
+    score: 0,
+    contact: 1,
+  },
+  stormimp: {
+    tex: 'stormimp',
+    hp: 2,
+    gravity: true,
+    solid: true,
+    body: [24, 24, 6, 6],
+    score: 80,
+    contact: 1,
+  },
 };
 
 /** Gusty enemies drawn with graphics instead of a sprite texture. */
@@ -46,7 +175,9 @@ export const isBlocker = (k: string) => k === 'seal' || k === 'statue';
 
 /** Texture keys every enemy kind needs (frames _0 and _1). Used by a dev-only check at boot. */
 export const enemyTextureKeys = () =>
-  Object.entries(KINDS).filter(([k]) => !isWind(k)).flatMap(([, d]) => [`${d.tex}_0`, `${d.tex}_1`]);
+  Object.entries(KINDS)
+    .filter(([k]) => !isWind(k))
+    .flatMap(([, d]) => [`${d.tex}_0`, `${d.tex}_1`]);
 
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   kind: EnemyKind;
@@ -113,7 +244,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.kind === 'sandworm' && this.state !== 'up') return false;
     this.hp -= amount;
     this.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-    this.scene.time.delayedCall(70, () => this.active && this.clearTint().setTintMode(Phaser.TintModes.MULTIPLY));
+    this.scene.time.delayedCall(
+      70,
+      () => this.active && this.clearTint().setTintMode(Phaser.TintModes.MULTIPLY),
+    );
     if (this.hp <= 0) {
       this.game2.onEnemyKilled(this);
       return true;
@@ -126,7 +260,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.setTexture(`${this.def.tex}_${Math.floor(t / speed) % 2}`);
   }
 
-  update(t: number, dt: number) {
+  update(t: number, _dtMs: number) {
     const g = this.game2;
     const p = g.player;
     const ms = g.diff.enemySpeed;
@@ -154,7 +288,14 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
           if (t > this.nextAction && Math.abs(dx) < 450) {
             this.setState2('spit', t);
             this.nextAction = t + 2400 / ms;
-            g.enemyShot('poison', this.x + this.dir * 10, this.y - 20, this.dir * 230 * ms, -380, true);
+            g.enemyShot(
+              'poison',
+              this.x + this.dir * 10,
+              this.y - 20,
+              this.dir * 230 * ms,
+              -380,
+              true,
+            );
           }
         }
         this.setFlipX(this.dir > 0 ? false : true);
@@ -162,8 +303,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       }
       case 'cactus': {
         if (t > this.nextAction) {
-          if (this.state === 'spiky') { this.setState2('idle', t); this.nextAction = t + 2500 + Math.random() * 3500; }
-          else { this.setState2('spiky', t); this.nextAction = t + 1500; }
+          if (this.state === 'spiky') {
+            this.setState2('idle', t);
+            this.nextAction = t + 2500 + Math.random() * 3500;
+          } else {
+            this.setState2('spiky', t);
+            this.nextAction = t + 1500;
+          }
         }
         // short warning wobble before spikes grow
         const warn = this.state !== 'spiky' && this.nextAction - t < 400;
@@ -178,11 +324,17 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         const upY = GROUND_Y - 20;
         if (this.state === 'idle') {
           this.y = restY;
-          if (!this.data2.marker) { this.data2.marker = 1; g.groundWarning(this.x, 650); }
+          if (!this.data2.marker) {
+            this.data2.marker = 1;
+            g.groundWarning(this.x, 650);
+          }
           if (age > 650) this.setState2('rise', t);
         } else if (this.state === 'rise') {
           this.y = Phaser.Math.Linear(restY, upY, Math.min(1, age / 220));
-          if (age > 220) { this.setState2('up', t); g.sfxBite(); }
+          if (age > 220) {
+            this.setState2('up', t);
+            g.sfxBite();
+          }
         } else if (this.state === 'up') {
           this.y = upY + Math.sin(age / 60) * 3;
           this.setFlipX(dx > 0);
@@ -202,7 +354,9 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
           this.setState2('dive', t);
         }
         if (this.state === 'dive') {
-          const v = new Phaser.Math.Vector2(this.data2.tx - this.x, this.data2.ty - this.y).normalize().scale(300 * ms);
+          const v = new Phaser.Math.Vector2(this.data2.tx - this.x, this.data2.ty - this.y)
+            .normalize()
+            .scale(300 * ms);
           b.setVelocity(v.x, v.y);
           if (this.y >= this.data2.ty - 10 || t - this.stateAt > 2200) this.setState2('climb', t);
         } else if (this.state === 'climb') {
@@ -258,7 +412,14 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         if (t > this.nextAction && Math.abs(dx) < 520) {
           this.nextAction = t + 2200 / ms;
           const flight = Math.max(0.6, Math.abs(dx) / 360);
-          g.enemyShot('snowball', this.x, this.y - 20, (dx / flight) * 0.9, -GRAV_HALF * flight, true);
+          g.enemyShot(
+            'snowball',
+            this.x,
+            this.y - 20,
+            (dx / flight) * 0.9,
+            -GRAV_HALF * flight,
+            true,
+          );
         }
         break;
       }
@@ -270,7 +431,15 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         if (t > this.nextAction && Math.abs(dx) < 560) {
           this.nextAction = t + 3300 / ms;
           const flight = Math.max(0.7, Math.abs(dx) / 330);
-          g.enemyShot('boulder', this.x, this.y - 40, (dx / flight) * 0.9, -GRAV_HALF * flight, true, 1);
+          g.enemyShot(
+            'boulder',
+            this.x,
+            this.y - 40,
+            (dx / flight) * 0.9,
+            -GRAV_HALF * flight,
+            true,
+            1,
+          );
         }
         break;
       }
@@ -278,7 +447,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         if (this.state === 'idle') {
           this.x += Math.sin(t / 25) * 0.8;
           b.setVelocity(0, 0);
-          if (t - this.stateAt > 650) { this.setState2('fall', t); b.setAllowGravity(true); }
+          if (t - this.stateAt > 650) {
+            this.setState2('fall', t);
+            b.setAllowGravity(true);
+          }
         } else if (b.blocked.down || b.touching.down || this.y > GROUND_Y - 10) {
           g.burst('poof', this.x, this.y + 10);
           this.destroy();
@@ -339,8 +511,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         break;
       }
     }
-    if (this.active && (this.y > H + 120)) this.destroy();
-    void dt;
+    if (this.active && this.y > H + 120) this.destroy();
   }
 
   setState2(s: string, t: number) {

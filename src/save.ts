@@ -12,18 +12,23 @@ export interface Progress {
 
 const KEY = 'bubbagames.biomebound.v1';
 
+const isMapId = (v: unknown): v is MapId => MAP_ORDER.some((m) => m === v);
+const isCharId = (v: unknown): v is CharId => CHARACTERS.some((c) => c.id === v);
+const isDifficulty = (v: unknown): v is Difficulty =>
+  typeof v === 'string' && Object.hasOwn(DIFFICULTIES, v);
+const isLevel = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= LEVELS_PER_MAP;
+
 export function loadProgress(): Progress | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
-    const p = JSON.parse(raw) as Partial<Progress> | null;
+    const p: unknown = JSON.parse(raw);
     // Only accept known values, so edited or corrupted storage can't break the game.
-    if (!p || typeof p !== 'object') return null;
-    if (!MAP_ORDER.includes(p.map as MapId)) return null;
-    if (!Number.isInteger(p.level) || (p.level as number) < 1 || (p.level as number) > LEVELS_PER_MAP) return null;
-    if (!CHARACTERS.some((c) => c.id === p.character)) return null;
-    const difficulty = (p.difficulty && p.difficulty in DIFFICULTIES ? p.difficulty : 'normal') as Difficulty;
-    return { map: p.map as MapId, level: p.level as number, character: p.character as CharId, difficulty };
+    if (typeof p !== 'object' || p === null) return null;
+    const { map, level, character, difficulty } = p as Record<string, unknown>;
+    if (!isMapId(map) || !isLevel(level) || !isCharId(character)) return null;
+    return { map, level, character, difficulty: isDifficulty(difficulty) ? difficulty : 'normal' };
   } catch {
     return null;
   }

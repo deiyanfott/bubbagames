@@ -6,33 +6,35 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 - **Maps, played in order:**
 
-  | Map | Levels | Boss | Hazards |
-  |---|---|---|---|
-  | Desert | 5 | The Lava Monster | Lava pools, oasis lakes, cacti |
-  | Tundra | 5 | The Evil Pirate Queen | Freezing water, cracking ice, seals |
-  | Cloud Palace | 5 | The Storm King | Sky gaps, vanishing clouds, wind gusts, statues |
+  | Map          | Levels | Boss                  | Hazards                                         |
+  | ------------ | ------ | --------------------- | ----------------------------------------------- |
+  | Desert       | 5      | The Lava Monster      | Lava pools, oasis lakes, cacti                  |
+  | Tundra       | 5      | The Evil Pirate Queen | Freezing water, cracking ice, seals             |
+  | Cloud Palace | 5      | The Storm King        | Sky gaps, vanishing clouds, wind gusts, statues |
 
   Coral Reef, Forest Grove and Candyland are planned next. Levels get longer, with more enemies and hazards, as you go.
+
 - **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game; a gold power-up offers a switch (you can say no).
 
-  | Hero | Speed | Jump | Attack | Attack [Q] | Special [E] | Strong in | Weak in |
-  |---|---|---|---|---|---|---|---|
-  | Ant | 3 | 2 | 4 | Mandible bite | Burrow (dodge) | Desert, Forest Grove | Tundra, Coral Reef |
-  | Penguin | 2 (5 on ice) | 2 | 3 | Fish throw | Belly-slide charge | Tundra, Coral Reef | Desert, Forest Grove |
-  | Fairy | 4 | 5 | 2 | Wand sparkle | Hover (plus double jump) | Cloud Palace, Candyland | Coral Reef, Tundra |
-  | Elfvis | 3 | 3 | 3 | Guitar soundwave | Hip shake (stuns enemies) | Forest Grove, Tundra | Cloud Palace, Desert |
-  | Santa | 2 | 2 | 5 | Gift bomb | Sleigh dash | Tundra, Candyland | Cloud Palace, Forest Grove |
-  | Mermaid | 2 (5 in water) | 3 | 3 | Bubble shot | Tidal wave | Tundra, Coral Reef | Desert, Candyland |
+  | Hero    | Speed          | Jump | Attack | Attack [Q]       | Special [E]               | Strong in               | Weak in                    |
+  | ------- | -------------- | ---- | ------ | ---------------- | ------------------------- | ----------------------- | -------------------------- |
+  | Ant     | 3              | 2    | 4      | Mandible bite    | Burrow (dodge)            | Desert, Forest Grove    | Tundra, Coral Reef         |
+  | Penguin | 2 (5 on ice)   | 2    | 3      | Fish throw       | Belly-slide charge        | Tundra, Coral Reef      | Desert, Forest Grove       |
+  | Fairy   | 4              | 5    | 2      | Wand sparkle     | Hover (plus double jump)  | Cloud Palace, Candyland | Coral Reef, Tundra         |
+  | Elfvis  | 3              | 3    | 3      | Guitar soundwave | Hip shake (stuns enemies) | Forest Grove, Tundra    | Cloud Palace, Desert       |
+  | Santa   | 2              | 2    | 5      | Gift bomb        | Sleigh dash               | Tundra, Candyland       | Cloud Palace, Forest Grove |
+  | Mermaid | 2 (5 in water) | 3    | 3      | Bubble shot      | Tidal wave                | Tundra, Coral Reef      | Desert, Candyland          |
 
 - **Lives:** the life bar holds 10 hits and you have 3 lives. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
 - **Power-ups (10 s unless noted):**
 
-  | Power-up | Desert | Tundra | Cloud Palace |
-  |---|---|---|---|
-  | Pink | - | Pass through seals | Pass through statues |
-  | Blue | Resist lava | - | Resist lightning |
+  | Power-up | Desert      | Tundra             | Cloud Palace         |
+  | -------- | ----------- | ------------------ | -------------------- |
+  | Pink     | -           | Pass through seals | Pass through statues |
+  | Blue     | Resist lava | -                  | Resist lightning     |
 
   Gold offers a hero switch (levels 2 and 4 each hide one). Rainbow makes you invincible for 30 s (levels 3 and 5 each hide one). Enemies and puzzles can also drop power-ups.
+
 - **Puzzles:** a puzzle gate in every level cycles through riddle, brain teaser and hangman (levels 1-5: riddle, teaser, hangman, riddle, teaser).
 - **Difficulty:** Easy, Normal or Hard.
 - **Saving:** the game remembers only your map, level, hero and difficulty. They are stored in this browser's `localStorage` on your device and never sent anywhere.
@@ -41,15 +43,15 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 Defaults are below. Players can change any of them (two keys per action) on the **Controls** screen from the title menu. Their choice is saved in this browser only.
 
-| Action | Default keys |
-|---|---|
-| Move | Left/Right arrows or A / D |
-| Jump / swim | Space or Up arrow |
-| Attack (hold to repeat) | Q |
-| Aim upward while attacking | Hold W |
-| Special move | E |
-| Pause | P (Esc always pauses too; X quits to title while paused) |
-| Sound on/off | N |
+| Action                     | Default keys                                             |
+| -------------------------- | -------------------------------------------------------- |
+| Move                       | Left/Right arrows or A / D                               |
+| Jump / swim                | Space or Up arrow                                        |
+| Attack (hold to repeat)    | Q                                                        |
+| Aim upward while attacking | Hold W                                                   |
+| Special move               | E                                                        |
+| Pause                      | P (Esc always pauses too; X quits to title while paused) |
+| Sound on/off               | N                                                        |
 
 ## Development
 
@@ -74,16 +76,16 @@ Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). T
 
 One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git repository -> Continue with GitHub**):
 
-| Setting | Value |
-|---|---|
-| Repository | `deiyanfott/bubbagames` (grant access to this repo only) |
-| Project name | `bubbagames` |
-| Build command | `npm run build` |
-| Deploy command | `npx wrangler deploy` |
-| Preview command | `npx wrangler preview` (default) |
+| Setting               | Value                                                                    |
+| --------------------- | ------------------------------------------------------------------------ |
+| Repository            | `deiyanfott/bubbagames` (grant access to this repo only)                 |
+| Project name          | `bubbagames`                                                             |
+| Build command         | `npm run build`                                                          |
+| Deploy command        | `npx wrangler deploy`                                                    |
+| Preview command       | `npx wrangler preview` (default)                                         |
 | Enable Preview builds | Off (avoids public preview links and builds for every Dependabot branch) |
-| Path (advanced) | `/` |
-| Node version | from `.nvmrc` (22) |
+| Path (advanced)       | `/`                                                                      |
+| Node version          | from `.nvmrc` (22)                                                       |
 
 No custom domain is used. A domain such as `bubbagames.com` can be added later under the Worker's **Settings -> Domains & Routes**, once the domain's nameservers are on Cloudflare.
 

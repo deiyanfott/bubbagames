@@ -1,0 +1,299 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryStorage } from './test-support/memory-storage';
+
+// Phaser needs a browser, so tests use its real key code table and a stand-in for the rest.
+// JustDown and JustUp read flags on the fake keys, the way Phaser reads them on real ones.
+vi.mock('phaser', async () => {
+  const keyCodes = (await import('phaser-keycodes')).default;
+  const consume = (flag: 'downOnce' | 'upOnce') => (key: Record<string, boolean>) => {
+    const was = key[flag] ?? false;
+    key[flag] = false;
+    return was;
+  };
+  return {
+    default: {
+      Input: {
+        Keyboard: { KeyCodes: keyCodes, JustDown: consume('downOnce'), JustUp: consume('upOnce') },
+      },
+    },
+  };
+});
+
+const {
+  ActionKeys,
+  ACTIONS,
+  DEFAULT_BINDINGS,
+  RESERVED,
+  assignKey,
+  clearKey,
+  keyName,
+  keyboardOf,
+  keysLabel,
+  loadBindings,
+  moveLabel,
+  resetBindings,
+  saveBindings,
+} = await import('./controls');
+const { default: KC } = await import('phaser-keycodes');
+
+const STORE = 'bubbagames.controls.v1';
+let storage: MemoryStorage;
+
+beforeEach(() => {
+  storage = new MemoryStorage();
+  vi.stubGlobal('window', { localStorage: storage });
+});
+
+const fresh = () => structuredClone(DEFAULT_BINDINGS);
+
+describe('default bindings', () => {
+  it('give every action at least one key', () => {
+    for (const { id } of ACTIONS) {
+      expect(
+        DEFAULT_BINDINGS[id].some((k) => k !== null),
+        id,
+      ).toBe(true);
+    }
+  });
+
+  it('never use the same key twice', () => {
+    const keys = Object.values(DEFAULT_BINDINGS)
+      .flat()
+      .filter((k) => k !== null);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('match the published defaults: Q attacks, E special, W aims, Space and Up jump', () => {
+    expect(DEFAULT_BINDINGS.attack[0]).toBe(KC.Q);
+    expect(DEFAULT_BINDINGS.special[0]).toBe(KC.E);
+    expect(DEFAULT_BINDINGS.aim[0]).toBe(KC.W);
+    expect(DEFAULT_BINDINGS.jump).toEqual([KC.SPACE, KC.UP]);
+  });
+});
+
+describe('keyName and labels', () => {
+  it.each([
+    [KC.LEFT, '←'],
+    [KC.SPACE, 'SPACE'],
+    [KC.BACKSPACE, 'BKSP'],
+    [KC.Q, 'Q'],
+    [KC.ONE, '1'],
+    [KC.NUMPAD_SEVEN, '7'],
+    [KC.PAGE_UP, 'PAGE UP'],
+  ])('names key code %i as %s', (code, name) => {
+    expect(keyName(code)).toBe(name);
+  });
+
+  it('shows an empty slot as a dash', () => {
+    expect(keyName(null)).toBe('-');
+  });
+
+  it('falls back to the number for a code Phaser does not name', () => {
+    expect(keyName(511)).toBe('KEY 511');
+  });
+
+  it('lists both keys for an action', () => {
+    expect(keysLabel(DEFAULT_BINDINGS, 'jump')).toBe('SPACE / ↑');
+  });
+
+  it('pairs move keys slot by slot', () => {
+    expect(moveLabel(DEFAULT_BINDINGS)).toBe('← → / A D');
+  });
+
+  it('leaves out an empty second slot in the move label', () => {
+    const b = fresh();
+    b.left[1] = null;
+    b.right[1] = null;
+
+    expect(moveLabel(b)).toBe('← →');
+  });
+});
+
+describe('loadBindings', () => {
+  it('returns the defaults when nothing is saved', () => {
+    expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it('returns a copy, so changing it does not change the defaults', () => {
+    const b = loadBindings();
+    b.attack[0] = KC.F;
+
+    expect(DEFAULT_BINDINGS.attack[0]).toBe(KC.Q);
+  });
+
+  it('loads saved bindings', () => {
+    const b = fresh();
+    b.attack = [KC.F, null];
+    saveBindings(b);
+
+    expect(loadBindings().attack).toEqual([KC.F, null]);
+  });
+
+  it('ignores reserved, out-of-range and non-integer codes', () => {
+    storage.setItem(
+      STORE,
+      JSON.stringify({ attack: [KC.ESC, 2.5], special: [0, 600], jump: ['x', KC.J] }),
+    );
+
+    const b = loadBindings();
+
+    expect(b.attack).toEqual(DEFAULT_BINDINGS.attack);
+    expect(b.special).toEqual(DEFAULT_BINDINGS.special);
+    expect(b.jump).toEqual([null, KC.J]);
+  });
+
+  it('ignores entries with the wrong shape', () => {
+    storage.setItem(STORE, JSON.stringify({ attack: KC.F, special: [KC.F] }));
+
+    expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it('falls back to the defaults on corrupted storage', () => {
+    storage.setItem(STORE, '{broken');
+
+    expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it('falls back to the defaults when storage is blocked', () => {
+    storage.failing = true;
+
+    expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
+  });
+});
+
+describe('saveBindings and resetBindings', () => {
+  it('does not throw when storage is blocked', () => {
+    storage.failing = true;
+
+    expect(() => {
+      saveBindings(fresh());
+    }).not.toThrow();
+    expect(resetBindings()).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it('reset removes saved bindings and returns the defaults', () => {
+    const b = fresh();
+    b.attack = [KC.F, null];
+    saveBindings(b);
+
+    expect(resetBindings()).toEqual(DEFAULT_BINDINGS);
+    expect(storage.getItem(STORE)).toBeNull();
+  });
+});
+
+describe('assignKey', () => {
+  it('puts a free key in the chosen slot', () => {
+    const b = fresh();
+
+    expect(assignKey(b, 'attack', 1, KC.F)).toBeNull();
+    expect(b.attack).toEqual([KC.Q, KC.F]);
+  });
+
+  it('swaps keys when another action already uses the key', () => {
+    const b = fresh();
+
+    expect(assignKey(b, 'attack', 0, KC.E)).toBeNull();
+    expect(b.attack[0]).toBe(KC.E);
+    expect(b.special[0]).toBe(KC.Q);
+  });
+
+  it('refuses a change that would leave another action with no key, and changes nothing', () => {
+    const b = fresh();
+    const before = structuredClone(b);
+
+    expect(assignKey(b, 'attack', 1, KC.E)).toBe('E is the only key for "Special move"');
+    expect(b).toEqual(before);
+  });
+
+  it.each(RESERVED)('refuses reserved key code %i', (code) => {
+    const b = fresh();
+
+    expect(assignKey(b, 'attack', 0, code)).toMatch(/can't be used$/);
+    expect(b.attack).toEqual(DEFAULT_BINDINGS.attack);
+  });
+});
+
+describe('clearKey', () => {
+  it('clears a slot when the action keeps another key', () => {
+    const b = fresh();
+
+    expect(clearKey(b, 'jump', 1)).toBeNull();
+    expect(b.jump).toEqual([KC.SPACE, null]);
+  });
+
+  it("refuses to clear an action's last key", () => {
+    const b = fresh();
+
+    expect(clearKey(b, 'attack', 0)).toBe('Every action needs at least one key');
+    expect(b.attack).toEqual(DEFAULT_BINDINGS.attack);
+  });
+});
+
+/** A stand-in scene whose keyboard hands out fake keys the tests can press. */
+function fakeScene(withKeyboard = true) {
+  const keys = new Map<number, { isDown: boolean; downOnce: boolean; upOnce: boolean }>();
+  const keyboard = {
+    addKey: (code: number) => {
+      const key = keys.get(code) ?? { isDown: false, downOnce: false, upOnce: false };
+      keys.set(code, key);
+      return key;
+    },
+  };
+  const scene = { input: { keyboard: withKeyboard ? keyboard : null } };
+  // The fake only has the members ActionKeys and keyboardOf use.
+  return { scene: scene as unknown as Parameters<typeof keyboardOf>[0], keys };
+}
+
+describe('keyboardOf', () => {
+  it('explains the problem when keyboard input is turned off', () => {
+    expect(() => keyboardOf(fakeScene(false).scene)).toThrow('Keyboard input is turned off');
+  });
+});
+
+describe('ActionKeys', () => {
+  it('reports an action as held while any of its keys is down', () => {
+    const { scene, keys } = fakeScene();
+    const ctl = new ActionKeys(scene, fresh());
+
+    const up = keys.get(KC.UP);
+    if (up) up.isDown = true;
+
+    expect(ctl.isDown('jump')).toBe(true);
+    expect(ctl.isDown('attack')).toBe(false);
+  });
+
+  it('reports a press once, and reads every key so none stays pressed', () => {
+    const { scene, keys } = fakeScene();
+    const ctl = new ActionKeys(scene, fresh());
+    const space = keys.get(KC.SPACE);
+    const up = keys.get(KC.UP);
+    if (space) space.downOnce = true;
+    if (up) up.downOnce = true;
+
+    expect(ctl.pressed('jump')).toBe(true);
+    expect(ctl.pressed('jump')).toBe(false);
+    expect(up?.downOnce).toBe(false);
+  });
+
+  it('reports a release once', () => {
+    const { scene, keys } = fakeScene();
+    const ctl = new ActionKeys(scene, fresh());
+    const q = keys.get(KC.Q);
+    if (q) q.upOnce = true;
+
+    expect(ctl.released('attack')).toBe(true);
+    expect(ctl.released('attack')).toBe(false);
+  });
+
+  it('uses saved bindings when none are given', () => {
+    const b = fresh();
+    b.attack = [KC.F, null];
+    saveBindings(b);
+    const { scene, keys } = fakeScene();
+
+    new ActionKeys(scene);
+
+    expect(keys.has(KC.F)).toBe(true);
+    expect(keys.has(KC.Q)).toBe(false);
+  });
+});
