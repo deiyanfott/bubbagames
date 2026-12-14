@@ -8,6 +8,7 @@ import { enemyTextureKeys } from '../game/enemies';
 import { clearProgress, loadProgress } from '../save';
 import { keysLabel, loadBindings, moveLabel } from '../controls';
 import { sfx } from '../sfx';
+import { touchOnly } from '../touch';
 import type GameScene from './GameScene';
 
 export const style = (size: number, color = '#ffffff', extra: Phaser.Types.GameObjects.Text.TextStyle = {}) => ({
@@ -32,6 +33,28 @@ function backdrop(scene: Phaser.Scene, map: MapId = 'desert') {
   scene.add.image(0, 0, `bg_${map}_far`).setOrigin(0);
   scene.add.image(0, 0, `bg_${map}_near`).setOrigin(0);
   scene.add.rectangle(0, 0, W, H, 0x0b0b16, 0.45).setOrigin(0);
+}
+
+/** Make a text or shape respond to a tap. Touch-only devices only: desktop stays keyboard-driven. */
+export function onTap<T extends Phaser.GameObjects.GameObject>(obj: T, fn: () => void, pad = 8): T {
+  if (!touchOnly) return obj;
+  const o = obj as unknown as Phaser.GameObjects.Components.GetBounds & Phaser.GameObjects.GameObject;
+  if (obj instanceof Phaser.GameObjects.Text) {
+    obj.setInteractive(new Phaser.Geom.Rectangle(-pad, -pad, obj.width + pad * 2, obj.height + pad * 2), Phaser.Geom.Rectangle.Contains);
+  } else o.setInteractive();
+  obj.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, fn);
+  return obj;
+}
+
+/** A framed button for touch screens. */
+export function tapButton(scene: Phaser.Scene, x: number, y: number, label: string, fn: () => void, w = 300, h = 58) {
+  const box = scene.add.rectangle(x, y, w, h, 0x1a1a2e, 0.92).setStrokeStyle(3, 0x5a6988);
+  const text = scene.add.text(x, y, label, style(20)).setOrigin(0.5);
+  box.setInteractive();
+  box.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => box.setStrokeStyle(4, 0xfee761));
+  box.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => box.setStrokeStyle(3, 0x5a6988));
+  box.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { box.setStrokeStyle(3, 0x5a6988); fn(); });
+  return { box, text };
 }
 
 export class BootScene extends Phaser.Scene {
@@ -82,17 +105,25 @@ export class TitleScene extends Phaser.Scene {
     this.items = [];
     const opts: [string, string][] = [];
     if (save) opts.push(['continue', `CONTINUE  (${MAP_NAMES[save.map]} ${save.level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${save.level}`}, ${charById(save.character).name})`]);
-    opts.push(['new', 'NEW GAME'], ['diff', ''], ['controls', 'CONTROLS'], ['sound', '']);
+    opts.push(['new', 'NEW GAME'], ['diff', '']);
+    if (!touchOnly) opts.push(['controls', 'CONTROLS']); // key rebinding only matters with a keyboard
+    opts.push(['sound', '']);
     if (save) opts.push(['reset', 'RESET PROGRESS']);
     opts.forEach(([key, label], i) => {
-      const text = this.add.text(W / 2, 268 + i * 31, label, style(21)).setOrigin(0.5);
+      const text = this.add.text(W / 2, 268 + i * (touchOnly ? 38 : 31), label, style(21)).setOrigin(0.5);
       this.items.push({ key, label, text });
+      onTap(text, () => { this.index = i; this.activate(key); });
     });
     this.index = 0;
     const kb = loadBindings();
     const L = (a: Parameters<typeof keysLabel>[1]) => keysLabel(kb, a);
-    this.add.text(W / 2, H - 52, `MOVE: ${moveLabel(kb)}    JUMP: ${L('jump')}    ATTACK: ${L('attack')}    SPECIAL: ${L('special')}    PAUSE: ${L('pause')}    SOUND: ${L('mute')}`, style(13, '#c0cbdc')).setOrigin(0.5);
-    this.add.text(W / 2, H - 28, `Hold ${L('aim')} while attacking to aim upward.  Change keys in CONTROLS.`, style(13, '#8b9bb4')).setOrigin(0.5);
+    if (touchOnly) {
+      this.add.text(W / 2, H - 46, 'JOYSTICK: MOVE    TAP ANYWHERE: JUMP    ATTACK and SPECIAL buttons: bottom right', style(13, '#c0cbdc')).setOrigin(0.5);
+      this.add.text(W / 2, H - 24, 'Push the joystick up while attacking to aim upward.  Menu button: top right.', style(13, '#8b9bb4')).setOrigin(0.5);
+    } else {
+      this.add.text(W / 2, H - 52, `MOVE: ${moveLabel(kb)}    JUMP: ${L('jump')}    ATTACK: ${L('attack')}    SPECIAL: ${L('special')}    PAUSE: ${L('pause')}    SOUND: ${L('mute')}`, style(13, '#c0cbdc')).setOrigin(0.5);
+      this.add.text(W / 2, H - 28, `Hold ${L('aim')} while attacking to aim upward.  Change keys in CONTROLS.`, style(13, '#8b9bb4')).setOrigin(0.5);
+    }
     this.pressed = menuKeys(this);
     this.refresh();
   }
@@ -119,23 +150,27 @@ export class TitleScene extends Phaser.Scene {
     if (up) { this.index = (this.index + this.items.length - 1) % this.items.length; sfx.select(); }
     if (down) { this.index = (this.index + 1) % this.items.length; sfx.select(); }
     if (item.key === 'diff' && (left || right)) this.cycleDifficulty(left ? -1 : 1);
-    if (ok) {
-      sfx.confirm();
-      const save = loadProgress();
-      switch (item.key) {
-        case 'continue':
-          if (save) this.scene.start('Game', { map: save.map, level: save.level, character: save.character, difficulty: this.difficulty });
-          return;
-        case 'new':
-          this.scene.start('Select', { mode: 'new', difficulty: this.difficulty });
-          return;
-        case 'diff': this.cycleDifficulty(1); break;
-        case 'sound': sfx.toggleMute(); break;
-        case 'controls': this.scene.start('Controls'); return;
-        case 'reset': clearProgress(); this.scene.restart(); return;
-      }
+    if (ok) { this.activate(item.key); return; }
+    if (up || down || left || right) this.refresh();
+  }
+
+  /** Run a menu item, chosen with ENTER or by tapping it. */
+  private activate(key: string) {
+    sfx.confirm();
+    const save = loadProgress();
+    switch (key) {
+      case 'continue':
+        if (save) this.scene.start('Game', { map: save.map, level: save.level, character: save.character, difficulty: this.difficulty });
+        return;
+      case 'new':
+        this.scene.start('Select', { mode: 'new', difficulty: this.difficulty });
+        return;
+      case 'diff': this.cycleDifficulty(1); break;
+      case 'sound': sfx.toggleMute(); break;
+      case 'controls': this.scene.start('Controls'); return;
+      case 'reset': clearProgress(); this.scene.restart(); return;
     }
-    if (up || down || left || right || ok) this.refresh();
+    this.refresh();
   }
 }
 
@@ -181,13 +216,21 @@ export class SelectScene extends Phaser.Scene {
     this.cards = CHARACTERS.map((c, i) => {
       const x = 95 + i * 154;
       const box = this.add.rectangle(0, 0, 136, 150, 0x1a1a2e, 0.85).setStrokeStyle(3, 0x5a6988);
+      onTap(box, () => this.tapHero(i));
       const img = this.add.image(0, -14, `${c.id}_big`).setScale(0.75);
       const name = this.add.text(0, 54, c.name + (sw && c.id === this.data2.current ? ' (NOW)' : ''), style(16)).setOrigin(0.5);
       return track(this.add.container(x, 190, [box, img, name]));
     });
     this.bars = track(this.add.graphics());
     this.info = track(this.add.text(70, 290, '', style(16, '#ffffff', { lineSpacing: 6, wordWrap: { width: 820 } })));
-    track(this.add.text(W / 2, H - 14, sw ? 'LEFT / RIGHT to choose    ENTER to confirm    ESC to keep your current hero' : 'LEFT / RIGHT to choose    ENTER to start    ESC to go back', style(14, '#c0cbdc')).setOrigin(0.5));
+    const hint = touchOnly
+      ? (sw ? 'Tap a hero, then tap it again to switch' : 'Tap a hero, then tap it again to start')
+      : (sw ? 'LEFT / RIGHT to choose    ENTER to confirm    ESC to keep your current hero' : 'LEFT / RIGHT to choose    ENTER to start    ESC to go back');
+    track(this.add.text(W / 2, H - 14, hint, style(14, '#c0cbdc')).setOrigin(0.5));
+    if (touchOnly) {
+      const back = tapButton(this, 92, 40, sw ? 'KEEP' : 'BACK', () => this.goBack(), 130, 44);
+      track(back.box); track(back.text);
+    }
     this.pressed = menuKeys(this);
     this.yKey = this.input.keyboard!.addKey(C.Y);
     this.nKey = this.input.keyboard!.addKey(C.N);
@@ -209,8 +252,9 @@ export class SelectScene extends Phaser.Scene {
       const box = ui(this.add.rectangle(x, H / 2 + 80, 260, 52, 0x1a1a2e).setStrokeStyle(3, 0x5a6988)) as Phaser.GameObjects.Rectangle;
       const label = ui(this.add.text(x, H / 2 + 80, t, style(18)).setOrigin(0.5)) as Phaser.GameObjects.Text;
       this.buttons.push({ box, label });
+      onTap(box, () => { this.yesNo = i; this.drawButtons(); this.answerSwitch(i === 0); });
     });
-    ui(this.add.text(W / 2, H / 2 + 135, 'LEFT / RIGHT and ENTER, or press Y / N', style(14, '#c0cbdc')).setOrigin(0.5));
+    ui(this.add.text(W / 2, H / 2 + 135, touchOnly ? 'Tap YES or NO' : 'LEFT / RIGHT and ENTER, or press Y / N', style(14, '#c0cbdc')).setOrigin(0.5));
     this.drawButtons();
   }
 
@@ -279,25 +323,43 @@ export class SelectScene extends Phaser.Scene {
       if (left || right) { this.yesNo = 1 - this.yesNo; sfx.select(); this.drawButtons(); }
       const yes = yKey || (ok && this.yesNo === 0);
       const no = nKey || back || (ok && this.yesNo === 1);
-      if (yes) { sfx.confirm(); this.step = 'choose'; this.showStep(); this.refresh(); }
-      else if (no) this.finishSwitch();
+      if (yes) this.answerSwitch(true);
+      else if (no) this.answerSwitch(false);
       return;
     }
     const left = this.pressed('left'), right = this.pressed('right'), ok = this.pressed('ok'), back = this.pressed('back');
     if (left) { this.index = (this.index + CHARACTERS.length - 1) % CHARACTERS.length; sfx.select(); this.refresh(); }
     if (right) { this.index = (this.index + 1) % CHARACTERS.length; sfx.select(); this.refresh(); }
-    if (back) {
-      if (this.data2.mode === 'new') this.scene.start('Title');
-      else this.finishSwitch();
-      return;
-    }
-    if (ok) {
-      const id = CHARACTERS[this.index].id;
-      if (this.data2.mode === 'new') {
-        sfx.confirm();
-        this.scene.start('Game', { map: 'desert', level: 1, character: id, difficulty: this.data2.difficulty });
-      } else this.finishSwitch(id);
-    }
+    if (back) { this.goBack(); return; }
+    if (ok) this.chooseHero();
+  }
+
+  private answerSwitch(yes: boolean) {
+    if (this.step !== 'confirm') return;
+    if (yes) { sfx.confirm(); this.step = 'choose'; this.showStep(); this.refresh(); }
+    else this.finishSwitch();
+  }
+
+  /** First tap picks a hero, a second tap on the same hero starts. */
+  private tapHero(i: number) {
+    if (this.step !== 'choose') return;
+    if (i === this.index) { this.chooseHero(); return; }
+    this.index = i;
+    sfx.select();
+    this.refresh();
+  }
+
+  private goBack() {
+    if (this.data2.mode === 'new') this.scene.start('Title');
+    else this.finishSwitch();
+  }
+
+  private chooseHero() {
+    const id = CHARACTERS[this.index].id;
+    if (this.data2.mode === 'new') {
+      sfx.confirm();
+      this.scene.start('Game', { map: 'desert', level: 1, character: id, difficulty: this.data2.difficulty });
+    } else this.finishSwitch(id);
   }
 }
 
@@ -306,17 +368,26 @@ export class PauseScene extends Phaser.Scene {
   create() {
     this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.7).setOrigin(0);
     this.add.text(W / 2, H / 2 - 70, 'PAUSED', style(48, '#fee761')).setOrigin(0.5);
+    const resume = () => { this.scene.stop(); this.scene.resume('Game'); };
+    const quit = () => { this.scene.stop('Game'); this.scene.start('Title'); };
+    if (touchOnly) {
+      tapButton(this, W / 2, H / 2 + 10, 'RESUME', resume);
+      const snd = tapButton(this, W / 2, H / 2 + 76, '', () => { sfx.toggleMute(); label(); });
+      const label = () => snd.text.setText(`SOUND: ${sfx.isMuted() ? 'OFF' : 'ON'}`);
+      label();
+      tapButton(this, W / 2, H / 2 + 142, 'RETURN TO TITLE', quit);
+      return;
+    }
     const sound = this.add.text(W / 2, H / 2 + 50, '', style(18)).setOrigin(0.5);
     const b = loadBindings();
     const quitKey = [...b.pause, ...b.mute].includes(C.X) ? C.BACKSPACE : C.X;
     const draw = () => sound.setText(`${keysLabel(b, 'pause')} - RESUME     ${keysLabel(b, 'mute')} - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     ${quitKey === C.X ? 'X' : 'BACKSPACE'} - QUIT TO TITLE`);
     draw();
     const kb = this.input.keyboard!;
-    const resume = () => { this.scene.stop(); this.scene.resume('Game'); };
     b.pause.forEach((code) => code !== null && kb.addKey(code).on('down', resume));
     kb.addKey(C.ESC).on('down', resume);
     b.mute.forEach((code) => code !== null && kb.addKey(code).on('down', () => { sfx.toggleMute(); draw(); }));
-    kb.addKey(quitKey).on('down', () => { this.scene.stop('Game'); this.scene.start('Title'); });
+    kb.addKey(quitKey).on('down', quit);
   }
 }
 
@@ -333,8 +404,14 @@ export class GameOverScene extends Phaser.Scene {
     backdrop(this, data.map);
     this.add.text(W / 2, 150, 'GAME OVER', style(64, '#e43b44', { strokeThickness: 10 })).setOrigin(0.5);
     this.add.text(W / 2, 230, `SCORE ${String(data.score).padStart(6, '0')}`, style(22)).setOrigin(0.5);
-    this.add.text(W / 2, 300, `ENTER - TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1`, style(22, '#fee761')).setOrigin(0.5);
-    this.add.text(W / 2, 340, 'ESC - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5);
+    const again = () => this.scene.start('Game', { map: this.info.map, level: 1, character: this.info.character, difficulty: this.info.difficulty });
+    if (touchOnly) {
+      tapButton(this, W / 2, 310, `TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1`, again, 520);
+      tapButton(this, W / 2, 380, 'BACK TO TITLE', () => this.scene.start('Title'), 520);
+    } else {
+      onTap(this.add.text(W / 2, 300, `ENTER - TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1`, style(22, '#fee761')).setOrigin(0.5), again);
+      onTap(this.add.text(W / 2, 340, 'ESC - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5), () => this.scene.start('Title'));
+    }
     this.pressed = menuKeys(this);
   }
 }
@@ -350,7 +427,8 @@ export class VictoryScene extends Phaser.Scene {
     const hero = this.add.image(W / 2, 290, `${data.character}_big`);
     this.tweens.add({ targets: hero, y: 270, yoyo: true, repeat: -1, duration: 500, ease: 'Sine.inOut' });
     this.add.text(W / 2, 400, `FINAL SCORE ${String(data.score).padStart(6, '0')}`, style(24)).setOrigin(0.5);
-    this.add.text(W / 2, 460, 'ENTER - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5);
+    if (touchOnly) tapButton(this, W / 2, 470, 'BACK TO TITLE', () => this.scene.start('Title'));
+    else onTap(this.add.text(W / 2, 460, 'ENTER - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5), () => this.scene.start('Title'));
     sfx.win();
     this.pressed = menuKeys(this);
   }

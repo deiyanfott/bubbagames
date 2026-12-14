@@ -9,6 +9,8 @@ import { Boss, BossKind } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keysLabel, loadBindings } from '../controls';
 import { sfx } from '../sfx';
+import { touchOnly } from '../touch';
+import { TouchControls } from '../ui/TouchControls';
 
 export interface GameData {
   map: MapId;
@@ -64,6 +66,9 @@ export default class GameScene extends Phaser.Scene {
 
   ctl!: ActionKeys;
   private escKey!: Phaser.Input.Keyboard.Key;
+  private touchUi?: TouchControls;
+  private menuRequested = false;
+  private pauseLabel = 'P';
   private specialLabel = '';
   facing = 1;
   invulnUntil = 0;
@@ -169,9 +174,17 @@ export default class GameScene extends Phaser.Scene {
     this.ctl = new ActionKeys(this, bindings);
     this.escKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.specialLabel = keysLabel(bindings, 'special');
+    this.pauseLabel = keysLabel(bindings, 'pause');
     this.input.keyboard!.addCapture([37, 38, 39, 40, 32]);
 
     this.buildHud();
+    this.menuRequested = false;
+    this.touchUi = touchOnly
+      ? new TouchControls(this, (now) => ({
+        ready: now >= this.specialReadyAt,
+        progress: Phaser.Math.Clamp(1 - (this.specialReadyAt - now) / this.specialCooldown, 0, 1),
+      }), () => { this.menuRequested = true; })
+      : undefined;
     const label = this.def.boss
       ? `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`
       : `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
@@ -185,6 +198,7 @@ export default class GameScene extends Phaser.Scene {
   private onResume() {
     this.puzzleOpen = false;
     this.input.keyboard?.resetKeys();
+    this.touchUi?.releaseAll();
   }
 
   // ---------------------------------------------------------------- building
@@ -329,8 +343,9 @@ export default class GameScene extends Phaser.Scene {
     t('name', 66, 8, 16);
     t('lives', 66, 50, 16, '#ffffff');
     t('stage', W / 2, 8, 18, '#fee761', 0.5);
-    t('score', W - 16, 8, 16, '#ffffff', 1);
-    t('diff', W - 16, 30, 13, '#c0cbdc', 1);
+    const right = touchOnly ? W - 76 : W - 16; // leave room for the touch menu button
+    t('score', right, 8, 16, '#ffffff', 1);
+    t('diff', right, 30, 13, '#c0cbdc', 1);
     t('powers', 16, 76, 14, '#ffffff');
     t('special', 16, 98, 13, '#c0cbdc');
     t('boss', W / 2, 40, 14, '#ffffff', 0.5);
@@ -362,7 +377,7 @@ export default class GameScene extends Phaser.Scene {
     this.hudText.lives.setText(`LIVES x${this.lives}`);
     this.hudText.stage.setText(this.def.boss ? `${MAP_NAMES[this.map]} - BOSS` : `${MAP_NAMES[this.map]}  LEVEL ${this.level}/${NORMAL_LEVELS}`);
     this.hudText.score.setText(`SCORE ${String(this.score).padStart(6, '0')}`);
-    this.hudText.diff.setText(`${this.diff.label}   [P] PAUSE`);
+    this.hudText.diff.setText(touchOnly ? this.diff.label : `${this.diff.label}   [${this.pauseLabel}] PAUSE`);
     const pw: string[] = [];
     (['pink', 'blue', 'rainbow'] as TimedPower[]).forEach((k) => {
       const left = this.powers[k] - t;
@@ -370,6 +385,8 @@ export default class GameScene extends Phaser.Scene {
     });
     this.hudText.powers.setText(pw.join('   '));
     const cd = this.specialReadyAt - t;
+    // On touch screens the SPECIAL button's ring shows this instead
+    this.hudText.special.setVisible(!touchOnly);
     this.hudText.special.setText(cd > 0 ? `SPECIAL [${this.specialLabel}] ${Math.ceil(cd / 1000)}s` : `SPECIAL [${this.specialLabel}] READY`);
     this.hudText.special.setColor(cd > 0 ? '#8b9bb4' : '#63c74d');
     if (this.boss && this.boss.active) {
@@ -844,8 +861,11 @@ export default class GameScene extends Phaser.Scene {
     for (const [i, s] of this.bg.entries()) s.tilePositionX = this.cameras.main.scrollX * [0.05, 0.2, 0.45][i] / 3;
     for (const a of this.animated) a.tilePositionX += dt * 20;
 
+    this.touchUi?.draw(t);
     if (this.ctl.pressed('mute')) sfx.toggleMute();
-    const pauseHit = this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey);
+    const menuTap = this.menuRequested;
+    this.menuRequested = false;
+    const pauseHit = this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey) || menuTap;
     if (!this.dying && !this.levelDone && pauseHit) {
       this.scene.launch('Pause');
       this.scene.bringToTop('Pause');

@@ -4,6 +4,8 @@ import { H, W } from './constants';
 import GameScene from './scenes/GameScene';
 import PuzzleScene from './scenes/PuzzleScene';
 import ControlsScene from './scenes/ControlsScene';
+import { touchOnly } from './touch';
+import { setupLandscape } from './orientation';
 import { BootScene, GameOverScene, PauseScene, SelectScene, TitleScene, VictoryScene } from './scenes/MenuScenes';
 
 const game = new Phaser.Game({
@@ -14,9 +16,13 @@ const game = new Phaser.Game({
   height: H,
   backgroundColor: '#0b0b16',
   pixelArt: true,
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  // On touch devices the page's CSS centres the canvas, which also works when it is turned sideways
+  scale: { mode: Phaser.Scale.FIT, autoCenter: touchOnly ? Phaser.Scale.NO_CENTER : Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { debug: false } },
+  input: { activePointers: 4 }, // several fingers at once: joystick, jump and attack
   scene: [BootScene, TitleScene, SelectScene, GameScene, PuzzleScene, PauseScene, ControlsScene, GameOverScene, VictoryScene],
 });
+
+if (touchOnly) setupLandscape(game);
 
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
