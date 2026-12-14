@@ -70,8 +70,11 @@ jobs:
 
   pr-title:
     # Squash merging uses the PR title as the commit message on main, so it must follow
-    # Conventional Commits (.claude/rules/git.md).
-    if: github.event_name == 'pull_request'
+    # Conventional Commits (.claude/rules/git.md). Dependabot's titles are generated
+    # ("build(deps): Bump x from 1 to 2") and always start the description with a capital, which
+    # Dependabot can't change, so its PRs are skipped. Checked on the PR author, not the actor,
+    # so a person editing a Dependabot PR doesn't change the result.
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

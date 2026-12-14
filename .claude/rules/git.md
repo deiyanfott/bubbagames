@@ -27,6 +27,6 @@
 - Branch names: `<type>/<short-description>`, e.g. `feat/coral-reef`.
 - One logical change per PR. Run `/review` before asking for a merge.
 - PRs are squash merged. The PR title becomes the commit on `main`, so it follows the same
-  Conventional Commits format (CI checks it).
+  Conventional Commits format (CI checks it). Dependabot's generated titles are exempt.
 - PR description: what changed, why, how it was tested, and anything the reviewer should check.
 - Never force-push to `main`. Never rewrite history someone else has pulled.
