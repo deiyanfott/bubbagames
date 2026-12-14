@@ -14,7 +14,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
   Coral Reef, Forest Grove and Candyland are planned next. Levels get longer, with more enemies and hazards, as you go.
 
-- **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game; a gold power-up offers a switch (you can say no).
+- **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game. A gold power-up offers a switch (you can say no).
 
   | Hero    | Speed          | Jump | Attack | Attack [Q]       | Special [E]               | Strong in               | Weak in                    |
   | ------- | -------------- | ---- | ------ | ---------------- | ------------------------- | ----------------------- | -------------------------- |

@@ -60,6 +60,12 @@ export async function openGame(page: Page, query = '') {
   await page.locator('canvas').click({ position: { x: 5, y: 5 } });
 }
 
+/** Opens the page on a touch device and waits for the game. No click: taps are the input. */
+export async function openTouchGame(page: Page, query = '') {
+  await page.goto(`/${query}`);
+  await page.waitForFunction(() => window.__game.scene.getScenes(true).length > 0);
+}
+
 /**
  * Presses a key the way a player does: held across a few frames, so the game sees it even when
  * frames are slow (CI runners draw much more slowly than a laptop).

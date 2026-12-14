@@ -19,6 +19,7 @@ export default defineConfig({
     environment: 'node',
     restoreMocks: true,
     unstubGlobals: true,
+    unstubEnvs: true,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
@@ -34,16 +35,16 @@ export default defineConfig({
         'src/orientation.ts',
       ],
       thresholds: {
-        lines: 99.25,
+        lines: 99.32,
         functions: 100,
-        statements: 99.07,
-        branches: 96.89,
+        statements: 99.15,
+        branches: 97.32,
         // Thresholds only ever go up: Vitest raises them when coverage improves.
         autoUpdate: true,
         // Saves, key bindings, level generation and puzzle data decide whether the game can
         // be played at all, so they get the higher tier.
         'src/save.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
-        'src/controls.ts': { lines: 100, functions: 100, statements: 100, branches: 95.65 },
+        'src/controls.ts': { lines: 100, functions: 100, statements: 100, branches: 96.15 },
         'src/game/level.ts': { lines: 99.02, functions: 100, statements: 99.2, branches: 97.43 },
         'src/puzzles.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
       },

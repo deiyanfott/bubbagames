@@ -119,3 +119,15 @@ test('a gold power-up switches to another hero', async ({ page }) => {
 
   expect((await gameSnapshot(page)).hero).toBe('penguin');
 });
+
+test('desktop shows no touch controls and keeps the page layout', async ({ page }) => {
+  await openGame(page, '?map=desert&level=1&char=ant');
+  await waitForScene(page, 'Game');
+
+  const desktop = await page.evaluate(() => ({
+    bodyClass: document.body.className,
+    touchUi: (window.__game.scene.getScene('Game') as unknown as { touchUi?: object }).touchUi,
+  }));
+
+  expect(desktop).toEqual({ bodyClass: '', touchUi: undefined });
+});
