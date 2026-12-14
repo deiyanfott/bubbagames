@@ -1,0 +1,52 @@
+---
+name: codebase-overview
+description: Map of the repo (folders, key files, how a frame runs, where to add things). Load before exploring the codebase or when unsure where something belongs.
+user-invocable: false
+---
+
+# Codebase overview
+
+Keep this file current. The architect updates it when structure changes, and `/spec-sync`
+reports drift.
+
+## Where things live
+
+| Path                          | What it holds                                                          |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `src/main.ts`                 | Phaser game config and scene list. Dev-only `window.__game`            |
+| `src/constants.ts`            | Game data: maps, heroes, difficulties, power-ups, screen size          |
+| `src/game/level.ts`           | Seeded level generation and spawn tables                               |
+| `src/game/enemies.ts`         | Enemy kinds and their behaviour                                        |
+| `src/game/bosses.ts`          | Bosses and their move queues                                           |
+| `src/scenes/GameScene.ts`     | The level: hero, physics, HUD, power-ups, checkpoints, puzzle gate     |
+| `src/scenes/MenuScenes.ts`    | Boot, title, hero select (and gold switch), pause, game over, victory  |
+| `src/scenes/PuzzleScene.ts`   | Riddle, brain teaser and hangman overlay                               |
+| `src/scenes/ControlsScene.ts` | Key rebinding screen                                                   |
+| `src/controls.ts`             | Key bindings, saved bindings, `ActionKeys`                             |
+| `src/save.ts`                 | Progress in localStorage, validated on load                            |
+| `src/art.ts`, `src/sfx.ts`    | All art (pixel maps drawn to canvas) and sound (Web Audio)             |
+| `src/puzzles.ts`              | Puzzle banks                                                           |
+| `public/_headers`             | Security headers (CSP and others) applied by Cloudflare                |
+| `wrangler.jsonc`              | Cloudflare Worker settings (serves `dist`)                             |
+| `tests/e2e/`                  | Playwright journeys and the production header checks                   |
+| `docs/spec/`                  | Source of truth: game design, controls, privacy, deployment            |
+| `docs/decisions/`             | ADRs. Read before changing a decided approach                          |
+| `docs/STATUS.md`              | Current phase, open questions, TODOs                                   |
+| `.claude/`                    | Agents, skills, rules, hooks (tests in `.claude/hooks/hooks.test.mjs`) |
+| `.github/`                    | CI, Dependabot, the TypeScript 7 watch and the PR template             |
+
+## How a level runs
+
+Boot draws every texture once, then Title. Select starts Game with a map, level, hero and
+difficulty. Game builds the level from `buildLevel(map, level)`, then each frame reads input
+through `ActionKeys`, moves the hero, updates enemies and shots and spawns enemies. Pause,
+Puzzle and the gold power-up Select run as overlays on top of the paused Game and report back
+through `gameSceneOf`. Reaching the exit saves progress and starts the next level. Beating a boss
+moves to the next map in `MAP_ORDER`, or to Victory after the last one.
+
+## Where to add things
+
+- New map: `/add-map <id>`.
+- New hero, power-up or rule: spec first in `docs/spec/game-design.md`, then `src/constants.ts`.
+- New stored data: add it to the inventory in `docs/spec/privacy.md` first (user approval).
+- New decision with real alternatives: an ADR in `docs/decisions/`.

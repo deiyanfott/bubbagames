@@ -1,0 +1,4 @@
+{
+  "_comment": "Hosts curl/wget may reach. The live game is ours, so reading its headers is allowed. Security tools are always limited to localhost and *.test, whatever this list says. Add a host only after checking its terms allow our use, and add it to sandbox.network.allowedDomains in ~/.claude/settings.json too. Avoid broad hosts such as github.com.",
+  "hosts": ["registry.npmjs.org", "bubbagames.deiyanfott.workers.dev"]
+}

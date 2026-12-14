@@ -1,32 +1,89 @@
-name: Build check
+name: CI
 
-# Type-checks and builds every pull request so a broken change can't reach main.
-# Deployment itself is done by Cloudflare Workers Builds (see wrangler.jsonc).
+# Checks every pull request so a broken change can't reach main. Deployment itself is done by
+# Cloudflare Workers Builds (see wrangler.jsonc and docs/spec/deployment.md).
 on:
   pull_request:
+    types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
 
 permissions:
   contents: read
 
+# A newer push to the same branch cancels the older run, so CI minutes aren't wasted.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      # Actions are pinned to exact commits (tags can be moved); Dependabot keeps them up to date
+      # Actions are pinned to exact commits (tags can be moved). Dependabot keeps them up to date.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - run: npm audit --audit-level=high
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:coverage
+      - run: pnpm test:hooks
+      - run: pnpm build
+      - run: pnpm audit --audit-level=high
+      - name: No em or en dashes outside fixtures
+        run: |
+          if grep -rnP '[\x{2013}\x{2014}]' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=__fixtures__ --exclude-dir=dist --exclude-dir=coverage --exclude=pnpm-lock.yaml .; then
+            echo "Found em or en dashes. See .claude/rules/writing-style.md"
+            exit 1
+          fi
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - name: Keep the report when a journey fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+
+  pr-title:
+    # Squash merging uses the PR title as the commit message on main, so it must follow
+    # Conventional Commits (.claude/rules/git.md).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: PR title follows Conventional Commits
+        env:
+          # Passed through an environment variable, never inlined, so a crafted title can't
+          # inject shell commands.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|refactor|perf|test|build|ci|chore|style|revert)(\([a-z0-9-]+\))?!?: [a-z0-9].*[^.]$'
+          if [[ ! "$TITLE" =~ $pattern ]] || [ ${#TITLE} -gt 100 ]; then
+            echo "PR title must look like 'feat(levels): add Coral Reef map' (lower case, no full stop, 100 characters max)."
+            echo "Got: $TITLE"
+            exit 1
+          fi

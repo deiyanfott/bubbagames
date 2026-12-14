@@ -55,15 +55,27 @@ Defaults are below. Players can change any of them (two keys per action) on the 
 
 ## Development
 
-Built with [Phaser 4](https://phaser.io), TypeScript and Vite. All art and sound are generated in code, so there are no asset files.
+Built with [Phaser 4](https://phaser.io), TypeScript and Vite, with pnpm. All art and sound are generated in code, so there are no asset files. Node 22 (`.nvmrc`) and pnpm 10.28 (`packageManager` in `package.json`, enable it with `corepack enable`).
 
 ```bash
-npm install
-npm run dev       # http://localhost:5173
-npm run build     # type-check and build to dist/
+pnpm install
+pnpm dev             # http://localhost:5173
+pnpm build           # type-check and build to dist/
+pnpm lint            # ESLint, strict type-checked rules (Google TypeScript style)
+pnpm format          # Prettier
+pnpm test            # unit tests (Vitest)
+pnpm test:coverage   # unit tests with coverage thresholds
+pnpm test:e2e        # Playwright journeys and production header checks
+pnpm test:hooks      # tests for the Claude Code guardrail hooks
 ```
 
 On the dev server only, you can jump straight to a level: `http://localhost:5173/?map=tundra&level=6&char=santa&diff=hard` (level 6 is the boss).
+
+The first `pnpm test:e2e` needs a browser: `pnpm exec playwright install chromium`, or point `E2E_CHROME` at an installed Chrome.
+
+### How work is done
+
+The repo is set up for Claude Code. `CLAUDE.md` holds the project rules, `.claude/` holds the agents (architect, builders and report-only reviewers), skills (`/review`, `/spec-sync`, `/add-map`), coding rules and guardrail hooks. Specs in `docs/spec` are the source of truth, decisions are recorded in `docs/decisions`, and `docs/STATUS.md` tracks what's next.
 
 ## Deployment
 
@@ -80,7 +92,7 @@ One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git r
 | --------------------- | ------------------------------------------------------------------------ |
 | Repository            | `deiyanfott/bubbagames` (grant access to this repo only)                 |
 | Project name          | `bubbagames`                                                             |
-| Build command         | `npm run build`                                                          |
+| Build command         | `pnpm build`                                                             |
 | Deploy command        | `npx wrangler deploy`                                                    |
 | Preview command       | `npx wrangler preview` (default)                                         |
 | Enable Preview builds | Off (avoids public preview links and builds for every Dependabot branch) |
@@ -93,7 +105,7 @@ To roll back a bad release: Worker -> **Deployments** -> three-dot menu on the l
 
 Security headers (Content Security Policy and others) are set in `public/_headers`. Vite copies it into `dist`, and Cloudflare applies it to every response.
 
-`.github/workflows/ci.yml` type-checks, builds and runs `npm audit` on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions.
+`.github/workflows/ci.yml` runs format, lint, type-check, unit tests with coverage, hook tests, the Playwright journeys, the build, `pnpm audit`, a dash check and a Conventional Commits PR title check on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions. `typescript-7-watch.yml` opens an issue when TypeScript 7 can be adopted (ADR 0006).
 
 ## License
 
