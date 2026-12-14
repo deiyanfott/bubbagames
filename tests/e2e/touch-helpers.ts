@@ -35,7 +35,7 @@ export class Fingers {
     return new Fingers(page, await page.context().newCDPSession(page));
   }
 
-  private async send(type: 'touchStart' | 'touchMove' | 'touchEnd') {
+  private async send(type: 'touchStart' | 'touchMove') {
     const touchPoints = [...this.held].map(([id, p]) => ({ id, x: p.x, y: p.y }));
     await this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   }
@@ -50,9 +50,18 @@ export class Fingers {
     await this.send('touchMove');
   }
 
+  /**
+   * Lifts one finger. Chrome treats the points in a touchEnd as the ones being released, so only
+   * the lifted finger is sent. Sending the fingers that stay down would release those instead.
+   */
   async up(id: number) {
+    const point = this.held.get(id);
+    if (!point) throw new Error(`Finger ${id} is not down`);
     this.held.delete(id);
-    await this.send('touchEnd');
+    await this.cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [{ id, x: point.x, y: point.y }],
+    });
   }
 
   /** A quick tap, held across a few frames so slow CI frames still see it. */

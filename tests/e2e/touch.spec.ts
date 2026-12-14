@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { activeScenes, clearStorage, gameSnapshot, openTouchGame, waitForScene } from './helpers';
+import {
+  actionHeld,
+  activeScenes,
+  clearStorage,
+  gameSnapshot,
+  openTouchGame,
+  waitForMoveRight,
+  waitForScene,
+  waitUntilStill,
+} from './helpers';
 import { Fingers, PAD } from './touch-helpers';
 
 // Runs on a phone held upright (the game turns itself sideways) and held sideways.
@@ -72,8 +81,13 @@ test('the joystick moves, a tap jumps while moving, and the buttons attack and u
     groundY,
     { timeout: 10_000 },
   );
+  // Lifting the jump finger leaves the joystick held, so the hero keeps running.
   await fingers.up(2);
+  await waitForMoveRight(page, 40);
+  // Lifting the joystick finger stops the hero and releases the action.
   await fingers.up(1);
+  await waitUntilStill(page);
+  expect(await actionHeld(page, 'right')).toBe(false);
 
   // Hold ATTACK until a shot appears.
   await fingers.down(3, PAD.attack.x, PAD.attack.y);

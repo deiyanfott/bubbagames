@@ -265,3 +265,12 @@ can't play. Confirming needs a real device. If it is confirmed, the options are 
 detection rule (no new data) or a "touch controls" toggle on the Title screen. A toggle that is
 remembered would add a storage key, which needs your approval in `docs/spec/privacy.md`.
 Recommendation: check on a device first, then try a narrower rule before any setting.
+
+## Answers (user, 2026-12-15)
+
+- Q1: A. 44 CSS px (61 game px) for every touch target, hangman included. Fall back to 39 for
+  hangman keys only if they can't fit, and report it.
+- Q2: A. RESET PROGRESS asks YES/NO with NO selected, on touch and keyboard.
+- Q3: A. Keep the viewport settings. qa-tester checks that browser zoom still works on desktop.
+- Q4: B. A finger still inside the joystick zone takes the joystick again on its next move.
+- Q5: check on a real device first (stays in STATUS).

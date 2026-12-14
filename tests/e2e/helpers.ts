@@ -7,6 +7,8 @@ import type { GameScene } from '../../src/scenes/GameScene';
 declare global {
   interface Window {
     __game: Phaser.Game;
+    /** Scratch state for waitUntilStill. Test use only. */
+    __still?: { x: number; count: number };
   }
 }
 
@@ -93,4 +95,47 @@ export async function clearStorage(page: Page) {
   await page.evaluate(() => {
     localStorage.clear();
   });
+}
+
+/** Whether a game action is held, through the keyboard or the touch controls. */
+export async function actionHeld(page: Page, action: string): Promise<boolean> {
+  return page.evaluate(
+    (a) =>
+      (
+        window.__game.scene.getScene('Game') as unknown as {
+          ctl: { isDown: (name: string) => boolean };
+        }
+      ).ctl.isDown(a),
+    action,
+  );
+}
+
+/** Waits until the hero's x position has not changed for several checks in a row. */
+export async function waitUntilStill(page: Page) {
+  await page.evaluate(() => {
+    delete window.__still;
+  });
+  await page.waitForFunction(
+    () => {
+      const g = window.__game.scene.getScene('Game') as unknown as { player: { x: number } };
+      const x = Math.round(g.player.x);
+      const s = window.__still;
+      window.__still = s?.x === x ? { x, count: s.count + 1 } : { x, count: 0 };
+      return window.__still.count >= 5;
+    },
+    undefined,
+    { timeout: 15_000, polling: 100 },
+  );
+}
+
+/** Waits until the hero has moved right by at least `px` from where it is now. */
+export async function waitForMoveRight(page: Page, px: number) {
+  const start = (await gameSnapshot(page)).playerX;
+  await page.waitForFunction(
+    ([x0, d]) =>
+      (window.__game.scene.getScene('Game') as unknown as { player: { x: number } }).player.x >
+      x0 + d,
+    [start, px],
+    { timeout: 15_000 },
+  );
 }
