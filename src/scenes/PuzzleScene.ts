@@ -4,9 +4,10 @@ import { H, W } from '../constants';
 import type { ChoicePuzzle } from '../puzzles';
 import { HANGMAN_WORDS, RIDDLES, TEASERS } from '../puzzles';
 import { sfx } from '../sfx';
-import { style } from './MenuScenes';
+import { onTap, style } from './MenuScenes';
 import { gameSceneOf } from './GameScene';
 import { keyboardOf } from '../controls';
+import { touchOnly } from '../touch';
 
 type Kind = 'riddle' | 'teaser' | 'hangman';
 
@@ -29,6 +30,10 @@ export class PuzzleScene extends Phaser.Scene {
   private guessed = new Set<string>();
   private wrong = 0;
   private gallows!: Phaser.GameObjects.Graphics;
+  private letterKeys = new Map<
+    string,
+    { box: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }
+  >();
 
   private title!: Phaser.GameObjects.Text;
   private body!: Phaser.GameObjects.Text;
@@ -67,6 +72,11 @@ export class PuzzleScene extends Phaser.Scene {
       t.destroy();
     });
     this.optionTexts = [];
+    this.letterKeys.forEach((k) => {
+      k.box.destroy();
+      k.text.destroy();
+    });
+    this.letterKeys.clear();
     this.gallows.clear();
     if (this.kind === 'hangman') {
       const w = pick(
@@ -79,29 +89,47 @@ export class PuzzleScene extends Phaser.Scene {
       this.wrong = 0;
       this.title.setText('HANGMAN');
       this.help.setText(
-        'Type letters A-Z to guess the word.  6 wrong guesses and you get a new word.',
+        touchOnly
+          ? ''
+          : 'Type letters A-Z to guess the word.  6 wrong guesses and you get a new word.',
       );
+      this.feedback.setY(touchOnly ? 445 : 410);
+      if (touchOnly) this.buildLetterKeys();
       this.drawHangman();
       return;
     }
+    this.feedback.setY(410);
     const bank = this.kind === 'riddle' ? RIDDLES : TEASERS;
     this.puzzle = pick(bank, this.puzzle);
     this.choice = 0;
     this.title.setText(this.kind === 'riddle' ? 'RIDDLE' : 'BRAIN TEASER');
     this.body.setText(this.puzzle.question).setY(140);
     this.puzzle.options.forEach((o, i) => {
-      this.optionTexts.push(
-        this.add
-          .text(
-            W / 2 - 220 + (i % 2) * 300,
-            250 + Math.floor(i / 2) * 60,
-            `${i + 1}. ${o}`,
-            style(22),
-          )
-          .setOrigin(0, 0.5),
+      const text = this.add
+        .text(
+          W / 2 - 220 + (i % 2) * 300,
+          250 + Math.floor(i / 2) * 60,
+          `${i + 1}. ${o}`,
+          style(22),
+        )
+        .setOrigin(0, 0.5);
+      onTap(
+        text,
+        () => {
+          if (this.busy) return;
+          this.choice = i;
+          this.drawChoice();
+          this.answer();
+        },
+        14,
       );
+      this.optionTexts.push(text);
     });
-    this.help.setText('Press 1-4, or use the arrows and ENTER.  Answer to open the gate!');
+    this.help.setText(
+      touchOnly
+        ? 'Tap an answer to open the gate!'
+        : 'Press 1-4, or use the arrows and ENTER.  Answer to open the gate!',
+    );
     this.drawChoice();
   }
 
@@ -111,21 +139,46 @@ export class PuzzleScene extends Phaser.Scene {
     );
   }
 
+  /** On-screen A-Z keys for hangman on touch screens: three rows of finger-sized keys beside the gallows. */
+  private buildLetterKeys() {
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((ch, i) => {
+      const row = Math.floor(i / 9),
+        col = i % 9;
+      const x = 330 + col * 60 + (row === 2 ? 30 : 0),
+        y = 270 + row * 60;
+      const box = this.add.rectangle(x, y, 54, 54, 0x1a1a2e, 0.95).setStrokeStyle(2, 0x5a6988);
+      const text = this.add.text(x, y, ch, style(22)).setOrigin(0.5);
+      onTap(box, () => {
+        this.guess(ch);
+      });
+      this.letterKeys.set(ch, { box, text });
+    });
+  }
+
+  private guess(key: string) {
+    if (this.busy || this.kind !== 'hangman' || this.guessed.has(key)) return;
+    this.guessed.add(key);
+    const hit = this.word.includes(key);
+    if (hit) sfx.select();
+    else {
+      this.wrong++;
+      sfx.wrong();
+    }
+    const k = this.letterKeys.get(key);
+    if (k) {
+      k.box.setFillStyle(hit ? 0x265c42 : 0x3a1a2e, 0.95);
+      k.text.setColor(hit ? '#63c74d' : '#8b9bb4');
+    }
+    this.drawHangman();
+    if (this.word.split('').every((ch) => this.guessed.has(ch))) this.solved();
+    else if (this.wrong >= 6) this.failed(`The word was ${this.word}.`);
+  }
+
   private onKey(ev: KeyboardEvent) {
     if (this.busy) return;
     const key = ev.key.toUpperCase();
     if (this.kind === 'hangman') {
-      if (/^[A-Z]$/.test(key) && !this.guessed.has(key)) {
-        this.guessed.add(key);
-        if (this.word.includes(key)) sfx.select();
-        else {
-          this.wrong++;
-          sfx.wrong();
-        }
-        this.drawHangman();
-        if (this.word.split('').every((ch) => this.guessed.has(ch))) this.solved();
-        else if (this.wrong >= 6) this.failed(`The word was ${this.word}.`);
-      }
+      if (/^[A-Z]$/.test(key)) this.guess(key);
       return;
     }
     const n = Number(key);
@@ -181,9 +234,11 @@ export class PuzzleScene extends Phaser.Scene {
       .map((ch) => (this.guessed.has(ch) ? ch : '_'))
       .join(' ');
     const misses = [...this.guessed].filter((ch) => !this.word.includes(ch)).join(' ');
+    // Touch screens drop the blank lines to leave room for the letter keys
+    const gap = touchOnly ? '\n' : '\n\n';
     this.body
-      .setText(`HINT: ${this.hint}\n\n${shown}\n\nWRONG: ${misses || '-'}   (${this.wrong}/6)`)
-      .setY(140);
+      .setText(`HINT: ${this.hint}${gap}${shown}${gap}WRONG: ${misses || '-'}   (${this.wrong}/6)`)
+      .setY(touchOnly ? 120 : 140);
     this.body.setX(W / 2 + 90);
     const g = this.gallows;
     g.clear();
