@@ -1,0 +1,36 @@
+# Privacy
+
+Biomebound collects no personal data. It has no accounts, no server of its own, no analytics, no
+ads and no tracking. Players may be children, so this stays a hard rule (CLAUDE.md rule 1).
+
+## Storage inventory
+
+The only data the game stores, in the player's own browser (localStorage). Nothing is sent
+anywhere. Anything not listed here is not allowed until the architect adds it and the user
+approves.
+
+| Key                        | Holds                                | Written when     | Read when            |
+| -------------------------- | ------------------------------------ | ---------------- | -------------------- |
+| `bubbagames.biomebound.v1` | World, level, hero id and difficulty | A level starts   | The title screen     |
+| `bubbagames.controls.v1`   | Two key codes per action             | A key is changed | Any scene with input |
+
+Both are validated on load (`src/save.ts`, `loadBindings` in `src/controls.ts`). Unknown,
+out-of-range or tampered values fall back to the defaults. If the browser blocks storage, the game
+still plays and keeps settings for the current visit only. Reset Progress on the title screen
+removes the progress key.
+
+## Network
+
+The game makes no network requests after the page loads. The Content Security Policy in
+`public/_headers` enforces this (`connect-src 'self'`, and every other source `'self'` only), and
+the production journeys check the policy is sent.
+
+## Hosting
+
+Cloudflare serves the static files. The game adds no Cloudflare analytics or logging of its own.
+Cloudflare's own handling of requests is covered by Cloudflare's policies.
+
+## Things that would change this spec
+
+Leaderboards, accounts, sharing, cloud saves, chat or any third-party service. Each needs a user
+decision first, because some would need a privacy notice or parental consent.

@@ -1,0 +1,58 @@
+---
+paths:
+  - 'src/**/*.ts'
+---
+
+# Phaser and the game
+
+Lessons from bugs we have already fixed. Check new code against them.
+
+## Scenes
+
+- Overlay scenes (Pause, Puzzle, the gold power-up Select) must call `this.scene.bringToTop(key)`
+  after `launch`. Scenes draw in registration order, so an overlay registered before Game draws
+  underneath it and the game looks frozen.
+- `scene.restart()` and `scene.start('Game', ...)` reuse the same scene object. Reset every
+  per-level field in `init()`: references to sprites (flag, totem, gate, exit) from the old level
+  point at destroyed objects.
+- Register scene events with a stable handler and remove only that handler:
+  `this.events.off('resume', this.onResume)`. A bare `off('resume')` also removes Phaser's own
+  listeners and breaks input after a resume.
+- Overlays report back through `gameSceneOf(this)`, never by casting `this.scene.get('Game')`.
+
+## Input
+
+- `Phaser.Input.Keyboard.JustDown` is consumed when it is read. Read each key once per frame and
+  keep the result (`const ok = this.pressed('ok')`), or the second check misses the press.
+- Read game actions through `ActionKeys`, not raw keys, so player key bindings (and touch
+  controls) work everywhere. Esc is the only hard-wired key.
+- After a resume, reset keys (`input.keyboard.resetKeys()`), or a key held when the game paused
+  stays down.
+
+## Art and textures
+
+- All art is drawn in code from pixel maps in `src/art.ts`. No image files.
+- Enemy textures must exist as `<tex>_0` and `<tex>_1` (two animation frames). A missing key shows
+  Phaser's black and green placeholder. The dev build checks this at boot.
+- New maps need: tiles, three background layers (`bg_<map>_sky`, `_far`, `_near`), an exit, a
+  theme in `GameScene.ts` and enemy art. Use the `add-map` skill.
+
+## Physics
+
+- Blocking enemies (seal, statue) are immovable, `pushable = false`, have no gravity and are pinned
+  to the ground. Otherwise the hero pushes them or they fall through the floor.
+- Never save a respawn point inside a wind zone.
+
+## Performance
+
+- Nothing that allocates per frame in `update()` loops when it can be built once (see `STAR` in the
+  touch controls). Keep enemies on screen within the level's `maxAlive`.
+- Every texture is drawn at boot. Each map adds about 6 MB of texture memory, mostly its three
+  background layers. Check `perf-reviewer` findings before adding large textures.
+
+## Devices
+
+- Touch controls and tappable menus appear only on touch-only devices (no mouse or trackpad).
+  Desktop behaviour must stay keyboard-only.
+- The game is 960 by 540 and scales to fit. Text and touch targets must stay readable and at least
+  about 44 CSS pixels on a phone.

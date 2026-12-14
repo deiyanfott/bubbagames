@@ -34,36 +34,70 @@ export const DEFAULT_BINDINGS: Bindings = {
 export const RESERVED: number[] = [K.ESC, K.TAB, K.F5, K.F11, K.F12];
 
 const STORE = 'bubbagames.controls.v1';
-const NAMES: Record<number, string> = Object.fromEntries(Object.entries(K).map(([name, code]) => [code as number, name]));
+const NAMES: Record<number, string> = Object.fromEntries(
+  Object.entries(K).map(([name, code]) => [code, name]),
+);
 const PRETTY: Record<string, string> = {
-  LEFT: '←', RIGHT: '→', UP: '↑', DOWN: '↓', SPACE: 'SPACE', SHIFT: 'SHIFT', CTRL: 'CTRL', ALT: 'ALT', ENTER: 'ENTER',
-  BACKSPACE: 'BKSP', CAPS_LOCK: 'CAPS', SEMICOLON: ';', COMMA: ',', PERIOD: '.', FORWARD_SLASH: '/', BACK_SLASH: '\\',
-  OPEN_BRACKET: '[', CLOSED_BRACKET: ']', QUOTES: "'", BACKTICK: '`', MINUS: '-', PLUS: '=',
+  LEFT: '←',
+  RIGHT: '→',
+  UP: '↑',
+  DOWN: '↓',
+  SPACE: 'SPACE',
+  SHIFT: 'SHIFT',
+  CTRL: 'CTRL',
+  ALT: 'ALT',
+  ENTER: 'ENTER',
+  BACKSPACE: 'BKSP',
+  CAPS_LOCK: 'CAPS',
+  SEMICOLON: ';',
+  COMMA: ',',
+  PERIOD: '.',
+  FORWARD_SLASH: '/',
+  BACK_SLASH: '\\',
+  OPEN_BRACKET: '[',
+  CLOSED_BRACKET: ']',
+  QUOTES: "'",
+  BACKTICK: '`',
+  MINUS: '-',
+  PLUS: '=',
 };
 
 export function keyName(code: number | null): string {
   if (code === null) return '-';
   const n = NAMES[code] ?? `KEY ${code}`;
   if (PRETTY[n]) return PRETTY[n];
-  const digit = n.match(/^(?:NUMPAD_)?(ZERO|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)$/);
-  if (digit) return String(['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'].indexOf(digit[1]));
+  const digit = /^(?:NUMPAD_)?(ZERO|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)$/.exec(n);
+  if (digit)
+    return String(
+      ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'].indexOf(
+        digit[1],
+      ),
+    );
   return n.replace(/_/g, ' ');
 }
 
 /** "← → / A D": both move directions, slot by slot. */
 export function moveLabel(b: Bindings): string {
   return ([0, 1] as const)
-    .map((s) => [b.left[s], b.right[s]].filter((k): k is number => k !== null).map(keyName).join(' '))
+    .map((s) =>
+      [b.left[s], b.right[s]]
+        .filter((k): k is number => k !== null)
+        .map(keyName)
+        .join(' '),
+    )
     .filter(Boolean)
     .join(' / ');
 }
 
 /** "Q" or "SPACE / ↑" for on-screen hints. */
 export function keysLabel(b: Bindings, a: Action): string {
-  return b[a].filter((k): k is number => k !== null).map(keyName).join(' / ');
+  return b[a]
+    .filter((k): k is number => k !== null)
+    .map(keyName)
+    .join(' / ');
 }
 
-const clone = (b: Bindings): Bindings => JSON.parse(JSON.stringify(b));
+const clone = (b: Bindings): Bindings => structuredClone(b);
 
 export function loadBindings(): Bindings {
   try {
@@ -74,7 +108,14 @@ export function loadBindings(): Bindings {
     for (const { id } of ACTIONS) {
       const v = saved[id];
       if (!Array.isArray(v) || v.length !== 2) continue;
-      const slots = v.map((k) => (Number.isInteger(k) && (k as number) > 0 && (k as number) < 512 && !RESERVED.includes(k as number) ? (k as number) : null));
+      const slots = v.map((k) =>
+        Number.isInteger(k) &&
+        (k as number) > 0 &&
+        (k as number) < 512 &&
+        !RESERVED.includes(k as number)
+          ? (k as number)
+          : null,
+      );
       if (slots.some((k) => k !== null)) out[id] = [slots[0], slots[1]];
     }
     return out;
@@ -92,7 +133,11 @@ export function saveBindings(b: Bindings) {
 }
 
 export function resetBindings(): Bindings {
-  try { window.localStorage.removeItem(STORE); } catch { /* ignore */ }
+  try {
+    window.localStorage.removeItem(STORE);
+  } catch {
+    /* ignore */
+  }
   return clone(DEFAULT_BINDINGS);
 }
 
@@ -108,7 +153,8 @@ export function assignKey(b: Bindings, action: Action, slot: 0 | 1, code: number
   for (const { id, label } of ACTIONS) {
     if (id === action) continue;
     for (const s of [0, 1] as const) {
-      if (b[id][s] === code && old === null && b[id][s === 0 ? 1 : 0] === null) return `${keyName(code)} is the only key for "${label}"`;
+      if (b[id][s] === code && old === null && b[id][s === 0 ? 1 : 0] === null)
+        return `${keyName(code)} is the only key for "${label}"`;
     }
   }
   for (const { id } of ACTIONS) {
@@ -127,20 +173,36 @@ export function clearKey(b: Bindings, action: Action, slot: 0 | 1): string | nul
   return null;
 }
 
+/**
+ * The scene's keyboard plugin. The game config keeps keyboard input on, so this only fails if
+ * that setting is changed.
+ */
+export function keyboardOf(scene: Phaser.Scene): Phaser.Input.Keyboard.KeyboardPlugin {
+  const kb = scene.input.keyboard;
+  if (!kb) throw new Error('Keyboard input is turned off in the game config');
+  return kb;
+}
+
 /** Live Phaser keys for one scene, grouped by action. */
 export class ActionKeys {
   private keys: Record<Action, Phaser.Input.Keyboard.Key[]>;
 
   constructor(scene: Phaser.Scene, b: Bindings = loadBindings()) {
-    const kb = scene.input.keyboard!;
+    const kb = keyboardOf(scene);
     this.keys = {} as Record<Action, Phaser.Input.Keyboard.Key[]>;
     for (const { id } of ACTIONS) {
       this.keys[id] = b[id].filter((k): k is number => k !== null).map((k) => kb.addKey(k, true));
     }
   }
 
-  isDown(a: Action) { return this.keys[a].some((k) => k.isDown); }
+  isDown(a: Action) {
+    return this.keys[a].some((k) => k.isDown);
+  }
   /** True once per press. Checks every key so none is left "pressed" for the next frame. */
-  pressed(a: Action) { return this.keys[a].map((k) => Phaser.Input.Keyboard.JustDown(k)).some(Boolean); }
-  released(a: Action) { return this.keys[a].map((k) => Phaser.Input.Keyboard.JustUp(k)).some(Boolean); }
+  pressed(a: Action) {
+    return this.keys[a].map((k) => Phaser.Input.Keyboard.JustDown(k)).some(Boolean);
+  }
+  released(a: Action) {
+    return this.keys[a].map((k) => Phaser.Input.Keyboard.JustUp(k)).some(Boolean);
+  }
 }

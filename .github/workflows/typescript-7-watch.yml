@@ -1,0 +1,56 @@
+name: TypeScript 7 watch
+
+# TypeScript is pinned to 6.0 because typescript-eslint doesn't support 7 yet (ADR 0006). Every
+# week this checks typescript-eslint's supported TypeScript range on npm and opens one issue as
+# soon as it includes 7.0.0, so the upgrade happens straight away.
+on:
+  schedule:
+    - cron: '17 22 * * 0' # Sundays 22:17 UTC (Monday morning in Victoria)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check typescript-eslint's supported TypeScript range
+        id: range
+        run: |
+          range=$(npm view typescript-eslint@latest peerDependencies.typescript)
+          version=$(npm view typescript-eslint@latest version)
+          echo "typescript-eslint $version supports TypeScript: $range"
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # semver is pinned to an exact version so this step runs the same code every week.
+          if npx --yes semver@7.8.6 --range "$range" 7.0.0 > /dev/null; then
+            echo "supported=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "supported=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open the upgrade issue once
+        if: steps.range.outputs.supported == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Values from npm go through environment variables, never inlined into the script.
+          RANGE: ${{ steps.range.outputs.range }}
+          VERSION: ${{ steps.range.outputs.version }}
+        run: |
+          title='Upgrade to TypeScript 7'
+          if [ -n "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
+            echo "Issue already open."
+            exit 0
+          fi
+          gh issue create --title "$title" --body "typescript-eslint $VERSION now supports TypeScript $RANGE, which includes 7.
+
+          Follow the upgrade steps in docs/decisions/0006-typescript-6-pin.md:
+
+          1. Bump typescript to the newest 7.x and typescript-eslint to a version that supports it.
+          2. Remove the TypeScript ignore rule from .github/dependabot.yml.
+          3. Run pnpm typecheck, pnpm lint, pnpm test:coverage and pnpm test:e2e.
+          4. Mark ADR 0006 superseded."

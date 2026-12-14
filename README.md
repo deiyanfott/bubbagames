@@ -6,33 +6,35 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 - **Maps, played in order:**
 
-  | Map | Levels | Boss | Hazards |
-  |---|---|---|---|
-  | Desert | 5 | The Lava Monster | Lava pools, oasis lakes, cacti |
-  | Tundra | 5 | The Evil Pirate Queen | Freezing water, cracking ice, seals |
-  | Cloud Palace | 5 | The Storm King | Sky gaps, vanishing clouds, wind gusts, statues |
+  | Map          | Levels | Boss                  | Hazards                                         |
+  | ------------ | ------ | --------------------- | ----------------------------------------------- |
+  | Desert       | 5      | The Lava Monster      | Lava pools, oasis lakes, cacti                  |
+  | Tundra       | 5      | The Evil Pirate Queen | Freezing water, cracking ice, seals             |
+  | Cloud Palace | 5      | The Storm King        | Sky gaps, vanishing clouds, wind gusts, statues |
 
   Coral Reef, Forest Grove and Candyland are planned next. Levels get longer, with more enemies and hazards, as you go.
+
 - **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game; a gold power-up offers a switch (you can say no).
 
-  | Hero | Speed | Jump | Attack | Attack [Q] | Special [E] | Strong in | Weak in |
-  |---|---|---|---|---|---|---|---|
-  | Ant | 3 | 2 | 4 | Mandible bite | Burrow (dodge) | Desert, Forest Grove | Tundra, Coral Reef |
-  | Penguin | 2 (5 on ice) | 2 | 3 | Fish throw | Belly-slide charge | Tundra, Coral Reef | Desert, Forest Grove |
-  | Fairy | 4 | 5 | 2 | Wand sparkle | Hover (plus double jump) | Cloud Palace, Candyland | Coral Reef, Tundra |
-  | Elfvis | 3 | 3 | 3 | Guitar soundwave | Hip shake (stuns enemies) | Forest Grove, Tundra | Cloud Palace, Desert |
-  | Santa | 2 | 2 | 5 | Gift bomb | Sleigh dash | Tundra, Candyland | Cloud Palace, Forest Grove |
-  | Mermaid | 2 (5 in water) | 3 | 3 | Bubble shot | Tidal wave | Tundra, Coral Reef | Desert, Candyland |
+  | Hero    | Speed          | Jump | Attack | Attack [Q]       | Special [E]               | Strong in               | Weak in                    |
+  | ------- | -------------- | ---- | ------ | ---------------- | ------------------------- | ----------------------- | -------------------------- |
+  | Ant     | 3              | 2    | 4      | Mandible bite    | Burrow (dodge)            | Desert, Forest Grove    | Tundra, Coral Reef         |
+  | Penguin | 2 (5 on ice)   | 2    | 3      | Fish throw       | Belly-slide charge        | Tundra, Coral Reef      | Desert, Forest Grove       |
+  | Fairy   | 4              | 5    | 2      | Wand sparkle     | Hover (plus double jump)  | Cloud Palace, Candyland | Coral Reef, Tundra         |
+  | Elfvis  | 3              | 3    | 3      | Guitar soundwave | Hip shake (stuns enemies) | Forest Grove, Tundra    | Cloud Palace, Desert       |
+  | Santa   | 2              | 2    | 5      | Gift bomb        | Sleigh dash               | Tundra, Candyland       | Cloud Palace, Forest Grove |
+  | Mermaid | 2 (5 in water) | 3    | 3      | Bubble shot      | Tidal wave                | Tundra, Coral Reef      | Desert, Candyland          |
 
 - **Lives:** the life bar holds 10 hits and you have 3 lives. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
 - **Power-ups (10 s unless noted):**
 
-  | Power-up | Desert | Tundra | Cloud Palace |
-  |---|---|---|---|
-  | Pink | - | Pass through seals | Pass through statues |
-  | Blue | Resist lava | - | Resist lightning |
+  | Power-up | Desert      | Tundra             | Cloud Palace         |
+  | -------- | ----------- | ------------------ | -------------------- |
+  | Pink     | -           | Pass through seals | Pass through statues |
+  | Blue     | Resist lava | -                  | Resist lightning     |
 
   Gold offers a hero switch (levels 2 and 4 each hide one). Rainbow makes you invincible for 30 s (levels 3 and 5 each hide one). Enemies and puzzles can also drop power-ups.
+
 - **Puzzles:** a puzzle gate in every level cycles through riddle, brain teaser and hangman (levels 1-5: riddle, teaser, hangman, riddle, teaser).
 - **Difficulty:** Easy, Normal or Hard.
 - **Saving:** the game remembers only your map, level, hero and difficulty. They are stored in this browser's `localStorage` on your device and never sent anywhere.
@@ -41,27 +43,39 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 Defaults are below. Players can change any of them (two keys per action) on the **Controls** screen from the title menu. Their choice is saved in this browser only.
 
-| Action | Default keys |
-|---|---|
-| Move | Left/Right arrows or A / D |
-| Jump / swim | Space or Up arrow |
-| Attack (hold to repeat) | Q |
-| Aim upward while attacking | Hold W |
-| Special move | E |
-| Pause | P (Esc always pauses too; X quits to title while paused) |
-| Sound on/off | N |
+| Action                     | Default keys                                             |
+| -------------------------- | -------------------------------------------------------- |
+| Move                       | Left/Right arrows or A / D                               |
+| Jump / swim                | Space or Up arrow                                        |
+| Attack (hold to repeat)    | Q                                                        |
+| Aim upward while attacking | Hold W                                                   |
+| Special move               | E                                                        |
+| Pause                      | P (Esc always pauses too; X quits to title while paused) |
+| Sound on/off               | N                                                        |
 
 ## Development
 
-Built with [Phaser 4](https://phaser.io), TypeScript and Vite. All art and sound are generated in code, so there are no asset files.
+Built with [Phaser 4](https://phaser.io), TypeScript and Vite, with pnpm. All art and sound are generated in code, so there are no asset files. Node 22 (`.nvmrc`) and pnpm 10.28 (`packageManager` in `package.json`, enable it with `corepack enable`).
 
 ```bash
-npm install
-npm run dev       # http://localhost:5173
-npm run build     # type-check and build to dist/
+pnpm install
+pnpm dev             # http://localhost:5173
+pnpm build           # type-check and build to dist/
+pnpm lint            # ESLint, strict type-checked rules (Google TypeScript style)
+pnpm format          # Prettier
+pnpm test            # unit tests (Vitest)
+pnpm test:coverage   # unit tests with coverage thresholds
+pnpm test:e2e        # Playwright journeys and production header checks
+pnpm test:hooks      # tests for the Claude Code guardrail hooks
 ```
 
 On the dev server only, you can jump straight to a level: `http://localhost:5173/?map=tundra&level=6&char=santa&diff=hard` (level 6 is the boss).
+
+The first `pnpm test:e2e` needs a browser: `pnpm exec playwright install chromium`, or point `E2E_CHROME` at an installed Chrome.
+
+### How work is done
+
+The repo is set up for Claude Code. `CLAUDE.md` holds the project rules, `.claude/` holds the agents (architect, builders and report-only reviewers), skills (`/review`, `/spec-sync`, `/add-map`), coding rules and guardrail hooks. Specs in `docs/spec` are the source of truth, decisions are recorded in `docs/decisions`, and `docs/STATUS.md` tracks what's next.
 
 ## Deployment
 
@@ -74,16 +88,16 @@ Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). T
 
 One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git repository -> Continue with GitHub**):
 
-| Setting | Value |
-|---|---|
-| Repository | `deiyanfott/bubbagames` (grant access to this repo only) |
-| Project name | `bubbagames` |
-| Build command | `npm run build` |
-| Deploy command | `npx wrangler deploy` |
-| Preview command | `npx wrangler preview` (default) |
+| Setting               | Value                                                                    |
+| --------------------- | ------------------------------------------------------------------------ |
+| Repository            | `deiyanfott/bubbagames` (grant access to this repo only)                 |
+| Project name          | `bubbagames`                                                             |
+| Build command         | `pnpm build`                                                             |
+| Deploy command        | `npx wrangler deploy`                                                    |
+| Preview command       | `npx wrangler preview` (default)                                         |
 | Enable Preview builds | Off (avoids public preview links and builds for every Dependabot branch) |
-| Path (advanced) | `/` |
-| Node version | from `.nvmrc` (22) |
+| Path (advanced)       | `/`                                                                      |
+| Node version          | from `.nvmrc` (22)                                                       |
 
 No custom domain is used. A domain such as `bubbagames.com` can be added later under the Worker's **Settings -> Domains & Routes**, once the domain's nameservers are on Cloudflare.
 
@@ -91,7 +105,7 @@ To roll back a bad release: Worker -> **Deployments** -> three-dot menu on the l
 
 Security headers (Content Security Policy and others) are set in `public/_headers`. Vite copies it into `dist`, and Cloudflare applies it to every response.
 
-`.github/workflows/ci.yml` type-checks, builds and runs `npm audit` on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions.
+`.github/workflows/ci.yml` runs format, lint, type-check, unit tests with coverage, hook tests, the Playwright journeys, the build, `pnpm audit`, a dash check and a Conventional Commits PR title check on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions. `typescript-7-watch.yml` opens an issue when TypeScript 7 can be adopted (ADR 0006).
 
 ## License
 

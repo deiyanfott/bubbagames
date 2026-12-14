@@ -4,10 +4,21 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Grouped so updates arrive as one PR a week instead of many.
     groups:
-      npm-dependencies:
-        patterns: ["*"]
+      dev-tooling:
+        dependency-type: development
+    # typescript-eslint supports TypeScript below 6.1, so TypeScript stays pinned until it catches
+    # up. The typescript-7-watch workflow opens an issue when it does (ADR 0006).
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major, version-update:semver-minor]
+    commit-message:
+      prefix: build
+      include: scope
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci

@@ -1,15 +1,46 @@
 // All game art is generated at boot from hand-written pixel maps, so the game ships with no image files.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { PX, W, H } from './constants';
 
 const PAL: Record<string, string> = {
-  k: '#1a1a2e', w: '#ffffff', r: '#e43b44', R: '#a22633', o: '#f77622', y: '#feae34', Y: '#fee761',
-  g: '#63c74d', G: '#3e8948', b: '#0099db', B: '#124e89', c: '#2ce8f5', p: '#f6757a', P: '#b55088',
-  v: '#68386c', n: '#b86f50', N: '#733e39', s: '#e8b796', S: '#c28569', e: '#8b9bb4', E: '#5a6988',
-  i: '#c0cbdc', u: '#ead4aa', U: '#e4a672', t: '#1ec7a2', T: '#11806a', m: '#3a4466', z: '#262b44',
+  k: '#1a1a2e',
+  w: '#ffffff',
+  r: '#e43b44',
+  R: '#a22633',
+  o: '#f77622',
+  y: '#feae34',
+  Y: '#fee761',
+  g: '#63c74d',
+  G: '#3e8948',
+  b: '#0099db',
+  B: '#124e89',
+  c: '#2ce8f5',
+  p: '#f6757a',
+  P: '#b55088',
+  v: '#68386c',
+  n: '#b86f50',
+  N: '#733e39',
+  s: '#e8b796',
+  S: '#c28569',
+  e: '#8b9bb4',
+  E: '#5a6988',
+  i: '#c0cbdc',
+  u: '#ead4aa',
+  U: '#e4a672',
+  t: '#1ec7a2',
+  T: '#11806a',
+  m: '#3a4466',
+  z: '#262b44',
 };
 
 type Rows = string[];
+
+/** The 2D drawing context of a canvas. Every browser Phaser supports has one. */
+function context2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = c.getContext('2d');
+  if (!ctx) throw new Error('This browser cannot draw on a 2D canvas');
+  return ctx;
+}
 
 function canvasFrom(rows: Rows, scale = PX, transform?: (r: Rows) => Rows): HTMLCanvasElement {
   const data = transform ? transform(rows) : rows;
@@ -18,7 +49,7 @@ function canvasFrom(rows: Rows, scale = PX, transform?: (r: Rows) => Rows): HTML
   const c = document.createElement('canvas');
   c.width = w * scale;
   c.height = h * scale;
-  const ctx = c.getContext('2d')!;
+  const ctx = context2d(c);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const ch = data[y][x];
@@ -36,8 +67,16 @@ function add(scene: Phaser.Scene, key: string, c: HTMLCanvasElement) {
 }
 
 /** Second walk frame: shift the bottom `legs` rows sideways so the feet shuffle. */
-const walk = (legs: number) => (rows: Rows): Rows =>
-  rows.map((r, i) => (i >= rows.length - legs - 1 && i < rows.length - 1 ? (i % 2 ? '.' + r.slice(0, -1) : r.slice(1) + '.') : r));
+const walk =
+  (legs: number) =>
+  (rows: Rows): Rows =>
+    rows.map((r, i) =>
+      i >= rows.length - legs - 1 && i < rows.length - 1
+        ? i % 2
+          ? '.' + r.slice(0, -1)
+          : r.slice(1) + '.'
+        : r,
+    );
 
 /** Adds white spikes around the outline (for the cactus spike-out frame). */
 function spiky(rows: Rows): Rows {
@@ -55,233 +94,654 @@ function spiky(rows: Rows): Rows {
 // ---------- Heroes (16x16, facing right) ----------
 export const HEROES: Record<string, Rows> = {
   ant: [
-    '................', '...........k..k.', '............kk..', '..........kkkk..',
-    '.........kRrrRk.', '.........kRwkRk.', '..kkk....kRrrRyk', '.kRrRk..kkRRRky.',
-    'kRrrrRkkRRkkk...', 'kRrrrRRRrRk.....', 'kRRrrRkkRRk.....', '.kRRRk..kk......',
-    '..kkkk.kk.k.....', '..k..k.k..k.....', '.k..k..k...k....', '................',
+    '................',
+    '...........k..k.',
+    '............kk..',
+    '..........kkkk..',
+    '.........kRrrRk.',
+    '.........kRwkRk.',
+    '..kkk....kRrrRyk',
+    '.kRrRk..kkRRRky.',
+    'kRrrrRkkRRkkk...',
+    'kRrrrRRRrRk.....',
+    'kRRrrRkkRRk.....',
+    '.kRRRk..kk......',
+    '..kkkk.kk.k.....',
+    '..k..k.k..k.....',
+    '.k..k..k...k....',
+    '................',
   ],
   penguin: [
-    '................', '.....kkkkk......', '....kBBBBBk.....', '...kBBBBwkBk....',
-    '...kBBBBwwBkoo..', '...kBBBBBBBkooo.', '..kBBwwwwBBk....', '..kBwwwwwwBBk...',
-    '.kBBwwwwwwwBBk..', '.kBwwwwwwwwwBk..', 'kBBwwwwwwwwwBk..', '.kBwwwwwwwwwBk..',
-    '..kBwwwwwwwBk...', '...kkwwwwwkk....', '...ooo...ooo....', '................',
+    '................',
+    '.....kkkkk......',
+    '....kBBBBBk.....',
+    '...kBBBBwkBk....',
+    '...kBBBBwwBkoo..',
+    '...kBBBBBBBkooo.',
+    '..kBBwwwwBBk....',
+    '..kBwwwwwwBBk...',
+    '.kBBwwwwwwwBBk..',
+    '.kBwwwwwwwwwBk..',
+    'kBBwwwwwwwwwBk..',
+    '.kBwwwwwwwwwBk..',
+    '..kBwwwwwwwBk...',
+    '...kkwwwwwkk....',
+    '...ooo...ooo....',
+    '................',
   ],
   fairy: [
-    '..........Y.....', '.....yyyy.YYY...', '....yYYYYy.Y....', '..c.ysskYy.k....',
-    '.ccc.sssy..k....', 'ccicc.ss..sk....', '.cccc.pp.s......', '..cc.pPPPs......',
-    '....pPPPPp......', '...pPPPPPPp.....', '..pPPPPPPPPp....', '...pppppppp.....',
-    '.....s..s.......', '.....s..s.......', '....kk..kk......', '................',
+    '..........Y.....',
+    '.....yyyy.YYY...',
+    '....yYYYYy.Y....',
+    '..c.ysskYy.k....',
+    '.ccc.sssy..k....',
+    'ccicc.ss..sk....',
+    '.cccc.pp.s......',
+    '..cc.pPPPs......',
+    '....pPPPPp......',
+    '...pPPPPPPp.....',
+    '..pPPPPPPPPp....',
+    '...pppppppp.....',
+    '.....s..s.......',
+    '.....s..s.......',
+    '....kk..kk......',
+    '................',
   ],
   elfvis: [
-    '.......G........', '......GGG.......', '.....GGGGG......', '....GGGGGGGy....',
-    '...GGGGGGG......', '....ssssss......', '..sSsskssks.....', '....ssssss......',
-    '.....sRRs.......', '...vvvvvvv.nn...', '..vvYvvvvnnon...', '..svvvvvnnonn...',
-    '...vvvvvvkkk....', '...BB..BB.......', '...BB..BB.......', '..kkk..kkk......',
+    '.......G........',
+    '......GGG.......',
+    '.....GGGGG......',
+    '....GGGGGGGy....',
+    '...GGGGGGG......',
+    '....ssssss......',
+    '..sSsskssks.....',
+    '....ssssss......',
+    '.....sRRs.......',
+    '...vvvvvvv.nn...',
+    '..vvYvvvvnnon...',
+    '..svvvvvnnonn...',
+    '...vvvvvvkkk....',
+    '...BB..BB.......',
+    '...BB..BB.......',
+    '..kkk..kkk......',
   ],
   santa: [
-    '................', '.......ww.......', '......rrw.......', '.....rrrr.......',
-    '....wwwwww......', '....sssksk......', '....ssssss......', '...wwwwwwww.....',
-    '...wwwwwwww.....', '..rrwwwwwwrr....', '.srrrrrrrrrrs...', '.srrkkykkrrrs...',
-    '..rrrrrrrrrr....', '...rrr..rrr.....', '...kkk..kkk.....', '................',
+    '................',
+    '.......ww.......',
+    '......rrw.......',
+    '.....rrrr.......',
+    '....wwwwww......',
+    '....sssksk......',
+    '....ssssss......',
+    '...wwwwwwww.....',
+    '...wwwwwwww.....',
+    '..rrwwwwwwrr....',
+    '.srrrrrrrrrrs...',
+    '.srrkkykkrrrs...',
+    '..rrrrrrrrrr....',
+    '...rrr..rrr.....',
+    '...kkk..kkk.....',
+    '................',
   ],
   mermaid: [
-    '................', '....rrrrr.......', '...rrrrrrr......', '..rrrssssr......',
-    '..rrssssks......', '..rrsssssss.....', '..rr.ssss.......', '..r.sPPPPs......',
-    '...s.PPPP.s.....', '.....tttt.......', '.....ttTtt......', '......tttt......',
-    '.......tTtt.....', '......tttttt....', '.....tt....tt...', '................',
+    '................',
+    '....rrrrr.......',
+    '...rrrrrrr......',
+    '..rrrssssr......',
+    '..rrssssks......',
+    '..rrsssssss.....',
+    '..rr.ssss.......',
+    '..r.sPPPPs......',
+    '...s.PPPP.s.....',
+    '.....tttt.......',
+    '.....ttTtt......',
+    '......tttt......',
+    '.......tTtt.....',
+    '......tttttt....',
+    '.....tt....tt...',
+    '................',
   ],
 };
 
 // ---------- Enemies ----------
 const SCORPION: Rows = [
-  '................', '..........kkk...', '.........knnnk..', '.........knknk..',
-  '.........knk....', '.........knk....', '..........knk...', '.kk........knk..',
-  'knnk.kkkkkkknk..', '.knnknnnnnnnnk..', '..knnnnnnnnnnk..', '.knknnknnknnk...',
-  'kk.k..k..k..k...', '................',
+  '................',
+  '..........kkk...',
+  '.........knnnk..',
+  '.........knknk..',
+  '.........knk....',
+  '.........knk....',
+  '..........knk...',
+  '.kk........knk..',
+  'knnk.kkkkkkknk..',
+  '.knnknnnnnnnnk..',
+  '..knnnnnnnnnnk..',
+  '.knknnknnknnk...',
+  'kk.k..k..k..k...',
+  '................',
 ];
 const CACTUS: Rows = [
-  '......kk........', '.....kGGk.......', '.....kGgk.......', '.kk..kGgk.......',
-  'kGGk.kGgk..kk...', 'kGgk.kGgk.kGGk..', 'kGgkkkGgk.kGgk..', '.kGGGGGgkkkGgk..',
-  '..kkkkGgGGGGk...', '.....kGgkkkk....', '.....kGgk.......', '.....kGgk.......',
-  '.....kGgk.......', '....uuUUuu......', '...uUUUUUUu.....', '................',
+  '......kk........',
+  '.....kGGk.......',
+  '.....kGgk.......',
+  '.kk..kGgk.......',
+  'kGGk.kGgk..kk...',
+  'kGgk.kGgk.kGGk..',
+  'kGgkkkGgk.kGgk..',
+  '.kGGGGGgkkkGgk..',
+  '..kkkkGgGGGGk...',
+  '.....kGgkkkk....',
+  '.....kGgk.......',
+  '.....kGgk.......',
+  '.....kGgk.......',
+  '....uuUUuu......',
+  '...uUUUUUUu.....',
+  '................',
 ];
 const SANDWORM: Rows = [
-  '....kkkkkk......', '...kNnnnnNk.....', '..kNnwwwwnNk....', '..knwkwwkwnk....',
-  '..knRRRRRRnk....', '..kNnwwwwnNk....', '...kNnnnnNk.....', '...kNnUnnNk.....',
-  '...knnnnnnk.....', '...kNnnUnNk.....', '...knnnnnnk.....', '...kNnnnnNk.....',
-  '...knnUnnnk.....', '...kNnnnnNk.....', '...knnnnnnk.....', '...kNnnnnNk.....',
+  '....kkkkkk......',
+  '...kNnnnnNk.....',
+  '..kNnwwwwnNk....',
+  '..knwkwwkwnk....',
+  '..knRRRRRRnk....',
+  '..kNnwwwwnNk....',
+  '...kNnnnnNk.....',
+  '...kNnUnnNk.....',
+  '...knnnnnnk.....',
+  '...kNnnUnNk.....',
+  '...knnnnnnk.....',
+  '...kNnnnnNk.....',
+  '...knnUnnnk.....',
+  '...kNnnnnNk.....',
+  '...knnnnnnk.....',
+  '...kNnnnnNk.....',
 ];
 const VULTURE: Rows = [
-  '................', '..........kk....', '.........kssk...', '........kskskk..',
-  '...kk...kssyy...', '..kNNk..kNNk....', '.kNNNNkkNNNk....', 'kNNnnNNNNNNk....',
-  'kNnnnnNNNNk.....', '.kNNnnnNNk......', '..kNNNNNk.......', '...kkNNNk.......',
-  '.....kNk........', '................',
+  '................',
+  '..........kk....',
+  '.........kssk...',
+  '........kskskk..',
+  '...kk...kssyy...',
+  '..kNNk..kNNk....',
+  '.kNNNNkkNNNk....',
+  'kNNnnNNNNNNk....',
+  'kNnnnnNNNNk.....',
+  '.kNNnnnNNk......',
+  '..kNNNNNk.......',
+  '...kkNNNk.......',
+  '.....kNk........',
+  '................',
 ];
 const IMP: Rows = [
-  '................', '...k.......k....', '...ok.....ko....', '...krrrrrrrk....',
-  '..krroorrorrk...', '..kryykrykyrk...', '..krrrrrrrrrk...', '..krrkkkkkrrk...',
-  '...krrrrrrrk....', '..korrrrrrrok...', '..koooooooook...', '...k.k...k.k....',
+  '................',
+  '...k.......k....',
+  '...ok.....ko....',
+  '...krrrrrrrk....',
+  '..krroorrorrk...',
+  '..kryykrykyrk...',
+  '..krrrrrrrrrk...',
+  '..krrkkkkkrrk...',
+  '...krrrrrrrk....',
+  '..korrrrrrrok...',
+  '..koooooooook...',
+  '...k.k...k.k....',
 ];
 const YETI: Rows = [
-  '........wwwwwww.........', '......wwwwwwwwwww.......', '.....wwiwwwwwwwiww......', '.....wwbbbbbbbbbww......',
-  '....wwbbkwbbbkwbbww.....', '....wwbbbbbbbbbbbww.....', '....wwbbbkkkkkbbbww.....', '....wwwbbwwwwwbbwww.....',
-  '..wwwwwwbbbbbbbwwwwww...', '.wwwiwwwwwwwwwwwwwiwww..', 'wwwiwwwwwwiiwwwwwwwiwww.', 'wwiww.wwwwiiwwwwww.wwiww',
-  'wwiw..wwwwwwwwwwww..wiww', 'bbb...wwwiwwwwiwww...bbb', 'bbb...wwwwwwwwwwww...bbb', '......wwwwwwwwwwww......',
-  '......wwwiwwwwiwww......', '......wwwwwwwwwwww......', '.......wwww..wwww.......', '.......wwww..wwww.......',
-  '.......wwiw..wiww.......', '......bbbbb..bbbbb......', '......bbbbb..bbbbb......', '........................',
+  '........wwwwwww.........',
+  '......wwwwwwwwwww.......',
+  '.....wwiwwwwwwwiww......',
+  '.....wwbbbbbbbbbww......',
+  '....wwbbkwbbbkwbbww.....',
+  '....wwbbbbbbbbbbbww.....',
+  '....wwbbbkkkkkbbbww.....',
+  '....wwwbbwwwwwbbwww.....',
+  '..wwwwwwbbbbbbbwwwwww...',
+  '.wwwiwwwwwwwwwwwwwiwww..',
+  'wwwiwwwwwwiiwwwwwwwiwww.',
+  'wwiww.wwwwiiwwwwww.wwiww',
+  'wwiw..wwwwwwwwwwww..wiww',
+  'bbb...wwwiwwwwiwww...bbb',
+  'bbb...wwwwwwwwwwww...bbb',
+  '......wwwwwwwwwwww......',
+  '......wwwiwwwwiwww......',
+  '......wwwwwwwwwwww......',
+  '.......wwww..wwww.......',
+  '.......wwww..wwww.......',
+  '.......wwiw..wiww.......',
+  '......bbbbb..bbbbb......',
+  '......bbbbb..bbbbb......',
+  '........................',
 ];
 const BEAR: Rows = [
-  '........................', '..................ww.w..', '................wwwwwww.', '....wwwwwwwwwwwwwwwkwww.',
-  '..wwwwwwwwwwwwwwwwwwwwkk', '.wwiwwwwwwwwwwwwwwwwwwk.', 'wwwiwwwwwwwwiwwwwwwww...', 'wwiwwwwwwwwwiwwwwwwww...',
-  'wwwwwwwwwwwwwwwwwwwi....', '.wwwwwwwwwwwwwwwwwwi....', '.wwwiww.........wwww....', '.wwwiw..........wwiw....',
-  '.wwww...........www.....', '.kkkk..........kkkk.....', '........................',
+  '........................',
+  '..................ww.w..',
+  '................wwwwwww.',
+  '....wwwwwwwwwwwwwwwkwww.',
+  '..wwwwwwwwwwwwwwwwwwwwkk',
+  '.wwiwwwwwwwwwwwwwwwwwwk.',
+  'wwwiwwwwwwwwiwwwwwwww...',
+  'wwiwwwwwwwwwiwwwwwwww...',
+  'wwwwwwwwwwwwwwwwwwwi....',
+  '.wwwwwwwwwwwwwwwwwwi....',
+  '.wwwiww.........wwww....',
+  '.wwwiw..........wwiw....',
+  '.wwww...........www.....',
+  '.kkkk..........kkkk.....',
+  '........................',
 ];
 const SNOWMAN: Rows = [
-  '.....kkkkk......', '.....kkkkk......', '....kkkkkkk.....', '....wwwwwww.....',
-  '...wwkwwwkww....', '...wwwwoowww....', '....wwwwwww.....', '..n.rrrrrrr.n...',
-  '...nwwwwwwwn....', '..wwwwkwwwwww...', '.wwwwwwwwwwwww..', '.wwwwwkwwwwwww..',
-  '.wwwwwwwwwwwiw..', '..wwwwwwwwwiw...', '...iwwwwwwii....', '................',
+  '.....kkkkk......',
+  '.....kkkkk......',
+  '....kkkkkkk.....',
+  '....wwwwwww.....',
+  '...wwkwwwkww....',
+  '...wwwwoowww....',
+  '....wwwwwww.....',
+  '..n.rrrrrrr.n...',
+  '...nwwwwwwwn....',
+  '..wwwwkwwwwww...',
+  '.wwwwwwwwwwwww..',
+  '.wwwwwkwwwwwww..',
+  '.wwwwwwwwwwwiw..',
+  '..wwwwwwwwwiw...',
+  '...iwwwwwwii....',
+  '................',
 ];
 const SEAL: Rows = [
-  '................', '...........eee..', '..........eEkeE.', '..........eeeeek',
-  '....eeeeeeeeee..', '..eeeiiiiiiee...', '.eEeeeeeeeee....', 'EEe.eeeeeee.....',
-  'E....EE..EE.....', '................',
+  '................',
+  '...........eee..',
+  '..........eEkeE.',
+  '..........eeeeek',
+  '....eeeeeeeeee..',
+  '..eeeiiiiiiee...',
+  '.eEeeeeeeeee....',
+  'EEe.eeeeeee.....',
+  'E....EE..EE.....',
+  '................',
 ];
 const DECKHAND: Rows = [
-  '................', '.....rrrrr......', '....rrrrrrrr....', '....sssssr.r....',
-  '....sskssk......', '....ssssss......', '.....sNNs.......', '....bwbwbwb.....',
-  '...sbwbwbwbs.e..', '...s.bwbwb..se..', '.....bwbwb..e...', '.....BBBBB......',
-  '.....BB.BB......', '.....BB.BB......', '....kkk.kkk.....', '................',
+  '................',
+  '.....rrrrr......',
+  '....rrrrrrrr....',
+  '....sssssr.r....',
+  '....sskssk......',
+  '....ssssss......',
+  '.....sNNs.......',
+  '....bwbwbwb.....',
+  '...sbwbwbwbs.e..',
+  '...s.bwbwb..se..',
+  '.....bwbwb..e...',
+  '.....BBBBB......',
+  '.....BB.BB......',
+  '.....BB.BB......',
+  '....kkk.kkk.....',
+  '................',
 ];
 const LAVA_BOSS: Rows = [
-  '........kkkkkkkk........', '......kkNNNNNNNNkk......', '.....kNNnNNNNNNnNNk.....', '....kNNNNooNNooNNNNk....',
-  '...kNNNNoyyoNoyyoNNNk...', '...kNNNNoyYyooyYyoNNk...', '...kNNNNNooNNNooNNNNk...', '..kNNoNNNNNNNNNNNNoNNk..',
-  '..kNNNoNNNrrrrrrNNNoNk..', '..kNNNNNNrkkkkkkrNNNNk..', '..kNnNNNNrryyyyrrNNnNk..', '.kNNNNoNNNrrrrrrNNoNNNk.',
-  'kNNNNNNoNNNNNNNNNoNNNNNk', 'kNNoNNNNooNNNNNooNNNNoNk', 'kNNNoNNNNNoooooNNNNNoNNk', 'kNNNNooNNNNNNNNNNNooNNNk',
-  '.kNNNNNoNNNoNNNoNNoNNNk.', '..kNNNNNNNoNNNoNNNNNNk..', '..kNNNNk.kNNNNNk.kNNNk..', '..kNNNk..kNNNNNk..kNNk..',
-  '.kooook..koooook..koook.', '.kyyyyk..kyyyyyk..kyyyk.', '..kkkk....kkkkk....kkk..', '........................',
+  '........kkkkkkkk........',
+  '......kkNNNNNNNNkk......',
+  '.....kNNnNNNNNNnNNk.....',
+  '....kNNNNooNNooNNNNk....',
+  '...kNNNNoyyoNoyyoNNNk...',
+  '...kNNNNoyYyooyYyoNNk...',
+  '...kNNNNNooNNNooNNNNk...',
+  '..kNNoNNNNNNNNNNNNoNNk..',
+  '..kNNNoNNNrrrrrrNNNoNk..',
+  '..kNNNNNNrkkkkkkrNNNNk..',
+  '..kNnNNNNrryyyyrrNNnNk..',
+  '.kNNNNoNNNrrrrrrNNoNNNk.',
+  'kNNNNNNoNNNNNNNNNoNNNNNk',
+  'kNNoNNNNooNNNNNooNNNNoNk',
+  'kNNNoNNNNNoooooNNNNNoNNk',
+  'kNNNNooNNNNNNNNNNNooNNNk',
+  '.kNNNNNoNNNoNNNoNNoNNNk.',
+  '..kNNNNNNNoNNNoNNNNNNk..',
+  '..kNNNNk.kNNNNNk.kNNNk..',
+  '..kNNNk..kNNNNNk..kNNk..',
+  '.kooook..koooook..koook.',
+  '.kyyyyk..kyyyyyk..kyyyk.',
+  '..kkkk....kkkkk....kkk..',
+  '........................',
 ];
 const QUEEN: Rows = [
-  '......kkkkkkkkkkk.......', '.....kkkkkkwkkkkkkk.....', '...kkkkkkkwwwkkkkkkkk...', '..kyyyyyyyyyyyyyyyyyyk..',
-  '....rrrsssssssssrrr.....', '...rrrssssssssssssrr....', '...rrsskkssssskkssrr....', '...rrsswkssssswkssrr....',
-  '...rrsssssssssssssrr....', '...rrrsssssRRsssssrr....', '....rrrssssssssssrrr....', '....rr.vvvvvvvvvv.rr....',
-  '...rr.vvvvwwwwvvvv.rr...', '..e..vvvvvwwwwvvvvv.....', '.e..svvyvvwwwwvvyvvs....', 'e...svvvvvvwwvvvvvvs....',
-  '.e.sNvvyvvvvvvvvyvvsN...', '..eNsvvvvvvvvvvvvvvs....', '....vvvvvvvvvvvvvvvv....', '....vvvvvvvvvvvvvvvvv...',
-  '.....NNN.......NNN......', '.....NNN.......NNN......', '....kkkk.......kkkk.....', '........................',
+  '......kkkkkkkkkkk.......',
+  '.....kkkkkkwkkkkkkk.....',
+  '...kkkkkkkwwwkkkkkkkk...',
+  '..kyyyyyyyyyyyyyyyyyyk..',
+  '....rrrsssssssssrrr.....',
+  '...rrrssssssssssssrr....',
+  '...rrsskkssssskkssrr....',
+  '...rrsswkssssswkssrr....',
+  '...rrsssssssssssssrr....',
+  '...rrrsssssRRsssssrr....',
+  '....rrrssssssssssrrr....',
+  '....rr.vvvvvvvvvv.rr....',
+  '...rr.vvvvwwwwvvvv.rr...',
+  '..e..vvvvvwwwwvvvvv.....',
+  '.e..svvyvvwwwwvvyvvs....',
+  'e...svvvvvvwwvvvvvvs....',
+  '.e.sNvvyvvvvvvvvyvvsN...',
+  '..eNsvvvvvvvvvvvvvvs....',
+  '....vvvvvvvvvvvvvvvv....',
+  '....vvvvvvvvvvvvvvvvv...',
+  '.....NNN.......NNN......',
+  '.....NNN.......NNN......',
+  '....kkkk.......kkkk.....',
+  '........................',
 ];
 const FISH: Rows = ['..oo....', '.ooyo.oo', 'oookooo.', '.oooo.oo', '..oo....'];
-const GIFT: Rows = ['..y.y...', '...y....', 'rrryrrr.', 'rrryrrr.', 'yyyyyyy.', 'rrryrrr.', 'rrryrrr.'];
-const TOTEM: Rows = [
-  '..kkkkkkkkkkkk..', '.kEeeeeeeeeeeEk.', '.keeeYYYYYYeeek.', '.keeYYkkkkYYeek.', '.keeYkeeeeYYeek.', '.keeeeeeYYYeeek.',
-  '.keeeeeYYkeeeek.', '.keeeeeYYeeeeek.', '.keeeeeekeeeeek.', '.keeeeeYYeeeeek.', '.keeeeeYYeeeeek.', '.kEeeeeeeeeeeEk.',
-  '.kEEEEEEEEEEEEk.', 'kEEEEEEEEEEEEEEk', 'kEEEEEEEEEEEEEEk', 'kkkkkkkkkkkkkkkk',
+const GIFT: Rows = [
+  '..y.y...',
+  '...y....',
+  'rrryrrr.',
+  'rrryrrr.',
+  'yyyyyyy.',
+  'rrryrrr.',
+  'rrryrrr.',
 ];
-
+const TOTEM: Rows = [
+  '..kkkkkkkkkkkk..',
+  '.kEeeeeeeeeeeEk.',
+  '.keeeYYYYYYeeek.',
+  '.keeYYkkkkYYeek.',
+  '.keeYkeeeeYYeek.',
+  '.keeeeeeYYYeeek.',
+  '.keeeeeYYkeeeek.',
+  '.keeeeeYYeeeeek.',
+  '.keeeeeekeeeeek.',
+  '.keeeeeYYeeeeek.',
+  '.keeeeeYYeeeeek.',
+  '.kEeeeeeeeeeeEk.',
+  '.kEEEEEEEEEEEEk.',
+  'kEEEEEEEEEEEEEEk',
+  'kEEEEEEEEEEEEEEk',
+  'kkkkkkkkkkkkkkkk',
+];
 
 // ---------- Cloud Palace ----------
 const THUNDERCLOUD: Rows = [
-  '......mmmm..........', '....mmEEEEmm..mmm...', '...mEEEEEEEEmmEEEm..', '..mEEEEEEEEEEEEEEEm.',
-  '.mEEwkEEEEEEwkEEEEm.', '.mEEkkEEEEEEkkEEEEEm', 'mEEEEEEEEEEEEEEEEEEm', 'mEEEEEkkkkkkEEEEEEEm',
-  '.mEEEEEEEEEEEEEEEEm.', '..mmEEmmmEEEmmmEEm..', '....mm...yy...mm....', '..........y.........',
+  '......mmmm..........',
+  '....mmEEEEmm..mmm...',
+  '...mEEEEEEEEmmEEEm..',
+  '..mEEEEEEEEEEEEEEEm.',
+  '.mEEwkEEEEEEwkEEEEm.',
+  '.mEEkkEEEEEEkkEEEEEm',
+  'mEEEEEEEEEEEEEEEEEEm',
+  'mEEEEEkkkkkkEEEEEEEm',
+  '.mEEEEEEEEEEEEEEEEm.',
+  '..mmEEmmmEEEmmmEEm..',
+  '....mm...yy...mm....',
+  '..........y.........',
 ];
 const HARPY: Rows = [
-  '................', '.......yyy......', '......ysssk.....', '......sskss.....',
-  '..vv...sss...vv.', '.vPPv.PPPP.vPPv.', 'vPPPPvPPPPvPPPPv', 'vPpPPPPPPPPPPpPv',
-  '.vPPPPPPPPPPPPv.', '..vv.PPPPPP.vv..', '.....PpPPpP.....', '......P..P......',
-  '.....yy..yy.....', '................',
+  '................',
+  '.......yyy......',
+  '......ysssk.....',
+  '......sskss.....',
+  '..vv...sss...vv.',
+  '.vPPv.PPPP.vPPv.',
+  'vPPPPvPPPPvPPPPv',
+  'vPpPPPPPPPPPPpPv',
+  '.vPPPPPPPPPPPPv.',
+  '..vv.PPPPPP.vv..',
+  '.....PpPPpP.....',
+  '......P..P......',
+  '.....yy..yy.....',
+  '................',
 ];
 const HARPY_UP: Rows = [
-  'vv............vv', 'vPv...yyy....vPv', '.vPv.ysssk..vPv.', '..vPvsskss.vPv..',
-  '...vPPsssPPPv...', '....PPPPPPPP....', '....PPPPPPPP....', '....PpPPPPpP....',
-  '.....PPPPPP.....', '.....PPPPPP.....', '.....PpPPpP.....', '......P..P......',
-  '.....yy..yy.....', '................',
+  'vv............vv',
+  'vPv...yyy....vPv',
+  '.vPv.ysssk..vPv.',
+  '..vPvsskss.vPv..',
+  '...vPPsssPPPv...',
+  '....PPPPPPPP....',
+  '....PPPPPPPP....',
+  '....PpPPPPpP....',
+  '.....PPPPPP.....',
+  '.....PPPPPP.....',
+  '.....PpPPpP.....',
+  '......P..P......',
+  '.....yy..yy.....',
+  '................',
 ];
 const GARGOYLE: Rows = [
-  '..k..........k..', '..Ek.kkkkkk.kE..', '..EEkeeeeeekEE..', '.EEEeEreerEeEEE.',
-  'EEEEeeeeeeeeEEEE', 'EEE.eekkkkee.EEE', 'EE...eeeeee...EE', 'E...eeEEEEee...E',
-  '....eEEEEEEe....', '...eeEEEEEEee...', '...eEEeeeeEEe...', '...eEe....eEe...',
-  '..eEEe....eEEe..', '..kkkk....kkkk..',
+  '..k..........k..',
+  '..Ek.kkkkkk.kE..',
+  '..EEkeeeeeekEE..',
+  '.EEEeEreerEeEEE.',
+  'EEEEeeeeeeeeEEEE',
+  'EEE.eekkkkee.EEE',
+  'EE...eeeeee...EE',
+  'E...eeEEEEee...E',
+  '....eEEEEEEe....',
+  '...eeEEEEEEee...',
+  '...eEEeeeeEEe...',
+  '...eEe....eEe...',
+  '..eEEe....eEEe..',
+  '..kkkk....kkkk..',
 ];
 const STORMIMP: Rows = [
-  '....y..y....', '...yYyyYy...', '..yYYYYYYy..', '.yYkYYYYkYy.', '.yYYYYYYYYy.',
-  'yYYkkkkkkYYy', '.yYYYYYYYYy.', '..yyYYYYyy..', '...y.yy.y...', '..y..yy..y..',
+  '....y..y....',
+  '...yYyyYy...',
+  '..yYYYYYYy..',
+  '.yYkYYYYkYy.',
+  '.yYYYYYYYYy.',
+  'yYYkkkkkkYYy',
+  '.yYYYYYYYYy.',
+  '..yyYYYYyy..',
+  '...y.yy.y...',
+  '..y..yy..y..',
 ];
 const KING: Rows = [
-  '......y...y...y...y.....', '......yy.yyy.yyy.yy.....', '......yyyyyyyyyyyyy.....', '......yYrYyyyyyYrYy.....',
-  '.....kssssssssssssk.....', '.....kswksssssswksk.....', '.....ksssssssssssssk....', '.....kssssskkssssssk....',
-  '....wwwssssssssssswww...', '...wwwwwwwkkkkkwwwwww...', '...wwwwwwwwwwwwwwwwww...', '....wwwwwwwwwwwwwwww....',
-  '...bBBwwwwwwwwwwwwBBb...', '..bBBBBwwwwwwwwwwBBBBb..', '.bBBBBBBwwwwwwwwBBBBBBb.', '.sBBBBBBBwwwwwwBBBBBBBs.',
-  '.sBBBBBBBByYYyBBBBBBBBs.', '..BBBBBBBByYYyBBBBBBBB..', '..BBBBBBBBBBBBBBBBBBBB..', '.iiwwwiiiwwwwwwiiwwwwii.',
-  'iwwwwwwwwwwwwwwwwwwwwwwi', 'iwwiwwwwwiwwwwwwwiwwwwwi', '.iiwwwiiiwwiiiwwwiiwwii.', '..iii..iii..iii...iii...',
+  '......y...y...y...y.....',
+  '......yy.yyy.yyy.yy.....',
+  '......yyyyyyyyyyyyy.....',
+  '......yYrYyyyyyYrYy.....',
+  '.....kssssssssssssk.....',
+  '.....kswksssssswksk.....',
+  '.....ksssssssssssssk....',
+  '.....kssssskkssssssk....',
+  '....wwwssssssssssswww...',
+  '...wwwwwwwkkkkkwwwwww...',
+  '...wwwwwwwwwwwwwwwwww...',
+  '....wwwwwwwwwwwwwwww....',
+  '...bBBwwwwwwwwwwwwBBb...',
+  '..bBBBBwwwwwwwwwwBBBBb..',
+  '.bBBBBBBwwwwwwwwBBBBBBb.',
+  '.sBBBBBBBwwwwwwBBBBBBBs.',
+  '.sBBBBBBBByYYyBBBBBBBBs.',
+  '..BBBBBBBByYYyBBBBBBBB..',
+  '..BBBBBBBBBBBBBBBBBBBB..',
+  '.iiwwwiiiwwwwwwiiwwwwii.',
+  'iwwwwwwwwwwwwwwwwwwwwwwi',
+  'iwwiwwwwwiwwwwwwwiwwwwwi',
+  '.iiwwwiiiwwiiiwwwiiwwii.',
+  '..iii..iii..iii...iii...',
 ];
 
 function cloudArt(scene: Phaser.Scene) {
   add(scene, 'thundercloud_0', canvasFrom(THUNDERCLOUD));
-  add(scene, 'thundercloud_1', canvasFrom(THUNDERCLOUD, PX, (r) => r.map((row) => row.replace(/E/g, 'e').replace(/\.y/g, 'Yy'))));
+  add(
+    scene,
+    'thundercloud_1',
+    canvasFrom(THUNDERCLOUD, PX, (r) =>
+      r.map((row) => row.replace(/E/g, 'e').replace(/\.y/g, 'Yy')),
+    ),
+  );
   add(scene, 'harpy_0', canvasFrom(HARPY));
   add(scene, 'harpy_1', canvasFrom(HARPY_UP));
   add(scene, 'gargoyle_0', canvasFrom(GARGOYLE));
   add(scene, 'gargoyle_1', canvasFrom(GARGOYLE, PX, walk(2)));
-  add(scene, 'gargoyle_stone', canvasFrom(GARGOYLE, PX, (r) => r.map((row) => row.replace(/r/g, 'e'))));
-  const statue = (r: Rows) => [...r.map((row) => row.replace(/r/g, 'e').replace(/e/g, 'i').replace(/E/g, 'e')), '.kEEEEEEEEEEEEk.', 'kEeeeeeeeeeeeeEk', 'kkkkkkkkkkkkkkkk'];
+  add(
+    scene,
+    'gargoyle_stone',
+    canvasFrom(GARGOYLE, PX, (r) => r.map((row) => row.replace(/r/g, 'e'))),
+  );
+  const statue = (r: Rows) => [
+    ...r.map((row) => row.replace(/r/g, 'e').replace(/e/g, 'i').replace(/E/g, 'e')),
+    '.kEEEEEEEEEEEEk.',
+    'kEeeeeeeeeeeeeEk',
+    'kkkkkkkkkkkkkkkk',
+  ];
   add(scene, 'statue_0', canvasFrom(GARGOYLE, PX, statue));
   add(scene, 'statue_1', canvasFrom(GARGOYLE, PX, statue));
   add(scene, 'stormimp_0', canvasFrom(STORMIMP));
   add(scene, 'stormimp_1', canvasFrom(STORMIMP, PX, walk(1)));
   add(scene, 'stormking_0', canvasFrom(KING, PX * 2));
-  add(scene, 'stormking_1', canvasFrom(KING, PX * 2, (r) => r.map((row, i) => (i >= 19 ? '.' + row.slice(0, -1) : row))));
+  add(
+    scene,
+    'stormking_1',
+    canvasFrom(KING, PX * 2, (r) => r.map((row, i) => (i >= 19 ? '.' + row.slice(0, -1) : row))),
+  );
 
-  add(scene, 'bolt', pixelCanvas(6, 18, (c) => {
-    const xs = [3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 3];
-    xs.forEach((x, y) => { dot(c, PAL.Y, x - 1, y, 3, 1); dot(c, PAL.w, x, y, 1, 1); });
-  }));
-  add(scene, 'hail', pixelCanvas(6, 6, (c) => { circle(c, 3, 3, 2, PAL.c); dot(c, PAL.w, 2, 2, 2, 2); }));
+  add(
+    scene,
+    'bolt',
+    pixelCanvas(6, 18, (c) => {
+      const xs = [3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 3];
+      xs.forEach((x, y) => {
+        dot(c, PAL.Y, x - 1, y, 3, 1);
+        dot(c, PAL.w, x, y, 1, 1);
+      });
+    }),
+  );
+  add(
+    scene,
+    'hail',
+    pixelCanvas(6, 6, (c) => {
+      circle(c, 3, 3, 2, PAL.c);
+      dot(c, PAL.w, 2, 2, 2, 2);
+    }),
+  );
 
-  const L = '#e9e4ff', S = '#c9c0f0', D = '#a99fe0';
-  add(scene, 'cloud_top', pixelCanvas(16, 16, (c) => {
-    dot(c, L, 0, 3, 16, 13);
-    for (let x = 0; x < 16; x++) { const h = 3 - Math.round(Math.abs(Math.sin((x / 16) * Math.PI * 2)) * 3); dot(c, PAL.w, x, h, 1, 4 - h); }
-    dot(c, S, 0, 12, 16, 4); dot(c, S, 3, 9, 3, 1); dot(c, S, 11, 7, 2, 1);
-  }));
-  add(scene, 'cloud_fill', pixelCanvas(16, 16, (c) => { noiseFill(c, 16, 16, S, [L, D], 9); }));
-  add(scene, 'cloud_thin', pixelCanvas(16, 16, (c) => {
-    for (let x = 0; x < 16; x++) { const h = 3 - Math.round(Math.abs(Math.sin((x / 16) * Math.PI * 2)) * 3); dot(c, 'rgba(255,255,255,0.75)', x, h, 1, 7 - h); }
-    for (let x = 1; x < 16; x += 3) dot(c, D, x, 8, 2, 1);
-    dot(c, 'rgba(201,192,240,0.55)', 0, 9, 16, 3);
-  }));
-  add(scene, 'skygap', pixelCanvas(16, 16, (c) => {
-    dot(c, 'rgba(255,255,255,0.12)', 0, 0, 16, 16);
-    dot(c, 'rgba(255,255,255,0.35)', 2, 6, 6, 2); dot(c, 'rgba(255,255,255,0.3)', 9, 12, 5, 2);
-  }));
-  add(scene, 'plat_cloud', pixelCanvas(16, 8, (c) => {
-    dot(c, PAL.w, 1, 0, 14, 5); dot(c, PAL.w, 0, 1, 16, 3); dot(c, S, 1, 4, 14, 2); dot(c, PAL.y, 0, 6, 16, 2); dot(c, PAL.Y, 0, 6, 16, 1);
-  }));
+  const L = '#e9e4ff',
+    S = '#c9c0f0',
+    D = '#a99fe0';
+  add(
+    scene,
+    'cloud_top',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, L, 0, 3, 16, 13);
+      for (let x = 0; x < 16; x++) {
+        const h = 3 - Math.round(Math.abs(Math.sin((x / 16) * Math.PI * 2)) * 3);
+        dot(c, PAL.w, x, h, 1, 4 - h);
+      }
+      dot(c, S, 0, 12, 16, 4);
+      dot(c, S, 3, 9, 3, 1);
+      dot(c, S, 11, 7, 2, 1);
+    }),
+  );
+  add(
+    scene,
+    'cloud_fill',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, S, [L, D], 9);
+    }),
+  );
+  add(
+    scene,
+    'cloud_thin',
+    pixelCanvas(16, 16, (c) => {
+      for (let x = 0; x < 16; x++) {
+        const h = 3 - Math.round(Math.abs(Math.sin((x / 16) * Math.PI * 2)) * 3);
+        dot(c, 'rgba(255,255,255,0.75)', x, h, 1, 7 - h);
+      }
+      for (let x = 1; x < 16; x += 3) dot(c, D, x, 8, 2, 1);
+      dot(c, 'rgba(201,192,240,0.55)', 0, 9, 16, 3);
+    }),
+  );
+  add(
+    scene,
+    'skygap',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, 'rgba(255,255,255,0.12)', 0, 0, 16, 16);
+      dot(c, 'rgba(255,255,255,0.35)', 2, 6, 6, 2);
+      dot(c, 'rgba(255,255,255,0.3)', 9, 12, 5, 2);
+    }),
+  );
+  add(
+    scene,
+    'plat_cloud',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, PAL.w, 1, 0, 14, 5);
+      dot(c, PAL.w, 0, 1, 16, 3);
+      dot(c, S, 1, 4, 14, 2);
+      dot(c, PAL.y, 0, 6, 16, 2);
+      dot(c, PAL.Y, 0, 6, 16, 1);
+    }),
+  );
 
-  const aw = W / PX, ah = H / PX;
-  add(scene, 'bg_cloud_sky', pixelCanvas(aw, ah, (c) => {
-    const cols = ['#5ba8f0', '#76b9f3', '#94c9f5', '#b4d8f7', '#d7dcf5', '#f3d6ea'];
-    cols.forEach((col, i) => dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1));
-    const bow = ['#e43b44', '#f77622', '#feae34', '#63c74d', '#0099db', '#68386c'];
-    bow.forEach((col, i) => {
-      const r = 120 - i * 4;
-      for (let a = 0; a <= 180; a += 0.4) { const rad = (a * Math.PI) / 180; dot(c, col, Math.round(230 + Math.cos(rad) * r), Math.round(170 - Math.sin(rad) * r), 2, 2); }
-    });
-    circle(c, 60, 30, 10, '#fff7b0');
-  }));
-  add(scene, 'bg_cloud_far', pixelCanvas(aw, ah, (c) => {
-    const tower = (x: number, w: number, h: number) => {
-      dot(c, '#d9d2f5', x, ah - h, w, h); dot(c, '#bfb4ea', x + w - 3, ah - h, 3, h);
-      for (let y = ah - h + 8; y < ah - 10; y += 14) dot(c, '#7f74c4', x + Math.floor(w / 2) - 1, y, 3, 5);
-      for (let i = 0; i < Math.ceil(w / 2) + 2; i++) dot(c, '#feae34', x + Math.floor(w / 2) - i, ah - h - i * 0 - Math.ceil(w / 2) - 2 + i, i * 2 + 1, 1);
-      dot(c, '#fee761', x + Math.floor(w / 2), ah - h - Math.ceil(w / 2) - 8, 1, 6);
-    };
-    tower(40, 16, 90); tower(70, 22, 120); tower(110, 14, 80); tower(200, 20, 110); tower(240, 30, 140); tower(285, 14, 85);
-    dot(c, '#d9d2f5', 60, ah - 60, 60, 60); dot(c, '#d9d2f5', 190, ah - 70, 90, 70);
-  }));
-  add(scene, 'bg_cloud_near', pixelCanvas(aw, ah, (c) => {
-    for (let i = 0; i < 9; i++) { const x = i * 40 + 10; circle(c, x, ah - 18, 22, '#ffffff'); circle(c, x + 18, ah - 10, 18, '#f1eeff'); }
-    dot(c, '#f1eeff', 0, ah - 12, aw, 12);
-  }));
+  const aw = W / PX,
+    ah = H / PX;
+  add(
+    scene,
+    'bg_cloud_sky',
+    pixelCanvas(aw, ah, (c) => {
+      const cols = ['#5ba8f0', '#76b9f3', '#94c9f5', '#b4d8f7', '#d7dcf5', '#f3d6ea'];
+      cols.forEach((col, i) => {
+        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
+      });
+      const bow = ['#e43b44', '#f77622', '#feae34', '#63c74d', '#0099db', '#68386c'];
+      bow.forEach((col, i) => {
+        const r = 120 - i * 4;
+        for (let a = 0; a <= 180; a += 0.4) {
+          const rad = (a * Math.PI) / 180;
+          dot(
+            c,
+            col,
+            Math.round(230 + Math.cos(rad) * r),
+            Math.round(170 - Math.sin(rad) * r),
+            2,
+            2,
+          );
+        }
+      });
+      circle(c, 60, 30, 10, '#fff7b0');
+    }),
+  );
+  add(
+    scene,
+    'bg_cloud_far',
+    pixelCanvas(aw, ah, (c) => {
+      const tower = (x: number, w: number, h: number) => {
+        dot(c, '#d9d2f5', x, ah - h, w, h);
+        dot(c, '#bfb4ea', x + w - 3, ah - h, 3, h);
+        for (let y = ah - h + 8; y < ah - 10; y += 14)
+          dot(c, '#7f74c4', x + Math.floor(w / 2) - 1, y, 3, 5);
+        for (let i = 0; i < Math.ceil(w / 2) + 2; i++)
+          dot(
+            c,
+            '#feae34',
+            x + Math.floor(w / 2) - i,
+            ah - h - i * 0 - Math.ceil(w / 2) - 2 + i,
+            i * 2 + 1,
+            1,
+          );
+        dot(c, '#fee761', x + Math.floor(w / 2), ah - h - Math.ceil(w / 2) - 8, 1, 6);
+      };
+      tower(40, 16, 90);
+      tower(70, 22, 120);
+      tower(110, 14, 80);
+      tower(200, 20, 110);
+      tower(240, 30, 140);
+      tower(285, 14, 85);
+      dot(c, '#d9d2f5', 60, ah - 60, 60, 60);
+      dot(c, '#d9d2f5', 190, ah - 70, 90, 70);
+    }),
+  );
+  add(
+    scene,
+    'bg_cloud_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let i = 0; i < 9; i++) {
+        const x = i * 40 + 10;
+        circle(c, x, ah - 18, 22, '#ffffff');
+        circle(c, x + 18, ah - 10, 18, '#f1eeff');
+      }
+      dot(c, '#f1eeff', 0, ah - 12, aw, 12);
+    }),
+  );
 }
 
 export function generateArt(scene: Phaser.Scene) {
@@ -300,14 +760,24 @@ export function generateArt(scene: Phaser.Scene) {
   add(scene, 'sandworm_0', canvasFrom(SANDWORM));
   add(scene, 'sandworm_1', canvasFrom(SANDWORM));
   add(scene, 'vulture_0', canvasFrom(VULTURE));
-  add(scene, 'vulture_1', canvasFrom(VULTURE, PX, (r) => r.map((row, i) => (i >= 4 && i <= 8 ? row.replace(/N/g, 'n') : row))));
+  add(
+    scene,
+    'vulture_1',
+    canvasFrom(VULTURE, PX, (r) =>
+      r.map((row, i) => (i >= 4 && i <= 8 ? row.replace(/N/g, 'n') : row)),
+    ),
+  );
   two('imp', IMP, 1);
   two('yeti', YETI, 3);
   two('bear', BEAR, 3);
   add(scene, 'snowman_0', canvasFrom(SNOWMAN));
   add(scene, 'snowman_1', canvasFrom(SNOWMAN));
   add(scene, 'seal_0', canvasFrom(SEAL));
-  add(scene, 'seal_1', canvasFrom(SEAL, PX, (r) => r.map((row, i) => (i === 7 ? row.replace('EEe', 'eEE') : row))));
+  add(
+    scene,
+    'seal_1',
+    canvasFrom(SEAL, PX, (r) => r.map((row, i) => (i === 7 ? row.replace('EEe', 'eEE') : row))),
+  );
   two('deckhand', DECKHAND);
   two('lavaboss', LAVA_BOSS, 3, PX * 2);
   two('queen', QUEEN, 2, PX * 2);
@@ -325,13 +795,18 @@ function cv(w: number, h: number) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d')!;
+  const ctx = context2d(c);
   ctx.imageSmoothingEnabled = false;
   return { c, ctx };
 }
 
 /** Draws in art pixels on a small canvas, then scales up with hard edges. */
-function pixelCanvas(aw: number, ah: number, draw: (ctx: CanvasRenderingContext2D) => void, scale = PX) {
+function pixelCanvas(
+  aw: number,
+  ah: number,
+  draw: (ctx: CanvasRenderingContext2D) => void,
+  scale = PX,
+) {
   const small = cv(aw, ah);
   draw(small.ctx);
   const big = cv(aw * scale, ah * scale);
@@ -346,43 +821,174 @@ function dot(ctx: CanvasRenderingContext2D, color: string, x: number, y: number,
 
 function circle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
   for (let y = -r; y <= r; y++)
-    for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) dot(ctx, color, cx + x, cy + y);
+    for (let x = -r; x <= r; x++)
+      if (x * x + y * y <= r * r + r * 0.6) dot(ctx, color, cx + x, cy + y);
 }
 
 function drawShapes(scene: Phaser.Scene) {
   // Projectiles
-  add(scene, 'poison', pixelCanvas(6, 6, (c) => { circle(c, 3, 3, 2, PAL.G); dot(c, PAL.g, 2, 2, 2, 2); dot(c, PAL.Y, 2, 2); }));
-  add(scene, 'spike', pixelCanvas(6, 3, (c) => { dot(c, PAL.w, 0, 1, 5, 1); dot(c, PAL.i, 0, 0, 2, 3); }));
-  add(scene, 'lavaball', pixelCanvas(8, 8, (c) => { circle(c, 4, 4, 3, PAL.r); circle(c, 4, 4, 2, PAL.o); dot(c, PAL.Y, 3, 3, 2, 2); }));
-  add(scene, 'snowball', pixelCanvas(6, 6, (c) => { circle(c, 3, 3, 2, PAL.i); dot(c, PAL.w, 2, 2, 2, 2); }));
-  add(scene, 'boulder', pixelCanvas(10, 10, (c) => { circle(c, 5, 5, 4, PAL.b); circle(c, 5, 5, 3, PAL.i); dot(c, PAL.w, 3, 3, 2, 2); }));
-  add(scene, 'cannonball', pixelCanvas(8, 8, (c) => { circle(c, 4, 4, 3, PAL.k); dot(c, PAL.E, 3, 2, 2, 1); }));
-  add(scene, 'bullet', pixelCanvas(4, 3, (c) => { dot(c, PAL.y, 0, 0, 4, 3); dot(c, PAL.Y, 1, 1, 2, 1); }));
-  add(scene, 'sparkle', pixelCanvas(7, 7, (c) => { dot(c, PAL.Y, 3, 0, 1, 7); dot(c, PAL.Y, 0, 3, 7, 1); dot(c, PAL.w, 2, 2, 3, 3); }));
-  add(scene, 'bubble', pixelCanvas(8, 8, (c) => { circle(c, 4, 4, 3, PAL.c); circle(c, 4, 4, 2, PAL.b); dot(c, PAL.w, 2, 2, 2, 2); }));
-  add(scene, 'wave', pixelCanvas(8, 16, (c) => {
-    for (let i = 0; i < 3; i++) { dot(c, i === 1 ? PAL.c : PAL.b, 2 + i * 2, 2 + i, 1, 12 - i * 2); }
-  }));
-  add(scene, 'bite', pixelCanvas(10, 8, (c) => { dot(c, PAL.w, 0, 1, 8, 1); dot(c, PAL.w, 0, 6, 8, 1); dot(c, PAL.w, 7, 2, 2, 1); dot(c, PAL.w, 7, 5, 2, 1); }));
-  add(scene, 'tidal', pixelCanvas(24, 20, (c) => {
-    for (let x = 0; x < 24; x++) { const h = 12 + Math.round(Math.sin(x / 3) * 3); dot(c, PAL.b, x, 20 - h, 1, h); dot(c, PAL.c, x, 20 - h, 1, 2); dot(c, PAL.w, x, 20 - h, 1, 1); }
-  }));
-  add(scene, 'boom', pixelCanvas(16, 16, (c) => { circle(c, 8, 8, 7, PAL.o); circle(c, 8, 8, 5, PAL.y); circle(c, 8, 8, 2, PAL.w); }));
-  add(scene, 'poof', pixelCanvas(12, 12, (c) => { circle(c, 6, 6, 5, PAL.i); circle(c, 6, 6, 3, PAL.w); }));
-  add(scene, 'shadow', pixelCanvas(16, 4, (c) => { dot(c, 'rgba(0,0,0,0.45)', 2, 0, 12, 4); dot(c, 'rgba(0,0,0,0.45)', 0, 1, 16, 2); }));
+  add(
+    scene,
+    'poison',
+    pixelCanvas(6, 6, (c) => {
+      circle(c, 3, 3, 2, PAL.G);
+      dot(c, PAL.g, 2, 2, 2, 2);
+      dot(c, PAL.Y, 2, 2);
+    }),
+  );
+  add(
+    scene,
+    'spike',
+    pixelCanvas(6, 3, (c) => {
+      dot(c, PAL.w, 0, 1, 5, 1);
+      dot(c, PAL.i, 0, 0, 2, 3);
+    }),
+  );
+  add(
+    scene,
+    'lavaball',
+    pixelCanvas(8, 8, (c) => {
+      circle(c, 4, 4, 3, PAL.r);
+      circle(c, 4, 4, 2, PAL.o);
+      dot(c, PAL.Y, 3, 3, 2, 2);
+    }),
+  );
+  add(
+    scene,
+    'snowball',
+    pixelCanvas(6, 6, (c) => {
+      circle(c, 3, 3, 2, PAL.i);
+      dot(c, PAL.w, 2, 2, 2, 2);
+    }),
+  );
+  add(
+    scene,
+    'boulder',
+    pixelCanvas(10, 10, (c) => {
+      circle(c, 5, 5, 4, PAL.b);
+      circle(c, 5, 5, 3, PAL.i);
+      dot(c, PAL.w, 3, 3, 2, 2);
+    }),
+  );
+  add(
+    scene,
+    'cannonball',
+    pixelCanvas(8, 8, (c) => {
+      circle(c, 4, 4, 3, PAL.k);
+      dot(c, PAL.E, 3, 2, 2, 1);
+    }),
+  );
+  add(
+    scene,
+    'bullet',
+    pixelCanvas(4, 3, (c) => {
+      dot(c, PAL.y, 0, 0, 4, 3);
+      dot(c, PAL.Y, 1, 1, 2, 1);
+    }),
+  );
+  add(
+    scene,
+    'sparkle',
+    pixelCanvas(7, 7, (c) => {
+      dot(c, PAL.Y, 3, 0, 1, 7);
+      dot(c, PAL.Y, 0, 3, 7, 1);
+      dot(c, PAL.w, 2, 2, 3, 3);
+    }),
+  );
+  add(
+    scene,
+    'bubble',
+    pixelCanvas(8, 8, (c) => {
+      circle(c, 4, 4, 3, PAL.c);
+      circle(c, 4, 4, 2, PAL.b);
+      dot(c, PAL.w, 2, 2, 2, 2);
+    }),
+  );
+  add(
+    scene,
+    'wave',
+    pixelCanvas(8, 16, (c) => {
+      for (let i = 0; i < 3; i++) {
+        dot(c, i === 1 ? PAL.c : PAL.b, 2 + i * 2, 2 + i, 1, 12 - i * 2);
+      }
+    }),
+  );
+  add(
+    scene,
+    'bite',
+    pixelCanvas(10, 8, (c) => {
+      dot(c, PAL.w, 0, 1, 8, 1);
+      dot(c, PAL.w, 0, 6, 8, 1);
+      dot(c, PAL.w, 7, 2, 2, 1);
+      dot(c, PAL.w, 7, 5, 2, 1);
+    }),
+  );
+  add(
+    scene,
+    'tidal',
+    pixelCanvas(24, 20, (c) => {
+      for (let x = 0; x < 24; x++) {
+        const h = 12 + Math.round(Math.sin(x / 3) * 3);
+        dot(c, PAL.b, x, 20 - h, 1, h);
+        dot(c, PAL.c, x, 20 - h, 1, 2);
+        dot(c, PAL.w, x, 20 - h, 1, 1);
+      }
+    }),
+  );
+  add(
+    scene,
+    'boom',
+    pixelCanvas(16, 16, (c) => {
+      circle(c, 8, 8, 7, PAL.o);
+      circle(c, 8, 8, 5, PAL.y);
+      circle(c, 8, 8, 2, PAL.w);
+    }),
+  );
+  add(
+    scene,
+    'poof',
+    pixelCanvas(12, 12, (c) => {
+      circle(c, 6, 6, 5, PAL.i);
+      circle(c, 6, 6, 3, PAL.w);
+    }),
+  );
+  add(
+    scene,
+    'shadow',
+    pixelCanvas(16, 4, (c) => {
+      dot(c, 'rgba(0,0,0,0.45)', 2, 0, 12, 4);
+      dot(c, 'rgba(0,0,0,0.45)', 0, 1, 16, 2);
+    }),
+  );
 
   // Power-up orbs
-  const orb = (key: string, a: string, b: string) =>
-    add(scene, key, pixelCanvas(10, 10, (c) => { circle(c, 5, 5, 4, PAL.k); circle(c, 5, 5, 3, a); circle(c, 5, 5, 2, b); dot(c, PAL.w, 3, 3, 2, 2); }));
+  const orb = (key: string, a: string, b: string) => {
+    add(
+      scene,
+      key,
+      pixelCanvas(10, 10, (c) => {
+        circle(c, 5, 5, 4, PAL.k);
+        circle(c, 5, 5, 3, a);
+        circle(c, 5, 5, 2, b);
+        dot(c, PAL.w, 3, 3, 2, 2);
+      }),
+    );
+  };
   orb('pw_pink', PAL.P, PAL.p);
   orb('pw_blue', PAL.B, PAL.b);
   orb('pw_gold', PAL.o, PAL.y);
-  add(scene, 'pw_rainbow', pixelCanvas(10, 10, (c) => {
-    circle(c, 5, 5, 4, PAL.k);
-    const cols = [PAL.r, PAL.o, PAL.y, PAL.g, PAL.b, PAL.v];
-    for (let y = 2; y <= 8; y++) for (let x = 2; x <= 8; x++) if ((x - 5) ** 2 + (y - 5) ** 2 <= 10) dot(c, cols[(y - 2) % 6], x, y);
-    dot(c, PAL.w, 3, 3, 2, 2);
-  }));
+  add(
+    scene,
+    'pw_rainbow',
+    pixelCanvas(10, 10, (c) => {
+      circle(c, 5, 5, 4, PAL.k);
+      const cols = [PAL.r, PAL.o, PAL.y, PAL.g, PAL.b, PAL.v];
+      for (let y = 2; y <= 8; y++)
+        for (let x = 2; x <= 8; x++)
+          if ((x - 5) ** 2 + (y - 5) ** 2 <= 10) dot(c, cols[(y - 2) % 6], x, y);
+      dot(c, PAL.w, 3, 3, 2, 2);
+    }),
+  );
 
   // Icicle (6x16), checkpoint flags, exit door, heart, puzzle gate
   // Falling icicle (enemy texture keys are <name>_0 / <name>_1)
@@ -398,130 +1004,340 @@ function drawShapes(scene: Phaser.Scene) {
   });
   add(scene, 'icicle_0', icicle);
   add(scene, 'icicle_1', icicle);
-  const flag = (key: string, col: string) => add(scene, key, pixelCanvas(12, 24, (c) => {
-    dot(c, PAL.E, 1, 0, 2, 24); dot(c, PAL.e, 1, 0, 1, 24); dot(c, col, 3, 1, 8, 6); dot(c, PAL.k, 3, 7, 8, 1);
-  }));
+  const flag = (key: string, col: string) => {
+    add(
+      scene,
+      key,
+      pixelCanvas(12, 24, (c) => {
+        dot(c, PAL.E, 1, 0, 2, 24);
+        dot(c, PAL.e, 1, 0, 1, 24);
+        dot(c, col, 3, 1, 8, 6);
+        dot(c, PAL.k, 3, 7, 8, 1);
+      }),
+    );
+  };
   flag('flag_off', PAL.e);
   flag('flag_on', PAL.g);
-  add(scene, 'heart', pixelCanvas(7, 6, (c) => {
-    const rows = ['.rr.rr.', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'];
-    rows.forEach((r, y) => r.split('').forEach((ch, x) => ch !== '.' && dot(c, PAL[ch], x, y)));
-  }));
-  add(scene, 'gate', pixelCanvas(16, 48, (c) => {
-    dot(c, PAL.E, 0, 0, 16, 48);
-    for (let y = 0; y < 48; y += 6) for (let x = (y / 6) % 2 ? 0 : 4; x < 16; x += 8) { dot(c, PAL.e, x + 1, y + 1, 6, 4); dot(c, PAL.i, x + 1, y + 1, 6, 1); }
-    dot(c, PAL.k, 0, 0, 1, 48); dot(c, PAL.k, 15, 0, 1, 48);
-  }));
-  const door = (key: string, frame: string, glow: string) => add(scene, key, pixelCanvas(24, 36, (c) => {
-    dot(c, frame, 0, 4, 24, 32); dot(c, frame, 4, 0, 16, 4); dot(c, PAL.k, 4, 8, 16, 28);
-    for (let i = 0; i < 6; i++) dot(c, glow, 6 + i * 2, 10 + (i % 2) * 6, 2, 20 - (i % 2) * 6);
-    dot(c, PAL.w, 11, 14, 2, 14);
-  }));
+  add(
+    scene,
+    'heart',
+    pixelCanvas(7, 6, (c) => {
+      const rows = ['.rr.rr.', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'];
+      rows.forEach((r, y) => {
+        r.split('').forEach((ch, x) => {
+          if (ch !== '.') dot(c, PAL[ch], x, y);
+        });
+      });
+    }),
+  );
+  add(
+    scene,
+    'gate',
+    pixelCanvas(16, 48, (c) => {
+      dot(c, PAL.E, 0, 0, 16, 48);
+      for (let y = 0; y < 48; y += 6)
+        for (let x = (y / 6) % 2 ? 0 : 4; x < 16; x += 8) {
+          dot(c, PAL.e, x + 1, y + 1, 6, 4);
+          dot(c, PAL.i, x + 1, y + 1, 6, 1);
+        }
+      dot(c, PAL.k, 0, 0, 1, 48);
+      dot(c, PAL.k, 15, 0, 1, 48);
+    }),
+  );
+  const door = (key: string, frame: string, glow: string) => {
+    add(
+      scene,
+      key,
+      pixelCanvas(24, 36, (c) => {
+        dot(c, frame, 0, 4, 24, 32);
+        dot(c, frame, 4, 0, 16, 4);
+        dot(c, PAL.k, 4, 8, 16, 28);
+        for (let i = 0; i < 6; i++) dot(c, glow, 6 + i * 2, 10 + (i % 2) * 6, 2, 20 - (i % 2) * 6);
+        dot(c, PAL.w, 11, 14, 2, 14);
+      }),
+    );
+  };
   door('exit_desert', PAL.U, PAL.y);
   door('exit_tundra', PAL.i, PAL.c);
   door('exit_cloud', PAL.y, PAL.p);
-  add(scene, 'ship', pixelCanvas(80, 30, (c) => {
-    dot(c, PAL.N, 4, 18, 72, 8); dot(c, PAL.n, 0, 14, 80, 5); dot(c, PAL.N, 10, 26, 60, 3); dot(c, PAL.k, 0, 14, 80, 1);
-    for (let x = 8; x < 76; x += 10) dot(c, PAL.k, x, 21, 3, 3);
-    dot(c, PAL.N, 38, 0, 2, 14); dot(c, PAL.k, 28, 2, 22, 9); dot(c, PAL.w, 37, 4, 4, 3); dot(c, PAL.w, 36, 7, 2, 1); dot(c, PAL.w, 41, 7, 2, 1);
-  }));
+  add(
+    scene,
+    'ship',
+    pixelCanvas(80, 30, (c) => {
+      dot(c, PAL.N, 4, 18, 72, 8);
+      dot(c, PAL.n, 0, 14, 80, 5);
+      dot(c, PAL.N, 10, 26, 60, 3);
+      dot(c, PAL.k, 0, 14, 80, 1);
+      for (let x = 8; x < 76; x += 10) dot(c, PAL.k, x, 21, 3, 3);
+      dot(c, PAL.N, 38, 0, 2, 14);
+      dot(c, PAL.k, 28, 2, 22, 9);
+      dot(c, PAL.w, 37, 4, 4, 3);
+      dot(c, PAL.w, 36, 7, 2, 1);
+      dot(c, PAL.w, 41, 7, 2, 1);
+    }),
+  );
 }
 
-function noiseFill(ctx: CanvasRenderingContext2D, w: number, h: number, base: string, specks: string[], seed: number) {
+function noiseFill(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  base: string,
+  specks: string[],
+  seed: number,
+) {
   dot(ctx, base, 0, 0, w, h);
   let s = seed;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  for (let i = 0; i < (w * h) / 22; i++) dot(ctx, specks[Math.floor(rnd() * specks.length)], Math.floor(rnd() * w), Math.floor(rnd() * h));
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < (w * h) / 22; i++)
+    dot(
+      ctx,
+      specks[Math.floor(rnd() * specks.length)],
+      Math.floor(rnd() * w),
+      Math.floor(rnd() * h),
+    );
 }
 
 function drawTiles(scene: Phaser.Scene) {
-  add(scene, 'sand_top', pixelCanvas(16, 16, (c) => {
-    noiseFill(c, 16, 16, PAL.U, [PAL.u, PAL.n], 7);
-    dot(c, PAL.u, 0, 0, 16, 3); dot(c, PAL.Y, 0, 0, 16, 1);
-    for (let x = 0; x < 16; x += 4) dot(c, PAL.U, x, 2, 2, 1);
-  }));
-  add(scene, 'sand_fill', pixelCanvas(16, 16, (c) => noiseFill(c, 16, 16, PAL.U, [PAL.n, PAL.u, PAL.N], 3)));
-  add(scene, 'ice_top', pixelCanvas(16, 16, (c) => {
-    noiseFill(c, 16, 16, PAL.i, [PAL.w, PAL.e], 11);
-    dot(c, PAL.w, 0, 0, 16, 2); dot(c, PAL.c, 0, 2, 16, 1);
-    dot(c, PAL.w, 3, 6, 4, 1); dot(c, PAL.w, 10, 10, 3, 1);
-  }));
-  add(scene, 'ice_fill', pixelCanvas(16, 16, (c) => noiseFill(c, 16, 16, PAL.e, [PAL.i, PAL.E, PAL.b], 5)));
-  add(scene, 'crack_top', pixelCanvas(16, 16, (c) => {
-    noiseFill(c, 16, 16, PAL.i, [PAL.w, PAL.e], 11);
-    dot(c, PAL.w, 0, 0, 16, 2);
-    const pts = [[2, 2], [3, 4], [5, 5], [6, 8], [8, 9], [9, 12], [11, 13], [12, 15], [6, 3], [10, 6], [13, 7]];
-    pts.forEach(([x, y]) => dot(c, PAL.k, x, y));
-  }));
-  add(scene, 'plat_desert', pixelCanvas(16, 8, (c) => {
-    dot(c, PAL.N, 0, 0, 16, 8); dot(c, PAL.n, 0, 0, 16, 2); dot(c, PAL.k, 0, 7, 16, 1); dot(c, PAL.k, 7, 2, 1, 5);
-  }));
-  add(scene, 'plat_tundra', pixelCanvas(16, 8, (c) => {
-    dot(c, PAL.b, 0, 0, 16, 8); dot(c, PAL.w, 0, 0, 16, 2); dot(c, PAL.c, 0, 2, 16, 1); dot(c, PAL.B, 0, 7, 16, 1);
-  }));
-  add(scene, 'lava', pixelCanvas(16, 16, (c) => {
-    dot(c, PAL.r, 0, 0, 16, 16);
-    for (let x = 0; x < 16; x++) { const y = 1 + Math.round(Math.sin(x / 2.5) * 1.2); dot(c, PAL.y, x, y, 1, 2); dot(c, PAL.o, x, y + 2, 1, 3); }
-    dot(c, PAL.o, 3, 9, 3, 2); dot(c, PAL.o, 10, 12, 4, 2); dot(c, PAL.R, 6, 14, 3, 2);
-  }));
-  add(scene, 'water', pixelCanvas(16, 16, (c) => {
-    dot(c, 'rgba(0,153,219,0.55)', 0, 0, 16, 16);
-    for (let x = 0; x < 16; x++) dot(c, 'rgba(255,255,255,0.8)', x, Math.round(1 + Math.sin(x / 2) * 1));
-    dot(c, 'rgba(44,232,245,0.5)', 3, 7, 4, 1); dot(c, 'rgba(44,232,245,0.5)', 10, 11, 3, 1);
-  }));
-  add(scene, 'icewater', pixelCanvas(16, 16, (c) => {
-    dot(c, PAL.B, 0, 0, 16, 16); dot(c, PAL.z, 0, 8, 16, 8);
-    for (let x = 0; x < 16; x++) dot(c, PAL.c, x, Math.round(1 + Math.sin(x / 2) * 1));
-  }));
+  add(
+    scene,
+    'sand_top',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, PAL.U, [PAL.u, PAL.n], 7);
+      dot(c, PAL.u, 0, 0, 16, 3);
+      dot(c, PAL.Y, 0, 0, 16, 1);
+      for (let x = 0; x < 16; x += 4) dot(c, PAL.U, x, 2, 2, 1);
+    }),
+  );
+  add(
+    scene,
+    'sand_fill',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, PAL.U, [PAL.n, PAL.u, PAL.N], 3);
+    }),
+  );
+  add(
+    scene,
+    'ice_top',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, PAL.i, [PAL.w, PAL.e], 11);
+      dot(c, PAL.w, 0, 0, 16, 2);
+      dot(c, PAL.c, 0, 2, 16, 1);
+      dot(c, PAL.w, 3, 6, 4, 1);
+      dot(c, PAL.w, 10, 10, 3, 1);
+    }),
+  );
+  add(
+    scene,
+    'ice_fill',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, PAL.e, [PAL.i, PAL.E, PAL.b], 5);
+    }),
+  );
+  add(
+    scene,
+    'crack_top',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, PAL.i, [PAL.w, PAL.e], 11);
+      dot(c, PAL.w, 0, 0, 16, 2);
+      const pts = [
+        [2, 2],
+        [3, 4],
+        [5, 5],
+        [6, 8],
+        [8, 9],
+        [9, 12],
+        [11, 13],
+        [12, 15],
+        [6, 3],
+        [10, 6],
+        [13, 7],
+      ];
+      pts.forEach(([x, y]) => {
+        dot(c, PAL.k, x, y);
+      });
+    }),
+  );
+  add(
+    scene,
+    'plat_desert',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, PAL.N, 0, 0, 16, 8);
+      dot(c, PAL.n, 0, 0, 16, 2);
+      dot(c, PAL.k, 0, 7, 16, 1);
+      dot(c, PAL.k, 7, 2, 1, 5);
+    }),
+  );
+  add(
+    scene,
+    'plat_tundra',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, PAL.b, 0, 0, 16, 8);
+      dot(c, PAL.w, 0, 0, 16, 2);
+      dot(c, PAL.c, 0, 2, 16, 1);
+      dot(c, PAL.B, 0, 7, 16, 1);
+    }),
+  );
+  add(
+    scene,
+    'lava',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, PAL.r, 0, 0, 16, 16);
+      for (let x = 0; x < 16; x++) {
+        const y = 1 + Math.round(Math.sin(x / 2.5) * 1.2);
+        dot(c, PAL.y, x, y, 1, 2);
+        dot(c, PAL.o, x, y + 2, 1, 3);
+      }
+      dot(c, PAL.o, 3, 9, 3, 2);
+      dot(c, PAL.o, 10, 12, 4, 2);
+      dot(c, PAL.R, 6, 14, 3, 2);
+    }),
+  );
+  add(
+    scene,
+    'water',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, 'rgba(0,153,219,0.55)', 0, 0, 16, 16);
+      for (let x = 0; x < 16; x++)
+        dot(c, 'rgba(255,255,255,0.8)', x, Math.round(1 + Math.sin(x / 2) * 1));
+      dot(c, 'rgba(44,232,245,0.5)', 3, 7, 4, 1);
+      dot(c, 'rgba(44,232,245,0.5)', 10, 11, 3, 1);
+    }),
+  );
+  add(
+    scene,
+    'icewater',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, PAL.B, 0, 0, 16, 16);
+      dot(c, PAL.z, 0, 8, 16, 8);
+      for (let x = 0; x < 16; x++) dot(c, PAL.c, x, Math.round(1 + Math.sin(x / 2) * 1));
+    }),
+  );
 }
 
 function drawBackgrounds(scene: Phaser.Scene) {
-  const aw = W / PX, ah = H / PX; // 320 x 180 art pixels
+  const aw = W / PX,
+    ah = H / PX; // 320 x 180 art pixels
   const bands = (c: CanvasRenderingContext2D, cols: string[], top: number, bottom: number) => {
     const step = (bottom - top) / cols.length;
-    cols.forEach((col, i) => dot(c, col, 0, Math.floor(top + i * step), aw, Math.ceil(step) + 1));
+    cols.forEach((col, i) => {
+      dot(c, col, 0, Math.floor(top + i * step), aw, Math.ceil(step) + 1);
+    });
   };
   // Desert: sky
-  add(scene, 'bg_desert_sky', pixelCanvas(aw, ah, (c) => {
-    bands(c, ['#3b5dc9', '#41a6f6', '#73eff7', '#a7f0f0', '#fce5b0', '#f8c47a'], 0, ah);
-    circle(c, 250, 40, 16, '#fee761'); circle(c, 250, 40, 13, '#fff7b0');
-    for (let i = 0; i < 5; i++) { const x = 30 + i * 60, y = 20 + (i % 2) * 14; dot(c, '#ffffff', x, y, 22, 4); dot(c, '#ffffff', x + 4, y - 3, 12, 3); }
-  }));
-  add(scene, 'bg_desert_far', pixelCanvas(aw, ah, (c) => {
-    for (let x = 0; x < aw; x++) {
-      const h = 40 + Math.round(Math.sin(x / 23) * 12 + Math.sin(x / 9) * 4);
-      dot(c, '#e4a672', x, ah - h, 1, h); dot(c, '#f2c38a', x, ah - h, 1, 2);
-    }
-    // mesas
-    dot(c, '#b86f50', 40, 100, 40, 40); dot(c, '#d08860', 40, 100, 40, 3);
-    dot(c, '#b86f50', 200, 90, 26, 50); dot(c, '#d08860', 200, 90, 26, 3);
-  }));
-  add(scene, 'bg_desert_near', pixelCanvas(aw, ah, (c) => {
-    for (let x = 0; x < aw; x++) { const h = 30 + Math.round(Math.sin(x / 31 + 1) * 10); dot(c, '#c28569', x, ah - h, 1, h); }
-    const palm = (x: number) => { dot(c, '#733e39', x, 110, 3, 40); dot(c, '#3e8948', x - 12, 104, 27, 4); dot(c, '#63c74d', x - 8, 101, 19, 3); dot(c, '#3e8948', x - 14, 108, 6, 4); dot(c, '#3e8948', x + 11, 108, 6, 4); };
-    palm(70); palm(250);
-  }));
+  add(
+    scene,
+    'bg_desert_sky',
+    pixelCanvas(aw, ah, (c) => {
+      bands(c, ['#3b5dc9', '#41a6f6', '#73eff7', '#a7f0f0', '#fce5b0', '#f8c47a'], 0, ah);
+      circle(c, 250, 40, 16, '#fee761');
+      circle(c, 250, 40, 13, '#fff7b0');
+      for (let i = 0; i < 5; i++) {
+        const x = 30 + i * 60,
+          y = 20 + (i % 2) * 14;
+        dot(c, '#ffffff', x, y, 22, 4);
+        dot(c, '#ffffff', x + 4, y - 3, 12, 3);
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_desert_far',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x++) {
+        const h = 40 + Math.round(Math.sin(x / 23) * 12 + Math.sin(x / 9) * 4);
+        dot(c, '#e4a672', x, ah - h, 1, h);
+        dot(c, '#f2c38a', x, ah - h, 1, 2);
+      }
+      // mesas
+      dot(c, '#b86f50', 40, 100, 40, 40);
+      dot(c, '#d08860', 40, 100, 40, 3);
+      dot(c, '#b86f50', 200, 90, 26, 50);
+      dot(c, '#d08860', 200, 90, 26, 3);
+    }),
+  );
+  add(
+    scene,
+    'bg_desert_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x++) {
+        const h = 30 + Math.round(Math.sin(x / 31 + 1) * 10);
+        dot(c, '#c28569', x, ah - h, 1, h);
+      }
+      const palm = (x: number) => {
+        dot(c, '#733e39', x, 110, 3, 40);
+        dot(c, '#3e8948', x - 12, 104, 27, 4);
+        dot(c, '#63c74d', x - 8, 101, 19, 3);
+        dot(c, '#3e8948', x - 14, 108, 6, 4);
+        dot(c, '#3e8948', x + 11, 108, 6, 4);
+      };
+      palm(70);
+      palm(250);
+    }),
+  );
   // Tundra
-  add(scene, 'bg_tundra_sky', pixelCanvas(aw, ah, (c) => {
-    bands(c, ['#0b0b2a', '#14184a', '#1d2b6b', '#2a4a8a', '#4a7ab8', '#8fb8de'], 0, ah);
-    for (let x = 0; x < aw; x++) {
-      const y = 30 + Math.round(Math.sin(x / 20) * 8 + Math.sin(x / 7) * 2);
-      dot(c, 'rgba(99,199,77,0.55)', x, y, 1, 10); dot(c, 'rgba(44,232,245,0.45)', x, y + 10, 1, 6); dot(c, 'rgba(181,80,136,0.35)', x, y - 4, 1, 4);
-    }
-    let s = 4;
-    const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-    for (let i = 0; i < 60; i++) dot(c, '#ffffff', Math.floor(rnd() * aw), Math.floor(rnd() * 70));
-  }));
-  add(scene, 'bg_tundra_far', pixelCanvas(aw, ah, (c) => {
-    const peaks = [[20, 70], [70, 50], [130, 80], [190, 45], [250, 75], [300, 55]];
-    for (const [px, ph] of peaks) {
-      for (let y = 0; y < 90; y++) { const half = Math.round((y / 90) * 45); dot(c, '#5a6988', px - half, ph + y, half * 2, 1); }
-      for (let y = 0; y < 14; y++) { const half = Math.round((y / 90) * 45); dot(c, '#ffffff', px - half, ph + y, half * 2, 1); }
-    }
-  }));
-  add(scene, 'bg_tundra_near', pixelCanvas(aw, ah, (c) => {
-    for (let x = 0; x < aw; x++) { const h = 34 + Math.round(Math.sin(x / 27) * 9); dot(c, '#c0cbdc', x, ah - h, 1, h); dot(c, '#ffffff', x, ah - h, 1, 2); }
-    const pine = (x: number) => { for (let y = 0; y < 30; y++) { const half = Math.round(y / 3); dot(c, '#265c42', x - half, 110 + y, half * 2 + 1, 1); } dot(c, '#ffffff', x - 2, 112, 5, 2); dot(c, '#733e39', x - 1, 140, 3, 6); };
-    pine(40); pine(60); pine(180); pine(280);
-  }));
+  add(
+    scene,
+    'bg_tundra_sky',
+    pixelCanvas(aw, ah, (c) => {
+      bands(c, ['#0b0b2a', '#14184a', '#1d2b6b', '#2a4a8a', '#4a7ab8', '#8fb8de'], 0, ah);
+      for (let x = 0; x < aw; x++) {
+        const y = 30 + Math.round(Math.sin(x / 20) * 8 + Math.sin(x / 7) * 2);
+        dot(c, 'rgba(99,199,77,0.55)', x, y, 1, 10);
+        dot(c, 'rgba(44,232,245,0.45)', x, y + 10, 1, 6);
+        dot(c, 'rgba(181,80,136,0.35)', x, y - 4, 1, 4);
+      }
+      let s = 4;
+      const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+      for (let i = 0; i < 60; i++)
+        dot(c, '#ffffff', Math.floor(rnd() * aw), Math.floor(rnd() * 70));
+    }),
+  );
+  add(
+    scene,
+    'bg_tundra_far',
+    pixelCanvas(aw, ah, (c) => {
+      const peaks = [
+        [20, 70],
+        [70, 50],
+        [130, 80],
+        [190, 45],
+        [250, 75],
+        [300, 55],
+      ];
+      for (const [px, ph] of peaks) {
+        for (let y = 0; y < 90; y++) {
+          const half = Math.round((y / 90) * 45);
+          dot(c, '#5a6988', px - half, ph + y, half * 2, 1);
+        }
+        for (let y = 0; y < 14; y++) {
+          const half = Math.round((y / 90) * 45);
+          dot(c, '#ffffff', px - half, ph + y, half * 2, 1);
+        }
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_tundra_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x++) {
+        const h = 34 + Math.round(Math.sin(x / 27) * 9);
+        dot(c, '#c0cbdc', x, ah - h, 1, h);
+        dot(c, '#ffffff', x, ah - h, 1, 2);
+      }
+      const pine = (x: number) => {
+        for (let y = 0; y < 30; y++) {
+          const half = Math.round(y / 3);
+          dot(c, '#265c42', x - half, 110 + y, half * 2 + 1, 1);
+        }
+        dot(c, '#ffffff', x - 2, 112, 5, 2);
+        dot(c, '#733e39', x - 1, 140, 3, 6);
+      };
+      pine(40);
+      pine(60);
+      pine(180);
+      pine(280);
+    }),
+  );
 }
