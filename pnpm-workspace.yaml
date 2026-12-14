@@ -1,0 +1,6 @@
+# Single-package repo. This file only holds pnpm settings.
+
+# Don't install a package version until it has been public for a day (in minutes). Malicious
+# releases are usually pulled within hours, and Dependabot's pnpm applies the same rule, so the
+# lockfile never holds a version Dependabot refuses.
+minimumReleaseAge: 1440
