@@ -7,6 +7,7 @@ import {
   openTouchGame,
   waitForMoveRight,
   waitForScene,
+  textAt,
   titleRow,
   waitUntilStill,
 } from './helpers';
@@ -46,6 +47,8 @@ test('a new game starts by tapping the menu and a hero', async ({ page }) => {
   await fingers.tap(newGame.x, newGame.y);
   await waitForScene(page, 'Select');
   await fingers.tap(95 + 154, 190); // Penguin: the first tap picks it
+  await page.waitForTimeout(300);
+  expect(await activeScenes(page)).toEqual(['Select']);
   await fingers.tap(95 + 154, 190); // the second tap starts
   await waitForScene(page, 'Game');
 
@@ -117,9 +120,7 @@ test('the joystick moves, a tap jumps while moving, and the buttons attack and u
   expect(cooling).toBe(true);
 });
 
-test('the menu button pauses, toggles sound, resumes with nothing held, and returns to the title', async ({
-  page,
-}) => {
+test('the menu button pauses, toggles sound and returns to the title', async ({ page }) => {
   await openTouchGame(page, '?map=tundra&level=2&char=santa&diff=easy');
   await waitForScene(page, 'Game');
   const fingers = await Fingers.on(page);
@@ -135,22 +136,131 @@ test('the menu button pauses, toggles sound, resumes with nothing held, and retu
   await fingers.tap(PAD.menu.x, PAD.menu.y);
   await waitForScene(page, 'Pause');
   const before = await soundLabel();
-  await fingers.tap(480, 270 + 76);
+  const sound = await textAt(page, 'Pause', 'SOUND');
+  await fingers.tap(sound.x, sound.y);
   expect(await soundLabel()).not.toBe(before);
-  await fingers.tap(480, 270 + 76); // sound back as it was
-  await fingers.tap(480, 270 + 10); // RESUME
-  await waitForScene(page, 'Game');
-  const x0 = (await gameSnapshot(page)).playerX;
-  await page.waitForTimeout(600);
-  expect(Math.abs((await gameSnapshot(page)).playerX - x0)).toBeLessThan(5);
-
-  await fingers.tap(PAD.menu.x, PAD.menu.y);
-  await waitForScene(page, 'Pause');
-  await fingers.tap(480, 270 + 142); // RETURN TO TITLE
+  await fingers.tap(sound.x, sound.y); // sound back as it was
+  const quit = await textAt(page, 'Pause', 'RETURN TO TITLE');
+  await fingers.tap(quit.x, quit.y);
   await waitForScene(page, 'Title');
   expect(await activeScenes(page)).toEqual(['Title']);
 });
 
+test('a finger lifted while paused is not still held after RESUME', async ({ page }) => {
+  await openTouchGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  const fingers = await Fingers.on(page);
+
+  await fingers.down(1, PAD.joystick.x, PAD.joystick.y);
+  await fingers.move(1, PAD.joystick.x + 60, PAD.joystick.y);
+  await waitForMoveRight(page, 40);
+  await fingers.tap(PAD.menu.x, PAD.menu.y, 2);
+  await waitForScene(page, 'Pause');
+  await fingers.up(1); // the paused game never sees this lift
+  const resume = await textAt(page, 'Pause', 'RESUME');
+  await fingers.tap(resume.x, resume.y, 3);
+  await waitForScene(page, 'Game');
+
+  await waitUntilStill(page);
+  expect(await actionHeld(page, 'right')).toBe(false);
+});
+
+test('a finger still on the joystick after RESUME takes it back when it moves', async ({
+  page,
+}) => {
+  await openTouchGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  const fingers = await Fingers.on(page);
+
+  await fingers.down(1, PAD.joystick.x, PAD.joystick.y);
+  await fingers.move(1, PAD.joystick.x + 60, PAD.joystick.y);
+  await waitForMoveRight(page, 40);
+  await fingers.tap(PAD.menu.x, PAD.menu.y, 2);
+  await waitForScene(page, 'Pause');
+  const resume = await textAt(page, 'Pause', 'RESUME');
+  await fingers.tap(resume.x, resume.y, 3);
+  await waitForScene(page, 'Game');
+
+  // Released on resume, so the hero stops even though the finger never lifted.
+  await waitUntilStill(page);
+  expect(await actionHeld(page, 'right')).toBe(false);
+  // The next move of that finger grabs the joystick again.
+  await fingers.move(1, PAD.joystick.x + 65, PAD.joystick.y);
+  await waitForMoveRight(page, 40);
+  await fingers.up(1);
+});
+
+test('the joystick has a dead zone, walks left and aims up', async ({ page }) => {
+  await openTouchGame(page, '?map=desert&level=1&char=fairy&diff=easy');
+  await waitForScene(page, 'Game');
+  const fingers = await Fingers.on(page);
+
+  // 15 px of a 70 px radius is inside the 30% dead zone.
+  await fingers.down(1, PAD.joystick.x, PAD.joystick.y);
+  await fingers.move(1, PAD.joystick.x + 15, PAD.joystick.y);
+  await waitUntilStill(page);
+  expect(await actionHeld(page, 'right')).toBe(false);
+
+  const x0 = (await gameSnapshot(page)).playerX;
+  await fingers.move(1, PAD.joystick.x - 60, PAD.joystick.y);
+  await page.waitForFunction(
+    (x) =>
+      (window.__game.scene.getScene('Game') as unknown as { player: { x: number } }).player.x <
+      x - 40,
+    x0,
+    { timeout: 15_000 },
+  );
+
+  await fingers.move(1, PAD.joystick.x, PAD.joystick.y - 60);
+  expect(await actionHeld(page, 'aim')).toBe(true);
+  expect(await actionHeld(page, 'left')).toBe(false);
+  await fingers.down(2, PAD.attack.x, PAD.attack.y);
+  await page.waitForFunction(
+    () =>
+      (
+        window.__game.scene.getScene('Game') as unknown as {
+          playerShots: { getChildren: () => { body: { velocity: { y: number } } }[] };
+        }
+      ).playerShots
+        .getChildren()
+        .some((s) => s.body.velocity.y < 0),
+    undefined,
+    { timeout: 10_000 },
+  );
+  await fingers.up(2);
+  await fingers.up(1);
+});
+
+test('the game keeps 16:9 at full size and follows a turn of the phone', async ({ page }, info) => {
+  await openTouchGame(page, '?map=desert&level=1&char=ant');
+  await waitForScene(page, 'Game');
+  const canvas = () =>
+    page.evaluate(() => {
+      const r = document.querySelector('canvas')?.getBoundingClientRect();
+      const w = r?.width ?? 0,
+        h = r?.height ?? 0;
+      return {
+        long: Math.max(w, h),
+        short: Math.min(w, h),
+        rotated: document.body.classList.contains('rotated'),
+      };
+    });
+  // A 390 by 844 phone fits a 16:9 game at 693 by 390.
+  const expectFit = async (rotated: boolean) => {
+    await page.waitForFunction((r) => document.body.classList.contains('rotated') === r, rotated);
+    await expect.poll(async () => Math.round((await canvas()).long)).toBe(693);
+    const c = await canvas();
+    expect(c.short).toBeCloseTo(390, 0);
+  };
+
+  const portrait = info.project.name === 'phone-portrait';
+  await expectFit(portrait);
+  const size = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.setViewportSize({ width: size.height, height: size.width });
+  await expectFit(!portrait);
+});
+
+// `openPuzzle` and `dropPower` below are set-up shortcuts. The taps are real.
 test('riddle answers and hangman letters are tapped', async ({ page }) => {
   const fingers = await Fingers.on(page);
   const openPuzzle = async (query: string) => {

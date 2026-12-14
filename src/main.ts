@@ -29,7 +29,11 @@ const game = new Phaser.Game({
     autoCenter: touchOnly ? Phaser.Scale.NO_CENTER : Phaser.Scale.CENTER_BOTH,
   },
   physics: { default: 'arcade', arcade: { debug: false } },
-  input: { activePointers: 4 }, // several fingers at once: joystick, jump and attack
+  input: {
+    activePointers: 4, // several fingers at once: joystick, jump and attack
+    // The game doesn't use the wheel. Letting it through keeps Ctrl+scroll zoom working on desktop.
+    mouse: { preventDefaultWheel: false },
+  },
   scene: [
     BootScene,
     TitleScene,

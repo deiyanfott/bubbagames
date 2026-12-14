@@ -40,10 +40,18 @@ no touch controls. See ADR 0007.
 - The SPECIAL button's ring fills over the hero's cooldown (2.5 to 8 s), flashes when it is ready
   again, and glows while it stays ready. The keyboard HUD's special timer is hidden on touch.
 - Up to four fingers at once (for example joystick, jump and attack together).
-- Every finger is released when the game pauses or resumes, so nothing stays held.
+- Joystick: the knob must move 30% of the radius sideways before the hero walks, and 55% upward
+  before the hero aims up.
+- Every finger is released before an overlay opens (Pause, a puzzle, the gold power-up) and when
+  the game resumes, so nothing stays held. A finger still on the joystick takes it back on its next
+  move. Jump, ATTACK and SPECIAL need a fresh touch.
 - Menus, hero select (tap a hero to pick it, tap it again to start), the gold power-up Yes/No,
-  game over and victory are tappable. Riddles and teasers take a tap on the answer. Hangman shows
-  an A to Z keyboard with keys about 39 CSS pixels wide on a typical phone.
+  game over and victory are tappable. Riddles and teasers take a tap anywhere in the answer's cell.
+  Hangman shows an A to Z keyboard.
+- Every tap target is at least 44 CSS pixels on the smallest supported landscape phone (844 by
+  390), which is 61 game pixels (`TAP_MIN` in `src/touch.ts`). Title rows span the menu's width.
+- A tap counts only when the same finger goes down and comes up on the target. A finger held
+  during play and lifted over a button that opened under it does nothing.
 - The Controls screen is hidden on touch devices, because it rebinds keyboard keys.
 
 ## Landscape
@@ -55,4 +63,4 @@ The game always plays sideways (960 by 540, scaled to fit):
 - Where it can't (Safari on iPhone and iPad), the page turns the game sideways with CSS whenever the
   device is held upright, so it still fills the screen.
 - Page scrolling, pinch zoom, text selection and the long-press menu are turned off on touch
-  devices.
+  devices. Desktop browser zoom (Ctrl and plus, Ctrl and scroll) is left alone.

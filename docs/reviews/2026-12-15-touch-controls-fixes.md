@@ -274,3 +274,28 @@ Recommendation: check on a device first, then try a narrower rule before any set
 - Q3: A. Keep the viewport settings. qa-tester checks that browser zoom still works on desktop.
 - Q4: B. A finger still inside the joystick zone takes the joystick again on its next move.
 - Q5: check on a real device first (stays in STATUS).
+
+## Done (builder, 2026-12-15)
+
+All FIX NOW items are done. Each new journey was checked against the bug it guards: with the fix
+taken out for one run, the journey fails.
+
+- F1: `Fingers.up` sends only the lifted point. The joystick journey checks that lifting the jump
+  finger keeps the hero running and lifting the joystick finger stops it.
+- F2: `src/ui/tap.ts` gives every target a fixed zone. `TapTracker` in `src/touch.ts` fires a tap
+  only for a finger that went down and up on it.
+- F3: RESET PROGRESS asks YES or NO with NO selected, on keyboard and touch. Title rows on touch
+  are 61 px apart, with the title and heroes moved up.
+- F4: every target is at least 61 game px. Hangman keys fit at full size (no 39 px fallback).
+- F5: `pauseUnder` in GameScene lets go of every finger before Pause, Puzzle and the gold Select.
+  A finger still on the joystick takes it back on its next move.
+- F6: static and dynamic graphics are split, nothing allocates per frame, constants are named, and
+  `clampKnob`, `joystickActions` and `specialProgress` are pure functions in `src/touch.ts`.
+- F7: `touch.endFrame()` runs on the scene's post-update event.
+- F8: all clean-ups done. `SpecialStatus` is gone: the controls take a recharge number instead.
+- F9, F10: unit tests in `src/controls.test.ts` and `src/touch.test.ts`.
+- F11, F12, F13: journeys in `tests/e2e/touch.spec.ts`, `tests/e2e/touch-menus.spec.ts` and
+  `tests/e2e/menus.spec.ts`.
+- Q3 check: desktop Ctrl+scroll zoom over the game was blocked by Phaser's default
+  `preventDefaultWheel`. This was already on main. It is now off (the game doesn't use the wheel)
+  and a journey checks both Ctrl+scroll and Ctrl+plus.

@@ -151,3 +151,81 @@ export async function titleRow(page: Page, key: string): Promise<{ x: number; y:
     return { x: row.text.x, y: row.text.y };
   }, key);
 }
+
+/** A saved game in the shape `src/save.ts` stores. */
+export interface SeedSave {
+  map: string;
+  level: number;
+  character: string;
+  difficulty?: string;
+}
+
+/** Writes a save before the game loads, as if the player had reached that level. */
+export async function seedSave(page: Page, save: SeedSave) {
+  await page.goto('/');
+  await page.evaluate((s) => {
+    localStorage.setItem('bubbagames.biomebound.v1', JSON.stringify(s));
+  }, save);
+}
+
+/** Whether a save is stored. */
+export async function hasSave(page: Page): Promise<boolean> {
+  return page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1') !== null);
+}
+
+/** Centre of the first text in a scene that starts with `prefix`, in game pixels. */
+export async function textAt(
+  page: Page,
+  sceneKey: string,
+  prefix: string,
+): Promise<{ x: number; y: number }> {
+  return page.evaluate(
+    ([key, start]) => {
+      const scene = window.__game.scene.getScene(key);
+      for (const o of scene.children.list) {
+        if (o.type !== 'Text') continue;
+        const t = o as unknown as {
+          text: string;
+          getBounds: () => { centerX: number; centerY: number };
+        };
+        if (!t.text.startsWith(start)) continue;
+        const b = t.getBounds();
+        return { x: b.centerX, y: b.centerY };
+      }
+      throw new Error(`No text starting "${start}" in ${key}`);
+    },
+    [sceneKey, prefix] as const,
+  );
+}
+
+/** Tap targets in the active scenes smaller than `min` game pixels on either side. */
+export async function smallTapTargets(page: Page, min = 61): Promise<string[]> {
+  return page.evaluate((m) => {
+    const small: string[] = [];
+    for (const scene of window.__game.scene.getScenes(true)) {
+      for (const o of scene.children.list) {
+        if (o.type !== 'Zone' || !o.input?.enabled) continue;
+        const z = o as unknown as { x: number; y: number; width: number; height: number };
+        if (z.width < m || z.height < m)
+          small.push(
+            `${scene.scene.key} ${Math.round(z.x)},${Math.round(z.y)} ${z.width}x${z.height}`,
+          );
+      }
+    }
+    return small;
+  }, min);
+}
+
+/** The Puzzle scene's state that the tests check. */
+export async function puzzleState(
+  page: Page,
+): Promise<{ mistakes: number; guessed: number; feedback: string }> {
+  return page.evaluate(() => {
+    const p = window.__game.scene.getScene('Puzzle') as unknown as {
+      mistakes: number;
+      guessed?: Set<string>;
+      feedback: { text: string };
+    };
+    return { mistakes: p.mistakes, guessed: p.guessed?.size ?? 0, feedback: p.feedback.text };
+  });
+}

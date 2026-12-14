@@ -17,7 +17,7 @@ approves.
 Both are validated on load (`src/save.ts`, `loadBindings` in `src/controls.ts`). Unknown,
 out-of-range or tampered values fall back to the defaults. If the browser blocks storage, the game
 still plays and keeps settings for the current visit only. Reset Progress on the title screen
-removes the progress key.
+removes the progress key once the player confirms.
 
 ## Network
 

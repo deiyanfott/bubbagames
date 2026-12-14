@@ -3,9 +3,11 @@ import {
   activeScenes,
   clearStorage,
   gameSnapshot,
+  hasSave,
   holdUntil,
   openGame,
   press,
+  seedSave,
   waitForScene,
 } from './helpers';
 
@@ -130,4 +132,92 @@ test('desktop shows no touch controls and keeps the page layout', async ({ page 
   }));
 
   expect(desktop).toEqual({ bodyClass: '', touchUi: undefined });
+});
+
+test('RESET PROGRESS asks first: ENTER keeps the save, LEFT then ENTER erases it', async ({
+  page,
+}) => {
+  await seedSave(page, { map: 'tundra', level: 3, character: 'penguin' });
+  await openGame(page);
+  await waitForScene(page, 'Title');
+  const resetIndex = await page.evaluate(() =>
+    (
+      window.__game.scene.getScene('Title') as unknown as { items: { key: string }[] }
+    ).items.findIndex((i) => i.key === 'reset'),
+  );
+  for (let i = 0; i < resetIndex; i++) await press(page, 'ArrowDown');
+
+  await press(page, 'Enter'); // open the question, NO is selected
+  await press(page, 'Enter');
+  expect(await hasSave(page)).toBe(true);
+
+  await press(page, 'Enter');
+  await press(page, 'Escape'); // ESC also keeps it
+  expect(await hasSave(page)).toBe(true);
+
+  await press(page, 'Enter');
+  await press(page, 'ArrowLeft');
+  await press(page, 'Enter');
+  await expect.poll(() => hasSave(page)).toBe(false);
+});
+
+test('GAME OVER: ENTER tries again from level 1 and ESC goes to the title', async ({ page }) => {
+  await openGame(page, '?map=tundra&level=2&char=santa');
+  await waitForScene(page, 'Game');
+  const loseLastLife = () =>
+    // Set-up shortcut: losing the last life is what leads to GAME OVER.
+    page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        lives: number;
+        loseLife: () => void;
+      };
+      g.lives = 1;
+      g.loseLife();
+    });
+
+  await loseLastLife();
+  await waitForScene(page, 'GameOver');
+  await press(page, 'Enter');
+  await waitForScene(page, 'Game');
+  const g = await gameSnapshot(page);
+  expect([g.map, g.level, g.hero]).toEqual(['tundra', 1, 'santa']);
+
+  await loseLastLife();
+  await waitForScene(page, 'GameOver');
+  await press(page, 'Escape');
+  await waitForScene(page, 'Title');
+});
+
+test('VICTORY: ENTER goes back to the title', async ({ page }) => {
+  await openGame(page, '?map=cloud&level=6&char=fairy');
+  await waitForScene(page, 'Game');
+  // Set-up shortcut: beating the last map's boss is what leads to VICTORY.
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      boss?: object;
+      onBossDefeated: (b: object) => void;
+    };
+    if (!g.boss) throw new Error('Level 6 has no boss');
+    g.onBossDefeated(g.boss);
+  });
+  await waitForScene(page, 'Victory');
+  await press(page, 'Enter');
+  await waitForScene(page, 'Title');
+});
+
+test('desktop browser zoom is left alone', async ({ page }) => {
+  await openGame(page);
+  await waitForScene(page, 'Title');
+
+  // Ctrl+wheel and Ctrl+plus are how desktop browsers zoom. The game must not cancel either.
+  const cancelled = await page.evaluate(() => {
+    const wheel = new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, cancelable: true });
+    const key = new KeyboardEvent('keydown', { key: '=', ctrlKey: true, cancelable: true });
+    document.querySelector('canvas')?.dispatchEvent(wheel);
+    window.dispatchEvent(key);
+    return { wheel: wheel.defaultPrevented, key: key.defaultPrevented };
+  });
+
+  expect(cancelled).toEqual({ wheel: false, key: false });
+  expect(await page.evaluate(() => document.body.classList.contains('touch'))).toBe(false);
 });
