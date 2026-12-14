@@ -1,9 +1,8 @@
 # Status
 
 **Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace (keyboard).
-**This phase: engineering setup** (pnpm, strict lint, unit and e2e tests, agents, specs, CI).
-**Next:** touch controls (PR #8, rebased onto this setup), then Coral Reef, Forest Grove and
-Candyland, one at a time.
+**This phase: touch controls** (PR #8). Engineering setup is done.
+**Next:** Coral Reef, Forest Grove and Candyland, one at a time.
 
 ## Open questions (user)
 
@@ -19,9 +18,8 @@ Candyland, one at a time.
 
 - [ ] Upgrade to TypeScript 7 as soon as typescript-eslint supports it. The weekly
       `typescript-7-watch` workflow opens an issue when that happens (ADR 0006).
-- [ ] Rebase PR #8 (touch controls) onto this setup: Conventional Commits title, no en dashes,
-      unit tests for `src/touch.ts`, touch journeys in Playwright, and the touch section of
-      docs/spec/controls.md.
+- [ ] Check touch controls on a real iPhone (Safari, upright and sideways) and a real Android
+      phone (Chrome: fullscreen and orientation lock after the first tap).
 - [ ] Cloudflare dashboard: change the Worker's build command from `npm run build` to
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
