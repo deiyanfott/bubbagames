@@ -13,6 +13,9 @@ updates:
     ignore:
       - dependency-name: typescript
         update-types: [version-update:semver-major, version-update:semver-minor]
+      # Node's types follow the Node version we build on (22, in .nvmrc), not the newest Node.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     # Wait a day after a release before proposing it (security updates are not delayed). This
     # must equal minimumReleaseAge in pnpm-workspace.yaml: when the cooldown is longer, Dependabot
     # applies it as pnpm's minimum age too, and fails on lockfile entries younger than that.
