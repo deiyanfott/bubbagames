@@ -205,3 +205,20 @@ Notes:
   CORRECT feedback, which shows at once. Hangman keys are also read from the keyboard itself,
   because searching texts by first letter matched the help line for some words. Both journeys
   passed 20 of 20 runs on the headless Chromium shell that CI uses.
+
+## Follow-up code review of 8b87a31 (2026-12-15)
+
+The user asked for a code review of the N1 to N4 and N9 commit only. Verdict CONCERNS, nothing
+blocking. It confirmed against Phaser 4's source that the cancel path is reached, that YES can't
+be blocked for good, and that NO stays reachable. All four findings are fixed in c9b7293:
+
+| #   | Severity | Finding                                                                                         | Fix                                                                                |
+| --- | -------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1   | medium   | The gold YES/NO tap areas shrank from 276 by 80 to 260 by 64                                    | Back to the frame plus `TAP_PAD` (16 px)                                           |
+| 2   | low      | The `pointercancel` case can't happen, because Phaser 4 only listens for mouse and touch events | Uses Phaser's `pointer.wasCanceled` instead. Cancel journey re-checked by mutation |
+| 3   | low      | "N9 below" should say "above"                                                                   | Corrected                                                                          |
+| 4   | low      | A finger on the page margin also blocks YES, which the spec didn't say                          | Added to `docs/spec/controls.md`                                                   |
+
+Removing the cancel event function dropped branch coverage by 0.01%. A new test for resuming
+audio the browser started suspended covers an untested branch in `src/sfx.ts`, so coverage went
+up instead (97.97% branches).
