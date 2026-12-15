@@ -17,13 +17,25 @@ approves.
 Both are validated on load (`src/save.ts`, `loadBindings` in `src/controls.ts`). Unknown,
 out-of-range or tampered values fall back to the defaults. If the browser blocks storage, the game
 still plays and keeps settings for the current visit only. Reset Progress on the title screen
-removes the progress key.
+removes the progress key once the player confirms.
 
 ## Network
 
 The game makes no network requests after the page loads. The Content Security Policy in
 `public/_headers` enforces this (`connect-src 'self'`, and every other source `'self'` only), and
 the production journeys check the policy is sent.
+
+## Device information
+
+To choose keyboard or touch controls and the landscape layout, the game reads
+`navigator.maxTouchPoints`, `'ontouchstart' in window`, `matchMedia('(any-pointer: fine)')`, the
+window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). On touch devices it
+also checks whether the page is fullscreen (`document.fullscreenElement`), whether the browser
+supports fullscreen (`'requestFullscreen' in document.documentElement`) and the size of the
+game's box on the page (`getBoundingClientRect`). The results stay in
+memory for the current visit. They are never stored or sent. Finger positions and pointer ids are
+also kept in memory only and cleared on release, pause, resume and scene shutdown. Reading any
+other device information needs the architect to add it here first.
 
 ## Hosting
 

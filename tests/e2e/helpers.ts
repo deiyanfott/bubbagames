@@ -7,6 +7,8 @@ import type { GameScene } from '../../src/scenes/GameScene';
 declare global {
   interface Window {
     __game: Phaser.Game;
+    /** Scratch state for waitUntilStill. Test use only. */
+    __still?: { x: number; count: number };
   }
 }
 
@@ -60,6 +62,12 @@ export async function openGame(page: Page, query = '') {
   await page.locator('canvas').click({ position: { x: 5, y: 5 } });
 }
 
+/** Opens the page on a touch device and waits for the game. No click: taps are the input. */
+export async function openTouchGame(page: Page, query = '') {
+  await page.goto(`/${query}`);
+  await page.waitForFunction(() => window.__game.scene.getScenes(true).length > 0);
+}
+
 /**
  * Presses a key the way a player does: held across a few frames, so the game sees it even when
  * frames are slow (CI runners draw much more slowly than a laptop).
@@ -86,5 +94,259 @@ export async function clearStorage(page: Page) {
   await page.goto('/');
   await page.evaluate(() => {
     localStorage.clear();
+  });
+}
+
+/** Whether a game action is held, through the keyboard or the touch controls. */
+export async function actionHeld(page: Page, action: string): Promise<boolean> {
+  return page.evaluate(
+    (a) =>
+      (
+        window.__game.scene.getScene('Game') as unknown as {
+          ctl: { isDown: (name: string) => boolean };
+        }
+      ).ctl.isDown(a),
+    action,
+  );
+}
+
+/** Waits until the hero's x position has not changed for several checks in a row. */
+export async function waitUntilStill(page: Page) {
+  await page.evaluate(() => {
+    delete window.__still;
+  });
+  await page.waitForFunction(
+    () => {
+      const g = window.__game.scene.getScene('Game') as unknown as { player: { x: number } };
+      const x = Math.round(g.player.x);
+      const s = window.__still;
+      window.__still = s?.x === x ? { x, count: s.count + 1 } : { x, count: 0 };
+      return window.__still.count >= 5;
+    },
+    undefined,
+    { timeout: 15_000, polling: 100 },
+  );
+}
+
+/** Waits until the hero has moved right by at least `px` from where it is now. */
+export async function waitForMoveRight(page: Page, px: number) {
+  const start = (await gameSnapshot(page)).playerX;
+  await page.waitForFunction(
+    ([x0, d]) =>
+      (window.__game.scene.getScene('Game') as unknown as { player: { x: number } }).player.x >
+      x0 + d,
+    [start, px],
+    { timeout: 15_000 },
+  );
+}
+
+/** Game position of a Title menu row, read from the scene so layout changes don't break tests. */
+export async function titleRow(page: Page, key: string): Promise<{ x: number; y: number }> {
+  return page.evaluate((k) => {
+    const t = window.__game.scene.getScene('Title') as unknown as {
+      items: { key: string; text: { x: number; y: number } }[];
+    };
+    const row = t.items.find((it) => it.key === k);
+    if (!row) throw new Error(`No Title row "${k}"`);
+    return { x: row.text.x, y: row.text.y };
+  }, key);
+}
+
+/** A saved game in the shape `src/save.ts` stores. */
+export interface SeedSave {
+  map: string;
+  level: number;
+  character: string;
+  difficulty?: string;
+}
+
+/** Writes a save before the game loads, as if the player had reached that level. */
+export async function seedSave(page: Page, save: SeedSave) {
+  await page.goto('/');
+  await page.evaluate((s) => {
+    localStorage.setItem('bubbagames.biomebound.v1', JSON.stringify(s));
+  }, save);
+}
+
+/** Whether a save is stored. */
+export async function hasSave(page: Page): Promise<boolean> {
+  return page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1') !== null);
+}
+
+/** Centre of the first text in a scene that starts with `prefix`, in game pixels. */
+export async function textAt(
+  page: Page,
+  sceneKey: string,
+  prefix: string,
+): Promise<{ x: number; y: number }> {
+  return page.evaluate(
+    ([key, start]) => {
+      const scene = window.__game.scene.getScene(key);
+      for (const o of scene.children.list) {
+        if (o.type !== 'Text') continue;
+        const t = o as unknown as {
+          text: string;
+          getBounds: () => { centerX: number; centerY: number };
+        };
+        if (!t.text.startsWith(start)) continue;
+        const b = t.getBounds();
+        return { x: b.centerX, y: b.centerY };
+      }
+      throw new Error(`No text starting "${start}" in ${key}`);
+    },
+    [sceneKey, prefix] as const,
+  );
+}
+
+/**
+ * Problems with the tap targets in the active scenes: a target smaller than `min` game pixels,
+ * one off the 960 by 540 screen, or two that overlap. Only targets a finger can reach count:
+ * hidden ones, and ones under a full-screen blocking layer (the RESET prompt's dim layer) are
+ * left out.
+ */
+export async function tapTargetProblems(page: Page, min = 61): Promise<string[]> {
+  return page.evaluate((m) => {
+    interface Box {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      label: string;
+    }
+    const problems: string[] = [];
+    for (const scene of window.__game.scene.getScenes(true)) {
+      let reachable: Box[] = [];
+      for (const o of scene.children.list) {
+        const obj = o as unknown as {
+          type: string;
+          visible: boolean;
+          input?: { enabled: boolean } | null;
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+          originX: number;
+          originY: number;
+        };
+        if (!obj.visible || !obj.input?.enabled) continue;
+        const left = obj.x - obj.width * obj.originX,
+          top = obj.y - obj.height * obj.originY;
+        // A full-screen interactive layer takes every tap, so targets drawn before it are
+        // unreachable.
+        if (left <= 0 && top <= 0 && obj.width >= 960 && obj.height >= 540) {
+          reachable = [];
+          continue;
+        }
+        if (obj.type !== 'Zone') continue;
+        const label = `${scene.scene.key} ${Math.round(obj.x)},${Math.round(obj.y)}`;
+        if (obj.width < m || obj.height < m)
+          problems.push(`${label} is ${obj.width}x${obj.height}`);
+        if (left < 0 || top < 0 || left + obj.width > 960 || top + obj.height > 540)
+          problems.push(`${label} is off screen`);
+        reachable.push({ x: left, y: top, width: obj.width, height: obj.height, label });
+      }
+      reachable.forEach((a, n) => {
+        for (const b of reachable.slice(n + 1)) {
+          const overlap =
+            a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height;
+          if (overlap) problems.push(`${a.label} overlaps ${b.label}`);
+        }
+      });
+    }
+    return problems;
+  }, min);
+}
+
+/**
+ * Waits until the game has drawn `frames` more frames. Use it to show that nothing happened:
+ * a frame count holds on a slow CI runner where a fixed time might cover only one or two frames.
+ */
+export async function waitFrames(page: Page, frames = 10) {
+  const start = await page.evaluate(() => window.__game.loop.frame);
+  await page.waitForFunction(
+    ([s, n]) => window.__game.loop.frame >= s + n,
+    [start, frames] as const,
+    { timeout: 15_000 },
+  );
+}
+
+/** The Select scene's state the tests check: the highlighted hero, the step and the detail text. */
+export async function selectState(
+  page: Page,
+): Promise<{ index: number; step: string; detail: string }> {
+  return page.evaluate(() => {
+    const s = window.__game.scene.getScene('Select') as unknown as {
+      index: number;
+      step: string;
+      info: { text: string };
+    };
+    return { index: s.index, step: s.step, detail: s.info.text };
+  });
+}
+
+/** Centre of the Select hero card at `index`, read from the scene. */
+export async function heroCard(page: Page, index: number): Promise<{ x: number; y: number }> {
+  return page.evaluate((i) => {
+    const s = window.__game.scene.getScene('Select') as unknown as {
+      cards: ({ x: number; y: number } | undefined)[];
+    };
+    const card = s.cards[i];
+    if (!card) throw new Error(`No hero card ${i}`);
+    return { x: card.x, y: card.y };
+  }, index);
+}
+
+/** Centre of a riddle or teaser answer: the right one, or a wrong one. */
+export async function puzzleOption(
+  page: Page,
+  correct: boolean,
+): Promise<{ x: number; y: number }> {
+  return page.evaluate((right) => {
+    const p = window.__game.scene.getScene('Puzzle') as unknown as {
+      puzzle: { answer: number };
+      optionTexts: { x: number; y: number; width: number }[];
+    };
+    const n = p.optionTexts.length;
+    const option = p.optionTexts[right ? p.puzzle.answer : (p.puzzle.answer + 1) % n];
+    return { x: option.x + option.width / 2, y: option.y };
+  }, correct);
+}
+
+/** The first letter of the hangman word, which is always a right guess. */
+export async function hangmanLetter(page: Page): Promise<string> {
+  return page.evaluate(
+    () => (window.__game.scene.getScene('Puzzle') as unknown as { word: string }).word[0],
+  );
+}
+
+/**
+ * Centre of a hangman key, read from the keyboard itself. Searching texts by first letter would
+ * also match the help line or feedback (a word starting with T finds "Tap letters...").
+ */
+export async function hangmanKey(page: Page, letter: string): Promise<{ x: number; y: number }> {
+  return page.evaluate((ch) => {
+    const p = window.__game.scene.getScene('Puzzle') as unknown as {
+      letterKeys: Map<string, { box: { x: number; y: number } }>;
+    };
+    const key = p.letterKeys.get(ch);
+    if (!key) throw new Error(`No hangman key ${ch}`);
+    return { x: key.box.x, y: key.box.y };
+  }, letter);
+}
+
+/** The Puzzle scene's state that the tests check. */
+export async function puzzleState(
+  page: Page,
+): Promise<{ mistakes: number; guessed: number; feedback: string }> {
+  return page.evaluate(() => {
+    const p = window.__game.scene.getScene('Puzzle') as unknown as {
+      mistakes: number;
+      guessed?: Set<string>;
+      feedback: { text: string };
+    };
+    return { mistakes: p.mistakes, guessed: p.guessed?.size ?? 0, feedback: p.feedback.text };
   });
 }

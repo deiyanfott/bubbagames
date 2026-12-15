@@ -14,7 +14,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
   Coral Reef, Forest Grove and Candyland are planned next. Levels get longer, with more enemies and hazards, as you go.
 
-- **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game; a gold power-up offers a switch (you can say no).
+- **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game. A gold power-up offers a switch (you can say no).
 
   | Hero    | Speed          | Jump | Attack | Attack [Q]       | Special [E]               | Strong in               | Weak in                    |
   | ------- | -------------- | ---- | ------ | ---------------- | ------------------------- | ----------------------- | -------------------------- |
@@ -52,6 +52,25 @@ Defaults are below. Players can change any of them (two keys per action) on the 
 | Special move               | E                                                        |
 | Pause                      | P (Esc always pauses too; X quits to title while paused) |
 | Sound on/off               | N                                                        |
+
+## Controls (touch screens)
+
+Phones and tablets with no mouse or trackpad get on-screen controls automatically. Devices that also have a mouse or trackpad (touchscreen laptops, an iPad with a trackpad) keep the keyboard controls.
+
+| Action                      | Touch control                                                                |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| Move                        | Joystick, bottom left                                                        |
+| Aim upward while attacking  | Push the joystick up                                                         |
+| Jump / swim                 | Tap anywhere else on the screen (hold for a higher jump)                     |
+| Attack (hold to repeat)     | ATTACK button, bottom right                                                  |
+| Special move                | SPECIAL button. Its ring fills while it recharges and glows when it is ready |
+| Pause, sound, back to title | Menu button, top right                                                       |
+
+Menus, hero select, the gold power-up prompt and puzzles are all tappable. Hangman has an on-screen A to Z keyboard.
+
+The game always plays in landscape. Where the browser allows it (Chrome, Samsung Internet and Firefox on Android), the first tap makes the game fullscreen and locks the screen sideways. Elsewhere (Safari on iPhone and iPad), the game turns itself sideways when the device is held upright.
+
+To try touch mode on the dev server with a desktop browser, add `?touch=1` to the URL and use the browser's device emulation.
 
 ## Development
 

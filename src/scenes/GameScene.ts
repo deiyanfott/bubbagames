@@ -31,6 +31,8 @@ import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
 import { sfx } from '../sfx';
+import { specialProgress, touchOnly } from '../touch';
+import { TouchControls } from '../ui/TouchControls';
 
 export interface GameData {
   map: MapId;
@@ -147,6 +149,9 @@ export class GameScene extends Phaser.Scene {
 
   ctl!: ActionKeys;
   private escKey!: Phaser.Input.Keyboard.Key;
+  private touchUi?: TouchControls;
+  private menuRequested = false;
+  private pauseLabel = 'P';
   private specialLabel = '';
   facing = 1;
   invulnUntil = 0;
@@ -258,9 +263,20 @@ export class GameScene extends Phaser.Scene {
     const kb = keyboardOf(this);
     this.escKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.specialLabel = keysLabel(bindings, 'special');
+    this.pauseLabel = keysLabel(bindings, 'pause');
     kb.addCapture([37, 38, 39, 40, 32]);
 
     this.buildHud();
+    this.menuRequested = false;
+    this.touchUi = touchOnly
+      ? new TouchControls(
+          this,
+          (now) => specialProgress(now, this.specialReadyAt, this.specialCooldown),
+          () => {
+            this.menuRequested = true;
+          },
+        )
+      : undefined;
     const label = this.def.boss
       ? `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`
       : `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
@@ -271,10 +287,23 @@ export class GameScene extends Phaser.Scene {
     this.events.on('resume', this.onResume);
   }
 
+  /**
+   * Opens an overlay scene above the game and pauses the game under it. Fingers are let go first:
+   * a paused scene gets no touch events, so a finger lifted during the overlay would otherwise
+   * stay held when the game resumes.
+   */
+  private pauseUnder(key: 'Pause' | 'Puzzle' | 'Select', data?: object) {
+    this.touchUi?.releaseAll();
+    this.scene.launch(key, data);
+    this.scene.bringToTop(key); // overlays must draw above the paused game
+    this.scene.pause();
+  }
+
   // An arrow function, so it can be passed to events.on and off without losing `this`.
   private onResume = () => {
     this.puzzleOpen = false;
     this.input.keyboard?.resetKeys();
+    this.touchUi?.releaseAll();
   };
 
   // ---------------------------------------------------------------- building
@@ -518,8 +547,9 @@ export class GameScene extends Phaser.Scene {
     t('name', 66, 8, 16);
     t('lives', 66, 50, 16, '#ffffff');
     t('stage', W / 2, 8, 18, '#fee761', 0.5);
-    t('score', W - 16, 8, 16, '#ffffff', 1);
-    t('diff', W - 16, 30, 13, '#c0cbdc', 1);
+    const right = touchOnly ? W - 76 : W - 16; // leave room for the touch menu button
+    t('score', right, 8, 16, '#ffffff', 1);
+    t('diff', right, 30, 13, '#c0cbdc', 1);
     t('powers', 16, 76, 14, '#ffffff');
     t('special', 16, 98, 13, '#c0cbdc');
     t('boss', W / 2, 40, 14, '#ffffff', 0.5);
@@ -560,7 +590,9 @@ export class GameScene extends Phaser.Scene {
         : `${MAP_NAMES[this.map]}  LEVEL ${this.level}/${NORMAL_LEVELS}`,
     );
     this.hudText.score.setText(`SCORE ${String(this.score).padStart(6, '0')}`);
-    this.hudText.diff.setText(`${this.diff.label}   [P] PAUSE`);
+    this.hudText.diff.setText(
+      touchOnly ? this.diff.label : `${this.diff.label}   [${this.pauseLabel}] PAUSE`,
+    );
     const pw: string[] = [];
     (['pink', 'blue', 'rainbow'] as TimedPower[]).forEach((k) => {
       const left = this.powers[k] - t;
@@ -568,6 +600,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.hudText.powers.setText(pw.join('   '));
     const cd = this.specialReadyAt - t;
+    // On touch screens the SPECIAL button's ring shows this instead
+    this.hudText.special.setVisible(!touchOnly);
     this.hudText.special.setText(
       cd > 0
         ? `SPECIAL [${this.specialLabel}] ${Math.ceil(cd / 1000)}s`
@@ -845,13 +879,11 @@ export class GameScene extends Phaser.Scene {
       this.showBanner('GOLD POWER-UP!', 900);
       this.time.delayedCall(600, () => {
         this.banner.setAlpha(0);
-        this.scene.launch('Select', {
+        this.pauseUnder('Select', {
           mode: 'switch',
           current: this.charDef.id,
           difficulty: this.difficulty,
         });
-        this.scene.bringToTop('Select'); // overlays must draw above the paused game
-        this.scene.pause();
       });
       return;
     }
@@ -883,9 +915,7 @@ export class GameScene extends Phaser.Scene {
     // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
     const kind = (['riddle', 'teaser', 'hangman'] as const)[(this.level - 1) % 3];
     this.banner.setAlpha(0);
-    this.scene.launch('Puzzle', { kind });
-    this.scene.bringToTop('Puzzle');
-    this.scene.pause();
+    this.pauseUnder('Puzzle', { kind });
   }
 
   /** Called by the puzzle overlay. Each wrong answer costs one hit but never the last bit of health. */
@@ -1250,12 +1280,14 @@ export class GameScene extends Phaser.Scene {
       s.tilePositionX = (this.cameras.main.scrollX * [0.05, 0.2, 0.45][i]) / 3;
     for (const a of this.animated) a.tilePositionX += dt * 20;
 
+    this.touchUi?.draw(t);
     if (this.ctl.pressed('mute')) sfx.toggleMute();
-    const pauseHit = this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey);
+    const menuTap = this.menuRequested;
+    this.menuRequested = false;
+    const pauseHit =
+      this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey) || menuTap;
     if (!this.dying && !this.levelDone && pauseHit) {
-      this.scene.launch('Pause');
-      this.scene.bringToTop('Pause');
-      this.scene.pause();
+      this.pauseUnder('Pause');
       return;
     }
 

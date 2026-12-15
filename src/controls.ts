@@ -1,5 +1,6 @@
 // Player-configurable key bindings. Saved in this browser's localStorage only.
 import Phaser from 'phaser';
+import { touch } from './touch';
 
 export type Action = 'left' | 'right' | 'jump' | 'attack' | 'aim' | 'special' | 'pause' | 'mute';
 
@@ -195,14 +196,21 @@ export class ActionKeys {
     }
   }
 
+  /** True while the action is held on the keyboard or the touch controls. */
   isDown(a: Action) {
-    return this.keys[a].some((k) => k.isDown);
+    return this.keys[a].some((k) => k.isDown) || touch.isDown(a);
   }
-  /** True once per press. Checks every key so none is left "pressed" for the next frame. */
+  /**
+   * True once per press, from the keyboard or the touch controls. Every source is read on each
+   * call (no short-circuit), so a press on one source isn't left waiting for the next frame.
+   */
   pressed(a: Action) {
-    return this.keys[a].map((k) => Phaser.Input.Keyboard.JustDown(k)).some(Boolean);
+    const key = this.keys[a].map((k) => Phaser.Input.Keyboard.JustDown(k)).some(Boolean);
+    return touch.pressed(a) || key;
   }
+  /** True once per release, read the same way as `pressed`. */
   released(a: Action) {
-    return this.keys[a].map((k) => Phaser.Input.Keyboard.JustUp(k)).some(Boolean);
+    const key = this.keys[a].map((k) => Phaser.Input.Keyboard.JustUp(k)).some(Boolean);
+    return touch.released(a) || key;
   }
 }

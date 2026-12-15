@@ -35,6 +35,7 @@ const {
   saveBindings,
 } = await import('./controls');
 const { default: KC } = await import('phaser-keycodes');
+const { touch } = await import('./touch');
 
 const STORE = 'bubbagames.controls.v1';
 let storage: MemoryStorage;
@@ -295,5 +296,72 @@ describe('ActionKeys', () => {
 
     expect(keys.has(KC.F)).toBe(true);
     expect(keys.has(KC.Q)).toBe(false);
+  });
+});
+
+describe('ActionKeys with the touch controls', () => {
+  beforeEach(() => {
+    touch.reset();
+  });
+
+  it('holds an action from touch alone', () => {
+    const ctl = new ActionKeys(fakeScene().scene, fresh());
+    touch.set('right', true);
+    expect(ctl.isDown('right')).toBe(true);
+    touch.set('right', false);
+    expect(ctl.isDown('right')).toBe(false);
+  });
+
+  it('holds an action while either the key or the finger is down', () => {
+    const { scene, keys } = fakeScene();
+    const ctl = new ActionKeys(scene, fresh());
+    const right = keys.get(KC.RIGHT);
+    touch.set('right', true);
+    if (right) right.isDown = true;
+    touch.set('right', false);
+    expect(ctl.isDown('right')).toBe(true);
+    if (right) right.isDown = false;
+    expect(ctl.isDown('right')).toBe(false);
+  });
+
+  it('reads a key press and a touch press in the same call, so neither waits a frame', () => {
+    const { scene, keys } = fakeScene();
+    const ctl = new ActionKeys(scene, fresh());
+    const space = keys.get(KC.SPACE);
+    if (space) space.downOnce = true;
+    touch.set('jump', true);
+
+    expect(ctl.pressed('jump')).toBe(true);
+    expect(space?.downOnce).toBe(false);
+    expect(ctl.pressed('jump')).toBe(false);
+  });
+
+  it('reports a touch release once', () => {
+    const ctl = new ActionKeys(fakeScene().scene, fresh());
+    touch.set('attack', true);
+    touch.set('attack', false);
+    expect(ctl.released('attack')).toBe(true);
+    expect(ctl.released('attack')).toBe(false);
+  });
+
+  it('drops a touch press nobody read by the end of the frame', () => {
+    // A jump tapped while the hero is dying is never read, and must not fire on the next level.
+    const ctl = new ActionKeys(fakeScene().scene, fresh());
+    touch.set('jump', true);
+
+    touch.endFrame();
+
+    expect(ctl.pressed('jump')).toBe(false);
+    expect(ctl.isDown('jump')).toBe(true);
+  });
+
+  it('drops a touch release nobody read by the end of the frame', () => {
+    const ctl = new ActionKeys(fakeScene().scene, fresh());
+    touch.set('jump', true);
+    touch.set('jump', false);
+
+    touch.endFrame();
+
+    expect(ctl.released('jump')).toBe(false);
   });
 });

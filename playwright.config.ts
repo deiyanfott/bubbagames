@@ -25,8 +25,29 @@ export default defineConfig({
   projects: [
     {
       name: 'gameplay',
-      testIgnore: /production\.spec\.ts/,
+      testIgnore: /(production|touch[\w-]*)\.spec\.ts/,
       use: { baseURL: `http://localhost:${DEV_PORT}` },
+    },
+    // A touch-only phone, held upright (the game turns itself sideways) and held sideways.
+    {
+      name: 'phone-portrait',
+      testMatch: /touch[\w-]*\.spec\.ts/,
+      use: {
+        baseURL: `http://localhost:${DEV_PORT}`,
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
+      name: 'phone-landscape',
+      testMatch: /touch[\w-]*\.spec\.ts/,
+      use: {
+        baseURL: `http://localhost:${DEV_PORT}`,
+        viewport: { width: 844, height: 390 },
+        hasTouch: true,
+        isMobile: true,
+      },
     },
     {
       name: 'production',

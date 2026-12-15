@@ -22,8 +22,63 @@ a key that another action uses swaps the two.
 Menus use the arrows or WASD to move, Enter or Space to confirm and Esc to go back. Puzzles take
 1 to 4 (or arrows and Enter) and, for hangman, the letters A to Z.
 
+RESET PROGRESS on the title screen opens a YES/NO prompt with NO selected, on keyboard and touch.
+Only YES erases the save. On the keyboard, LEFT or RIGHT moves to YES and Enter confirms. Esc
+keeps the save.
+
 ## Touch (touch-only devices)
 
-Planned, in pull request #8. When it lands, this section records the joystick, buttons, menu
-button, tappable menus and landscape handling. Devices with a mouse or trackpad keep the keyboard
-controls.
+A touch-only device has a touchscreen and no fine pointer (no mouse or trackpad). Phones and most
+tablets qualify. Touchscreen laptops and tablets with a trackpad keep the keyboard controls and see
+no touch controls. See ADR 0007.
+
+| Action                     | Touch control                                                       |
+| -------------------------- | ------------------------------------------------------------------- |
+| Move                       | Fixed joystick, bottom left. Left or right past 30% of its radius   |
+| Aim upward while attacking | Push the joystick up past 55% of its radius                         |
+| Jump / swim                | Tap anywhere that isn't a control. Hold for a higher jump           |
+| Attack (hold to repeat)    | ATTACK button, bottom right                                         |
+| Special move               | SPECIAL button, left of ATTACK                                      |
+| Pause, sound, title        | Menu button, top right. Opens Resume, Sound on/off, Return to title |
+
+- The SPECIAL button's ring fills over the hero's cooldown (2.5 to 8 s), flashes when it is ready
+  again, and glows while it stays ready. The keyboard HUD's special timer is hidden on touch.
+- Up to four fingers at once (for example joystick, jump and attack together).
+- Joystick: the knob must move 30% of the radius sideways before the hero walks, and 55% upward
+  before the hero aims up.
+- Every finger is released before an overlay opens (Pause, a puzzle, the gold power-up) and when
+  the game resumes, so nothing stays held. A finger held through the overlay takes the joystick on
+  its next move inside the joystick zone. This is usually the thumb that was already on it, but a
+  finger that slides in from elsewhere counts too, the same as a fresh touch there. Jump, ATTACK
+  and SPECIAL need a fresh touch.
+- Menus, hero select (tap a hero to pick it, tap it again to start), the gold power-up Yes/No,
+  game over and victory are tappable. Riddles and teasers take a tap anywhere in the answer's cell.
+  Hangman shows an A to Z keyboard.
+- Every tap target is at least 44 CSS pixels on the smallest supported landscape phone (844 by
+  390), which is 61 game pixels (`TAP_MIN` in `src/touch.ts`). Title rows span the menu's width.
+- A tap counts only when the same finger goes down and comes up on the target. A finger held
+  during play and lifted over a button that opened under it does nothing. A touch the system
+  cancels (an edge swipe, palm rejection, pulling down the notification shade) never counts as a
+  tap.
+- The in-game controls are the exception to the rule above. The menu button, jump, ATTACK and
+  SPECIAL act as soon as a finger touches them, so play feels instant. The Pause menu that the
+  menu button opens follows the tap rule, so the finger that opened it can't press RESUME by
+  lifting.
+- Each tap target judges only its own finger, with one exception. YES in the RESET PROGRESS
+  prompt does nothing while any other finger is on the screen, including one resting on the page
+  margin outside the game, because erasing the save can't be
+  undone and a palm or second finger is more likely a slip than a choice. The prompt also needs a
+  fresh tap on YES after it opens, so a finger already down when it opened can't confirm it.
+- The hero select shows the attack and special names without keyboard keys.
+- The Controls screen is hidden on touch devices, because it rebinds keyboard keys.
+
+## Landscape
+
+The game always plays sideways (960 by 540, scaled to fit):
+
+- Where the browser allows it (Chrome, Samsung Internet and Firefox on Android), the first tap
+  makes the game fullscreen and locks the screen to landscape.
+- Where it can't (Safari on iPhone and iPad), the page turns the game sideways with CSS whenever the
+  device is held upright, so it still fills the screen.
+- Page scrolling, pinch zoom, text selection and the long-press menu are turned off on touch
+  devices. Desktop browser zoom (Ctrl and plus, Ctrl and scroll) is left alone.

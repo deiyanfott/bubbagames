@@ -1,0 +1,95 @@
+// Keeps the game in landscape on touch-only devices.
+//  1. Where the browser allows it (Chrome, Samsung Internet, Firefox on Android), the first tap
+//     makes the game fullscreen and locks the screen to landscape.
+//  2. Everywhere else (Safari on iPhone and iPad), when the device is held upright the page
+//     turns the game sideways with CSS, so it still fills the screen.
+// Phaser 4.3 maps taps through CSS rotation itself. The only fix needed here is the size it
+// measures for the rotated box.
+import type Phaser from 'phaser';
+
+/** The ScaleManager members we adjust. They exist at runtime but are not all in Phaser's types. */
+interface ScaleInternals {
+  parent: HTMLElement | null;
+  parentSize: { width: number; height: number; setSize: (w: number, h: number) => void };
+  getParentBounds: () => boolean;
+}
+
+type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
+
+function isPortrait() {
+  return window.innerHeight > window.innerWidth;
+}
+
+/**
+ * Keeps the game landscape on a touch-only device: fullscreen and an orientation lock where the
+ * browser allows them, otherwise a CSS rotation while the device is upright. Call once after the
+ * game is created, on touch-only devices only. It adds `touch` and `rotated` classes to the body.
+ */
+export function setupLandscape(game: Phaser.Game) {
+  const body = document.body;
+  body.classList.add('touch');
+
+  // Phaser keeps these members on the ScaleManager at runtime. They are read and replaced here,
+  // never removed, so treating the manager as ScaleInternals is safe.
+  const scale = game.scale as unknown as ScaleInternals;
+  const original = scale.getParentBounds.bind(scale);
+  // The rotated box reports its on-screen (upright) size. The game needs its own sideways size.
+  scale.getParentBounds = () => {
+    const parent = scale.parent;
+    if (!body.classList.contains('rotated') || !parent) return original();
+    const rect = parent.getBoundingClientRect();
+    const w = rect.height,
+      h = rect.width;
+    if (scale.parentSize.width !== w || scale.parentSize.height !== h) {
+      scale.parentSize.setSize(w, h);
+      return true;
+    }
+    return false;
+  };
+
+  const update = () => {
+    const rotate = isPortrait();
+    if (rotate !== body.classList.contains('rotated')) body.classList.toggle('rotated', rotate);
+    // Let the browser apply the new layout before the game measures it
+    requestAnimationFrame(() => {
+      game.scale.refresh();
+    });
+  };
+  window.addEventListener('resize', update);
+  window.addEventListener('orientationchange', update);
+  update();
+
+  // Fullscreen and orientation lock need a tap first. Not supported everywhere, so failures are ignored.
+  const tryLock = async () => {
+    try {
+      // Older Safari has no requestFullscreen at all, whatever the types say.
+      if (!document.fullscreenElement && 'requestFullscreen' in document.documentElement) {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      }
+      const o = screen.orientation as LockableOrientation | undefined;
+      if (o?.lock) await o.lock('landscape');
+    } catch {
+      // Not supported (iPhone Safari, for example). The CSS rotation above keeps the game sideways.
+    }
+    update();
+  };
+  document.addEventListener(
+    'pointerup',
+    () => {
+      // tryLock handles its own failures, so nothing needs to wait for it.
+      void tryLock();
+    },
+    { once: true },
+  );
+
+  // Stop pinch-zoom and the long-press menu on iOS, which ignores the viewport settings
+  for (const ev of ['gesturestart', 'gesturechange', 'contextmenu']) {
+    document.addEventListener(
+      ev,
+      (e) => {
+        e.preventDefault();
+      },
+      { passive: false },
+    );
+  }
+}

@@ -1,9 +1,8 @@
 # Status
 
 **Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace (keyboard).
-**This phase: engineering setup** (pnpm, strict lint, unit and e2e tests, agents, specs, CI).
-**Next:** touch controls (PR #8, rebased onto this setup), then Coral Reef, Forest Grove and
-Candyland, one at a time.
+**This phase: touch controls** (PR #8). Engineering setup is done.
+**Next:** Coral Reef, Forest Grove and Candyland, one at a time.
 
 ## Open questions (user)
 
@@ -19,10 +18,31 @@ Candyland, one at a time.
 
 - [ ] Upgrade to TypeScript 7 as soon as typescript-eslint supports it. The weekly
       `typescript-7-watch` workflow opens an issue when that happens (ADR 0006).
-- [ ] Rebase PR #8 (touch controls) onto this setup: Conventional Commits title, no en dashes,
-      unit tests for `src/touch.ts`, touch journeys in Playwright, and the touch section of
-      docs/spec/controls.md.
+- [ ] Check touch controls on a real iPhone (Safari, upright and sideways) and a real Android
+      phone (Chrome: fullscreen and orientation lock after the first tap).
 - [ ] Cloudflare dashboard: change the Worker's build command from `npm run build` to
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
+
+### Deferred from the PR #8 review (docs/reviews/2026-12-15-touch-controls-fixes.md)
+
+- [ ] Check a stylus Android phone (Galaxy S Ultra or Note). If `(any-pointer: fine)` hides the
+      touch controls, narrow the detection (Q5 in the fix list). Needs a real device.
+- [ ] Coalesce `scale.refresh()` calls on rotation into one rAF. A short burst on rotation only.
+- [ ] Build the hangman keys once per PuzzleScene, not per puzzle. A one-off cost of a few ms.
+- [ ] Set the HUD special text visibility once and skip `setText` on touch. Negligible cost.
+- [ ] Journey for the fullscreen and orientation-lock fallback (no `requestFullscreen`, `lock`
+      rejects). Errors are already caught and the real-device check covers it for now.
+- [ ] Run loaded key bindings through the duplicate-key check. Only reachable by editing storage,
+      and Controls reset recovers.
+
+### Deferred from the PR #8 re-review (docs/reviews/2026-12-15-touch-controls-rereview-fixes.md)
+
+- [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect.
+- [ ] One loop over `owners` in TouchControls `sync()` and no result objects per touch event.
+- [ ] Recentre the joystick knob when fingers are released on pause. Cosmetic.
+- [ ] Keep "PAUSED" clear of the fading level banner. Cosmetic.
+- [ ] Hide the touch pads behind the hangman panel and enlarge the landscape Title footer hint.
+      Check both on the real-device pass.
+- [ ] A journey that reaches GAME OVER through real damage (for example a pit level).
