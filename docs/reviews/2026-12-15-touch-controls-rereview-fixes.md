@@ -199,3 +199,9 @@ Notes:
   journey follows YES wherever it is drawn.
 - N5: no fixed wait is left in a "nothing happened" check. `waitFrames` waits 10 game frames, and
   every negative check is followed by a real tap that must work.
+- CI follow-up: the riddle journeys first waited for the gate to open after the right answer.
+  That runs on a 1.1 s game timer, and Phaser counts a slow frame as at most 200 ms of game
+  time, so on a loaded CI runner it took longer than the 5 s poll. The journeys now check the
+  CORRECT feedback, which shows at once. Hangman keys are also read from the keyboard itself,
+  because searching texts by first letter matched the help line for some words. Both journeys
+  passed 20 of 20 runs on the headless Chromium shell that CI uses.

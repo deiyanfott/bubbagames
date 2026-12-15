@@ -322,6 +322,21 @@ export async function hangmanLetter(page: Page): Promise<string> {
   );
 }
 
+/**
+ * Centre of a hangman key, read from the keyboard itself. Searching texts by first letter would
+ * also match the help line or feedback (a word starting with T finds "Tap letters...").
+ */
+export async function hangmanKey(page: Page, letter: string): Promise<{ x: number; y: number }> {
+  return page.evaluate((ch) => {
+    const p = window.__game.scene.getScene('Puzzle') as unknown as {
+      letterKeys: Map<string, { box: { x: number; y: number } }>;
+    };
+    const key = p.letterKeys.get(ch);
+    if (!key) throw new Error(`No hangman key ${ch}`);
+    return { x: key.box.x, y: key.box.y };
+  }, letter);
+}
+
 /** The Puzzle scene's state that the tests check. */
 export async function puzzleState(
   page: Page,

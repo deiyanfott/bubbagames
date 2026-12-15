@@ -8,6 +8,7 @@ import {
   activeScenes,
   clearStorage,
   gameSnapshot,
+  hangmanKey,
   hangmanLetter,
   hasSave,
   heroCard,
@@ -165,18 +166,19 @@ test('a finger held during play does not answer a riddle or hangman when lifted'
   // The riddle still takes a real tap.
   const right = await puzzleOption(page, true);
   await fingers.tap(right.x, right.y);
-  await expect.poll(() => activeScenes(page)).not.toContain('Puzzle');
+  // CORRECT shows at once. The gate opens on a game timer, which a slow runner stretches.
+  await expect.poll(async () => (await puzzleState(page)).feedback).toContain('CORRECT');
 
   await startGame(page, '?map=tundra&level=3&char=penguin&diff=easy');
   await fingers.down(2, PAD.attack.x, PAD.attack.y);
   await openPuzzle(page);
-  const z = await textAt(page, 'Puzzle', 'Z');
+  const z = await hangmanKey(page, 'Z');
   await fingers.move(2, z.x, z.y);
   await fingers.up(2);
   await waitFrames(page);
   expect((await puzzleState(page)).guessed).toBe(0);
   // The keyboard still takes a real tap.
-  const letter = await textAt(page, 'Puzzle', await hangmanLetter(page));
+  const letter = await hangmanKey(page, await hangmanLetter(page));
   await fingers.tap(letter.x, letter.y);
   expect((await puzzleState(page)).guessed).toBe(1);
   expect(await tapTargetProblems(page)).toEqual([]);
@@ -323,7 +325,8 @@ test('a touch the system cancels does not answer a riddle', async ({ page }) => 
   expect(await puzzleState(page)).toMatchObject({ mistakes: 0, feedback: '' });
   const right = await puzzleOption(page, true);
   await fingers.tap(right.x, right.y);
-  await expect.poll(() => activeScenes(page)).not.toContain('Puzzle');
+  // CORRECT shows at once. The gate opens on a game timer, which a slow runner stretches.
+  await expect.poll(async () => (await puzzleState(page)).feedback).toContain('CORRECT');
 });
 
 test('YES on RESET PROGRESS does nothing while another finger is down', async ({ page }) => {
