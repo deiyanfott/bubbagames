@@ -50,8 +50,9 @@ class TouchState {
   }
 
   /**
-   * Forgets presses and releases nobody read this frame. Without this, a press of an action the
-   * game only reads now and then (such as aim) would still count frames later.
+   * Forgets presses and releases nobody read this frame. GameScene skips reading the hero's
+   * actions while the hero is dying or the level is done, so without this a jump tapped then
+   * would still fire frames later on the next level.
    */
   endFrame() {
     this.justDown.clear();
@@ -120,9 +121,14 @@ export class TapTracker {
     this.down.add(pointerId);
   }
 
-  /** Returns true when this release completes a tap. */
-  release(pointerId: number): boolean {
-    return this.down.delete(pointerId);
+  /**
+   * Returns true when this release completes a tap. Pass the browser event type: a touch the
+   * system cancelled (an edge swipe, palm rejection) arrives as an up from Phaser but is not a
+   * tap.
+   */
+  release(pointerId: number, eventType?: string): boolean {
+    const wasDown = this.down.delete(pointerId);
+    return wasDown && !isCancelEvent(eventType);
   }
 
   cancel(pointerId: number) {
@@ -132,4 +138,20 @@ export class TapTracker {
   isPressed(): boolean {
     return this.down.size > 0;
   }
+}
+
+/** Whether a browser event type is the system cancelling a touch rather than a finger lifting. */
+export function isCancelEvent(eventType: string | undefined): boolean {
+  return eventType === 'touchcancel' || eventType === 'pointercancel';
+}
+
+/**
+ * Whether any finger other than `pointerId` is on the screen. Used to ignore a destructive tap
+ * (YES on RESET PROGRESS) when a palm or second finger is down, which is more likely a slip.
+ */
+export function otherFingerDown(
+  pointers: readonly { id: number; isDown: boolean }[],
+  pointerId: number,
+): boolean {
+  return pointers.some((p) => p.isDown && p.id !== pointerId);
 }

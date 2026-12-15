@@ -5,7 +5,9 @@ import {
   TAP_MIN,
   TapTracker,
   clampKnob,
+  isCancelEvent,
   joystickActions,
+  otherFingerDown,
   specialProgress,
 } from './touch';
 
@@ -226,5 +228,49 @@ describe('specialProgress', () => {
 
   it('is ready when there is no cooldown', () => {
     expect(specialProgress(0, 10, 0)).toBe(1);
+  });
+});
+
+describe('TapTracker and cancelled touches', () => {
+  it('does not tap when the system cancels the touch', () => {
+    const t = new TapTracker();
+    t.press(1);
+
+    expect(t.release(1, 'touchcancel')).toBe(false);
+    expect(t.isPressed()).toBe(false);
+  });
+
+  it('taps normally after a cancelled touch', () => {
+    const t = new TapTracker();
+    t.press(1);
+    t.release(1, 'pointercancel');
+
+    t.press(1);
+
+    expect(t.release(1, 'touchend')).toBe(true);
+  });
+
+  it('recognises both cancel event types and nothing else', () => {
+    expect(isCancelEvent('touchcancel')).toBe(true);
+    expect(isCancelEvent('pointercancel')).toBe(true);
+    expect(isCancelEvent('touchend')).toBe(false);
+    expect(isCancelEvent('pointerup')).toBe(false);
+    expect(isCancelEvent(undefined)).toBe(false);
+  });
+});
+
+describe('otherFingerDown', () => {
+  const pointer = (id: number, isDown: boolean) => ({ id, isDown });
+
+  it('is false when only the tapping finger is involved', () => {
+    expect(otherFingerDown([pointer(0, false), pointer(1, true)], 1)).toBe(false);
+  });
+
+  it('is true when another finger is still down', () => {
+    expect(otherFingerDown([pointer(1, false), pointer(2, true)], 1)).toBe(true);
+  });
+
+  it('is false with no fingers down', () => {
+    expect(otherFingerDown([pointer(0, false), pointer(1, false)], 1)).toBe(false);
   });
 });

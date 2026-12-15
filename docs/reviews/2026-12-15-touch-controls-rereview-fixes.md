@@ -3,7 +3,7 @@
 Triage of `docs/reviews/2026-12-15-touch-controls-rereview.md`. Branch `touch-controls`, head
 6a3c95c. First fix list: `docs/reviews/2026-12-15-touch-controls-fixes.md`.
 
-8 FIX NOW, 6 FIX LATER, 8 REJECT, no questions for the user. Overall verdict CONCERNS with no
+9 FIX NOW (N9 added by the user's decision on pen #1), 6 FIX LATER, 7 REJECT. Overall verdict CONCERNS with no
 critical, high or blocking findings. No privacy or security FAIL was raised (both lenses PASS).
 
 Finding ids refer to the re-review: code #n (code quality), perf Rn, test #n (test quality),
@@ -124,6 +124,17 @@ among the journeys because N6 to N8 use its `waitFrames` helper.
 - Check: the new guard fails when two zones are made to overlap locally. The F1 journey fails
   before N1, and the cancel journey fails before N2. Both touch projects pass.
 
+### N9. YES on the reset prompt ignored while another finger is down (pen #1, user decision)
+
+- Owner: game-dev, then qa-tester
+- Files: `src/touch.ts`, `src/ui/tap.ts`, `src/scenes/MenuScenes.ts`, `src/touch.test.ts`,
+  `tests/e2e/touch-menus.spec.ts`
+- Fix: a pure check in `src/touch.ts` says whether any finger is still down. The YES zone of the
+  RESET PROGRESS prompt does nothing when it says yes. Keyboard is unchanged. Spec updated.
+- Check: unit test for the check. Journey: a finger rests on NO (or the dim layer) while YES is
+  tapped, and the save survives. Then YES alone erases it. The journey fails with the check taken
+  out.
+
 ## FIX LATER (added to docs/STATUS.md)
 
 | Id       | Finding                                                                         | Reason to wait                                                  |
@@ -142,7 +153,6 @@ perf R4 and R5 are the existing PF5 and PF6 items, already in STATUS. Unchanged.
 | Id      | Finding                                                   | Reason                                                                                      |
 | ------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | code #6 | Joystick re-engage also takes a finger that slides in     | Same as a fresh touch landing there and harmless. Spec wording widened instead              |
-| pen #1  | YES counts while another finger is down                   | Needs a fresh deliberate tap on YES after the prompt opens. Recorded in the spec            |
 | perf R1 | `under` and `over` redrawn every frame                    | Reviewer judged it the minimum, the ring changes every frame                                |
 | perf R3 | One POINTER_UP listener per tap zone                      | Negligible cost and cleanup is correct. Per-zone listeners keep `tap.ts` simple             |
 | test #9 | Drop the "uses the thresholds" unit test                  | Kept as a guard that the spec's 30% and 55% values are the ones in code (cancel test in N4) |
@@ -160,7 +170,5 @@ perf R4 and R5 are the existing PF5 and PF6 items, already in STATUS. Unchanged.
 
 ## Questions for the user
 
-None. Every finding is either a bug, a test gap or polish with an obvious call. pen #1 is a design
-choice, but it follows your Q2 answer (YES/NO with NO selected), so it is recorded rather than
-asked. If you want YES ignored while a second finger is down, say so and it becomes a small
-game-dev item.
+None at triage. pen #1 was recorded as a design choice, and the user then chose to block it
+(2026-12-15). It is now N9 below.

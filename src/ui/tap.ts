@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { TAP_MIN, TapTracker, touchOnly } from '../touch';
+import { TAP_MIN, TapTracker } from '../touch';
 
+/** Optional visual feedback for a tap target, such as a button frame lighting up while pressed. */
 export interface TapFeedback {
   /** Called when a finger goes down on the target. */
   onPress?: () => void;
@@ -10,7 +11,9 @@ export interface TapFeedback {
 
 /**
  * An invisible tap target centred on (x, y). Width and height never go below TAP_MIN, and the
- * size stays fixed when the text drawn under it changes.
+ * size stays fixed when the text drawn under it changes. `fn` runs when one finger goes down and
+ * comes up on the target. A touch the system cancels doesn't count. `fn` gets the lifting
+ * pointer, so a caller can check what other fingers are doing.
  */
 export function tapZone(
   scene: Phaser.Scene,
@@ -18,7 +21,7 @@ export function tapZone(
   y: number,
   w: number,
   h: number,
-  fn: () => void,
+  fn: (pointer: Phaser.Input.Pointer) => void,
   feedback: TapFeedback = {},
 ): Phaser.GameObjects.Zone {
   const zone = scene.add.zone(x, y, Math.max(w, TAP_MIN), Math.max(h, TAP_MIN));
@@ -34,9 +37,10 @@ export function tapZone(
   });
   zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, end);
   zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (p: Phaser.Input.Pointer) => {
-    const tapped = taps.release(p.id);
+    // Phaser sends a touchcancel as an up, so the event type is what tells them apart.
+    const tapped = taps.release(p.id, p.event.type);
     if (!taps.isPressed()) feedback.onRelease?.();
-    if (tapped) fn();
+    if (tapped) fn(p);
   });
   // A finger lifted anywhere else no longer counts towards a tap on this target. Phaser sends
   // the game object event before this scene event, so a tap on the target has already fired.
@@ -45,19 +49,4 @@ export function tapZone(
     scene.input.off(Phaser.Input.Events.POINTER_UP, end),
   );
   return zone;
-}
-
-/**
- * Lets a text or shape be tapped on touch-only devices. Desktop stays keyboard-driven, so this
- * does nothing there. Pass `w` for text that changes width, such as a label filled in later.
- */
-export function onTap(
-  obj: Phaser.GameObjects.Text | Phaser.GameObjects.Rectangle,
-  fn: () => void,
-  w?: number,
-  h?: number,
-): Phaser.GameObjects.Zone | undefined {
-  if (!touchOnly) return undefined;
-  const b = obj.getBounds();
-  return tapZone(obj.scene, b.centerX, b.centerY, w ?? b.width + 16, h ?? b.height + 16, fn);
 }

@@ -18,8 +18,8 @@ import { clearProgress, loadProgress } from '../save';
 import { keyboardOf, keysLabel, loadBindings, moveLabel } from '../controls';
 import { sfx } from '../sfx';
 import { gameSceneOf } from './GameScene';
-import { onTap, tapZone } from '../ui/tap';
-import { TAP_MIN, touchOnly } from '../touch';
+import { tapZone } from '../ui/tap';
+import { TAP_MIN, otherFingerDown, touchOnly } from '../touch';
 
 export const style = (
   size: number,
@@ -69,6 +69,17 @@ type YesNo = 0 | 1;
 const TITLE_KEYBOARD = { presentsY: 70, titleY: 130, heroesY: 220, rowsTop: 268, rowStep: 31 };
 const TITLE_TOUCH = { presentsY: 22, titleY: 62, heroesY: 150, rowsTop: 214, rowStep: TAP_MIN };
 const TITLE_ROW_W = 560;
+
+/** RESET PROGRESS prompt layout, as offsets from the centre of the screen. */
+const RESET_PROMPT = {
+  panelW: 560,
+  panelH: 240,
+  questionDy: -60,
+  buttonDy: 40,
+  buttonDx: 130,
+  buttonW: 220,
+  hintDy: 100,
+};
 
 /** Centre line of the hero cards on the Select screen. */
 const CARD_Y = 190;
@@ -358,12 +369,17 @@ export class TitleScene extends Phaser.Scene {
     };
     // The dim layer takes taps so the Title rows underneath can't be pressed through it.
     add(this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.7).setOrigin(0).setInteractive());
-    add(this.add.rectangle(W / 2, H / 2, 560, 240, 0x262b44, 0.97).setStrokeStyle(4, 0xfee761));
+    const P = RESET_PROMPT;
+    add(
+      this.add
+        .rectangle(W / 2, H / 2, P.panelW, P.panelH, 0x262b44, 0.97)
+        .setStrokeStyle(4, 0xfee761),
+    );
     add(
       this.add
         .text(
           W / 2,
-          H / 2 - 60,
+          H / 2 + P.questionDy,
           'Erase your saved progress?\nThis cannot be undone.',
           style(22, '#ffffff', { align: 'center' }),
         )
@@ -371,24 +387,33 @@ export class TitleScene extends Phaser.Scene {
     );
     this.resetButtons = [];
     (['YES, ERASE', 'NO, KEEP IT'] as const).forEach((t, i) => {
-      const x = W / 2 + (i === 0 ? -130 : 130);
-      const y = H / 2 + 40;
+      const x = W / 2 + (i === 0 ? -P.buttonDx : P.buttonDx);
+      const y = H / 2 + P.buttonDy;
       const box = add(
-        this.add.rectangle(x, y, 220, BUTTON_H, 0x1a1a2e).setStrokeStyle(3, BUTTON_EDGE),
+        this.add.rectangle(x, y, P.buttonW, BUTTON_H, 0x1a1a2e).setStrokeStyle(3, BUTTON_EDGE),
       );
       const label = add(this.add.text(x, y, t, style(18)).setOrigin(0.5));
       this.resetButtons.push({ box, label });
       if (touchOnly)
         add(
-          tapZone(this, x, y, 220, BUTTON_H, () => {
-            this.answerReset(i === 0);
+          tapZone(this, x, y, P.buttonW, BUTTON_H, (p) => {
+            const erase = i === 0;
+            // Erasing can't be undone. A palm or second finger on the screen makes YES a likely
+            // slip, so it only counts when this is the only finger down (docs/spec/controls.md).
+            if (erase && otherFingerDown(this.input.manager.pointers, p.id)) return;
+            this.answerReset(erase);
           }),
         );
     });
     if (!touchOnly) {
       add(
         this.add
-          .text(W / 2, H / 2 + 100, 'LEFT / RIGHT and ENTER    ESC to keep', style(14, '#c0cbdc'))
+          .text(
+            W / 2,
+            H / 2 + P.hintDy,
+            'LEFT / RIGHT and ENTER    ESC to keep',
+            style(14, '#c0cbdc'),
+          )
           .setOrigin(0.5),
       );
     }
@@ -573,12 +598,15 @@ export class SelectScene extends Phaser.Scene {
       );
       const label = ui(this.add.text(x, H / 2 + 80, t, style(18)).setOrigin(0.5));
       this.buttons.push({ box, label });
-      const zone = onTap(box, () => {
-        this.yesNo = i;
-        this.drawButtons();
-        this.answerSwitch(i === 0);
-      });
-      if (zone) ui(zone);
+      if (touchOnly) {
+        ui(
+          tapZone(this, x, H / 2 + 80, box.width, box.height, () => {
+            this.yesNo = i;
+            this.drawButtons();
+            this.answerSwitch(i === 0);
+          }),
+        );
+      }
     });
     ui(
       this.add
@@ -654,8 +682,13 @@ export class SelectScene extends Phaser.Scene {
         'JUMP',
         'ATTACK',
         '',
-        `ATTACK [${keysLabel(this.binds, 'attack')}]:  ${c.attackName}`,
-        `SPECIAL [${keysLabel(this.binds, 'special')}]:  ${c.specialName}`,
+        // Touch players use the on-screen buttons, so key names would only confuse them.
+        touchOnly
+          ? `ATTACK:  ${c.attackName}`
+          : `ATTACK [${keysLabel(this.binds, 'attack')}]:  ${c.attackName}`,
+        touchOnly
+          ? `SPECIAL:  ${c.specialName}`
+          : `SPECIAL [${keysLabel(this.binds, 'special')}]:  ${c.specialName}`,
         c.blurb + (extra ? `  ${extra}.` : ''),
         affinity,
       ].join('\n'),

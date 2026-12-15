@@ -345,10 +345,23 @@ describe('ActionKeys with the touch controls', () => {
   });
 
   it('drops a touch press nobody read by the end of the frame', () => {
+    // A jump tapped while the hero is dying is never read, and must not fire on the next level.
     const ctl = new ActionKeys(fakeScene().scene, fresh());
-    touch.set('aim', true);
+    touch.set('jump', true);
+
     touch.endFrame();
-    expect(ctl.pressed('aim')).toBe(false);
-    expect(ctl.isDown('aim')).toBe(true);
+
+    expect(ctl.pressed('jump')).toBe(false);
+    expect(ctl.isDown('jump')).toBe(true);
+  });
+
+  it('drops a touch release nobody read by the end of the frame', () => {
+    const ctl = new ActionKeys(fakeScene().scene, fresh());
+    touch.set('jump', true);
+    touch.set('jump', false);
+
+    touch.endFrame();
+
+    expect(ctl.released('jump')).toBe(false);
   });
 });

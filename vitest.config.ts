@@ -37,8 +37,8 @@ export default defineConfig({
       thresholds: {
         lines: 99.36,
         functions: 100,
-        statements: 99.19,
-        branches: 97.4,
+        statements: 99.2,
+        branches: 97.48,
         // Thresholds only ever go up: Vitest raises them when coverage improves.
         autoUpdate: true,
         // Saves, key bindings, level generation and puzzle data decide whether the game can
