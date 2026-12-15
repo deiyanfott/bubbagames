@@ -26,11 +26,30 @@ RESET PROGRESS on the title screen opens a YES/NO prompt with NO selected, on ke
 Only YES erases the save. On the keyboard, LEFT or RIGHT moves to YES and Enter confirms. Esc
 keeps the save.
 
-## Touch (touch-only devices)
+## Touch (phones and tablets)
 
-A touch-only device has a touchscreen and no fine pointer (no mouse or trackpad). Phones and most
-tablets qualify. Touchscreen laptops and tablets with a trackpad keep the keyboard controls and see
-no touch controls. See ADR 0007.
+Every touchscreen device gets touch mode except laptops and desktops. The game is in touch mode
+when the device has touch (`navigator.maxTouchPoints > 0` or `'ontouchstart' in window`) and its
+primary pointer is coarse (`(pointer: coarse)`). A stylus, keyboard case, trackpad or mouse paired
+with a phone or tablet doesn't change this. See ADR 0008, which replaces the touch-only rule in
+ADR 0007.
+
+| Device                                                      | Controls |
+| ----------------------------------------------------------- | -------- |
+| Phone, with or without a stylus                             | Touch    |
+| iPad, with or without Pencil, keyboard case or trackpad     | Touch    |
+| Android tablet, with or without a stylus                    | Touch    |
+| Windows tablet (Surface) without its keyboard (tablet mode) | Touch    |
+| Windows tablet (Surface) with its Type Cover attached       | Keyboard |
+| Touchscreen laptop                                          | Keyboard |
+| Laptop or desktop with no touchscreen                       | Keyboard |
+
+A 2-in-1 laptop folded back into tablet mode is likely to report a finger as its primary pointer
+and get touch controls, like any other tablet. Folded open as a laptop, it gets keyboard controls.
+
+The mode is chosen once when the page loads. Attaching or removing a keyboard cover takes effect
+on the next reload. In touch mode a physical keyboard still works with the default or saved keys.
+In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode (dev build only).
 
 | Action                     | Touch control                                                       |
 | -------------------------- | ------------------------------------------------------------------- |
@@ -70,7 +89,7 @@ no touch controls. See ADR 0007.
   undone and a palm or second finger is more likely a slip than a choice. The prompt also needs a
   fresh tap on YES after it opens, so a finger already down when it opened can't confirm it.
 - The hero select shows the attack and special names without keyboard keys.
-- The Controls screen is hidden on touch devices, because it rebinds keyboard keys.
+- The Controls screen is hidden in touch mode, because it rebinds keyboard keys.
 
 ## Landscape
 
@@ -80,5 +99,5 @@ The game always plays sideways (960 by 540, scaled to fit):
   makes the game fullscreen and locks the screen to landscape.
 - Where it can't (Safari on iPhone and iPad), the page turns the game sideways with CSS whenever the
   device is held upright, so it still fills the screen.
-- Page scrolling, pinch zoom, text selection and the long-press menu are turned off on touch
-  devices. Desktop browser zoom (Ctrl and plus, Ctrl and scroll) is left alone.
+- Page scrolling, pinch zoom, text selection and the long-press menu are turned off in touch
+  mode. Desktop browser zoom (Ctrl and plus, Ctrl and scroll) is left alone.

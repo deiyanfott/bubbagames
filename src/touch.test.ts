@@ -13,18 +13,26 @@ import {
 interface Device {
   maxTouchPoints?: number;
   ontouchstart?: boolean;
-  finePointer?: boolean;
+  /** The primary pointer the browser reports: a finger (coarse), a mouse or trackpad (fine). */
+  primary?: 'coarse' | 'fine' | 'none';
+  /** Whether any input is a fine pointer: a stylus, a paired Pencil, a trackpad or a mouse. */
+  anyFine?: boolean;
   search?: string;
 }
 
 /** Loads touch.ts fresh for a pretend device, since it detects the device once at load. */
 async function loadFor(device: Device) {
   vi.resetModules();
+  const primary = device.primary ?? 'none';
+  const queries: Record<string, boolean> = {
+    '(pointer: coarse)': primary === 'coarse',
+    '(pointer: fine)': primary === 'fine',
+    '(any-pointer: coarse)': primary === 'coarse' || (device.maxTouchPoints ?? 0) > 0,
+    '(any-pointer: fine)': primary === 'fine' || (device.anyFine ?? false),
+  };
   const win: Record<string, unknown> = {
     location: { search: device.search ?? '' },
-    matchMedia: (q: string) => ({
-      matches: q === '(any-pointer: fine)' && (device.finePointer ?? false),
-    }),
+    matchMedia: (q: string) => ({ matches: queries[q] ?? false }),
   };
   if (device.ontouchstart) win.ontouchstart = null;
   vi.stubGlobal('window', win);
@@ -32,32 +40,67 @@ async function loadFor(device: Device) {
   return import('./touch');
 }
 
-describe('touch-only detection', () => {
-  it('treats a phone (touch, no mouse or trackpad) as touch-only', async () => {
-    expect((await loadFor({ maxTouchPoints: 5 })).touchOnly).toBe(true);
+// Pointer values per device kind follow Patrick Lauke's published results (ADR 0008).
+describe('touch mode detection', () => {
+  it('uses touch mode on a phone', async () => {
+    expect((await loadFor({ maxTouchPoints: 5, primary: 'coarse' })).touchOnly).toBe(true);
   });
 
   it('accepts older browsers that only report ontouchstart', async () => {
-    expect((await loadFor({ ontouchstart: true })).touchOnly).toBe(true);
+    expect((await loadFor({ ontouchstart: true, primary: 'coarse' })).touchOnly).toBe(true);
   });
 
-  it('keeps keyboard controls on a touchscreen laptop with a trackpad', async () => {
-    expect((await loadFor({ maxTouchPoints: 10, finePointer: true })).touchOnly).toBe(false);
+  it('uses touch mode on an iPad with an Apple Pencil, trackpad or mouse', async () => {
+    // Each makes iPadOS report a fine pointer, while the primary pointer stays the finger.
+    const iPad = { maxTouchPoints: 5, primary: 'coarse', anyFine: true } as const;
+
+    expect((await loadFor(iPad)).touchOnly).toBe(true);
+  });
+
+  it('uses touch mode on a phone with a built-in stylus', async () => {
+    const galaxyNote = { maxTouchPoints: 10, primary: 'coarse', anyFine: true } as const;
+
+    expect((await loadFor(galaxyNote)).touchOnly).toBe(true);
+  });
+
+  it('uses touch mode on a Surface-style tablet without its keyboard cover', async () => {
+    expect((await loadFor({ maxTouchPoints: 10, primary: 'coarse' })).touchOnly).toBe(true);
+  });
+
+  it('keeps keyboard controls on a Surface with its Type Cover attached', async () => {
+    const surface = { maxTouchPoints: 10, primary: 'fine', anyFine: true } as const;
+
+    expect((await loadFor(surface)).touchOnly).toBe(false);
+  });
+
+  it('keeps keyboard controls on a touchscreen laptop', async () => {
+    expect((await loadFor({ maxTouchPoints: 10, primary: 'fine' })).touchOnly).toBe(false);
   });
 
   it('keeps keyboard controls on a desktop with no touchscreen', async () => {
-    expect((await loadFor({ finePointer: true })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'fine' })).touchOnly).toBe(false);
+  });
+
+  it('keeps keyboard controls on a touchscreen that reports no primary pointer', async () => {
+    // Pins "coarse", not "not fine": a rule written as !(pointer: fine) would pass this device.
+    expect((await loadFor({ maxTouchPoints: 5, primary: 'none' })).touchOnly).toBe(false);
+  });
+
+  it('keeps keyboard controls when a coarse pointer comes with no touchscreen', async () => {
+    expect((await loadFor({ primary: 'coarse' })).touchOnly).toBe(false);
   });
 
   it('lets the dev server force touch mode on or off with ?touch=1 and ?touch=0', async () => {
-    expect((await loadFor({ finePointer: true, search: '?touch=1' })).touchOnly).toBe(true);
-    expect((await loadFor({ maxTouchPoints: 5, search: '?touch=0' })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchOnly).toBe(true);
+    expect(
+      (await loadFor({ maxTouchPoints: 5, primary: 'coarse', search: '?touch=0' })).touchOnly,
+    ).toBe(false);
   });
 
   it('ignores ?touch= in production builds', async () => {
     vi.stubEnv('DEV', false);
 
-    expect((await loadFor({ finePointer: true, search: '?touch=1' })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchOnly).toBe(false);
   });
 
   it('is off when there is no browser window', async () => {
@@ -70,7 +113,7 @@ describe('touch-only detection', () => {
 
 describe('on-screen button state', () => {
   it('reports a held button as down until it is released', async () => {
-    const { touch } = await loadFor({ maxTouchPoints: 5 });
+    const { touch } = await loadFor({ maxTouchPoints: 5, primary: 'coarse' });
 
     touch.set('attack', true);
     expect(touch.isDown('attack')).toBe(true);
@@ -80,7 +123,7 @@ describe('on-screen button state', () => {
   });
 
   it('reports a press and a release once each', async () => {
-    const { touch } = await loadFor({ maxTouchPoints: 5 });
+    const { touch } = await loadFor({ maxTouchPoints: 5, primary: 'coarse' });
 
     touch.set('jump', true);
     expect(touch.pressed('jump')).toBe(true);
@@ -92,7 +135,7 @@ describe('on-screen button state', () => {
   });
 
   it('does not report a second press while the button stays held', async () => {
-    const { touch } = await loadFor({ maxTouchPoints: 5 });
+    const { touch } = await loadFor({ maxTouchPoints: 5, primary: 'coarse' });
 
     touch.set('special', true);
     touch.pressed('special');
@@ -102,7 +145,7 @@ describe('on-screen button state', () => {
   });
 
   it('ignores a release for a button that was not held', async () => {
-    const { touch } = await loadFor({ maxTouchPoints: 5 });
+    const { touch } = await loadFor({ maxTouchPoints: 5, primary: 'coarse' });
 
     touch.set('left', false);
 
@@ -110,7 +153,7 @@ describe('on-screen button state', () => {
   });
 
   it('lets go of everything on reset, including presses not yet read', async () => {
-    const { touch } = await loadFor({ maxTouchPoints: 5 });
+    const { touch } = await loadFor({ maxTouchPoints: 5, primary: 'coarse' });
     touch.set('right', true);
     touch.set('aim', true);
 

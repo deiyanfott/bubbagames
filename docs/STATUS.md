@@ -1,6 +1,7 @@
 # Status
 
-**Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace (keyboard).
+**Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace, on
+keyboard and touch (PR #8).
 **This phase: touch controls**, merged in PR #8. The real-device check is still open (TODO below).
 **Next:** Coral Reef, Forest Grove and Candyland, one at a time.
 
@@ -20,6 +21,14 @@
       `typescript-7-watch` workflow opens an issue when that happens (ADR 0006).
 - [ ] Check touch controls on a real iPhone (Safari, upright and sideways) and a real Android
       phone (Chrome: fullscreen and orientation lock after the first tap).
+- [ ] Real-device check for ADR 0008 (touch mode follows the primary pointer), after the
+      `fix/touch-detection-stylus` build: the 3rd gen iPad Pro with the Apple Pencil paired
+      (Chrome and Safari) shows touch controls and tappable menus, the iPhone still does, and a
+      stylus Android phone (Galaxy S Ultra or Note) does if one is available. If the iPad still
+      gets keyboard mode, report it to the architect (ADR 0008 consequences).
+- [ ] Rename the `touchOnly` export in `src/touch.ts` (for example to `touchMode`), now that a
+      Pencil or trackpad iPad gets touch mode (ADR 0008). Kept out of the fix to keep its diff
+      small. The "touch-only" wording in comments, rules, agents and CLAUDE.md is already done.
 - [ ] Cloudflare dashboard: change the Worker's build command from `npm run build` to
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
@@ -27,8 +36,6 @@
 
 ### Deferred from the PR #8 review (docs/reviews/2026-12-15-touch-controls-fixes.md)
 
-- [ ] Check a stylus Android phone (Galaxy S Ultra or Note). If `(any-pointer: fine)` hides the
-      touch controls, narrow the detection (Q5 in the fix list). Needs a real device.
 - [ ] Coalesce `scale.refresh()` calls on rotation into one rAF. A short burst on rotation only.
 - [ ] Build the hangman keys once per PuzzleScene, not per puzzle. A one-off cost of a few ms.
 - [ ] Set the HUD special text visibility once and skip `setText` on touch. Negligible cost.
@@ -72,4 +79,13 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       (`LEVELS_PER_MAP` in `src/constants.ts`).
 - [ ] Code comment: the `menuKeys` comment in `src/scenes/MenuScenes.ts` lists Enter, Space and
       J. Only Enter and Space confirm, as `controls.md` says.
+- [ ] Spec: `game-design.md` lists Cloud Palace obstacles as sky gaps, wind and statues. The
+      code also places crumbling clouds (`src/game/level.ts`), which the README already calls
+      vanishing clouds. (Found by the PR #15 spec sync, like the three items below.)
+- [ ] Spec: `controls.md` doesn't say the Y and N keys answer the gold power-up prompt
+      (`src/scenes/MenuScenes.ts`).
+- [ ] Spec: `controls.md` says puzzles take 1 to 4, or the arrows and Enter. W, S and Space also
+      work (`src/scenes/PuzzleScene.ts`).
+- [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code places
+      it on levels 3 and 5.
 - [ ] Once the items above are done, run spec sync on `main` once to confirm a clean baseline.

@@ -52,7 +52,8 @@ Lessons from bugs we have already fixed. Check new code against them.
 
 ## Devices
 
-- Touch controls and tappable menus appear only on touch-only devices (no mouse or trackpad).
-  Desktop behaviour must stay keyboard-only.
+- Touch controls and tappable menus appear in touch mode: a touchscreen whose primary pointer is
+  coarse (phones and tablets, with or without a stylus or trackpad). Laptops and desktops,
+  touchscreen or not, stay keyboard-only (ADR 0008).
 - The game is 960 by 540 and scales to fit. Text and touch targets must stay readable and at least
   about 44 CSS pixels on a phone.

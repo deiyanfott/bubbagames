@@ -1,6 +1,7 @@
 # 0007 Touch controls for touch-only devices, always landscape
 
-Status: accepted (2026-12-15)
+Status: accepted (2026-12-15). The "When to show" choice is superseded by ADR 0008 (touch mode
+follows the primary pointer). The rest stands.
 
 ## Decision
 

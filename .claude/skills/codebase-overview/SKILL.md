@@ -23,9 +23,9 @@ reports drift.
 | `src/scenes/PuzzleScene.ts`   | Riddle, brain teaser and hangman overlay                               |
 | `src/scenes/ControlsScene.ts` | Key rebinding screen                                                   |
 | `src/controls.ts`             | Key bindings, saved bindings, `ActionKeys`                             |
-| `src/touch.ts`                | Touch-only detection and on-screen button state (read by `ActionKeys`) |
+| `src/touch.ts`                | Touch mode detection and on-screen button state (read by `ActionKeys`) |
 | `src/ui/TouchControls.ts`     | Joystick, ATTACK, SPECIAL and menu button, drawn over the level        |
-| `src/orientation.ts`          | Landscape on touch devices: fullscreen and lock, or CSS rotation       |
+| `src/orientation.ts`          | Landscape in touch mode: fullscreen and lock, or CSS rotation          |
 | `src/save.ts`                 | Progress in localStorage, validated on load                            |
 | `src/art.ts`, `src/sfx.ts`    | All art (pixel maps drawn to canvas) and sound (Web Audio)             |
 | `src/puzzles.ts`              | Puzzle banks                                                           |
@@ -42,7 +42,7 @@ reports drift.
 
 Boot draws every texture once, then Title. Select starts Game with a map, level, hero and
 difficulty. Game builds the level from `buildLevel(map, level)`, then each frame reads input
-through `ActionKeys` (keyboard, plus the touch controls on touch-only devices), moves the hero, updates enemies and shots and spawns enemies. Pause,
+through `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates enemies and shots and spawns enemies. Pause,
 Puzzle and the gold power-up Select run as overlays on top of the paused Game and report back
 through `gameSceneOf`. Reaching the exit saves progress and starts the next level. Beating a boss
 moves to the next map in `MAP_ORDER`, or to Victory after the last one.

@@ -28,7 +28,7 @@ export default defineConfig({
       testIgnore: /(production|touch[\w-]*)\.spec\.ts/,
       use: { baseURL: `http://localhost:${DEV_PORT}` },
     },
-    // A touch-only phone, held upright (the game turns itself sideways) and held sideways.
+    // A phone in touch mode, held upright (the game turns itself sideways) and held sideways.
     {
       name: 'phone-portrait',
       testMatch: /touch[\w-]*\.spec\.ts/,

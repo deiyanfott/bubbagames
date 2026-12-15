@@ -1,11 +1,8 @@
-// Touch support: detects touch-only devices and holds the state of the on-screen buttons.
+// Touch support: decides touch mode (ADR 0008) and holds the state of the on-screen buttons.
 // The game reads this through ActionKeys, so touch and keyboard drive the same actions.
 import type { Action } from './controls';
 
-/**
- * True on phones and tablets with no mouse or trackpad. A device that also has a fine
- * pointer (a laptop with a touchscreen, an iPad with a trackpad) keeps keyboard controls.
- */
+/** Reads the device once at load. See `touchOnly` for the rule. */
 function detectTouchOnly(): boolean {
   if (typeof window === 'undefined') return false;
   if (import.meta.env.DEV) {
@@ -14,10 +11,19 @@ function detectTouchOnly(): boolean {
     if (force === '0') return false;
   }
   const hasTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
-  const hasFinePointer = window.matchMedia('(any-pointer: fine)').matches;
-  return hasTouch && !hasFinePointer;
+  // The primary pointer, not any pointer. iPadOS reports a fine pointer whenever an Apple Pencil
+  // is expected (WebKit bug 212580), and stylus phones do too, but both keep a coarse primary
+  // pointer. A touchscreen laptop's primary pointer is its trackpad or mouse, so it stays fine.
+  const isPrimaryCoarse = window.matchMedia('(pointer: coarse)').matches;
+  return hasTouch && isPrimaryCoarse;
 }
 
+/**
+ * True in touch mode: phones and tablets, meaning a touchscreen whose primary pointer is a
+ * finger, with or without a stylus, trackpad or keyboard case. Laptops and desktops, touchscreen
+ * or not, keep keyboard controls (ADR 0008). Decided once when the page loads, so attaching or
+ * removing a keyboard cover takes a reload. The keyboard still works in touch mode.
+ */
 export const touchOnly = detectTouchOnly();
 
 /** On-screen buttons, pressed and released by the touch controls. */

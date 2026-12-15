@@ -1,4 +1,4 @@
-// On-screen controls for touch-only devices, drawn on top of the game.
+// On-screen controls for touch mode (phones and tablets), drawn on top of the game.
 //   Bottom left:  fixed joystick. Left and right move, push up to aim upward.
 //   Bottom right: ATTACK (hold to keep firing) and SPECIAL (ring shows the cooldown, glows when ready).
 //   Top right:    menu button (pause, sound, back to title).
@@ -68,7 +68,7 @@ const inJoyZone = (p: { x: number; y: number }) =>
   within(p, JOY, JOY.r + JOY_REACH) || (p.x < JOY_CORNER.maxX && p.y > JOY_CORNER.minY);
 
 /**
- * The on-screen joystick and buttons for touch-only devices. It turns fingers into actions in
+ * The on-screen joystick and buttons for touch mode. It turns fingers into actions in
  * the shared `touch` state, which ActionKeys reads alongside the keyboard. Create one per game
  * scene. It removes its listeners when the scene shuts down.
  */

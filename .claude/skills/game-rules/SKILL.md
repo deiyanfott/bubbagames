@@ -23,4 +23,5 @@ Full detail: docs/spec/game-design.md. Change a rule there first, with the user'
 7. **Difficulty:** easy, normal, hard change spawn rate, enemies on screen, enemy speed and boss
    health only.
 8. **Saving:** only map, level, hero and difficulty, in this browser (see privacy-rules).
-9. **Devices:** keyboard on desktop, touch controls on touch-only devices, always landscape.
+9. **Devices:** keyboard on laptops and desktops, touch controls on phones and tablets (ADR 0008),
+   always landscape.
