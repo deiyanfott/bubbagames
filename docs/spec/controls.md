@@ -34,15 +34,18 @@ primary pointer is coarse (`(pointer: coarse)`). A stylus, keyboard case, trackp
 with a phone or tablet doesn't change this. See ADR 0008, which replaces the touch-only rule in
 ADR 0007.
 
-| Device                                                  | Controls |
-| ------------------------------------------------------- | -------- |
-| Phone, with or without a stylus                         | Touch    |
-| iPad, with or without Pencil, keyboard case or trackpad | Touch    |
-| Android tablet, with or without a stylus                | Touch    |
-| Windows tablet (Surface) without its keyboard           | Touch    |
-| Windows tablet (Surface) with its Type Cover attached   | Keyboard |
-| Touchscreen laptop                                      | Keyboard |
-| Laptop or desktop with no touchscreen                   | Keyboard |
+| Device                                                      | Controls |
+| ----------------------------------------------------------- | -------- |
+| Phone, with or without a stylus                             | Touch    |
+| iPad, with or without Pencil, keyboard case or trackpad     | Touch    |
+| Android tablet, with or without a stylus                    | Touch    |
+| Windows tablet (Surface) without its keyboard (tablet mode) | Touch    |
+| Windows tablet (Surface) with its Type Cover attached       | Keyboard |
+| Touchscreen laptop                                          | Keyboard |
+| Laptop or desktop with no touchscreen                       | Keyboard |
+
+A 2-in-1 laptop folded back into tablet mode is likely to report a finger as its primary pointer
+and get touch controls, like any other tablet. Folded open as a laptop, it gets keyboard controls.
 
 The mode is chosen once when the page loads. Attaching or removing a keyboard cover takes effect
 on the next reload. In touch mode a physical keyboard still works with the default or saved keys.

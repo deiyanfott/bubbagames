@@ -27,6 +27,7 @@ async function loadFor(device: Device) {
   const queries: Record<string, boolean> = {
     '(pointer: coarse)': primary === 'coarse',
     '(pointer: fine)': primary === 'fine',
+    '(any-pointer: coarse)': primary === 'coarse' || (device.maxTouchPoints ?? 0) > 0,
     '(any-pointer: fine)': primary === 'fine' || (device.anyFine ?? false),
   };
   const win: Record<string, unknown> = {
@@ -78,6 +79,11 @@ describe('touch mode detection', () => {
 
   it('keeps keyboard controls on a desktop with no touchscreen', async () => {
     expect((await loadFor({ primary: 'fine' })).touchOnly).toBe(false);
+  });
+
+  it('keeps keyboard controls on a touchscreen that reports no primary pointer', async () => {
+    // Pins "coarse", not "not fine": a rule written as !(pointer: fine) would pass this device.
+    expect((await loadFor({ maxTouchPoints: 5, primary: 'none' })).touchOnly).toBe(false);
   });
 
   it('keeps keyboard controls when a coarse pointer comes with no touchscreen', async () => {

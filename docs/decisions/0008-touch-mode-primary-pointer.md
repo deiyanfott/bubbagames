@@ -46,15 +46,15 @@ These results predate Apple's Pencil change. Nothing found says WebKit also chan
 
 ## Expected result
 
-| Device                                                     | Controls |
-| ---------------------------------------------------------- | -------- |
-| Phone, with or without a stylus                            | Touch    |
-| iPad, with or without Pencil, keyboard case or trackpad    | Touch    |
-| Android tablet, with or without a stylus                   | Touch    |
-| Windows tablet (Surface) without its keyboard, tablet mode | Touch    |
-| Windows tablet (Surface) with its Type Cover attached      | Keyboard |
-| Touchscreen laptop                                         | Keyboard |
-| Laptop or desktop with no touchscreen                      | Keyboard |
+| Device                                                      | Controls |
+| ----------------------------------------------------------- | -------- |
+| Phone, with or without a stylus                             | Touch    |
+| iPad, with or without Pencil, keyboard case or trackpad     | Touch    |
+| Android tablet, with or without a stylus                    | Touch    |
+| Windows tablet (Surface) without its keyboard (tablet mode) | Touch    |
+| Windows tablet (Surface) with its Type Cover attached       | Keyboard |
+| Touchscreen laptop                                          | Keyboard |
+| Laptop or desktop with no touchscreen                       | Keyboard |
 
 ## Options considered
 
@@ -80,6 +80,10 @@ These results predate Apple's Pencil change. Nothing found says WebKit also chan
   plan.
 - The Playwright phone projects (Chromium emulation with `hasTouch` and `isMobile`) must report
   `(pointer: coarse)`, or the touch journeys would run in keyboard mode and fail loudly.
+- Chromium's touch emulation always reports a coarse primary pointer, even with `isMobile` off
+  (checked on Chrome and on the headless shell CI uses). Playwright can't emulate a touchscreen
+  laptop as it is. The touchscreen laptop journey in `tests/e2e/menus.spec.ts` keeps the real touch
+  points and detection code and answers only the two pointer queries the way a laptop does.
 
 ## Build brief
 

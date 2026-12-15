@@ -55,7 +55,7 @@ Defaults are below. Players can change any of them (two keys per action) on the 
 
 ## Controls (touch screens)
 
-Phones and tablets get on-screen controls automatically, including iPads with an Apple Pencil, keyboard case or trackpad and phones with a stylus. Laptops and desktops keep the keyboard controls, including touchscreen laptops and a Surface with its Type Cover attached. A keyboard still works in touch mode.
+Phones and tablets get on-screen controls automatically. That includes iPads with an Apple Pencil, keyboard case or trackpad, and phones with a stylus. Laptops and desktops keep the keyboard controls, including touchscreen laptops and a Surface with its Type Cover attached. A keyboard still works in touch mode.
 
 | Action                      | Touch control                                                                |
 | --------------------------- | ---------------------------------------------------------------------------- |

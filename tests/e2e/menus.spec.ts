@@ -125,6 +125,8 @@ test('a gold power-up switches to another hero', async ({ page }) => {
 test('desktop shows no touch controls and keeps the page layout', async ({ page }) => {
   await openGame(page, '?map=desert&level=1&char=ant');
   await waitForScene(page, 'Game');
+  // Guards the emulation, not the game: if a Chromium update stopped reporting a fine pointer
+  // here, keyboard mode would fail for the wrong reason, and this line says why.
   expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
 
   const desktop = await page.evaluate(() => ({
@@ -263,3 +265,48 @@ async function waitForResetPrompt(page: Page, open: boolean) {
     open,
   );
 }
+
+test.describe('a touchscreen laptop', () => {
+  // A touchscreen laptop has touch points and a mouse or trackpad as its primary pointer. ADR 0008
+  // keeps it on keyboard controls. Chromium's touch emulation always reports a coarse primary
+  // pointer, which makes it look like a tablet, so this answers the two pointer queries the way
+  // a touchscreen laptop does. The touch points, the detection code and the game are all real.
+  test.use({ hasTouch: true, isMobile: false });
+
+  test('keeps keyboard controls even though it has a touchscreen', async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      const laptop = new Map([
+        ['(pointer: fine)', true],
+        ['(pointer: coarse)', false],
+      ]);
+      window.matchMedia = (query: string) => {
+        const list = real(query);
+        const answer = laptop.get(query);
+        if (answer === undefined) return list;
+        // Only `matches` is overridden. The rest of the MediaQueryList stays the browser's own.
+        Object.defineProperty(list, 'matches', { value: answer });
+        return list;
+      };
+    });
+    await openGame(page);
+    await waitForScene(page, 'Title');
+
+    const device = await page.evaluate(() => ({
+      touchPoints: navigator.maxTouchPoints,
+      primaryFine: matchMedia('(pointer: fine)').matches,
+      touchMode: document.body.classList.contains('touch'),
+    }));
+
+    expect(device.touchPoints).toBeGreaterThan(0);
+    expect(device.primaryFine).toBe(true);
+    expect(device.touchMode).toBe(false);
+    expect(
+      await page.evaluate(() =>
+        (
+          window.__game.scene.getScene('Title') as unknown as { items: { key: string }[] }
+        ).items.some((i) => i.key === 'controls'),
+      ),
+    ).toBe(true);
+  });
+});
