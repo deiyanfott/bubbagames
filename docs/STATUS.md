@@ -1,7 +1,7 @@
 # Status
 
 **Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace (keyboard).
-**This phase: touch controls** (PR #8). Engineering setup is done.
+**This phase: touch controls**, merged in PR #8. The real-device check is still open (TODO below).
 **Next:** Coral Reef, Forest Grove and Candyland, one at a time.
 
 ## Open questions (user)
@@ -46,3 +46,30 @@
 - [ ] Hide the touch pads behind the hangman panel and enlarge the landscape Title footer hint.
       Check both on the real-device pass.
 - [ ] A journey that reaches GAME OVER through real damage (for example a pit level).
+
+### Spec drift found by spec sync before the PR #8 merge (already on main)
+
+Specs that say less than the code, or say it differently. The architect owns spec changes, and a
+builder owns the test and code items. One docs PR can cover the spec and README items.
+
+- [ ] Spec: `docs/spec/game-design.md` doesn't say that solving a puzzle always drops a
+      power-up (common 70%, gold 20%, rainbow 10%, `src/scenes/GameScene.ts`). The README
+      already says puzzles drop power-ups.
+- [ ] Spec: `game-design.md` gives the Fairy's special as hover only. The code and README also
+      give her a double jump (`src/scenes/GameScene.ts`).
+- [ ] Spec: `game-design.md` names strong and weak maps but not their damage per hit: 1 hp on a
+      strong map, 2 normal, 3 weak (`src/scenes/GameScene.ts`).
+- [ ] Spec: `game-design.md` placement covers levels 1 to 5 only. The boss arena also places a
+      common power-up (`src/game/level.ts`).
+- [ ] Spec: `docs/spec/deployment.md` and `docs/spec/privacy.md` describe the CSP as "'self'
+      only". `public/_headers` also allows `data:` and `blob:` for images and media (art and
+      sound drawn in code) and sets `object-src`, `base-uri` and `form-action` to `'none'`.
+- [ ] Tests: `tests/e2e/production.spec.ts` doesn't check the COOP and CORP headers or
+      `connect-src`, though `deployment.md` lists them.
+- [ ] README: "X quits to title while paused" misses that Backspace is used when X is bound to
+      pause or sound (`src/scenes/MenuScenes.ts`).
+- [ ] README: the maps table says 5 levels. The code has 6 per map, 5 plus the boss
+      (`LEVELS_PER_MAP` in `src/constants.ts`).
+- [ ] Code comment: the `menuKeys` comment in `src/scenes/MenuScenes.ts` lists Enter, Space and
+      J. Only Enter and Space confirm, as `controls.md` says.
+- [ ] Once the items above are done, run spec sync on `main` once to confirm a clean baseline.
