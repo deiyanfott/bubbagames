@@ -122,13 +122,13 @@ export class TapTracker {
   }
 
   /**
-   * Returns true when this release completes a tap. Pass the browser event type: a touch the
-   * system cancelled (an edge swipe, palm rejection) arrives as an up from Phaser but is not a
-   * tap.
+   * Returns true when this release completes a tap. A touch the system cancelled (an edge swipe,
+   * palm rejection) reaches us from Phaser as an up, so pass its `wasCanceled` flag: that is not
+   * a tap.
    */
-  release(pointerId: number, eventType?: string): boolean {
+  release(pointerId: number, wasCanceled = false): boolean {
     const wasDown = this.down.delete(pointerId);
-    return wasDown && !isCancelEvent(eventType);
+    return wasDown && !wasCanceled;
   }
 
   cancel(pointerId: number) {
@@ -138,11 +138,6 @@ export class TapTracker {
   isPressed(): boolean {
     return this.down.size > 0;
   }
-}
-
-/** Whether a browser event type is the system cancelling a touch rather than a finger lifting. */
-export function isCancelEvent(eventType: string | undefined): boolean {
-  return eventType === 'touchcancel' || eventType === 'pointercancel';
 }
 
 /**

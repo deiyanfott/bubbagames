@@ -61,7 +61,8 @@ no touch controls. See ADR 0007.
   cancels (an edge swipe, palm rejection, pulling down the notification shade) never counts as a
   tap.
 - Each tap target judges only its own finger, with one exception. YES in the RESET PROGRESS
-  prompt does nothing while any other finger is on the screen, because erasing the save can't be
+  prompt does nothing while any other finger is on the screen, including one resting on the page
+  margin outside the game, because erasing the save can't be
   undone and a palm or second finger is more likely a slip than a choice. The prompt also needs a
   fresh tap on YES after it opens, so a finger already down when it opened can't confirm it.
 - The hero select shows the attack and special names without keyboard keys.

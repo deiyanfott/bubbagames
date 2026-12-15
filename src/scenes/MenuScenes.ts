@@ -70,6 +70,9 @@ const TITLE_KEYBOARD = { presentsY: 70, titleY: 130, heroesY: 220, rowsTop: 268,
 const TITLE_TOUCH = { presentsY: 22, titleY: 62, heroesY: 150, rowsTop: 214, rowStep: TAP_MIN };
 const TITLE_ROW_W = 560;
 
+/** Extra reach around a drawn button's frame, so a thumb landing just outside it still counts. */
+const TAP_PAD = 16;
+
 /** RESET PROGRESS prompt layout, as offsets from the centre of the screen. */
 const RESET_PROMPT = {
   panelW: 560,
@@ -600,7 +603,7 @@ export class SelectScene extends Phaser.Scene {
       this.buttons.push({ box, label });
       if (touchOnly) {
         ui(
-          tapZone(this, x, H / 2 + 80, box.width, box.height, () => {
+          tapZone(this, x, H / 2 + 80, box.width + TAP_PAD, box.height + TAP_PAD, () => {
             this.yesNo = i;
             this.drawButtons();
             this.answerSwitch(i === 0);

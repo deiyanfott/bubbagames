@@ -5,7 +5,6 @@ import {
   TAP_MIN,
   TapTracker,
   clampKnob,
-  isCancelEvent,
   joystickActions,
   otherFingerDown,
   specialProgress,
@@ -236,26 +235,18 @@ describe('TapTracker and cancelled touches', () => {
     const t = new TapTracker();
     t.press(1);
 
-    expect(t.release(1, 'touchcancel')).toBe(false);
+    expect(t.release(1, true)).toBe(false);
     expect(t.isPressed()).toBe(false);
   });
 
   it('taps normally after a cancelled touch', () => {
     const t = new TapTracker();
     t.press(1);
-    t.release(1, 'pointercancel');
+    t.release(1, true);
 
     t.press(1);
 
-    expect(t.release(1, 'touchend')).toBe(true);
-  });
-
-  it('recognises both cancel event types and nothing else', () => {
-    expect(isCancelEvent('touchcancel')).toBe(true);
-    expect(isCancelEvent('pointercancel')).toBe(true);
-    expect(isCancelEvent('touchend')).toBe(false);
-    expect(isCancelEvent('pointerup')).toBe(false);
-    expect(isCancelEvent(undefined)).toBe(false);
+    expect(t.release(1, false)).toBe(true);
   });
 });
 

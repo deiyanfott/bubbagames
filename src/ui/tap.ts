@@ -37,8 +37,9 @@ export function tapZone(
   });
   zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, end);
   zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (p: Phaser.Input.Pointer) => {
-    // Phaser sends a touchcancel as an up, so the event type is what tells them apart.
-    const tapped = taps.release(p.id, p.event.type);
+    // Phaser sends a touchcancel through the same up event as a lift. Only its pointer's
+    // wasCanceled flag tells the two apart.
+    const tapped = taps.release(p.id, p.wasCanceled);
     if (!taps.isPressed()) feedback.onRelease?.();
     if (tapped) fn(p);
   });

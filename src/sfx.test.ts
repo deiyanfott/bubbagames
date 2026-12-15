@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 class FakeAudioContext {
   static played: number[] = [];
   static created = 0;
+  static resumed = 0;
   state = 'running';
   currentTime = 0;
   destination = {};
@@ -11,6 +12,7 @@ class FakeAudioContext {
     FakeAudioContext.created++;
   }
   resume() {
+    FakeAudioContext.resumed++;
     this.state = 'running';
     return Promise.resolve();
   }
@@ -45,6 +47,7 @@ async function loadSfx() {
 beforeEach(() => {
   FakeAudioContext.played = [];
   FakeAudioContext.created = 0;
+  FakeAudioContext.resumed = 0;
   vi.useFakeTimers();
 });
 
@@ -104,6 +107,20 @@ describe('sfx', () => {
     sfx.select();
 
     expect(FakeAudioContext.played).toContain(880);
+  });
+
+  it('resumes audio the browser started suspended', async () => {
+    // Browsers start audio suspended until the player interacts, so the first sound resumes it.
+    class SuspendedAudioContext extends FakeAudioContext {
+      override state = 'suspended';
+    }
+    vi.stubGlobal('window', { AudioContext: SuspendedAudioContext });
+    const sfx = await loadSfx();
+
+    sfx.jump();
+
+    expect(FakeAudioContext.resumed).toBe(1);
+    expect(FakeAudioContext.played).toContain(300);
   });
 
   it('stays silent, without errors, when the browser has no Web Audio', async () => {

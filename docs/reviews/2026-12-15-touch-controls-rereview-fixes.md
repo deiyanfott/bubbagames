@@ -171,7 +171,7 @@ perf R4 and R5 are the existing PF5 and PF6 items, already in STATUS. Unchanged.
 ## Questions for the user
 
 None at triage. pen #1 was recorded as a design choice, and the user then chose to block it
-(2026-12-15). It is now N9 below.
+(2026-12-15). It is now N9 above.
 
 ## Done (builder, 2026-12-15)
 
