@@ -275,6 +275,10 @@ export class TouchControls {
     input.off(Phaser.Input.Events.POINTER_UP, this.up);
     input.off(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.up);
     this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.endFrame);
+    // Forget every finger when the scene shuts down, as docs/spec/privacy.md says.
+    this.owners.clear();
+    this.knobDx = 0;
+    this.knobDy = 0;
     touch.reset();
   };
 }

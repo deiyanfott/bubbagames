@@ -34,8 +34,8 @@ no touch controls. See ADR 0007.
 
 | Action                     | Touch control                                                       |
 | -------------------------- | ------------------------------------------------------------------- |
-| Move                       | Fixed joystick, bottom left. Left or right past 30% of its reach    |
-| Aim upward while attacking | Push the joystick up past 55% of its reach                          |
+| Move                       | Fixed joystick, bottom left. Left or right past 30% of its radius   |
+| Aim upward while attacking | Push the joystick up past 55% of its radius                         |
 | Jump / swim                | Tap anywhere that isn't a control. Hold for a higher jump           |
 | Attack (hold to repeat)    | ATTACK button, bottom right                                         |
 | Special move               | SPECIAL button, left of ATTACK                                      |
@@ -60,6 +60,10 @@ no touch controls. See ADR 0007.
   during play and lifted over a button that opened under it does nothing. A touch the system
   cancels (an edge swipe, palm rejection, pulling down the notification shade) never counts as a
   tap.
+- The in-game controls are the exception to the rule above. The menu button, jump, ATTACK and
+  SPECIAL act as soon as a finger touches them, so play feels instant. The Pause menu that the
+  menu button opens follows the tap rule, so the finger that opened it can't press RESUME by
+  lifting.
 - Each tap target judges only its own finger, with one exception. YES in the RESET PROGRESS
   prompt does nothing while any other finger is on the screen, including one resting on the page
   margin outside the game, because erasing the save can't be
