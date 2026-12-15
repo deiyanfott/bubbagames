@@ -172,3 +172,30 @@ perf R4 and R5 are the existing PF5 and PF6 items, already in STATUS. Unchanged.
 
 None at triage. pen #1 was recorded as a design choice, and the user then chose to block it
 (2026-12-15). It is now N9 below.
+
+## Done (builder, 2026-12-15)
+
+All FIX NOW items, N1 to N9, are done. Mutation checks: each fix was taken out for one run, and
+its journey failed.
+
+| Fix         | Broken locally by                                  | Journey that failed                                             |
+| ----------- | -------------------------------------------------- | --------------------------------------------------------------- |
+| N1          | `[Q]` put back in the touch detail text            | the hero select shows no keyboard keys on touch                 |
+| N2          | `TapTracker.release` ignoring the event type       | a touch the system cancels does not answer a riddle             |
+| N6 wheel    | `preventDefaultWheel: true`                        | desktop browser zoom is left alone on the title and in play     |
+| N6 keyboard | a window listener in Game cancelling every keydown | the same zoom journey (Game half)                               |
+| N8          | touch Title rows 50 px apart (zones overlap)       | Title rows are finger sized and tap anywhere along the row      |
+| N9          | the other-finger check given no pointers           | YES on RESET PROGRESS does nothing while another finger is down |
+
+Notes:
+
+- N6: the fix list's suggested keyboard mutation (capturing Equal in GameScene) cannot fail.
+  Phaser never cancels a key pressed with Ctrl, Alt, Shift or Meta held
+  (`KeyboardManager.js` line 202). So the keyboard half guards against other code cancelling
+  keys, which is how it was broken for the check.
+- N8: Chrome's DevTools protocol can only cancel all touches at once, so the helper is
+  `Fingers.cancelAll()`. A system cancel also ends every touch.
+- N7: Select targets are read from the scene (`heroCard`, `textAt`), so the gold held-finger
+  journey follows YES wherever it is drawn.
+- N5: no fixed wait is left in a "nothing happened" check. `waitFrames` waits 10 game frames, and
+  every negative check is followed by a real tap that must work.

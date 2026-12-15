@@ -8,14 +8,19 @@ import {
   activeScenes,
   clearStorage,
   gameSnapshot,
+  hangmanLetter,
   hasSave,
+  heroCard,
   openTouchGame,
+  puzzleOption,
   puzzleState,
   seedSave,
-  smallTapTargets,
+  selectState,
+  tapTargetProblems,
   textAt,
   titleRow,
   waitForScene,
+  waitFrames,
 } from './helpers';
 import { Fingers, PAD } from './touch-helpers';
 
@@ -71,7 +76,7 @@ test('Title rows are finger sized and tap anywhere along the row', async ({ page
   await openTouchGame(page);
   await waitForScene(page, 'Title');
   const fingers = await Fingers.on(page);
-  expect(await smallTapTargets(page)).toEqual([]);
+  expect(await tapTargetProblems(page)).toEqual([]);
   expect(
     await page.evaluate(() =>
       (window.__game.scene.getScene('Title') as unknown as { items: { key: string }[] }).items.map(
@@ -123,7 +128,7 @@ test('RESET PROGRESS asks first, and only YES erases the save', async ({ page })
   const reset = await titleRow(page, 'reset');
 
   await fingers.tap(reset.x, reset.y);
-  expect(await smallTapTargets(page)).toEqual([]);
+  expect(await tapTargetProblems(page)).toEqual([]);
   // A tap on a Title row under the prompt does nothing.
   const newGame = await titleRow(page, 'new');
   await fingers.tap(newGame.x + 260, newGame.y);
@@ -152,18 +157,15 @@ test('a finger held during play does not answer a riddle or hangman when lifted'
   await startGame(page, '?map=desert&level=1&char=ant&diff=easy');
   await fingers.down(1, PAD.openSky.x, PAD.openSky.y);
   await openPuzzle(page);
-  const answer = await page.evaluate(() => {
-    const p = window.__game.scene.getScene('Puzzle') as unknown as {
-      puzzle: { answer: number };
-      optionTexts: { x: number; y: number; width: number }[];
-    };
-    const wrong = p.optionTexts[(p.puzzle.answer + 1) % p.optionTexts.length];
-    return { x: wrong.x + wrong.width / 2, y: wrong.y };
-  });
-  await fingers.move(1, answer.x, answer.y);
+  const wrong = await puzzleOption(page, false);
+  await fingers.move(1, wrong.x, wrong.y);
   await fingers.up(1);
-  await page.waitForTimeout(300);
+  await waitFrames(page);
   expect(await puzzleState(page)).toMatchObject({ mistakes: 0, feedback: '' });
+  // The riddle still takes a real tap.
+  const right = await puzzleOption(page, true);
+  await fingers.tap(right.x, right.y);
+  await expect.poll(() => activeScenes(page)).not.toContain('Puzzle');
 
   await startGame(page, '?map=tundra&level=3&char=penguin&diff=easy');
   await fingers.down(2, PAD.attack.x, PAD.attack.y);
@@ -171,9 +173,13 @@ test('a finger held during play does not answer a riddle or hangman when lifted'
   const z = await textAt(page, 'Puzzle', 'Z');
   await fingers.move(2, z.x, z.y);
   await fingers.up(2);
-  await page.waitForTimeout(300);
+  await waitFrames(page);
   expect((await puzzleState(page)).guessed).toBe(0);
-  expect(await smallTapTargets(page)).toEqual([]);
+  // The keyboard still takes a real tap.
+  const letter = await textAt(page, 'Puzzle', await hangmanLetter(page));
+  await fingers.tap(letter.x, letter.y);
+  expect((await puzzleState(page)).guessed).toBe(1);
+  expect(await tapTargetProblems(page)).toEqual([]);
 });
 
 test('a finger held during play does not answer the gold prompt or the pause menu', async ({
@@ -184,15 +190,12 @@ test('a finger held during play does not answer the gold prompt or the pause men
 
   await fingers.down(1, PAD.joystick.x, PAD.joystick.y);
   await dropGold(page);
-  await fingers.move(1, 480 - 150, 270 + 80); // over YES, SWITCH
+  const yes = await textAt(page, 'Select', 'YES');
+  await fingers.move(1, yes.x, yes.y);
   await fingers.up(1);
-  await page.waitForTimeout(300);
-  expect(
-    await page.evaluate(
-      () => (window.__game.scene.getScene('Select') as unknown as { step: string }).step,
-    ),
-  ).toBe('confirm');
-  expect(await smallTapTargets(page)).toEqual([]);
+  await waitFrames(page);
+  expect((await selectState(page)).step).toBe('confirm');
+  expect(await tapTargetProblems(page)).toEqual([]);
   const no = await textAt(page, 'Select', 'NO, KEEP');
   await fingers.tap(no.x, no.y);
   await waitForScene(page, 'Game');
@@ -205,9 +208,12 @@ test('a finger held during play does not answer the gold prompt or the pause men
   const resume = await textAt(page, 'Pause', 'RESUME');
   await fingers.move(2, resume.x, resume.y);
   await fingers.up(2);
-  await page.waitForTimeout(300);
+  await waitFrames(page);
   expect(await activeScenes(page)).toContain('Pause');
-  expect(await smallTapTargets(page)).toEqual([]);
+  expect(await tapTargetProblems(page)).toEqual([]);
+  // RESUME still takes a real tap.
+  await fingers.tap(resume.x, resume.y);
+  await waitForScene(page, 'Game');
 });
 
 test('the hero chooser: KEEP closes it, BACK returns to the title, the first tap only picks', async ({
@@ -217,7 +223,8 @@ test('the hero chooser: KEEP closes it, BACK returns to the title, the first tap
   await startGame(page, '?map=desert&level=2&char=ant&diff=easy');
 
   await dropGold(page);
-  await fingers.tap(480 - 150, 270 + 80); // YES, SWITCH
+  const yes = await textAt(page, 'Select', 'YES');
+  await fingers.tap(yes.x, yes.y);
   const keep = await textAt(page, 'Select', 'KEEP');
   await fingers.tap(keep.x, keep.y);
   await waitForScene(page, 'Game');
@@ -228,10 +235,12 @@ test('the hero chooser: KEEP closes it, BACK returns to the title, the first tap
   const row = await titleRow(page, 'new');
   await fingers.tap(row.x, row.y);
   await waitForScene(page, 'Select');
-  expect(await smallTapTargets(page)).toEqual([]);
-  await fingers.tap(95 + 2 * 154, 190);
-  await page.waitForTimeout(300);
+  expect(await tapTargetProblems(page)).toEqual([]);
+  const fairy = await heroCard(page, 2);
+  await fingers.tap(fairy.x, fairy.y);
+  await waitFrames(page);
   expect(await activeScenes(page)).toEqual(['Select']);
+  expect((await selectState(page)).index).toBe(2);
   const back = await textAt(page, 'Select', 'BACK');
   await fingers.tap(back.x, back.y);
   await waitForScene(page, 'Title');
@@ -245,17 +254,17 @@ test('GAME OVER: a held finger does nothing, TRY AGAIN restarts and BACK goes to
 
   await fingers.down(1, PAD.joystick.x, PAD.joystick.y);
   await loseLastLife(page);
-  expect(await smallTapTargets(page)).toEqual([]);
+  expect(await tapTargetProblems(page)).toEqual([]);
   const again = await textAt(page, 'GameOver', 'TRY AGAIN');
   await fingers.move(1, again.x, again.y);
   await fingers.up(1);
-  await page.waitForTimeout(300);
+  await waitFrames(page);
   expect(await activeScenes(page)).toEqual(['GameOver']);
 
   await fingers.tap(again.x, again.y);
   await waitForScene(page, 'Game');
   const g = await gameSnapshot(page);
-  expect([g.map, g.level, g.hero]).toEqual(['tundra', 1, 'santa']);
+  expect([g.map, g.level, g.hero, g.lives]).toEqual(['tundra', 1, 'santa', 3]);
 
   await loseLastLife(page);
   const back = await textAt(page, 'GameOver', 'BACK TO TITLE');
@@ -276,8 +285,66 @@ test('VICTORY: BACK TO TITLE is tapped', async ({ page }) => {
     g.onBossDefeated(g.boss);
   });
   await waitForScene(page, 'Victory');
-  expect(await smallTapTargets(page)).toEqual([]);
+  expect(await tapTargetProblems(page)).toEqual([]);
   const back = await textAt(page, 'Victory', 'BACK TO TITLE');
   await fingers.tap(back.x, back.y);
   await waitForScene(page, 'Title');
+});
+
+test('the hero select shows no keyboard keys on touch', async ({ page }) => {
+  await openTouchGame(page);
+  await waitForScene(page, 'Title');
+  const fingers = await Fingers.on(page);
+  const row = await titleRow(page, 'new');
+  await fingers.tap(row.x, row.y);
+  await waitForScene(page, 'Select');
+  const newGame = (await selectState(page)).detail;
+  expect(newGame).toContain('ATTACK:');
+  expect(newGame).not.toContain('[');
+
+  await startGame(page, '?map=desert&level=2&char=ant&diff=easy');
+  await dropGold(page);
+  const yes = await textAt(page, 'Select', 'YES');
+  await fingers.tap(yes.x, yes.y);
+  await expect.poll(async () => (await selectState(page)).step).toBe('choose');
+  expect((await selectState(page)).detail).not.toContain('[');
+});
+
+test('a touch the system cancels does not answer a riddle', async ({ page }) => {
+  const fingers = await Fingers.on(page);
+  await startGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await openPuzzle(page);
+
+  const wrong = await puzzleOption(page, false);
+  await fingers.down(1, wrong.x, wrong.y);
+  await fingers.cancelAll();
+  await waitFrames(page);
+
+  expect(await puzzleState(page)).toMatchObject({ mistakes: 0, feedback: '' });
+  const right = await puzzleOption(page, true);
+  await fingers.tap(right.x, right.y);
+  await expect.poll(() => activeScenes(page)).not.toContain('Puzzle');
+});
+
+test('YES on RESET PROGRESS does nothing while another finger is down', async ({ page }) => {
+  await seedSave(page, SAVE);
+  await openTouchGame(page);
+  await waitForScene(page, 'Title');
+  const fingers = await Fingers.on(page);
+  const reset = await titleRow(page, 'reset');
+  await fingers.tap(reset.x, reset.y);
+  const yes = await textAt(page, 'Title', 'YES, ERASE');
+  const no = await textAt(page, 'Title', 'NO, KEEP IT');
+
+  // A finger resting on NO, then one on the dimmed background.
+  for (const rest of [no, { x: 40, y: 40 }]) {
+    await fingers.down(1, rest.x, rest.y);
+    await fingers.tap(yes.x, yes.y, 2);
+    await waitFrames(page);
+    expect(await hasSave(page)).toBe(true);
+    await fingers.cancelAll(); // let go without it counting as a tap on NO
+  }
+
+  await fingers.tap(yes.x, yes.y);
+  await expect.poll(() => hasSave(page)).toBe(false);
 });

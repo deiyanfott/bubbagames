@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   activeScenes,
   clearStorage,
@@ -148,14 +148,19 @@ test('RESET PROGRESS asks first: ENTER keeps the save, LEFT then ENTER erases it
   for (let i = 0; i < resetIndex; i++) await press(page, 'ArrowDown');
 
   await press(page, 'Enter'); // open the question, NO is selected
+  await waitForResetPrompt(page, true);
   await press(page, 'Enter');
+  await waitForResetPrompt(page, false);
   expect(await hasSave(page)).toBe(true);
 
   await press(page, 'Enter');
+  await waitForResetPrompt(page, true);
   await press(page, 'Escape'); // ESC also keeps it
+  await waitForResetPrompt(page, false);
   expect(await hasSave(page)).toBe(true);
 
   await press(page, 'Enter');
+  await waitForResetPrompt(page, true);
   await press(page, 'ArrowLeft');
   await press(page, 'Enter');
   await expect.poll(() => hasSave(page)).toBe(false);
@@ -180,7 +185,7 @@ test('GAME OVER: ENTER tries again from level 1 and ESC goes to the title', asyn
   await press(page, 'Enter');
   await waitForScene(page, 'Game');
   const g = await gameSnapshot(page);
-  expect([g.map, g.level, g.hero]).toEqual(['tundra', 1, 'santa']);
+  expect([g.map, g.level, g.hero, g.lives]).toEqual(['tundra', 1, 'santa', 3]);
 
   await loseLastLife();
   await waitForScene(page, 'GameOver');
@@ -205,19 +210,55 @@ test('VICTORY: ENTER goes back to the title', async ({ page }) => {
   await waitForScene(page, 'Title');
 });
 
-test('desktop browser zoom is left alone', async ({ page }) => {
+test('desktop browser zoom is left alone on the title and in play', async ({ page }) => {
   await openGame(page);
   await waitForScene(page, 'Title');
+  await expectZoomAllowed(page);
 
-  // Ctrl+wheel and Ctrl+plus are how desktop browsers zoom. The game must not cancel either.
-  const cancelled = await page.evaluate(() => {
-    const wheel = new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, cancelable: true });
-    const key = new KeyboardEvent('keydown', { key: '=', ctrlKey: true, cancelable: true });
-    document.querySelector('canvas')?.dispatchEvent(wheel);
-    window.dispatchEvent(key);
-    return { wheel: wheel.defaultPrevented, key: key.defaultPrevented };
-  });
-
-  expect(cancelled).toEqual({ wheel: false, key: false });
-  expect(await page.evaluate(() => document.body.classList.contains('touch'))).toBe(false);
+  await openGame(page, '?map=desert&level=1&char=ant');
+  await waitForScene(page, 'Game');
+  await expectZoomAllowed(page);
 });
+
+/**
+ * Ctrl+plus and Ctrl+scroll over the game are how desktop browsers zoom. Real input goes through
+ * Playwright, and a window listener added after the game's own reads whether anything cancelled
+ * it. Phaser listens on the window for keys and on the canvas for the wheel, so both run first.
+ */
+async function expectZoomAllowed(page: Page) {
+  await page.evaluate(() => {
+    const seen: Record<string, boolean> = {};
+    (window as unknown as { __zoom: Record<string, boolean> }).__zoom = seen;
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.code === 'Equal') seen.key = e.defaultPrevented;
+    });
+    window.addEventListener('wheel', (e) => {
+      if (e.ctrlKey) seen.wheel = e.defaultPrevented;
+    });
+  });
+  const box = await page.locator('canvas').boundingBox();
+  if (!box) throw new Error('No game canvas');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down('Control');
+  await page.keyboard.press('Equal');
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { __zoom: Record<string, boolean> }).__zoom),
+    )
+    .toEqual({ key: false, wheel: false });
+}
+
+/** Waits for the RESET PROGRESS question to open or close. */
+async function waitForResetPrompt(page: Page, open: boolean) {
+  await page.waitForFunction(
+    (o) =>
+      ((window.__game.scene.getScene('Title') as unknown as { resetPrompt: unknown })
+        .resetPrompt !==
+        null) ===
+      o,
+    open,
+  );
+}

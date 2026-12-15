@@ -51,6 +51,15 @@ export class Fingers {
   }
 
   /**
+   * The system cancels every finger's touch, as an iOS edge swipe or palm rejection does. Chrome
+   * only offers cancelling all touches at once, which is also what the system does.
+   */
+  async cancelAll() {
+    this.held.clear();
+    await this.cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  }
+
+  /**
    * Lifts one finger. Chrome treats the points in a touchEnd as the ones being released, so only
    * the lifted finger is sent. Sending the fingers that stay down would release those instead.
    */

@@ -4,11 +4,14 @@ import {
   activeScenes,
   clearStorage,
   gameSnapshot,
+  heroCard,
   openTouchGame,
+  selectState,
   waitForMoveRight,
   waitForScene,
   textAt,
   titleRow,
+  waitFrames,
   waitUntilStill,
 } from './helpers';
 import { Fingers, PAD } from './touch-helpers';
@@ -46,10 +49,12 @@ test('a new game starts by tapping the menu and a hero', async ({ page }) => {
   const newGame = await titleRow(page, 'new');
   await fingers.tap(newGame.x, newGame.y);
   await waitForScene(page, 'Select');
-  await fingers.tap(95 + 154, 190); // Penguin: the first tap picks it
-  await page.waitForTimeout(300);
+  const penguin = await heroCard(page, 1);
+  await fingers.tap(penguin.x, penguin.y); // the first tap picks it
+  await waitFrames(page);
   expect(await activeScenes(page)).toEqual(['Select']);
-  await fingers.tap(95 + 154, 190); // the second tap starts
+  expect((await selectState(page)).index).toBe(1);
+  await fingers.tap(penguin.x, penguin.y); // the second tap starts
   await waitForScene(page, 'Game');
 
   const g = await gameSnapshot(page);
@@ -212,7 +217,7 @@ test('the joystick has a dead zone, walks left and aims up', async ({ page }) =>
   );
 
   await fingers.move(1, PAD.joystick.x, PAD.joystick.y - 60);
-  expect(await actionHeld(page, 'aim')).toBe(true);
+  await expect.poll(() => actionHeld(page, 'aim')).toBe(true);
   expect(await actionHeld(page, 'left')).toBe(false);
   await fingers.down(2, PAD.attack.x, PAD.attack.y);
   await page.waitForFunction(
@@ -314,9 +319,12 @@ test('the gold power-up prompt is answered by tapping YES, then a hero twice', a
     g.dropPower('gold', g.player.x, g.player.y);
   });
   await waitForScene(page, 'Select');
-  await fingers.tap(480 - 150, 270 + 80); // YES, SWITCH
-  await fingers.tap(95 + 4 * 154, 190); // Santa: pick
-  await fingers.tap(95 + 4 * 154, 190); // and confirm
+  const yes = await textAt(page, 'Select', 'YES');
+  await fingers.tap(yes.x, yes.y);
+  await expect.poll(async () => (await selectState(page)).step).toBe('choose');
+  const santa = await heroCard(page, 4);
+  await fingers.tap(santa.x, santa.y); // pick
+  await fingers.tap(santa.x, santa.y); // and confirm
   await waitForScene(page, 'Game');
 
   expect((await gameSnapshot(page)).hero).toBe('santa');

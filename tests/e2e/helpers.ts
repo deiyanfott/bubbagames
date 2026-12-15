@@ -198,22 +198,128 @@ export async function textAt(
   );
 }
 
-/** Tap targets in the active scenes smaller than `min` game pixels on either side. */
-export async function smallTapTargets(page: Page, min = 61): Promise<string[]> {
+/**
+ * Problems with the tap targets in the active scenes: a target smaller than `min` game pixels,
+ * one off the 960 by 540 screen, or two that overlap. Only targets a finger can reach count:
+ * hidden ones, and ones under a full-screen blocking layer (the RESET prompt's dim layer) are
+ * left out.
+ */
+export async function tapTargetProblems(page: Page, min = 61): Promise<string[]> {
   return page.evaluate((m) => {
-    const small: string[] = [];
-    for (const scene of window.__game.scene.getScenes(true)) {
-      for (const o of scene.children.list) {
-        if (o.type !== 'Zone' || !o.input?.enabled) continue;
-        const z = o as unknown as { x: number; y: number; width: number; height: number };
-        if (z.width < m || z.height < m)
-          small.push(
-            `${scene.scene.key} ${Math.round(z.x)},${Math.round(z.y)} ${z.width}x${z.height}`,
-          );
-      }
+    interface Box {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      label: string;
     }
-    return small;
+    const problems: string[] = [];
+    for (const scene of window.__game.scene.getScenes(true)) {
+      let reachable: Box[] = [];
+      for (const o of scene.children.list) {
+        const obj = o as unknown as {
+          type: string;
+          visible: boolean;
+          input?: { enabled: boolean } | null;
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+          originX: number;
+          originY: number;
+        };
+        if (!obj.visible || !obj.input?.enabled) continue;
+        const left = obj.x - obj.width * obj.originX,
+          top = obj.y - obj.height * obj.originY;
+        // A full-screen interactive layer takes every tap, so targets drawn before it are
+        // unreachable.
+        if (left <= 0 && top <= 0 && obj.width >= 960 && obj.height >= 540) {
+          reachable = [];
+          continue;
+        }
+        if (obj.type !== 'Zone') continue;
+        const label = `${scene.scene.key} ${Math.round(obj.x)},${Math.round(obj.y)}`;
+        if (obj.width < m || obj.height < m)
+          problems.push(`${label} is ${obj.width}x${obj.height}`);
+        if (left < 0 || top < 0 || left + obj.width > 960 || top + obj.height > 540)
+          problems.push(`${label} is off screen`);
+        reachable.push({ x: left, y: top, width: obj.width, height: obj.height, label });
+      }
+      reachable.forEach((a, n) => {
+        for (const b of reachable.slice(n + 1)) {
+          const overlap =
+            a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height;
+          if (overlap) problems.push(`${a.label} overlaps ${b.label}`);
+        }
+      });
+    }
+    return problems;
   }, min);
+}
+
+/**
+ * Waits until the game has drawn `frames` more frames. Use it to show that nothing happened:
+ * a frame count holds on a slow CI runner where a fixed time might cover only one or two frames.
+ */
+export async function waitFrames(page: Page, frames = 10) {
+  const start = await page.evaluate(() => window.__game.loop.frame);
+  await page.waitForFunction(
+    ([s, n]) => window.__game.loop.frame >= s + n,
+    [start, frames] as const,
+    { timeout: 15_000 },
+  );
+}
+
+/** The Select scene's state the tests check: the highlighted hero, the step and the detail text. */
+export async function selectState(
+  page: Page,
+): Promise<{ index: number; step: string; detail: string }> {
+  return page.evaluate(() => {
+    const s = window.__game.scene.getScene('Select') as unknown as {
+      index: number;
+      step: string;
+      info: { text: string };
+    };
+    return { index: s.index, step: s.step, detail: s.info.text };
+  });
+}
+
+/** Centre of the Select hero card at `index`, read from the scene. */
+export async function heroCard(page: Page, index: number): Promise<{ x: number; y: number }> {
+  return page.evaluate((i) => {
+    const s = window.__game.scene.getScene('Select') as unknown as {
+      cards: ({ x: number; y: number } | undefined)[];
+    };
+    const card = s.cards[i];
+    if (!card) throw new Error(`No hero card ${i}`);
+    return { x: card.x, y: card.y };
+  }, index);
+}
+
+/** Centre of a riddle or teaser answer: the right one, or a wrong one. */
+export async function puzzleOption(
+  page: Page,
+  correct: boolean,
+): Promise<{ x: number; y: number }> {
+  return page.evaluate((right) => {
+    const p = window.__game.scene.getScene('Puzzle') as unknown as {
+      puzzle: { answer: number };
+      optionTexts: { x: number; y: number; width: number }[];
+    };
+    const n = p.optionTexts.length;
+    const option = p.optionTexts[right ? p.puzzle.answer : (p.puzzle.answer + 1) % n];
+    return { x: option.x + option.width / 2, y: option.y };
+  }, correct);
+}
+
+/** The first letter of the hangman word, which is always a right guess. */
+export async function hangmanLetter(page: Page): Promise<string> {
+  return page.evaluate(
+    () => (window.__game.scene.getScene('Puzzle') as unknown as { word: string }).word[0],
+  );
 }
 
 /** The Puzzle scene's state that the tests check. */
