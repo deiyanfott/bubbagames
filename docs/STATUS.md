@@ -20,6 +20,14 @@
       `typescript-7-watch` workflow opens an issue when that happens (ADR 0006).
 - [ ] Check touch controls on a real iPhone (Safari, upright and sideways) and a real Android
       phone (Chrome: fullscreen and orientation lock after the first tap).
+- [ ] Real-device check for ADR 0008 (touch mode follows the primary pointer), after the
+      `fix/touch-detection-stylus` build: the 3rd gen iPad Pro with the Apple Pencil paired
+      (Chrome and Safari) shows touch controls and tappable menus, the iPhone still does, and a
+      stylus Android phone (Galaxy S Ultra or Note) does if one is available. If the iPad still
+      gets keyboard mode, report it to the architect (ADR 0008 consequences).
+- [ ] Rename the `touchOnly` export in `src/touch.ts` (for example to `touchMode`) and the
+      "touch-only" wording in code comments, now that a Pencil or trackpad iPad gets touch mode
+      (ADR 0008). Kept out of the fix to keep its diff small.
 - [ ] Cloudflare dashboard: change the Worker's build command from `npm run build` to
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
@@ -27,8 +35,6 @@
 
 ### Deferred from the PR #8 review (docs/reviews/2026-12-15-touch-controls-fixes.md)
 
-- [ ] Check a stylus Android phone (Galaxy S Ultra or Note). If `(any-pointer: fine)` hides the
-      touch controls, narrow the detection (Q5 in the fix list). Needs a real device.
 - [ ] Coalesce `scale.refresh()` calls on rotation into one rAF. A short burst on rotation only.
 - [ ] Build the hangman keys once per PuzzleScene, not per puzzle. A one-off cost of a few ms.
 - [ ] Set the HUD special text visibility once and skip `setText` on touch. Negligible cost.

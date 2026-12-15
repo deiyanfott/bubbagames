@@ -25,6 +25,11 @@ test.beforeEach(async ({ page }) => {
 test('the game fills the screen sideways and shows the touch controls', async ({ page }, info) => {
   await openTouchGame(page, '?map=desert&level=1&char=ant');
   await waitForScene(page, 'Game');
+  // Touch mode comes from the real detection here (no ?touch=1): a touchscreen whose primary
+  // pointer is coarse (ADR 0008). Check the emulated phone reports that, so a change in
+  // Playwright's emulation fails here and not somewhere confusing.
+  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+  expect(await page.evaluate(() => document.body.classList.contains('touch'))).toBe(true);
 
   const layout = await page.evaluate(() => {
     const r = document.querySelector('canvas')?.getBoundingClientRect();

@@ -125,6 +125,7 @@ test('a gold power-up switches to another hero', async ({ page }) => {
 test('desktop shows no touch controls and keeps the page layout', async ({ page }) => {
   await openGame(page, '?map=desert&level=1&char=ant');
   await waitForScene(page, 'Game');
+  expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
 
   const desktop = await page.evaluate(() => ({
     bodyClass: document.body.className,

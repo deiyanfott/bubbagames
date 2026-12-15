@@ -3,8 +3,8 @@
 import type { Action } from './controls';
 
 /**
- * True on phones and tablets with no mouse or trackpad. A device that also has a fine
- * pointer (a laptop with a touchscreen, an iPad with a trackpad) keeps keyboard controls.
+ * True on phones and tablets: a touchscreen whose primary pointer is a finger. Laptops and
+ * desktops, touchscreen or not, keep keyboard controls (ADR 0008).
  */
 function detectTouchOnly(): boolean {
   if (typeof window === 'undefined') return false;
@@ -14,8 +14,11 @@ function detectTouchOnly(): boolean {
     if (force === '0') return false;
   }
   const hasTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
-  const hasFinePointer = window.matchMedia('(any-pointer: fine)').matches;
-  return hasTouch && !hasFinePointer;
+  // The primary pointer, not any pointer. iPadOS reports a fine pointer whenever an Apple Pencil
+  // is expected (WebKit bug 212580), and stylus phones do too, but both keep a coarse primary
+  // pointer. A touchscreen laptop's primary pointer is its trackpad or mouse, so it stays fine.
+  const fingerFirst = window.matchMedia('(pointer: coarse)').matches;
+  return hasTouch && fingerFirst;
 }
 
 export const touchOnly = detectTouchOnly();
