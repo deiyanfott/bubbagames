@@ -1,4 +1,4 @@
-// Menus and overlays on a touch-only phone: every target is finger sized, taps land anywhere on a
+// Menus and overlays on a phone in touch mode: every target is finger sized, taps land anywhere on a
 // row or button, and a finger held during play never presses a button that opens under it.
 //
 // `openPuzzle`, `dropPower`, `loseLife` and `onBossDefeated` are set-up shortcuts. They put the

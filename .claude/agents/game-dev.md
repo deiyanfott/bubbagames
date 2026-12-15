@@ -22,7 +22,7 @@ Rules:
   No image, audio or font files, and nothing loaded from another site (the CSP blocks it).
 - Only `localStorage` for saves and settings, validated on load. No accounts, analytics, ads or
   network calls (a hook blocks tracking SDKs).
-- Every feature works with the keyboard on desktop and with touch on touch-only devices.
+- Every feature works with the keyboard on desktop and with touch on phones and tablets.
 - Dev-only helpers (`window.__game`, URL shortcuts) stay behind `import.meta.env.DEV`.
 - Write or update unit tests with logic changes. The Stop hook runs lint, typecheck and unit tests
   with coverage. Ask `qa-tester` for journeys.

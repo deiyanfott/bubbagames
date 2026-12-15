@@ -17,7 +17,7 @@ canvas {
   image-rendering: crisp-edges;
 }
 
-/* Touch-only devices: no scrolling, zooming, text selection or long-press menus while playing */
+/* Touch mode (phones and tablets): no scrolling, zooming, text selection or long-press menus while playing */
 body.touch {
   position: fixed;
   inset: 0;

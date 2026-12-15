@@ -17,8 +17,8 @@ Look for:
   scene's `init`, timers or tweens that outlive their scene, off-by-one levels or maps.
 - Game rules: behaviour that differs from docs/spec/game-design.md (lives, hit points, power-up
   timers, hero strengths and weaknesses, level counts).
-- Both input modes: a feature that works with the keyboard but not on touch-only devices, or
-  touch behaviour leaking onto desktop.
+- Both input modes: a feature that works with the keyboard but not on phones and tablets, or
+  touch behaviour leaking onto laptops and desktops.
 - Types: `any`, unsafe casts, `!` assertions without a reason.
 - Design: functions doing too much, unclear names, dead code, copy-paste that should be shared,
   game data in scenes instead of `src/constants.ts` or `src/game/level.ts`.

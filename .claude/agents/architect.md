@@ -23,7 +23,7 @@ write game code.
 4. Check every plan against docs/spec/privacy.md. If a design needs personal data, an account,
    a server or a third-party SDK, stop and say so, and propose an alternative that keeps
    everything in the browser.
-5. Keep the game playable on desktop keyboard and on touch-only devices. Say how each new
+5. Keep the game playable on desktop keyboard and on phones and tablets. Say how each new
    feature works on both.
 
 ## When triaging a review report

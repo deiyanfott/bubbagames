@@ -24,8 +24,8 @@ Cloudflare Worker (static assets) at https://bubbagames.deiyanfott.workers.dev. 
    so there are no licences to track.
 4. **Proprietary.** Don't add code, art or text copied from other games or sites. Check new names
    against existing games and trademarks before using them.
-5. **Both input modes.** Every feature works with the keyboard on desktop and with touch on
-   touch-only devices. Desktop stays keyboard-only.
+5. **Both input modes.** Every feature works with the keyboard on laptops and desktops and with
+   touch on phones and tablets (touch mode, ADR 0008). Laptops and desktops stay keyboard-only.
 6. **Dev-only code stays dev-only.** `window.__game` and the URL level shortcuts sit behind
    `import.meta.env.DEV`.
 7. **Never read or write `.env`, keys or credentials.**

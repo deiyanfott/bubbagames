@@ -25,9 +25,9 @@
       (Chrome and Safari) shows touch controls and tappable menus, the iPhone still does, and a
       stylus Android phone (Galaxy S Ultra or Note) does if one is available. If the iPad still
       gets keyboard mode, report it to the architect (ADR 0008 consequences).
-- [ ] Rename the `touchOnly` export in `src/touch.ts` (for example to `touchMode`) and the
-      "touch-only" wording in code comments, now that a Pencil or trackpad iPad gets touch mode
-      (ADR 0008). Kept out of the fix to keep its diff small.
+- [ ] Rename the `touchOnly` export in `src/touch.ts` (for example to `touchMode`), now that a
+      Pencil or trackpad iPad gets touch mode (ADR 0008). Kept out of the fix to keep its diff
+      small. The "touch-only" wording in comments, rules, agents and CLAUDE.md is already done.
 - [ ] Cloudflare dashboard: change the Worker's build command from `npm run build` to
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).

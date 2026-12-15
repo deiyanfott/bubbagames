@@ -1,4 +1,4 @@
-// Keeps the game in landscape on touch-only devices.
+// Keeps the game in landscape in touch mode (phones and tablets).
 //  1. Where the browser allows it (Chrome, Samsung Internet, Firefox on Android), the first tap
 //     makes the game fullscreen and locks the screen to landscape.
 //  2. Everywhere else (Safari on iPhone and iPad), when the device is held upright the page
@@ -21,9 +21,9 @@ function isPortrait() {
 }
 
 /**
- * Keeps the game landscape on a touch-only device: fullscreen and an orientation lock where the
+ * Keeps the game landscape in touch mode: fullscreen and an orientation lock where the
  * browser allows them, otherwise a CSS rotation while the device is upright. Call once after the
- * game is created, on touch-only devices only. It adds `touch` and `rotated` classes to the body.
+ * game is created, in touch mode only. It adds `touch` and `rotated` classes to the body.
  */
 export function setupLandscape(game: Phaser.Game) {
   const body = document.body;
