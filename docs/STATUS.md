@@ -1,6 +1,7 @@
 # Status
 
-**Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace (keyboard).
+**Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace, on
+keyboard and touch (PR #8).
 **This phase: touch controls**, merged in PR #8. The real-device check is still open (TODO below).
 **Next:** Coral Reef, Forest Grove and Candyland, one at a time.
 
@@ -78,4 +79,13 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       (`LEVELS_PER_MAP` in `src/constants.ts`).
 - [ ] Code comment: the `menuKeys` comment in `src/scenes/MenuScenes.ts` lists Enter, Space and
       J. Only Enter and Space confirm, as `controls.md` says.
+- [ ] Spec: `game-design.md` lists Cloud Palace obstacles as sky gaps, wind and statues. The
+      code also places crumbling clouds (`src/game/level.ts`), which the README already calls
+      vanishing clouds. (Found by the PR #15 spec sync, like the three items below.)
+- [ ] Spec: `controls.md` doesn't say the Y and N keys answer the gold power-up prompt
+      (`src/scenes/MenuScenes.ts`).
+- [ ] Spec: `controls.md` says puzzles take 1 to 4, or the arrows and Enter. W, S and Space also
+      work (`src/scenes/PuzzleScene.ts`).
+- [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code places
+      it on levels 3 and 5.
 - [ ] Once the items above are done, run spec sync on `main` once to confirm a clean baseline.

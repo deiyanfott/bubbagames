@@ -29,7 +29,7 @@ the production journeys check the policy is sent.
 
 To choose keyboard or touch controls and the landscape layout, the game reads
 `navigator.maxTouchPoints`, `'ontouchstart' in window`, `matchMedia('(pointer: coarse)')`, the
-window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). On touch devices it
+window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). In touch mode it
 also checks whether the page is fullscreen (`document.fullscreenElement`), whether the browser
 supports fullscreen (`'requestFullscreen' in document.documentElement`) and the size of the
 game's box on the page (`getBoundingClientRect`). The results stay in

@@ -89,7 +89,7 @@ In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode
   undone and a palm or second finger is more likely a slip than a choice. The prompt also needs a
   fresh tap on YES after it opens, so a finger already down when it opened can't confirm it.
 - The hero select shows the attack and special names without keyboard keys.
-- The Controls screen is hidden on touch devices, because it rebinds keyboard keys.
+- The Controls screen is hidden in touch mode, because it rebinds keyboard keys.
 
 ## Landscape
 
@@ -99,5 +99,5 @@ The game always plays sideways (960 by 540, scaled to fit):
   makes the game fullscreen and locks the screen to landscape.
 - Where it can't (Safari on iPhone and iPad), the page turns the game sideways with CSS whenever the
   device is held upright, so it still fills the screen.
-- Page scrolling, pinch zoom, text selection and the long-press menu are turned off on touch
-  devices. Desktop browser zoom (Ctrl and plus, Ctrl and scroll) is left alone.
+- Page scrolling, pinch zoom, text selection and the long-press menu are turned off in touch
+  mode. Desktop browser zoom (Ctrl and plus, Ctrl and scroll) is left alone.

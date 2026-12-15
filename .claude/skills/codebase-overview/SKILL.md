@@ -25,7 +25,7 @@ reports drift.
 | `src/controls.ts`             | Key bindings, saved bindings, `ActionKeys`                             |
 | `src/touch.ts`                | Touch mode detection and on-screen button state (read by `ActionKeys`) |
 | `src/ui/TouchControls.ts`     | Joystick, ATTACK, SPECIAL and menu button, drawn over the level        |
-| `src/orientation.ts`          | Landscape on touch devices: fullscreen and lock, or CSS rotation       |
+| `src/orientation.ts`          | Landscape in touch mode: fullscreen and lock, or CSS rotation          |
 | `src/save.ts`                 | Progress in localStorage, validated on load                            |
 | `src/art.ts`, `src/sfx.ts`    | All art (pixel maps drawn to canvas) and sound (Web Audio)             |
 | `src/puzzles.ts`              | Puzzle banks                                                           |
