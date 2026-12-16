@@ -20,6 +20,39 @@ test.beforeEach(async ({ page }) => {
   await clearStorage(page);
 });
 
+test('a full life bar is 7 segments, and a weak hero loses a life on the fifth hit', async ({
+  page,
+}) => {
+  // The Penguin is weak in the Desert: each hit costs 3 of the 14 hit points.
+  await openGame(page, '?map=desert&level=1&char=penguin');
+  await waitForScene(page, 'Game');
+  const hit = () =>
+    // Set-up shortcut: a real enemy hit, minus the wait for the invulnerability after each one.
+    page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        invulnUntil: number;
+        hurtPlayer: (hits?: number) => void;
+      };
+      g.invulnUntil = 0;
+      g.hurtPlayer();
+    });
+  const state = () =>
+    page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        hp: number;
+        lives: number;
+        dying: boolean;
+      };
+      return { hp: g.hp, lives: g.lives, dying: g.dying };
+    });
+
+  expect(await state()).toEqual({ hp: 14, lives: 3, dying: false });
+  for (let i = 0; i < 4; i++) await hit();
+  expect(await state()).toEqual({ hp: 2, lives: 3, dying: false });
+  await hit();
+  expect(await state()).toMatchObject({ lives: 2, dying: true });
+});
+
 test('solving the riddle opens the gate, a wrong answer costs one hit', async ({ page }) => {
   await openGame(page, '?map=desert&level=1&char=ant&diff=easy');
   await waitForScene(page, 'Game');

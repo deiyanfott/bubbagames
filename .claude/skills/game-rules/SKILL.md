@@ -10,8 +10,8 @@ Full detail: docs/spec/game-design.md. Change a rule there first, with the user'
 
 1. **One hero for the whole game.** Only the gold power-up lets the player switch, after a
    Yes/No prompt. NO keeps the current hero.
-2. **Health:** a 10-segment life bar (each hit is one segment), refilled at the start of every
-   level. **3 lives.** A midpoint checkpoint in every normal level. Losing every life restarts
+2. **Health:** a 7-segment life bar (`HP_MAX` 14, a normal hit is one segment), refilled at the
+   start of every level. **3 lives.** A midpoint checkpoint in every normal level. Losing every life restarts
    level 1 of the **current** map.
 3. **Maps:** five levels then a boss. Released in order: Desert, Tundra, Cloud Palace. Planned:
    Coral Reef, Forest Grove, Candyland.

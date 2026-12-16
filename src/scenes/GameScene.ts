@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { CharDef, CharId, Difficulty, DiffDef, MapId, PowerId } from '../constants';
+import { damagePerHit, hazardDamage } from '../game/health';
 import {
   BOSS_NAMES,
   COMMON_POWERS,
@@ -13,6 +14,8 @@ import {
   H,
   HIT,
   HP_MAX,
+  LIFE_SEGMENTS,
+  LOW_HP,
   HURT_INVULN_MS,
   LIVES,
   MAP_NAMES,
@@ -124,6 +127,9 @@ export function gameSceneOf(scene: Phaser.Scene): GameScene {
   if (!(game instanceof GameScene)) throw new Error('The Game scene is not registered');
   return game;
 }
+
+/** HUD life bar segments, in game pixels. Seven segments fill about the old 10-segment width. */
+const BAR = { x: 66, y: 32, pitch: 32, w: 28, h: 13 };
 
 export class GameScene extends Phaser.Scene {
   def!: LevelDef;
@@ -572,15 +578,16 @@ export class GameScene extends Phaser.Scene {
     const g = this.hud;
     g.clear();
     g.fillStyle(0x1a1a2e, 0.92).fillRoundedRect(6, 4, 300, 70, 8);
-    // Life bar: 10 segments, each one hit
-    for (let i = 0; i < 10; i++) {
-      const x = 66 + i * 23,
-        y = 32;
-      g.fillStyle(0x1a1a2e).fillRect(x - 1, y - 1, 21, 15);
+    // Life bar: one segment per normal hit, half filled when a strong-world hit leaves 1 hp.
+    for (let i = 0; i < LIFE_SEGMENTS; i++) {
+      const x = BAR.x + i * BAR.pitch,
+        y = BAR.y;
+      g.fillStyle(0x1a1a2e).fillRect(x - 1, y - 1, BAR.w + 2, BAR.h + 2);
       const v = this.hp - i * HIT;
-      g.fillStyle(0x3a4466).fillRect(x, y, 19, 13);
-      if (v >= HIT) g.fillStyle(this.hp <= 6 ? 0xfeae34 : 0xe43b44).fillRect(x, y, 19, 13);
-      else if (v > 0) g.fillStyle(0xe43b44).fillRect(x, y, 9, 13);
+      g.fillStyle(0x3a4466).fillRect(x, y, BAR.w, BAR.h);
+      g.fillStyle(this.hp <= LOW_HP ? 0xfeae34 : 0xe43b44);
+      if (v >= HIT) g.fillRect(x, y, BAR.w, BAR.h);
+      else if (v > 0) g.fillRect(x, y, BAR.w / 2, BAR.h);
     }
     this.hudText.name.setText(this.charDef.name);
     this.hudText.lives.setText(`LIVES x${this.lives}`);
@@ -940,12 +947,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- damage
-  private damagePerHit() {
-    if (this.charDef.strong.includes(this.map)) return 1;
-    if (this.charDef.weak.includes(this.map)) return 3;
-    return HIT;
-  }
-
   hurtPlayer(hits = 1, knockFromX?: number) {
     const t = this.time.now;
     if (
@@ -956,7 +957,7 @@ export class GameScene extends Phaser.Scene {
       t < this.burrowUntil
     )
       return;
-    this.hp -= hits * this.damagePerHit();
+    this.hp -= hits * damagePerHit(this.charDef, this.map);
     this.invulnUntil = t + HURT_INVULN_MS;
     sfx.hit();
     this.cameras.main.shake(120, 0.005);
@@ -973,7 +974,7 @@ export class GameScene extends Phaser.Scene {
     if (this.map === 'desert' && this.has('blue')) return;
     this.hazardCooldownUntil = t + 600;
     if (!this.has('rainbow')) {
-      this.hp -= 3 * this.damagePerHit();
+      this.hp -= hazardDamage(this.charDef, this.map);
       sfx.hit();
       this.cameras.main.shake(160, 0.006);
     }
