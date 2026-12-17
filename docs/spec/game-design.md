@@ -60,7 +60,7 @@ faster and more are allowed on screen as the level number goes up.
 | 2     | Tundra          | Released    | Bear, snowman, icicle, yeti, deckhand                                                                              | Pits, cracked ice, seals                 | The Evil Pirate Queen      |
 | 3     | Cloud Palace    | Released    | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, wind, statues                  | The Storm King             |
 | 4     | Coral Reef      | In progress | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins | The Driftlight Empress     |
-| 5     | Forest Grove    | Designed    | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                        | The Baboon King            |
+| 5     | Mossvine Wilds  | Designed    | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                        | The Baboon King            |
 | 6     | Sugarplum Peaks | Designed    | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues         | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
@@ -72,9 +72,9 @@ Level guarantees, tested in `src/game/level.test.ts` for every released world an
 - Cloud Palace wind and Coral Reef undertow always push toward a two-tile gap. Respawn points are
   never saved inside wind or undertow.
 - Coral Reef rules are listed under Coral Reef below.
-- Forest Grove boulders and Sugarplum Peaks candy cane statues are lower than the lowest jump of
+- Mossvine Wilds boulders and Sugarplum Peaks candy cane statues are lower than the lowest jump of
   any hero, so every hero can jump them without the pink power-up (ADR 0012).
-- Forest Grove and Sugarplum Peaks interleave their feature types like the Cloud Palace, so each
+- Mossvine Wilds and Sugarplum Peaks interleave their feature types like the Cloud Palace, so each
   listed type appears at least once on every level.
 
 ## Heroes
@@ -82,14 +82,14 @@ Level guarantees, tested in `src/game/level.test.ts` for every released world an
 One hero for the whole game. The gold power-up is the only way to switch (see Power-ups). Each
 hero is strong in exactly two worlds and weak in exactly two.
 
-| Hero    | Speed | Jump | Attack | Attack move                   | Special move                   | Special cooldown | Strong in                     | Weak in                    |
-| ------- | ----- | ---- | ------ | ----------------------------- | ------------------------------ | ---------------- | ----------------------------- | -------------------------- |
-| Ant     | 3     | 2    | 4      | Mandible bite (close range)   | Burrow: dodge underground      | 4 s              | Desert, Forest Grove          | Tundra, Coral Reef         |
-| Penguin | 2     | 2    | 3      | Fish throw                    | Belly-slide charge             | 2.5 s            | Tundra, Coral Reef            | Desert, Forest Grove       |
-| Fairy   | 4     | 5    | 2      | Wand sparkle (long range)     | Hover in the air               | 3 s              | Cloud Palace, Sugarplum Peaks | Coral Reef, Tundra         |
-| Elfvis  | 3     | 3    | 3      | Guitar soundwave (short cone) | Hip shake: stun nearby enemies | 5 s              | Forest Grove, Tundra          | Cloud Palace, Desert       |
-| Santa   | 2     | 2    | 5      | Gift bomb (lobbed)            | Sleigh dash                    | 3.5 s            | Tundra, Sugarplum Peaks       | Cloud Palace, Forest Grove |
-| Mermaid | 2     | 3    | 3      | Bubble shot                   | Tidal wave across the screen   | 8 s              | Tundra, Coral Reef            | Desert, Sugarplum Peaks    |
+| Hero    | Speed | Jump | Attack | Attack move                   | Special move                   | Special cooldown | Strong in                     | Weak in                      |
+| ------- | ----- | ---- | ------ | ----------------------------- | ------------------------------ | ---------------- | ----------------------------- | ---------------------------- |
+| Ant     | 3     | 2    | 4      | Mandible bite (close range)   | Burrow: dodge underground      | 4 s              | Desert, Mossvine Wilds        | Tundra, Coral Reef           |
+| Penguin | 2     | 2    | 3      | Fish throw                    | Belly-slide charge             | 2.5 s            | Tundra, Coral Reef            | Desert, Mossvine Wilds       |
+| Fairy   | 4     | 5    | 2      | Wand sparkle (long range)     | Hover in the air               | 3 s              | Cloud Palace, Sugarplum Peaks | Coral Reef, Tundra           |
+| Elfvis  | 3     | 3    | 3      | Guitar soundwave (short cone) | Hip shake: stun nearby enemies | 5 s              | Mossvine Wilds, Tundra        | Cloud Palace, Desert         |
+| Santa   | 2     | 2    | 5      | Gift bomb (lobbed)            | Sleigh dash                    | 3.5 s            | Tundra, Sugarplum Peaks       | Cloud Palace, Mossvine Wilds |
+| Mermaid | 2     | 3    | 3      | Bubble shot                   | Tidal wave across the screen   | 8 s              | Tundra, Coral Reef            | Desert, Sugarplum Peaks      |
 
 Penguin has speed 5 on ice and speed 4 in water (`waterSpeed` 4, 330 px/s, from the Coral Reef
 release, user 2026-12-17). It applies in the Coral Reef and in the Desert lakes, and the select
@@ -144,7 +144,7 @@ The reef PR comes after the life bar PR (Health, lives and checkpoints) and buil
 in this section is needed for the life bar change.
 
 The Coral Reef comes after the Cloud Palace in `MAP_ORDER`. Beating the Storm King now leads to
-Coral Reef level 1, and beating the Driftlight Empress leads to Victory until Forest Grove is
+Coral Reef level 1, and beating the Driftlight Empress leads to Victory until Mossvine Wilds is
 built.
 Strong heroes: Penguin and Mermaid. Weak heroes: Ant and Fairy. Every hero stays at two strong
 and two weak worlds.
@@ -305,8 +305,8 @@ and the Empress's pulse.
 
 Every texture is drawn at boot, and each world adds about 6 MB of texture memory, mostly its
 three backgrounds. The reef takes the game from about 18 MB to about 24 MB. That is fine on the
-iPad and current phones. Before Forest Grove and Sugarplum Peaks take it to about 36 MB, the game
-draws only the current world's backgrounds (ADR 0012, its own PR before Forest Grove).
+iPad and current phones. Before Mossvine Wilds and Sugarplum Peaks take it to about 36 MB, the game
+draws only the current world's backgrounds (ADR 0012, its own PR before Mossvine Wilds).
 
 New hangman words for the shared list: CORAL, SHELL, CRAB, SHARK, TURTLE, STARFISH, SEAHORSE,
 OCTOPUS, BUBBLE. Each with a short hint written for children.
@@ -325,19 +325,22 @@ Checked from general knowledge only, with no trademark database search (see docs
   "Jelly Queen", and the SpongeBob SquarePants games have "King Jellyfish". The user chose "The
   Driftlight Empress" in their place. No game, film or toy with that name is known to us, and
   "Driftlight" is a made-up word here. Her look and moves must not borrow from those three
-  characters. A search of IP Australia's trademark register and a web search for "Driftlight
-  Empress" and "Driftlight" should confirm the name before release (docs/STATUS.md).
+  characters. The coordinator's web search on 2026-12-18 found no game or product named
+  "Driftlight" or "Driftlight Empress". The nearest is Driftmoon, a 2013 RPG, which is a
+  different name. A search of IP Australia's trademark register is still needed before release
+  (docs/STATUS.md).
 
-## Forest Grove (world 5)
+## Mossvine Wilds (world 5)
 
 Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Not built. The
 user chose the boss (the Baboon King), his helpers (chimpanzees and evil fairies, in turns), the
 enemies and the blue power-up. Pink is decided by default (see Power-ups). Decisions shared with
-Sugarplum Peaks are in ADR 0012.
+Sugarplum Peaks are in ADR 0012. The world was first called Forest Grove. The user renamed it on
+2026-12-18 because a Steam game has that title (see Names). The `MapId` stays `'forest'`.
 
-Forest Grove is built in its own PR (`feat/forest-grove`) after the Coral Reef PR is merged, and
-after the background memory change in ADR 0012. It comes after the Coral Reef in `MAP_ORDER`.
-Beating the Driftlight Empress then leads to Forest Grove level 1, and beating the Baboon King
+Mossvine Wilds is built in its own PR (`feat/mossvine-wilds`) after the Coral Reef PR is merged,
+and after the background memory change in ADR 0012. It comes after the Coral Reef in `MAP_ORDER`.
+Beating the Driftlight Empress then leads to Mossvine Wilds level 1, and beating the Baboon King
 leads to Victory until Sugarplum Peaks is built.
 Strong heroes: Ant and Elfvis. Weak heroes: Penguin and Santa. These are the existing lists.
 
@@ -346,7 +349,7 @@ Strong heroes: Ant and Elfvis. Weak heroes: Penguin and Santa. These are the exi
 Ordinary land levels with the normal walking and jumping rules. No water, no wind or undertow and
 no cracked ice, so nothing new to learn on either input mode.
 
-| Part      | In Forest Grove                                                                                                                                                                                                            |
+| Part      | In Mossvine Wilds                                                                                                                                                                                                          |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Floor     | Grass and roots on top (`forest_top`), dark soil below (`forest_fill`)                                                                                                                                                     |
 | Ravines   | The forest's pits: gaps 2 to 3 tiles wide with a bed of bramble thorns at `PIT_SURFACE`. Touching the thorns is a hazard hit, then the hero goes back to the last safe ground. Half get a branch platform above, like pits |
@@ -392,7 +395,7 @@ riddle, brain teaser, hangman.
 
 In formulas: ravines and boulders are `ceil((level + 1) / 2)`, flytraps `1 + ceil(level / 2)`.
 "Fire ants" is one spawn table entry that spawns a group. The generator interleaves the feature
-types like the Cloud Palace. Forest Grove gets its own seed, 5000 + level x 37.
+types like the Cloud Palace. Mossvine Wilds gets its own seed, 5000 + level x 37.
 
 ### Boss: the Baboon King
 
@@ -506,17 +509,32 @@ translucent pads. The real-device check covers it.
 
 ### Names
 
-Checked from general knowledge only, with no trademark database or web search:
+The coordinator ran a web search on 2026-12-18. Nobody has searched IP Australia's trademark
+register yet, and that search stays open before release (docs/STATUS.md).
 
-- Forest Grove, Venus flytrap, falling branch, fire ant, mosquito, boulder, chimpanzee, evil
-  fairy and ravine are plain words for real places, plants, animals and hazards. "Forest Grove"
-  is also a city in Oregon and likely a name in other games and products. To check before
-  release.
+- Mossvine Wilds (the world, chosen by the user 2026-12-18). The web search found no game or
+  product named Mossvine. Similar but different names exist: Mossvale (an RPG on Steam), Mossmire
+  and Mossroot.
+- Names rejected on 2026-12-18, for the record:
+  - Forest Grove, the first name: a 2023 detective game on Steam (Miga Games, published by
+    Blowfish Studios) has that title.
+  - Forest Labyrinth: several games have that name, including a 2D platformer on itch.io and a
+    2026 puzzle game by Widgilt.
+  - Labyrinth Forest: no exact match, but "Labyrinth" is a strong Jim Henson film brand with a
+    Goblin King, too close with the Baboon King.
+  - Tanglebark Wilds: too close to TANGLEWOOD, a registered 2018 Mega Drive platformer.
+  - Junglevine Wilds: considered. A "JUNGLEVINE" mark exists only for yarns and fabrics, but a
+    small browser game called "Jungle Vine Quest" is similar.
 - The Baboon King (chosen by the user 2026-12-18, in place of "The Monkey King", which many
-  films, shows and games use for Sun Wukong). No game, film or toy called "The Baboon King" is
-  known to us, but the phrase is a likely title for wildlife documentaries and children's books,
-  and "king baboon" is the common name of an African tarantula. To check: IP Australia's
-  trademark register and a web search for "Baboon King" and "The Baboon King".
+  films, shows and games use for Sun Wukong). The web search found no game or product with that
+  name. BABOON is a live US trademark for computer game software (Project Noah Publishers), so
+  the boss name is never shortened to "Baboon" anywhere players see it.
+- Venus flytrap, falling branch, fire ant, mosquito, boulder, chimpanzee, evil fairy and ravine
+  are plain words for real plants, animals and hazards.
+
+The `MapId` stays `'forest'` and the log category stays `forest`. They are internal and never
+shown to players. `MAP_NAMES.forest` (`'MOSSVINE WILDS'`) and `MAP_TITLES.forest`
+(`'Mossvine Wilds'`) in `src/constants.ts` are renamed in task F1.
 
 ## Sugarplum Peaks (world 6)
 
@@ -524,14 +542,14 @@ Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. N
 user chose the name (replacing "Candyland", because "Candyland" and "Candy Land" are registered
 Hasbro trademarks), the boss (the Gingerbread Nutcracker), his helpers (gingerbread minis and
 evil elves, in turns), the enemies and the blue power-up. Pink is decided by default (see
-Power-ups). Decisions shared with Forest Grove are in ADR 0012.
+Power-ups). Decisions shared with Mossvine Wilds are in ADR 0012.
 
 The `MapId` stays `'candy'` in code. It is never shown to players and changing it would touch the
 save validation for no gain. `MAP_NAMES.candy` becomes `'SUGARPLUM PEAKS'` and `MAP_TITLES.candy`
 `'Sugarplum Peaks'`.
 
-Sugarplum Peaks is built in its own PR (`feat/sugarplum-peaks`) after the Forest Grove PR is
-merged. It comes after Forest Grove in `MAP_ORDER`. Beating the Baboon King then leads to
+Sugarplum Peaks is built in its own PR (`feat/sugarplum-peaks`) after the Mossvine Wilds PR is
+merged. It comes after Mossvine Wilds in `MAP_ORDER`. Beating the Baboon King then leads to
 Sugarplum Peaks level 1, and beating the Gingerbread Nutcracker leads to Victory, the end of the
 game.
 Strong heroes: Fairy and Santa. Weak hero: the Mermaid. These are the existing lists. Only one
@@ -626,6 +644,8 @@ separately, so it is decided by default and the user can still change it (docs/S
   touching the Nutcracker or caramel pits.
 - `COMMON_POWERS.candy` becomes `['blue', 'pink']`, so the starter on level 1 is pink and the boss
   arena places blue.
+- `POWER_DESC.candy` is `{ pink: 'Pass through cane statues', blue: 'Resist sweets' }`. The word
+  "candy" stays off screen (see Names).
 
 ### Art and sound
 
@@ -666,7 +686,8 @@ The art must be original:
   open (frame 1). The Nutcracker story (Hoffmann, 1816) and the ballet (1892) are public domain,
   but modern versions are not: nothing from Disney's The Nutcracker and the Four Realms, Barbie
   in the Nutcracker, The Nutcracker Prince (1990) or other film and stage productions, and no
-  copy of a branded nutcracker figure (Steinbach and similar makers). No gumdrop buttons and no
+  copy of a branded nutcracker figure (Steinbach and similar makers) or of a commercial
+  gingerbread nutcracker decoration (Kurt Adler and similar). No gumdrop buttons and no
   plain icing smile, which are Gingy's look in Shrek.
 - The marshmallow monster is one big, square, toasted marshmallow (pastel pink with a browned top)
   on stubby legs, with a frown. It must not resemble the Michelin Man (Bibendum: stacked white
@@ -695,7 +716,7 @@ New log category `candy`. Game coordinates only, never finger positions.
 | Gumball removed                       | Verbose                | Reason (popped, pit, blocker, off screen), bounces         | Bouncing and rolling are new enemy physics                          |
 | Gumball still alive after 5 s         | Warn, once per gumball | x, y, velocity                                             | A gumball stuck rolling against a wall or wedged on a platform edge |
 | Reindeer charge stopped at a pit edge | Verbose                | Turned back or fell                                        | Charging enemies near caramel pits                                  |
-| Hero inside a blocker when pink ends  | Warn, once per life    | Blocker kind, hero x and blocker x                         | Shared with Forest Grove                                            |
+| Hero inside a blocker when pink ends  | Warn, once per life    | Blocker kind, hero x and blocker x                         | Shared with Mossvine Wilds                                          |
 | Gingerbread Nutcracker run end        | Info                   | End x, reason (wall or time), hero pinned at a wall or not | A hero squeezed between him and a wall is the likeliest unfair hit  |
 
 The existing boss rows cover every move change (`minis` and `elves` show which helper came) and
@@ -710,18 +731,22 @@ pads (a marker high enough to be seen). The real-device check covers it.
 
 ### Names
 
-Checked from general knowledge only, with no trademark database or web search:
+The coordinator ran a web search on 2026-12-18. Nobody has searched IP Australia's trademark
+register yet, and that search stays open before release (docs/STATUS.md).
 
 - Sugarplum Peaks (the world, chosen by the user 2026-12-18 in place of "Candyland"). "Sugar plum"
   is an old word for a sweet and the Sugar Plum Fairy comes from the public domain Nutcracker
-  ballet. No game, film or product named "Sugarplum Peaks" is known to us. To check: IP
-  Australia's trademark register and a web search for "Sugarplum Peaks" and "Sugar Plum Peaks".
+  ballet. The web search found no game or product with that name. The nearest is a real
+  mountain, Sugarplum Spire in Canada.
+- "Candy" is never part of a name players see. King (Candy Crush) has registered CANDY for video
+  games and has sent notices to other games. The internal `MapId` `'candy'` and the log category
+  `candy` are fine because players never see them.
 - The Gingerbread Nutcracker (chosen by the user 2026-12-18). The gingerbread man and "you can't
   catch me" come from a public domain folk tale (printed in 1875), and the Nutcracker from
-  Hoffmann's 1816 story and the 1892 ballet. No game or film called "The Gingerbread Nutcracker"
-  is known to us, but it is a likely name for Christmas ornaments, biscuits and decorations. To
-  check: IP Australia's trademark register and a web search for "Gingerbread Nutcracker" and
-  "The Gingerbread Nutcracker", and "Nutcracker" alone in the games and toys classes.
+  Hoffmann's 1816 story and the 1892 ballet. The web search found that "gingerbread nutcracker"
+  is a common description for Christmas decorations (for example Kurt Adler's gingerbread
+  nutcracker figures), not a brand, and no game uses it. The boss design must not copy those
+  decorations.
 - Whipped cream shooter, gumball, reindeer, marshmallow monster, evil elf, gingerbread mini,
   candy cane and caramel pit are plain descriptive words. "Gumball" is also the name of a Cartoon
   Network show character, and "Marshmallow" names Frozen's snow giant, but here they name a sweet

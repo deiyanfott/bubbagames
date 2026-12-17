@@ -26,7 +26,7 @@ Swimming: in Desert lakes and everywhere in the Coral Reef, each press of Jump i
 stroke upward. Holding it does nothing more. On touch, each tap on the open screen is one stroke
 (see the Coral Reef section of docs/spec/game-design.md and ADR 0009).
 
-Forest Grove and Sugarplum Peaks add no new input. Falling branches and gumballs are dodged by
+Mossvine Wilds and Sugarplum Peaks add no new input. Falling branches and gumballs are dodged by
 moving sideways, and their bosses are fought with the usual move, jump, attack (with aim up) and
 special, on the keyboard and on touch (see each world's Controls section in
 docs/spec/game-design.md).

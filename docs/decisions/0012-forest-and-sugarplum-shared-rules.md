@@ -1,11 +1,13 @@
-# 0012 Forest Grove and Sugarplum Peaks: blockers, falling hazards, group spawns and boss helpers
+# 0012 Mossvine Wilds and Sugarplum Peaks: blockers, falling hazards, group spawns and boss helpers
 
 Status: accepted (2026-12-18). The user chose both worlds' enemies, bosses and helpers on
 2026-12-18 and asked for them to be designed together and built apart. The same day the user
 named the bosses (the Baboon King and the Gingerbread Nutcracker) and chose the blue power-up
 effects (falling things in the forest, sweets in Sugarplum Peaks). Pink passing through boulders
 and candy cane statues is decided by default (docs/STATUS.md). The world designs are in
-docs/spec/game-design.md (Forest Grove, Sugarplum Peaks).
+docs/spec/game-design.md (Mossvine Wilds, Sugarplum Peaks). Mossvine Wilds was called Forest
+Grove until the user renamed it on 2026-12-18. Its `MapId` stays `'forest'`, which is why this
+file's name still says forest.
 
 ## Context
 
@@ -70,7 +72,7 @@ like every boss today. The queue order alone makes them alternate.
 
 ### 5. Draw only the current world's backgrounds
 
-Before the Forest Grove build, in its own PR (`perf/world-backgrounds`): the three background
+Before the Mossvine Wilds build, in its own PR (`perf/world-backgrounds`): the three background
 layers (`bg_<map>_sky`, `_far`, `_near`) are drawn when a world's level starts and the previous
 world's are removed. Every other texture stays drawn at boot. With six worlds at about 6 MB each,
 mostly backgrounds, this keeps texture memory near today's level instead of about 36 MB.
@@ -83,7 +85,7 @@ mostly backgrounds, this keeps texture memory near today's level instead of abou
 
 ### 6. Small rules
 
-- Each world gets its own level seed: Forest Grove 5000 + level x 37, Sugarplum Peaks 6000 +
+- Each world gets its own level seed: Mossvine Wilds 5000 + level x 37, Sugarplum Peaks 6000 +
   level x 37 (the Coral Reef is 4000 + level x 37).
 - The `MapId` stays `'candy'`. Only `MAP_NAMES` and `MAP_TITLES` change to Sugarplum Peaks. The id
   is never shown to players.
@@ -97,7 +99,7 @@ mostly backgrounds, this keeps texture memory near today's level instead of abou
   imp hop, the bear-style charge and the Pirate Queen's ground boss. New code is limited to the
   gumball bounce, the fire ant group, the flytrap snap, the mosquito dart, the bark push (the Storm
   King's boss wind, pointed away) and the shockwave.
-- Victory moves twice: to the Baboon King in the Forest Grove PR, then to the Gingerbread
+- Victory moves twice: to the Baboon King in the Mossvine Wilds PR, then to the Gingerbread
   Nutcracker in the Sugarplum Peaks PR. Each PR adds a journey into its world's level 1. Each journey adds CI
   time (ADR 0011). Check the shard times after each PR.
 - A hero left inside a wider blocker when pink ends is the most likely new bug. Both worlds log it
@@ -105,27 +107,27 @@ mostly backgrounds, this keeps texture memory near today's level instead of abou
 
 ## Build brief
 
-Branch names and order: `perf/world-backgrounds` from `main`, then `feat/forest-grove` from `main`
-after the Coral Reef PR is merged, then `feat/sugarplum-peaks` from `main` after Forest Grove is
+Branch names and order: `perf/world-backgrounds` from `main`, then `feat/mossvine-wilds` from `main`
+after the Coral Reef PR is merged, then `feat/sugarplum-peaks` from `main` after Mossvine Wilds is
 merged. Each runs `/review` and `/spec-sync` before merging. Use the `add-map` skill for the
 checklist.
 
-### Backgrounds (before Forest Grove)
+### Backgrounds (before Mossvine Wilds)
 
 | #   | Agent      | Task                                                                                         | Files                                                                                       | Test                                                                                                                                     |
 | --- | ---------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | B1  | `game-dev` | Draw a world's three background layers when its level starts and remove the previous world's | `src/art.ts`, `src/scenes/GameScene.ts`, `src/scenes/MenuScenes.ts` (`generateArt` at boot) | Unit test of the texture list per world. Existing journeys pass. A journey from Desert level 6 into the next world shows its backgrounds |
 
-### Forest Grove
+### Mossvine Wilds
 
-| #   | Agent         | Task                                                                                                                                                                                                 | Files                                                                                      | Test                                                                                                                        |
-| --- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| F1  | `game-dev`    | `MAP_ORDER` (after `coral`), `BOSS_NAMES`, `COMMON_POWERS`, `POWER_DESC`, boss bar colour. Spawn tables, features (ravines, boulders, flytraps), interleaving and seed                               | `src/constants.ts`, `src/game/level.ts`, `src/game/level.test.ts`, `src/constants.test.ts` | Level guarantees for all five forest levels, feature counts per level, every blocker lower than 136 px, the new seed        |
-| F2  | `game-dev`    | Enemies: flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee, evil fairy, their spawn cases and art                                                                               | `src/game/enemies.ts`, `src/scenes/GameScene.ts`, `src/art.ts`                             | Unit tests for the fire ant group cap and the flytrap snap timing where the logic is pure. Dev texture check passes at boot |
-| F3  | `game-dev`    | The Baboon King (`'baboon'`): move queue, toss, bark push, pound shockwaves, drum, both summons, theme                                                                                               | `src/game/bosses.ts`, `src/scenes/GameScene.ts`, `src/art.ts`                              | Unit test of the move order. Journey: beat the boss on easy                                                                 |
-| F4  | `game-dev`    | Hangman words and hints, the `buzz` and `bark` sounds, forest log points, README rows (maps, enemies, power-ups)                                                                                     | `src/puzzles.ts`, `src/sfx.ts`, `src/log.ts`, `README.md`                                  | Hangman word test covers the new words. Log entries checked in a unit test with the log on                                  |
-| F5  | `test-writer` | Move the Victory journeys to the Baboon King. Add a journey for the Driftlight Empress to Forest Grove level 1, one on touch for a level 1 run to the totem, and one that ends pink inside a boulder | `tests/e2e/`                                                                               | The journeys themselves, on all three shards                                                                                |
-| F6  | `qa-tester`   | Real-device check on an iPad and a phone: fire ants readable under the touch pads, branch warnings visible, the bark push can be walked against on touch                                             | None (report only)                                                                         | Written report                                                                                                              |
+| #   | Agent         | Task                                                                                                                                                                                                                                                            | Files                                                                                      | Test                                                                                                                        |
+| --- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| F1  | `game-dev`    | `MAP_ORDER` (after `coral`), `MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds (`MapId` stays `'forest'`), `BOSS_NAMES`, `COMMON_POWERS`, `POWER_DESC`, boss bar colour. Spawn tables, features (ravines, boulders, flytraps), interleaving and seed | `src/constants.ts`, `src/game/level.ts`, `src/game/level.test.ts`, `src/constants.test.ts` | Level guarantees for all five forest levels, feature counts per level, every blocker lower than 136 px, the new seed        |
+| F2  | `game-dev`    | Enemies: flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee, evil fairy, their spawn cases and art                                                                                                                                          | `src/game/enemies.ts`, `src/scenes/GameScene.ts`, `src/art.ts`                             | Unit tests for the fire ant group cap and the flytrap snap timing where the logic is pure. Dev texture check passes at boot |
+| F3  | `game-dev`    | The Baboon King (`'baboon'`): move queue, toss, bark push, pound shockwaves, drum, both summons, theme                                                                                                                                                          | `src/game/bosses.ts`, `src/scenes/GameScene.ts`, `src/art.ts`                              | Unit test of the move order. Journey: beat the boss on easy                                                                 |
+| F4  | `game-dev`    | Hangman words and hints, the `buzz` and `bark` sounds, forest log points, README rows (maps, enemies, power-ups)                                                                                                                                                | `src/puzzles.ts`, `src/sfx.ts`, `src/log.ts`, `README.md`                                  | Hangman word test covers the new words. Log entries checked in a unit test with the log on                                  |
+| F5  | `test-writer` | Move the Victory journeys to the Baboon King. Add a journey for the Driftlight Empress to Mossvine Wilds level 1, one on touch for a level 1 run to the totem, and one that ends pink inside a boulder                                                          | `tests/e2e/`                                                                               | The journeys themselves, on all three shards                                                                                |
+| F6  | `qa-tester`   | Real-device check on an iPad and a phone: fire ants readable under the touch pads, branch warnings visible, the bark push can be walked against on touch                                                                                                        | None (report only)                                                                         | Written report                                                                                                              |
 
 ### Sugarplum Peaks
 

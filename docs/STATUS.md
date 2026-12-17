@@ -8,8 +8,8 @@ rules). The same phase shortens the life bar from 10 segments to 7 (`HP_MAX` 14)
 and level, the user's decision of 2026-12-17 (game-design.md, Health and Damage). The life bar
 ships first in its own PR from `main`, then the reef.
 **Proposed:** an in-memory diagnostics log (ADR 0010), its own PR from `main`.
-**Next:** Forest Grove (world 5) and Sugarplum Peaks (world 6, renamed from "Candyland", a
-Hasbro trademark), designed together on `docs/forest-sugarplum-design` (game-design.md and
+**Next:** Mossvine Wilds (world 5, renamed from "Forest Grove", a Steam game's title) and
+Sugarplum Peaks (world 6, renamed from "Candyland", a Hasbro trademark), designed together on `docs/forest-sugarplum-design` (game-design.md and
 ADR 0012) and built one at a time after the reef, each in its own PR.
 
 ## Open questions (user)
@@ -17,7 +17,7 @@ ADR 0012) and built one at a time after the reef, each in its own PR.
 - Diagnostics log (ADR 0010): how to view it on the iPad. 1) an on-screen panel on the live
   site with `?diag=1` (recommended, changes CLAUDE.md rule 6), 2) console only through Safari's
   Web Inspector on a Mac, or 3) a panel on the dev build opened over Wi-Fi with `pnpm dev --host`.
-- Pink in Forest Grove and Sugarplum Peaks: decided by default (not asked separately) to pass
+- Pink in Mossvine Wilds and Sugarplum Peaks: decided by default (not asked separately) to pass
   through boulders and candy cane statues, the pattern of every other world. The user can change
   it before the builds.
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
@@ -38,30 +38,35 @@ ADR 0012) and built one at a time after the reef, each in its own PR.
 - [ ] Reef log points from ADR 0010.
 - [ ] Move the three Victory journeys from the Cloud Palace boss to the Coral Reef boss, and
       add a journey for Storm King to Coral Reef level 1.
-- [ ] Trademark search for "Driftlight Empress" and "Driftlight" (IP Australia register and the
-      web) before release.
+- [ ] IP Australia register search for "Driftlight Empress" and "Driftlight" before release. The
+      web search (2026-12-18) found no game or product with either name.
 - [ ] Real-device playtest of swimming (tap per stroke on iPad and phone, swim speeds, undertow).
 - [ ] Texture memory: about 24 MB with four worlds. Draw only the current world's backgrounds
-      before Forest Grove, in `perf/world-backgrounds` (ADR 0012, task B1).
+      before Mossvine Wilds, in `perf/world-backgrounds` (ADR 0012, task B1).
 
-### Forest Grove (world 5, `feat/forest-grove` after the reef and B1)
+### Mossvine Wilds (world 5, `feat/mossvine-wilds` after the reef and B1)
 
-Design: docs/spec/game-design.md (Forest Grove) and ADR 0012 (build brief tasks F1 to F6).
+Design: docs/spec/game-design.md (Mossvine Wilds) and ADR 0012 (build brief tasks F1 to F6). The
+`MapId` and log category stay `'forest'`.
 
-- [ ] F1 constants, spawn tables, features (ravines, boulders, flytraps), seed 5000 + level x 37.
+- [ ] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn tables, features (ravines, boulders, flytraps), seed 5000 + level x 37.
 - [ ] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
       and evil fairy (levels 4 and 5).
 - [ ] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
       fairies summons in turns.
 - [ ] F4 hangman words, `buzz` and `bark` sounds, `forest` log points, README rows.
-- [ ] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Forest Grove level 1,
+- [ ] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Mossvine Wilds level 1,
       a touch run, pink ending inside a boulder.
 - [ ] F6 real-device check (fire ants under the touch pads, branch warnings, walking against the
       bark on touch).
-- [ ] Trademark search for "Baboon King", "The Baboon King" and "Forest Grove" (IP Australia
-      register and the web) before release.
+- [ ] IP Australia register search for "Mossvine Wilds", "Mossvine", "Baboon King" and "The
+      Baboon King" before release. The web search (2026-12-18) found no game or product with
+      these names. Never shorten the boss to "Baboon" on screen (a live US mark for game
+      software).
+- [ ] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts`, done in F1. The docs, README
+      and the `game-rules` skill are renamed.
 
-### Sugarplum Peaks (world 6, `feat/sugarplum-peaks` after Forest Grove)
+### Sugarplum Peaks (world 6, `feat/sugarplum-peaks` after Mossvine Wilds)
 
 Design: docs/spec/game-design.md (Sugarplum Peaks) and ADR 0012 (tasks S1 to S6). The `MapId`
 stays `'candy'`.
@@ -77,8 +82,11 @@ stays `'candy'`.
       level 1, a touch run.
 - [ ] S6 real-device check (gumball warnings beside the touch pads, jumping the Nutcracker's
       run).
-- [ ] Trademark search for "Sugarplum Peaks", "Sugar Plum Peaks", "Gingerbread Nutcracker" and
-      "The Gingerbread Nutcracker" (IP Australia register and the web) before release.
+- [ ] IP Australia register search for "Sugarplum Peaks", "Sugar Plum Peaks", "Gingerbread
+      Nutcracker" and "The Gingerbread Nutcracker" before release. The web search (2026-12-18)
+      found no game using them. "Gingerbread nutcracker" is a common decoration description, so
+      the boss art must not copy those decorations. Never show "candy" in a player-facing name
+      (King holds CANDY for video games).
 - [ ] Rename "Candyland" in `src/constants.ts` (`MAP_NAMES`, `MAP_TITLES`), done in S1. The docs,
       README and the `game-rules` skill are renamed.
 
