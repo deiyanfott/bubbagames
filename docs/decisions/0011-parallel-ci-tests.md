@@ -48,11 +48,17 @@ the D11 timing margins stay valid.
 
 `fullyParallel: true` is there for sharding, not for more workers. With it off, Playwright shards
 by file within a project, and `playwright test --list --shard=N/3` gave 40, 29 and 21 tests on
-the branch. The slowest shard would take about twice the fastest, past the 1.5 times limit in the
-acceptance check. With it on, Playwright shards by test and each shard gets 30. Test count is not
-time (the boss and touch journeys are longer than the header checks), but it is far closer than
-whole files. With one worker the only other effect is that a file's tests can land on different
-shards. Local runs without `--shard` are unchanged.
+the branch, so the slowest shard would have taken about twice as long as the fastest. With it on,
+Playwright shards by test and each shard gets 30. Test count is not time (the boss and touch
+journeys are longer than the header checks), but it is far closer than whole files. With one
+worker the only other effect is that a file's tests can land on different shards. Local runs
+without `--shard` are unchanged.
+
+Measured on the green PR #19 run, the shards took 5.8, 7.2 and 9.5 minutes of tests, so the
+slowest took 1.64 times the fastest. Playwright gives each shard a run of consecutive tests from
+the list, so the long journeys, which sit together in the same files and projects, bunch onto the
+same shard. A ratio between shards is therefore a poor limit. The limit is absolute (see Shard
+count below).
 
 That is safe because every spec file was checked for state shared between tests (2026-12-17):
 
@@ -73,9 +79,17 @@ each test sets up its own state. If that isn't possible, mark only that group wi
 `test.describe.configure({ mode: 'serial' })` and check with `--list --shard=N/3` that the group
 lands on one shard. Don't turn `fullyParallel` off for the whole suite again.
 
-Three, not two or four: about 30 tests a shard is from about 5 to 10 minutes of journeys. Four
-would save only about 2 more minutes of wall time while adding a fourth set-up to the bill.
-Revisit the count when a new map adds journeys.
+### Shard count
+
+Three, not two or four. About 30 tests a shard measured 5.8 to 9.5 minutes of journeys on the
+PR #19 run. The old single-runner run took 13.9 to 28.9 minutes, so a slow runner is about twice
+as slow. Scaling the 28.9 minute run by the slowest shard's share of the tests (9.5 of 22.5
+minutes) gives about 12 minutes of journeys for the slowest shard on a slow runner. Four shards
+would save only about 2 to 3 more minutes of wall time while adding a fourth set-up to the bill.
+
+Revisit the count when the slowest shard goes over about 12 minutes of tests or the whole run
+over 15 minutes, and check both in the PR that adds a new map's journeys. Don't use the ratio
+between shards as the trigger.
 
 ### The production build: each shard builds its own
 
@@ -111,7 +125,8 @@ No other new action is needed.
 ### Unit tests and the rest of `check`: unchanged
 
 `check` stays one job. The workflow's wall time is the slowest parallel job, which after sharding
-is still a journey shard (about 8 to 13 minutes) and not `check` (a few minutes). Splitting
+is still a journey shard (10.2 minutes measured for the slowest shard job, about 13 estimated on a
+slow runner) and not `check` (a few minutes). Splitting
 `check` into lint, typecheck, unit and build jobs would not shorten a single run, and each job
 adds about a minute of set-up to the bill.
 
@@ -122,12 +137,12 @@ are checked in one run of `pnpm test:coverage`.
 
 ### Time limits
 
-| Job         | Limit      | Why                                                                                      |
-| ----------- | ---------- | ---------------------------------------------------------------------------------------- |
-| `check`     | 15 minutes | Unchanged                                                                                |
-| `e2e-shard` | 20 minutes | About 3 minutes of set-up plus up to 10 of journeys on a slow runner, with uneven shards |
-| `e2e`       | 5 minutes  | Install and a merge, or a single shell check                                             |
-| `pr-title`  | 2 minutes  | Unchanged                                                                                |
+| Job         | Limit      | Why                                                                                                      |
+| ----------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| `check`     | 15 minutes | Unchanged                                                                                                |
+| `e2e-shard` | 20 minutes | Slowest shard measured at 10.2 minutes with set-up. About 13 estimated on a slow runner (12 of journeys) |
+| `e2e`       | 5 minutes  | Install and a merge, or a single shell check                                                             |
+| `pr-title`  | 2 minutes  | Unchanged                                                                                                |
 
 ### Local runs
 
@@ -144,11 +159,16 @@ settings.
 
 ## Consequences
 
-- The journeys' wall time drops from 14 to 29 minutes to roughly 8 to 13, and adding journeys
-  grows each shard by a third of the time they add.
-- Billed minutes per run go up by about two set-ups (two extra shards at about 3 minutes each)
-  plus up to a minute for the gate. On a private repo with GitHub Free that comes out of the
-  monthly allowance.
+- The workflow's wall time drops from 14 to 29 minutes to 10.5 measured on the PR #19 run, and
+  about 13 estimated on a slow runner. Adding journeys grows each shard by about a third of the
+  time they add, more on the shard that gets the long ones.
+- Billed minutes per run go up by about two set-ups (each shard job ran under a minute longer
+  than its tests) plus up to a minute for the gate. On a private repo with GitHub Free that comes
+  out of the monthly allowance.
+- Editing a PR description starts a new run (the `edited` trigger, there before this ADR), and
+  that now means three shards instead of one job.
+- If `e2e` becomes a required check, a gate that was skipped because the whole run was cancelled
+  counts as passing in GitHub. Close that gap before requiring it (STATUS).
 - A failure report is one merged HTML report, as now, plus a blob artifact per shard for a day.
 - Every journey must stand alone, because tests from one file can run on different runners. None
   depends on another today (checked above). A new journey that needs an earlier one's state fails
@@ -188,8 +208,8 @@ Acceptance check, written into the PR description:
 
 1. All jobs green on the PR: `check`, `e2e-shard (1, 3)`, `e2e-shard (2, 3)`, `e2e-shard (3, 3)`,
    `e2e`, `pr-title`.
-2. Wall time of the whole workflow run at most 15 minutes. Record each shard's test count and
-   duration. If the slowest shard takes more than 1.5 times the fastest, say so in the PR.
+2. Wall time of the whole workflow run at most 15 minutes, and the slowest shard at most about
+   12 minutes of tests. Record each shard's test count and duration.
 3. A deliberately failing journey is reported: push a temporary commit that makes one journey
    fail (for example an `expect` that can't pass in `menus.spec.ts`). Its shard fails, the other
    two finish, the `e2e` gate fails, and the run has the `blob-report-1` to `blob-report-3`
@@ -198,3 +218,10 @@ Acceptance check, written into the PR description:
 4. On the green run the three `blob-report-*` artifacts are present and no `playwright-report`
    artifact is made.
 5. `pnpm test:e2e` locally still runs every project on one worker with the `list` reporter.
+
+## Result (PR #19, 2026-12-17)
+
+Green run: 10.5 minutes wall time. Each shard ran 30 tests, taking 5.8, 7.2 and 9.5 minutes of
+tests (6.6 to 10.2 minutes a shard job with set-up). Failure check passed: one shard failed, the
+other two finished, the gate failed and the merged `playwright-report` was uploaded. The temporary
+failing journey was removed. Review triage: `docs/reviews/2026-12-17-parallel-ci-tests.md`.

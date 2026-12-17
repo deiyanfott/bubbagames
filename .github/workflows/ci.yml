@@ -53,7 +53,7 @@ jobs:
   e2e-shard:
     name: e2e-shard (${{ matrix.shardIndex }}, ${{ matrix.shardTotal }})
     runs-on: ubuntu-latest
-    # A few minutes of set-up plus up to 10 of journeys on a slow runner, with room to spare.
+    # Slowest shard measured 10.2 min, about 13 estimated on a slow runner (ADR 0011).
     timeout-minutes: 20
     strategy:
       # One failing shard must not cancel the others, or the merged report would be incomplete.

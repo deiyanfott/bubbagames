@@ -37,11 +37,11 @@ keyboard and touch (PR #8).
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
-- [ ] In progress on `ci/parallel-tests`: CI e2e headroom. Decided by the user (run the tests in
-      parallel): three Playwright shards on separate runners, one worker each, split by test
-      (`fullyParallel: true`, 30 tests a shard), with an `e2e`
-      gate job that merges the blob reports on failure (ADR 0011, accepted). `check` stays one
-      job. Build brief and acceptance check in the ADR.
+- [ ] In progress on `ci/parallel-tests` (PR #19): CI e2e headroom. Decided by the user (run the
+      tests in parallel): three Playwright shards on separate runners, one worker each, split by
+      test (`fullyParallel: true`, 30 tests a shard), with an `e2e` gate job that merges the blob
+      reports on failure (ADR 0011, accepted). `check` stays one job. Acceptance check passed
+      (10.5 minute run). Review fixes in docs/reviews/2026-12-17-parallel-ci-tests.md.
 
 ### On hold: iPad touch controls stop working (user, 2026-12-17)
 
@@ -87,6 +87,13 @@ keyboard and touch (PR #8).
       `log.on('info')`. Once per level.
 - [ ] Add `log.tail(n)` so the `?diag=1` panel stops copying all 400 entries every 500 ms.
 - [ ] Guard the boss move data object in `src/game/bosses.ts` `next()` with `log.on('info')`.
+
+### Deferred from the PR #19 review (docs/reviews/2026-12-17-parallel-ci-tests.md)
+
+- [ ] Before `e2e` becomes a required check: a gate skipped because the whole run was cancelled
+      counts as passing in GitHub. Make the gate fail or rerun in that case (ADR 0011).
+- [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
+      that trigger. Skip the journeys on `edited` without leaving the gate red.
 
 ### Spec drift found by spec sync before the PR #8 merge (already on main)
 

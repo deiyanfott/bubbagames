@@ -47,10 +47,13 @@ branch cancels the older run.
 
 The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
-test rather than by file, so they balance (30 tests each), and every journey must stand alone.
-`check` stays one job, because the shards are the longest
-jobs and splitting `check` would add set-up minutes without shortening a run. Unit tests run once,
-so the coverage thresholds are checked against the whole suite.
+test rather than by file, so each gets 30 tests, and every journey must stand alone. On the PR #19
+run the shards took 5.8 to 9.5 minutes of tests and the whole run 10.5 minutes. Revisit the shard
+count when the slowest shard goes over about 12 minutes of tests or the run over 15 minutes.
+
+`check` stays one job, because the shards are the longest jobs and splitting `check` would add
+set-up minutes without shortening a run. Unit tests run once, so the coverage thresholds are
+checked against the whole suite.
 
 Artifacts: `blob-report-1` to `blob-report-3` for one day on every run that isn't cancelled, and
 the merged `playwright-report` for seven days when a journey failed.
