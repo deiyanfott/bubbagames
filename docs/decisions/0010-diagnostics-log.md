@@ -173,6 +173,11 @@ touches watchdog.
 | `loadBindings` falls back to defaults    | Warn   | Reason (JSON, wrong shape, unknown action, reserved key) | Explains "my keys reset". Key codes are not logged                                |
 | Progress saved, Reset Progress confirmed | Always | Map and level                                            | Lets a report say which save the game started from                                |
 
+Reset Progress logs `save cleared`. It reads the save before removing it and records the map and
+level only after both pass the `parse` checks in `src/save.ts`. A save that fails a check gives an
+entry with no values. A failed read logs storage blocked with `op: 'read'`, a failed remove with
+`op: 'remove'`.
+
 ### Audio (`src/sfx.ts`)
 
 | Point                                                           | Level  | Records                       | Why                                                                              |

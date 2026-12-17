@@ -68,7 +68,11 @@ to 60 characters). The values may only be:
   line and column numbers. The message is the browser's text as is. It can come from any script
   on the page, including browser extensions, so with `?diag=1` it can show on the panel and in a
   screenshot. It is drawn as plain text and never as markup
-- which save or bindings check failed, and the operation that hit blocked storage
+- which save or bindings check failed, and the operation that hit blocked storage (`read`,
+  `write` or `remove`)
+- in the `save cleared` entry (Reset Progress), the map and level of the save being removed, only
+  after both pass the checks in `parse` (`src/save.ts`). If any check fails, the entry has no
+  values
 - the name of the game's own script file, shown on the panel to identify the build
 
 ### What a log entry must never hold
@@ -76,8 +80,10 @@ to 60 characters). The values may only be:
 - finger or pointer coordinates (the control a finger hit is enough)
 - browser touch identifiers (`Touch.identifier`) or pointer ids from the browser
 - the user agent, platform, language, time zone or any other device detail not listed here
-- stored text: the saved progress string, key codes from the bindings, or any other value read
-  from storage
+- stored text: the saved progress string, key codes from the bindings, or any value read from
+  storage that failed a check. A value read from storage may be logged only once it has passed
+  validation and is a known game value: a map id from `MAP_ORDER` or a level from 1 to
+  `LEVELS_PER_MAP`, as in the `save cleared` entry
 - anything from the URL other than whether `diag` equals `1`
 
 Code that parses a stored value (`JSON.parse` in `src/save.ts` and `src/controls.ts`) keeps the
