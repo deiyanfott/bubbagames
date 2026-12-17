@@ -45,7 +45,8 @@ log at the points listed below. Nothing is stored or sent.
 
 - Levels: `error`, `warn`, `info`, `debug` (debug is the verbose level).
 - Categories, a string union: `dom`, `pointer`, `touchui`, `scene`, `life`, `page`, `screen`,
-  `save`, `audio`, `error`, `level`, `boss`, `reef`.
+  `save`, `audio`, `error`, `level`, `boss`, `reef`, plus `forest` and `candy` from ADR 0012 (their
+  log points are in each world's section of docs/spec/game-design.md).
 - An entry is `{ tMs, level, cat, msg, data? }`. `tMs` is whole milliseconds since page load
   (`performance.now()`). `msg` is a short fixed text written in code. `data` is a flat object of
   numbers, booleans and short strings (each string cut to 60 characters, at most 8 keys).

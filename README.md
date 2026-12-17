@@ -12,18 +12,18 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
   | Tundra       | 5      | The Evil Pirate Queen | Freezing water, cracking ice, seals             |
   | Cloud Palace | 5      | The Storm King        | Sky gaps, vanishing clouds, wind gusts, statues |
 
-  Coral Reef, Forest Grove and Candyland are planned next. Levels get longer, with more enemies and hazards, as you go.
+  Coral Reef, Forest Grove and Sugarplum Peaks are planned next. Levels get longer, with more enemies and hazards, as you go.
 
 - **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game. A gold power-up offers a switch (you can say no).
 
-  | Hero    | Speed          | Jump | Attack | Attack [Q]       | Special [E]               | Strong in               | Weak in                    |
-  | ------- | -------------- | ---- | ------ | ---------------- | ------------------------- | ----------------------- | -------------------------- |
-  | Ant     | 3              | 2    | 4      | Mandible bite    | Burrow (dodge)            | Desert, Forest Grove    | Tundra, Coral Reef         |
-  | Penguin | 2 (5 on ice)   | 2    | 3      | Fish throw       | Belly-slide charge        | Tundra, Coral Reef      | Desert, Forest Grove       |
-  | Fairy   | 4              | 5    | 2      | Wand sparkle     | Hover (plus double jump)  | Cloud Palace, Candyland | Coral Reef, Tundra         |
-  | Elfvis  | 3              | 3    | 3      | Guitar soundwave | Hip shake (stuns enemies) | Forest Grove, Tundra    | Cloud Palace, Desert       |
-  | Santa   | 2              | 2    | 5      | Gift bomb        | Sleigh dash               | Tundra, Candyland       | Cloud Palace, Forest Grove |
-  | Mermaid | 2 (5 in water) | 3    | 3      | Bubble shot      | Tidal wave                | Tundra, Coral Reef      | Desert, Candyland          |
+  | Hero    | Speed          | Jump | Attack | Attack [Q]       | Special [E]               | Strong in                     | Weak in                    |
+  | ------- | -------------- | ---- | ------ | ---------------- | ------------------------- | ----------------------------- | -------------------------- |
+  | Ant     | 3              | 2    | 4      | Mandible bite    | Burrow (dodge)            | Desert, Forest Grove          | Tundra, Coral Reef         |
+  | Penguin | 2 (5 on ice)   | 2    | 3      | Fish throw       | Belly-slide charge        | Tundra, Coral Reef            | Desert, Forest Grove       |
+  | Fairy   | 4              | 5    | 2      | Wand sparkle     | Hover (plus double jump)  | Cloud Palace, Sugarplum Peaks | Coral Reef, Tundra         |
+  | Elfvis  | 3              | 3    | 3      | Guitar soundwave | Hip shake (stuns enemies) | Forest Grove, Tundra          | Cloud Palace, Desert       |
+  | Santa   | 2              | 2    | 5      | Gift bomb        | Sleigh dash               | Tundra, Sugarplum Peaks       | Cloud Palace, Forest Grove |
+  | Mermaid | 2 (5 in water) | 3    | 3      | Bubble shot      | Tidal wave                | Tundra, Coral Reef            | Desert, Sugarplum Peaks    |
 
 - **Lives:** the life bar has 7 segments and you have 3 lives. A hit costs one segment, half a segment on a hero's strong map and one and a half on a weak one, so a life lasts 7, 14 or 5 hits. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
 - **Power-ups (10 s unless noted):**

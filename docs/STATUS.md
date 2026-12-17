@@ -8,14 +8,18 @@ rules). The same phase shortens the life bar from 10 segments to 7 (`HP_MAX` 14)
 and level, the user's decision of 2026-12-17 (game-design.md, Health and Damage). The life bar
 ships first in its own PR from `main`, then the reef.
 **Proposed:** an in-memory diagnostics log (ADR 0010), its own PR from `main`.
-**Next:** Forest Grove and Candyland, one at a time.
+**Next:** Forest Grove (world 5) and Sugarplum Peaks (world 6, renamed from "Candyland", a
+Hasbro trademark), designed together on `docs/forest-sugarplum-design` (game-design.md and
+ADR 0012) and built one at a time after the reef, each in its own PR.
 
 ## Open questions (user)
 
 - Diagnostics log (ADR 0010): how to view it on the iPad. 1) an on-screen panel on the live
   site with `?diag=1` (recommended, changes CLAUDE.md rule 6), 2) console only through Safari's
   Web Inspector on a Mac, or 3) a panel on the dev build opened over Wi-Fi with `pnpm dev --host`.
-- Forest Grove and Candyland: enemies, hazards, bosses and power-up effects are not designed yet.
+- Pink in Forest Grove and Sugarplum Peaks: decided by default (not asked separately) to pass
+  through boulders and candy cane statues, the pattern of every other world. The user can change
+  it before the builds.
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
   block force pushes and deletions). `e2e` is the gate job from ADR 0011.
@@ -37,8 +41,46 @@ ships first in its own PR from `main`, then the reef.
 - [ ] Trademark search for "Driftlight Empress" and "Driftlight" (IP Australia register and the
       web) before release.
 - [ ] Real-device playtest of swimming (tap per stroke on iPad and phone, swim speeds, undertow).
-- [ ] Texture memory: about 24 MB with four worlds. Draw only the current world's backgrounds if
-      `perf-reviewer` flags it, and before Forest Grove.
+- [ ] Texture memory: about 24 MB with four worlds. Draw only the current world's backgrounds
+      before Forest Grove, in `perf/world-backgrounds` (ADR 0012, task B1).
+
+### Forest Grove (world 5, `feat/forest-grove` after the reef and B1)
+
+Design: docs/spec/game-design.md (Forest Grove) and ADR 0012 (build brief tasks F1 to F6).
+
+- [ ] F1 constants, spawn tables, features (ravines, boulders, flytraps), seed 5000 + level x 37.
+- [ ] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
+      and evil fairy (levels 4 and 5).
+- [ ] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
+      fairies summons in turns.
+- [ ] F4 hangman words, `buzz` and `bark` sounds, `forest` log points, README rows.
+- [ ] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Forest Grove level 1,
+      a touch run, pink ending inside a boulder.
+- [ ] F6 real-device check (fire ants under the touch pads, branch warnings, walking against the
+      bark on touch).
+- [ ] Trademark search for "Baboon King", "The Baboon King" and "Forest Grove" (IP Australia
+      register and the web) before release.
+
+### Sugarplum Peaks (world 6, `feat/sugarplum-peaks` after Forest Grove)
+
+Design: docs/spec/game-design.md (Sugarplum Peaks) and ADR 0012 (tasks S1 to S6). The `MapId`
+stays `'candy'`.
+
+- [ ] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
+      (caramel pits, candy cane statues, cream shooters), seed 6000 + level x 37.
+- [ ] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy
+      cane statue, evil elf and gingerbread mini (levels 4 and 5).
+- [ ] S3 the Gingerbread Nutcracker (`BossKind` `'nutcracker'`): run, crack, hop, rain, minis
+      and elves summons in turns. Check the 26-character name fits on a phone.
+- [ ] S4 hangman words, `boing` sound, `candy` log points, README rows.
+- [ ] S5 journeys: Victory moves to the Gingerbread Nutcracker, Baboon King to Sugarplum Peaks
+      level 1, a touch run.
+- [ ] S6 real-device check (gumball warnings beside the touch pads, jumping the Nutcracker's
+      run).
+- [ ] Trademark search for "Sugarplum Peaks", "Sugar Plum Peaks", "Gingerbread Nutcracker" and
+      "The Gingerbread Nutcracker" (IP Australia register and the web) before release.
+- [ ] Rename "Candyland" in `src/constants.ts` (`MAP_NAMES`, `MAP_TITLES`), done in S1. The docs,
+      README and the `game-rules` skill are renamed.
 
 ### Earlier
 

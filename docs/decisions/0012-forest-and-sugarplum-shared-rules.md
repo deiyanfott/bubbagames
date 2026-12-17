@@ -1,0 +1,142 @@
+# 0012 Forest Grove and Sugarplum Peaks: blockers, falling hazards, group spawns and boss helpers
+
+Status: accepted (2026-12-18). The user chose both worlds' enemies, bosses and helpers on
+2026-12-18 and asked for them to be designed together and built apart. The same day the user
+named the bosses (the Baboon King and the Gingerbread Nutcracker) and chose the blue power-up
+effects (falling things in the forest, sweets in Sugarplum Peaks). Pink passing through boulders
+and candy cane statues is decided by default (docs/STATUS.md). The world designs are in
+docs/spec/game-design.md (Forest Grove, Sugarplum Peaks).
+
+## Context
+
+The user's lists bring in things no world has yet, or not in this form: statue-like boulders and
+candy canes, branches and gumballs falling from the sky, fire ants, and bosses that call two kinds
+of helper "in turns". The two worlds also take texture memory to about 36 MB. Neither world needs
+a new movement rule: both are ordinary land levels.
+
+## Decisions
+
+### 1. Boulders and candy cane statues are blockers, like Cloud Palace statues
+
+Both reuse the statue rules exactly (`isBlocker`): immovable, not pushable, no gravity, pinned to
+the floor, can't be hurt, and the pink power-up passes through them. They sit in the `deco` slots.
+Their bodies stay lower than the lowest jump of any hero (jump stat 2: 640 px/s, about 136 px), so
+a level test can check every hero can jump them.
+
+| Option                          | For                                                                           | Against                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Blockers like statues (chosen)  | "Like statues" is what the user asked for. No new code path. Gives pink a job | Wider boulders make "inside a blocker when pink ends" more likely (logged) |
+| Harmful statics like the cactus | More danger                                                                   | Not "still like a statue". Pink would have nothing to do in either world   |
+| Breakable obstacles             | Rewards attacking                                                             | New rule, and the Ant (strong in the forest) would clear them too easily   |
+
+### 2. Falling branches and gumballs use the icicle rule
+
+Both are spawn table entries that appear above where the hero will be in about 0.45 s, warn, then
+fall: the Tundra icicle's rule. Branches shake in the canopy for 700 ms and are wide and flat, so
+the hero dodges sideways. Gumballs show a ground warning for 600 ms, then bounce twice and roll
+before they pop. The bounce is new enemy physics (Arcade `bounce` on the body), the only part
+that isn't reuse.
+
+| Option                                                          | For                                                                         | Against                                             |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
+| Icicle rule from the spawn table (chosen)                       | Proven, tested spawn path. Danger follows the hero, so it never feels empty | Random, so a layout can't be learned                |
+| Fixed drop zones placed by the generator, triggered by the hero | Learnable, part of the seeded layout                                        | New level data and tests. Easy to outrun once known |
+| Boss-only falls                                                 | Simplest                                                                    | The user listed both as level enemies               |
+
+### 3. Fire ants spawn as a group
+
+One spawn table entry (`fireant`) spawns 2 ants on levels 1 and 2 and 3 from level 3, in a line
+30 px apart from one edge. Each ant counts toward `maxAlive` and the group shrinks to fit the cap,
+so the cap still holds. Each ant has 1 hp and a body at least 27 px tall, so every hero's attack
+reaches it.
+
+| Option                   | For                                     | Against                                                             |
+| ------------------------ | --------------------------------------- | ------------------------------------------------------------------- |
+| Group of 2 or 3 (chosen) | Reads as a trail of ants, a new pattern | A new spawn shape, so the cap check needs a test                    |
+| One ant at a time        | No new code                             | A single tiny ant is just a weak scorpion                           |
+| A swarm of 6 or more     | Dramatic                                | Fills `maxAlive` alone on early levels and blocks every other enemy |
+
+### 4. Boss helpers come in turns through two fixed summon moves
+
+Each boss's move queue holds two summon moves, one per helper kind (`chimps` and `fairies`,
+`minis` and `elves`). Each summons two helpers at the walls if fewer than 4 enemies are active,
+like every boss today. The queue order alone makes them alternate.
+
+| Option                                              | For                                                          | Against                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------- |
+| Two fixed summon moves in the queue (chosen)        | No extra state. The move log already names which helper came | Twice as many summons per cycle as older bosses (9 moves each)  |
+| One `summon` move and a counter that flips the kind | Keeps one summon per cycle                                   | Extra state to reset on retry, and the log needs the kind added |
+| Random kind per summon                              | Varied                                                       | Not "in turns", and fights differ from run to run               |
+
+### 5. Draw only the current world's backgrounds
+
+Before the Forest Grove build, in its own PR (`perf/world-backgrounds`): the three background
+layers (`bg_<map>_sky`, `_far`, `_near`) are drawn when a world's level starts and the previous
+world's are removed. Every other texture stays drawn at boot. With six worlds at about 6 MB each,
+mostly backgrounds, this keeps texture memory near today's level instead of about 36 MB.
+
+| Option                                    | For                                   | Against                                                                                                                  |
+| ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Current world's backgrounds only (chosen) | Memory stays flat as worlds are added | A short pause (drawing three layers) when a new world starts. Needs care so the title and select screens don't need them |
+| Keep drawing everything at boot           | No change                             | About 36 MB of textures. Older phones and iPads may drop the WebGL context                                               |
+| Draw backgrounds at lower resolution      | Halves their memory                   | `PX` is 3, so a half-size layer can't scale back onto the same pixel grid and looks blurred                              |
+
+### 6. Small rules
+
+- Each world gets its own level seed: Forest Grove 5000 + level x 37, Sugarplum Peaks 6000 +
+  level x 37 (the Coral Reef is 4000 + level x 37).
+- The `MapId` stays `'candy'`. Only `MAP_NAMES` and `MAP_TITLES` change to Sugarplum Peaks. The id
+  is never shown to players.
+- The boss bar colour becomes a per-map lookup in `src/constants.ts` (`BOSS_BAR_COLORS`), instead
+  of the desert-or-not test in `GameScene.ts`, if the reef build hasn't done it already.
+- The diagnostics log gains the categories `forest` and `candy` (ADR 0010).
+
+## Consequences
+
+- Most of both worlds is reuse: pits, blockers, the icicle spawn, the snowman-style shooter, the
+  imp hop, the bear-style charge and the Pirate Queen's ground boss. New code is limited to the
+  gumball bounce, the fire ant group, the flytrap snap, the mosquito dart, the bark push (the Storm
+  King's boss wind, pointed away) and the shockwave.
+- Victory moves twice: to the Baboon King in the Forest Grove PR, then to the Gingerbread
+  Nutcracker in the Sugarplum Peaks PR. Each PR adds a journey into its world's level 1. Each journey adds CI
+  time (ADR 0011). Check the shard times after each PR.
+- A hero left inside a wider blocker when pink ends is the most likely new bug. Both worlds log it
+  and the build checks what the game does today with statues before adding boulders.
+
+## Build brief
+
+Branch names and order: `perf/world-backgrounds` from `main`, then `feat/forest-grove` from `main`
+after the Coral Reef PR is merged, then `feat/sugarplum-peaks` from `main` after Forest Grove is
+merged. Each runs `/review` and `/spec-sync` before merging. Use the `add-map` skill for the
+checklist.
+
+### Backgrounds (before Forest Grove)
+
+| #   | Agent      | Task                                                                                         | Files                                                                                       | Test                                                                                                                                     |
+| --- | ---------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | `game-dev` | Draw a world's three background layers when its level starts and remove the previous world's | `src/art.ts`, `src/scenes/GameScene.ts`, `src/scenes/MenuScenes.ts` (`generateArt` at boot) | Unit test of the texture list per world. Existing journeys pass. A journey from Desert level 6 into the next world shows its backgrounds |
+
+### Forest Grove
+
+| #   | Agent         | Task                                                                                                                                                                                                 | Files                                                                                      | Test                                                                                                                        |
+| --- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| F1  | `game-dev`    | `MAP_ORDER` (after `coral`), `BOSS_NAMES`, `COMMON_POWERS`, `POWER_DESC`, boss bar colour. Spawn tables, features (ravines, boulders, flytraps), interleaving and seed                               | `src/constants.ts`, `src/game/level.ts`, `src/game/level.test.ts`, `src/constants.test.ts` | Level guarantees for all five forest levels, feature counts per level, every blocker lower than 136 px, the new seed        |
+| F2  | `game-dev`    | Enemies: flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee, evil fairy, their spawn cases and art                                                                               | `src/game/enemies.ts`, `src/scenes/GameScene.ts`, `src/art.ts`                             | Unit tests for the fire ant group cap and the flytrap snap timing where the logic is pure. Dev texture check passes at boot |
+| F3  | `game-dev`    | The Baboon King (`'baboon'`): move queue, toss, bark push, pound shockwaves, drum, both summons, theme                                                                                               | `src/game/bosses.ts`, `src/scenes/GameScene.ts`, `src/art.ts`                              | Unit test of the move order. Journey: beat the boss on easy                                                                 |
+| F4  | `game-dev`    | Hangman words and hints, the `buzz` and `bark` sounds, forest log points, README rows (maps, enemies, power-ups)                                                                                     | `src/puzzles.ts`, `src/sfx.ts`, `src/log.ts`, `README.md`                                  | Hangman word test covers the new words. Log entries checked in a unit test with the log on                                  |
+| F5  | `test-writer` | Move the Victory journeys to the Baboon King. Add a journey for the Driftlight Empress to Forest Grove level 1, one on touch for a level 1 run to the totem, and one that ends pink inside a boulder | `tests/e2e/`                                                                               | The journeys themselves, on all three shards                                                                                |
+| F6  | `qa-tester`   | Real-device check on an iPad and a phone: fire ants readable under the touch pads, branch warnings visible, the bark push can be walked against on touch                                             | None (report only)                                                                         | Written report                                                                                                              |
+
+### Sugarplum Peaks
+
+| #   | Agent         | Task                                                                                                                                                                                                                                 | Files                                                                                      | Test                                                                                                      |
+| --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| S1  | `game-dev`    | `MAP_ORDER` (after `forest`), `MAP_NAMES.candy` and `MAP_TITLES.candy` to Sugarplum Peaks, `BOSS_NAMES`, `COMMON_POWERS`, `POWER_DESC`, boss bar colour. Spawn tables, features (caramel pits, candy canes, cream shooters) and seed | `src/constants.ts`, `src/game/level.ts`, `src/game/level.test.ts`, `src/constants.test.ts` | Level guarantees for all five levels, feature counts, blocker height, seed, no "Candyland" left in `src/` |
+| S2  | `game-dev`    | Enemies: whipped cream shooter, falling gumball (bounce and roll), reindeer, marshmallow monster, candy cane statue, evil elf, gingerbread mini, their spawn cases and art                                                           | `src/game/enemies.ts`, `src/scenes/GameScene.ts`, `src/art.ts`                             | Unit tests for gumball removal (pops, pit, blocker) where the logic is pure. Dev texture check passes     |
+| S3  | `game-dev`    | The Gingerbread Nutcracker (`'nutcracker'`): move queue, run with the "CAN'T CATCH ME!" text, crack (jaw and walnut shells), hop, rain, both summons, theme. Check the 26-character name fits the boss bar and banner on a phone     | `src/game/bosses.ts`, `src/scenes/GameScene.ts`, `src/art.ts`                              | Unit test of the move order. Journey: beat the boss on easy                                               |
+| S4  | `game-dev`    | Hangman words and hints, the `boing` sound, candy log points, README rows                                                                                                                                                            | `src/puzzles.ts`, `src/sfx.ts`, `src/log.ts`, `README.md`                                  | Hangman word test. Log entries unit test                                                                  |
+| S5  | `test-writer` | Move the Victory journeys to the Gingerbread Nutcracker. Add a journey for the Baboon King to Sugarplum Peaks level 1 and one on touch for a level 1 run                                                                             | `tests/e2e/`                                                                               | The journeys themselves                                                                                   |
+| S6  | `qa-tester`   | Real-device check on an iPad and a phone: gumball warnings visible beside the touch pads, the Nutcracker's run can be jumped with a tap                                                                                              | None (report only)                                                                         | Written report                                                                                            |
+
+File names in the Files column are the expected ones. If the reef build has moved boss or enemy
+data to other files, the builder follows the code and says so in the PR.
