@@ -48,7 +48,8 @@ log at the points listed below. Nothing is stored or sent.
 - An entry is `{ tMs, level, cat, msg, data? }`. `tMs` is whole milliseconds since page load
   (`performance.now()`). `msg` is a short fixed text written in code. `data` is a flat object of
   numbers, booleans and short strings (each string cut to 60 characters, at most 8 keys).
-- A ring buffer of 400 preallocated slots. When full, the oldest entry is overwritten. About
+- A ring buffer of 400 slots. When full, the oldest entry is overwritten. An entry object is built
+  only when the log is on (a recorded entry allocates its object and its cleaned `data`). About
   40 KB at most.
 - A threshold: `off`, `error`, `warn`, `info` or `debug`. Entries below it return after one
   number comparison. `log.on(level)` lets a call site skip building `data` when it would be
@@ -96,13 +97,14 @@ second. That is well under a millisecond every half second.
 
 Capture-phase, passive listeners on `window`, so they see every touch first and change nothing.
 
-| Point                                                                               | Level                              | Records                                                                     | Why                                                                                         |
-| ----------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `touchstart`, `touchend` counts                                                     | Always                             | Counters only                                                               | If these stop rising while the player taps, WebKit itself stopped delivering touches        |
-| `touchstart`, `touchend` entries                                                    | Verbose                            | `touches.length`, `changedTouches.length`, target (`canvas`, `body`, other) | Shows fingers WebKit still thinks are down after they lifted                                |
-| `touchcancel`                                                                       | Warn                               | `touches.length`, target                                                    | A cancel during death or a scene change is a prime suspect. iOS sends it on system gestures |
-| `pointerdown`, `pointerup`, `pointercancel`, `lostpointercapture`                   | Always (counts), verbose (entries) | `pointerType`, target                                                       | Phaser may read pointer events or touch events. Both counted shows which one stopped        |
-| A touch that ends with `touches.length` above 0 for over 2 s with no new touchstart | Warn                               | `touches.length`                                                            | A "ghost finger" WebKit never released                                                      |
+| Point                                                             | Level                              | Records                                                                     | Why                                                                                         |
+| ----------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `touchstart`, `touchend` counts                                   | Always                             | Counters only                                                               | If these stop rising while the player taps, WebKit itself stopped delivering touches        |
+| `touchstart`, `touchend` entries                                  | Verbose                            | `touches.length`, `changedTouches.length`, target (`canvas`, `body`, other) | Shows fingers WebKit still thinks are down after they lifted                                |
+| `touchcancel`                                                     | Warn                               | `touches.length`, target                                                    | A cancel during death or a scene change is a prime suspect. iOS sends it on system gestures |
+| `pointerdown`, `pointerup`, `pointercancel`, `lostpointercapture` | Always (counts), verbose (entries) | `pointerType`, target                                                       | Phaser may read pointer events or touch events. Both counted shows which one stopped        |
+| `touchstart` on the canvas count                                  | Always                             | Counter only                                                                | Taps on the letterbox are not game taps, so Phaser missed touches compares canvas ones only |
+| A ghost finger (see Watchdogs)                                    | Warn                               | `touches.length`, slots down, slots owned                                   | A finger WebKit never released, with or without a Phaser slot left down                     |
 
 ### Touch, layer 2: Phaser (`src/diag.ts`)
 
@@ -115,14 +117,21 @@ Capture-phase, passive listeners on `window`, so they see every touch first and 
 
 ### Touch, layer 3: `TouchControls` and taps
 
-| Point                                              | Level   | Records                                                                        | Why                                                                         |
-| -------------------------------------------------- | ------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `down` (finger claims a control)                   | Always  | Pointer id, control (`joy`, `attack`, `special`, `menu`, `jump`), owners count | Shows whether the level's controls hear the touch at all. No coordinates    |
-| `up`                                               | Always  | Pointer id, control, or "unowned" when the id had no owner                     | An up for an unowned finger means the down was missed                       |
-| `move` re-engaging the joystick after `releaseAll` | Verbose | Pointer id                                                                     | The one path where a finger becomes an owner without a down                 |
-| `releaseAll`                                       | Always  | Caller (pause or resume), owners count before, held actions before             | The only reset during play                                                  |
-| Constructor and `destroy`                          | Always  | Scene key, owners count at destroy, listener count after `off`                 | A second instance, or one that never removed its listeners, would show here |
-| `tapZone` tap cancelled (`wasCanceled`)            | Always  | Button label                                                                   | Explains a menu tap that did nothing                                        |
+| Point                                              | Level   | Records                                                                        | Why                                                                        |
+| -------------------------------------------------- | ------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `down` (finger claims a control)                   | Always  | Pointer id, control (`joy`, `attack`, `special`, `menu`, `jump`), owners count | Shows whether the level's controls hear the touch at all. No coordinates   |
+| `up`                                               | Always  | Pointer id, control, or "unowned" when the id had no owner                     | An up for an unowned finger means the down was missed                      |
+| `move` re-engaging the joystick after `releaseAll` | Verbose | Pointer id                                                                     | The one path where a finger becomes an owner without a down                |
+| `releaseAll`                                       | Always  | Caller (pause or resume), owners count before, held actions before             | The only reset during play                                                 |
+| Constructor and `destroy`                          | Always  | Scene key, owners count at destroy                                             | A second instance, or one destroyed while still owning fingers, shows here |
+| `tapZone` tap cancelled (`wasCanceled`)            | Always  | Button label                                                                   | Explains a menu tap that did nothing                                       |
+
+`destroy` logs no listener count. Phaser's input plugin removes all of its listeners on scene
+SHUTDOWN before `destroy` runs, so the count would always read 0 and look clean whatever happened
+(review of PR #18, code #2).
+
+A claim also records Phaser's Game `POINTER_DOWN` count at that moment, for the controls missed
+touches watchdog.
 
 ### Scenes, pause and resume (`src/main.ts`, `src/scenes/*.ts`)
 
@@ -200,15 +209,26 @@ Capture-phase, passive listeners on `window`, so they see every touch first and 
 Each one logs a warn once when its condition becomes true and once more when it clears. They read
 state, change nothing.
 
-| Watchdog                     | Condition                                                                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Phaser missed touches        | The browser's touchstart count rose by 2 or more since Phaser's last `POINTER_DOWN` in any running scene, while the page is visible |
-| Controls missed touches      | The Game scene's `POINTER_DOWN` count rose by 2 or more since `TouchControls` last claimed a finger                                 |
-| Stuck owner                  | `TouchControls` owns a pointer id whose Phaser slot has not been down for 500 ms                                                    |
-| Held action without a finger | `touch` reports an action down while `TouchControls` has no owners                                                                  |
-| Stuck slot                   | A Phaser slot is `isDown` while the browser reports no touches                                                                      |
-| Stuck dying                  | `dying` has been true for more than 3 s                                                                                             |
-| Orphan pause                 | The Game scene is paused and none of Pause, Puzzle or Select is running                                                             |
+| Watchdog                     | Condition                                                                                                                                                                                                                                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phaser missed touches        | The browser's touchstart count on the canvas rose by 2 or more since Phaser's last `POINTER_DOWN` in any running scene, while the page is visible. Letterbox taps don't count. A canvas touch Phaser reports as `POINTER_DOWN_OUTSIDE` does count, and the detail gives the outside count |
+| Controls missed touches      | The Game scene's `POINTER_DOWN` count rose by 2 or more since the count recorded when `TouchControls` last claimed a finger                                                                                                                                                               |
+| Stuck owner                  | `TouchControls` owns a pointer id whose Phaser slot has not been down for 500 ms                                                                                                                                                                                                          |
+| Held action without a finger | `touch` reports an action down while `TouchControls` has no owners                                                                                                                                                                                                                        |
+| Stuck slot                   | A Phaser touch slot is `isDown` while the browser reports no touches                                                                                                                                                                                                                      |
+| Ghost finger                 | The browser reports touches, no touch event has arrived for over 2 s, and fewer Phaser slots are both down and owned by `TouchControls` than the browser has touches                                                                                                                      |
+| Stuck dying                  | `dying` has been true for more than 3 s                                                                                                                                                                                                                                                   |
+| Orphan pause                 | The Game scene is paused and none of Pause, Puzzle or Select is running                                                                                                                                                                                                                   |
+
+Each watchdog logs under the category it is about: stuck dying under `life`, orphan pause under
+`scene`, the others under `pointer` or `touchui`.
+
+Ghost finger is built for the likely iPad case: WebKit drops a `touchend`, so the browser and a
+Phaser slot both still think a finger is down, and after the death `releaseAll` or `destroy` has
+left that slot with no owner. The first rule (no Phaser slot down) and stuck slot (browser has
+no touches) both miss that case (review of PR #18, code #1). A finger really resting on a
+control is owned and doesn't fire. A finger really resting on a menu or on GAME OVER for over
+2 s does fire, so the real-device run lifts every finger before reading the panel.
 
 The first two give the verdict for the iPad bug: the browser lost the touch (counts stop), Phaser
 lost it (browser counts rise, Phaser's don't), or the controls lost it (Phaser's rise, the
@@ -247,7 +267,8 @@ same panel behind `import.meta.env.DEV` and `?diag=1`.
 Sized for one screenshot from a phone or an iPad in landscape: a monospace block in the top left
 corner, at most 24 lines of at most 64 characters, 11 CSS pixels, white text on a 70% black
 background, and the newest log lines at the bottom. It refreshes every 500 ms from its own timer,
-so it keeps updating when Phaser's loop or input has stopped.
+so it keeps updating when Phaser's loop or input has stopped. The `scenes` line always shows
+Game and adds every other scene that is running or paused, menus included.
 
 ```
 DIAG build index-3f9c2a1b.js  up 312.4s  vis:visible focus:yes

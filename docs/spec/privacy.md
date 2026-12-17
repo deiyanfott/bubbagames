@@ -29,13 +29,17 @@ the production journeys check the policy is sent.
 
 To choose keyboard or touch controls and the landscape layout, the game reads
 `navigator.maxTouchPoints`, `'ontouchstart' in window`, `matchMedia('(pointer: coarse)')`, the
-window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). In touch mode it
-also checks whether the page is fullscreen (`document.fullscreenElement`), whether the browser
-supports fullscreen (`'requestFullscreen' in document.documentElement`) and the size of the
-game's box on the page (`getBoundingClientRect`). The results stay in
-memory for the current visit. They are never stored or sent. Finger positions and pointer ids are
-also kept in memory only and cleared on release, pause, resume and scene shutdown. Reading any
-other device information needs the architect to add it here first.
+window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). In touch mode, and
+on any device when diagnostics are on (`?diag=1`), it also checks whether the page is fullscreen
+(`document.fullscreenElement`). In touch mode it checks whether the browser supports fullscreen
+(`'requestFullscreen' in document.documentElement`) and the size of the game's box on the page
+(`getBoundingClientRect`). With diagnostics on it also reads what the Diagnostics section below
+lists: page visibility (`document.visibilityState`), window focus (`document.hasFocus()`), the
+canvas size on the page, whether a page came back from the browser's back and forward cache
+(`pageshow` `persisted`) and the audio context state. The results stay in memory for the current
+visit. They are never stored or sent. Finger positions and pointer ids are also kept in memory
+only and cleared on release, pause, resume and scene shutdown. Reading any other device
+information needs the architect to add it here first.
 
 ## Diagnostics
 
@@ -58,9 +62,11 @@ to 60 characters). The values may only be:
 - control names (`joy`, `attack`, `special`, `menu`, `jump`), owner counts and button labels
 - scene keys, scene events and the data keys passed (not their values)
 - the device information in the section above, plus page visibility, window and Phaser focus,
-  the fullscreen state and the audio context state
+  the fullscreen state, `pageshow` `persisted` and the audio context state
 - error names, error messages cut to 120 characters, script file names without their path, and
-  line and column numbers
+  line and column numbers. The message is the browser's text as is. It can come from any script
+  on the page, including browser extensions, so with `?diag=1` it can show on the panel and in a
+  screenshot. It is drawn as plain text and never as markup
 - which save or bindings check failed, and the operation that hit blocked storage
 - the name of the game's own script file, shown on the panel to identify the build
 
@@ -72,6 +78,10 @@ to 60 characters). The values may only be:
 - stored text: the saved progress string, key codes from the bindings, or any other value read
   from storage
 - anything from the URL other than whether `diag` equals `1`
+
+Code that parses a stored value (`JSON.parse` in `src/save.ts` and `src/controls.ts`) keeps the
+parse inside `try` and logs only a reason code. Newer browsers quote part of the input in a
+`JSON.parse` error message, so an uncaught parse error would put stored text in the error log.
 
 ### Where it lives
 

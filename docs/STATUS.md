@@ -58,6 +58,15 @@ keyboard and touch (PR #8).
       Check both on the real-device pass.
 - [ ] A journey that reaches GAME OVER through real damage (for example a pit level).
 
+### Deferred from the PR #18 review (docs/reviews/2026-12-17-diagnostics-log-fixes.md)
+
+- [ ] Guard `diagState()` in GameScene pause, resume, death and respawn with `log.on('info')`.
+      Event paths only, a few small objects.
+- [ ] Guard the level built data (`def.statics` filter) in GameScene `create()` with
+      `log.on('info')`. Once per level.
+- [ ] Add `log.tail(n)` so the `?diag=1` panel stops copying all 400 entries every 500 ms.
+- [ ] Guard the boss move data object in `src/game/bosses.ts` `next()` with `log.on('info')`.
+
 ### Spec drift found by spec sync before the PR #8 merge (already on main)
 
 Specs that say less than the code, or say it differently. The architect owns spec changes, and a
