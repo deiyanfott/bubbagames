@@ -6,6 +6,7 @@
 // Phaser 4.3 maps taps through CSS rotation itself. The only fix needed here is the size it
 // measures for the rotated box.
 import type Phaser from 'phaser';
+import { errorName, log } from './log';
 
 /** The ScaleManager members we adjust. They exist at runtime but are not all in Phaser's types. */
 interface ScaleInternals {
@@ -42,6 +43,8 @@ export function setupLandscape(game: Phaser.Game) {
       h = rect.width;
     if (scale.parentSize.width !== w || scale.parentSize.height !== h) {
       scale.parentSize.setSize(w, h);
+      if (log.on('debug'))
+        log.debug('screen', 'parent size', { w: Math.round(w), h: Math.round(h) });
       return true;
     }
     return false;
@@ -53,6 +56,14 @@ export function setupLandscape(game: Phaser.Game) {
     // Let the browser apply the new layout before the game measures it
     requestAnimationFrame(() => {
       game.scale.refresh();
+      // A canvas box that doesn't match the screen makes Phaser map touches to the wrong place.
+      log.info('screen', 'layout', {
+        w: window.innerWidth,
+        h: window.innerHeight,
+        rotated: rotate,
+        canvasW: Math.round(game.canvas.clientWidth),
+        canvasH: Math.round(game.canvas.clientHeight),
+      });
     });
   };
   window.addEventListener('resize', update);
@@ -61,15 +72,22 @@ export function setupLandscape(game: Phaser.Game) {
 
   // Fullscreen and orientation lock need a tap first. Not supported everywhere, so failures are ignored.
   const tryLock = async () => {
+    let step = 'fullscreen';
     try {
       // Older Safari has no requestFullscreen at all, whatever the types say.
-      if (!document.fullscreenElement && 'requestFullscreen' in document.documentElement) {
+      const wantsFullscreen =
+        !document.fullscreenElement && 'requestFullscreen' in document.documentElement;
+      if (wantsFullscreen) {
         await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
       }
+      step = 'orientation';
       const o = screen.orientation as LockableOrientation | undefined;
       if (o?.lock) await o.lock('landscape');
-    } catch {
-      // Not supported (iPhone Safari, for example). The CSS rotation above keeps the game sideways.
+      log.info('screen', 'lock ok', { fullscreen: wantsFullscreen, lock: !!o?.lock });
+    } catch (e) {
+      // Not supported (iPhone Safari, for example). The CSS rotation above keeps the game
+      // sideways. The error name says which call failed.
+      log.info('screen', 'lock failed', { step, name: errorName(e) });
     }
     update();
   };

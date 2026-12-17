@@ -1,0 +1,638 @@
+// Diagnostics for bugs that only show on a real device (ADR 0010): listeners that watch a touch
+// pass through the browser, Phaser and the touch controls, watchdogs that name the layer that
+// lost it, and an on-screen panel switched on by `?diag=1`.
+// Everything is in memory. Nothing is stored or sent, and no finger coordinates are read.
+import type Phaser from 'phaser';
+import { audioState } from './sfx';
+import { errorName, log } from './log';
+import type { CounterName, LogEntry } from './log';
+import type { GameDiagState } from './scenes/GameScene';
+
+/** How often the watchdogs and the panel refresh, in ms. One timer serves both. */
+export const TICK_MS = 500;
+/** A watchdog condition must hold on this many ticks in a row before it fires. */
+export const CONFIRM_TICKS = 2;
+/** The panel never shows more than this many lines. */
+export const PANEL_MAX_LINES = 24;
+/** The panel cuts every line to this many characters. */
+export const PANEL_MAX_CHARS = 64;
+
+/** A browser touch count that rose this far above Phaser's or the controls' means a lost touch. */
+const MISSED_TOUCHES = 2;
+/** How long a finger may stay in the browser's list without any touch event, in ms. */
+const GHOST_FINGER_MS = 2000;
+/** How long a Phaser slot may be up while the controls still own its finger, in ms. */
+const STUCK_OWNER_MS = 500;
+/** How long the hero may stay dying, in ms. A death normally takes 1300 ms. */
+const STUCK_DYING_MS = 3000;
+/** Longest error text kept, split over two data fields because a field holds 60 characters. */
+const ERROR_TEXT_MAX = 120;
+const ERROR_TEXT_HALF = 60;
+/** The overlay scenes that may pause the Game scene. */
+const OVERLAYS = ['Pause', 'Puzzle', 'Select'] as const;
+/** The scenes the panel reports on. */
+const PANEL_SCENES = ['Game', 'Pause', 'Puzzle', 'Select', 'GameOver'] as const;
+
+/**
+ * Whether the page was opened with `?diag=1`. Only the exact value `1` counts, and nothing else
+ * from the URL is read, shown or stored.
+ */
+export function isDiagRequested(search: string): boolean {
+  return new URLSearchParams(search).get('diag') === '1';
+}
+
+/** What the panel and watchdogs know about one Phaser pointer slot. */
+export interface SlotInfo {
+  readonly id: number;
+  readonly isDown: boolean;
+  readonly wasTouch: boolean;
+  readonly onCanvas: boolean;
+  /** Milliseconds since the slot last went down, or null if it never has. */
+  readonly sinceDownMs: number | null;
+  /** Milliseconds the slot has been seen up, 0 while it is down. */
+  readonly upMs: number;
+}
+
+/** What one scene is doing, for the panel. */
+export interface SceneInfo {
+  readonly key: string;
+  readonly status: 'running' | 'paused' | 'sleeping' | 'stopped';
+  readonly inputOn: boolean;
+}
+
+/** Everything the panel and the watchdogs read, as plain data so tests can build it by hand. */
+export interface DiagSnapshot {
+  readonly build: string;
+  readonly upMs: number;
+  readonly visible: boolean;
+  readonly hasFocus: boolean;
+  readonly innerW: number;
+  readonly innerH: number;
+  readonly rotated: boolean;
+  readonly fullscreen: boolean;
+  readonly canvasW: number;
+  readonly canvasH: number;
+  readonly audio: string;
+  readonly scenes: readonly SceneInfo[];
+  readonly inputManagerOn: boolean;
+  readonly touchManagerOn: boolean;
+  readonly domTouchStart: number;
+  readonly domTouchEnd: number;
+  readonly domTouchCancel: number;
+  readonly domPointerDown: number;
+  readonly domPointerUp: number;
+  readonly domPointerCancel: number;
+  /** Fingers the browser says are down. */
+  readonly touches: number;
+  readonly lastTouchTarget: string;
+  /** Milliseconds since the last browser touch event of any kind, or null if none yet. */
+  readonly sinceTouchEventMs: number | null;
+  readonly phaserDown: number;
+  readonly phaserOutside: number;
+  readonly phaserUp: number;
+  readonly phaserGameDown: number;
+  readonly sincePhaserDownMs: number | null;
+  /** The browser touchstart count when Phaser last reported a down. */
+  readonly touchStartAtPhaserDown: number;
+  /** The Game scene's down count when the controls last claimed a finger. */
+  readonly gameDownAtClaim: number;
+  readonly slots: readonly SlotInfo[];
+  readonly game: GameDiagState | null;
+  /** Milliseconds the hero has been seen dying. 0 when not dying. */
+  readonly dyingMs: number;
+}
+
+/** The watchdogs. Each reads state and changes nothing. */
+export const WATCHDOG_NAMES = [
+  'phaserMissed',
+  'controlsMissed',
+  'stuckOwner',
+  'heldNoFinger',
+  'stuckSlot',
+  'stuckDying',
+  'orphanPause',
+  'ghostFinger',
+] as const;
+
+/** The name of one watchdog. */
+export type WatchdogName = (typeof WATCHDOG_NAMES)[number];
+
+/** Which watchdogs are firing, and for how many ticks in a row each condition has held. */
+export interface WatchdogState {
+  readonly streak: Record<WatchdogName, number>;
+  readonly active: Record<WatchdogName, boolean>;
+  readonly detail: Record<WatchdogName, string>;
+}
+
+/** A watchdog that just fired or just cleared. */
+export interface WatchdogChange {
+  readonly name: WatchdogName;
+  readonly active: boolean;
+  readonly detail: string;
+}
+
+/** A fresh watchdog state with every watchdog quiet. */
+export function createWatchdogState(): WatchdogState {
+  const zero = () =>
+    Object.fromEntries(WATCHDOG_NAMES.map((n) => [n, 0])) as Record<WatchdogName, number>;
+  return {
+    streak: zero(),
+    active: Object.fromEntries(WATCHDOG_NAMES.map((n) => [n, false])) as Record<
+      WatchdogName,
+      boolean
+    >,
+    detail: Object.fromEntries(WATCHDOG_NAMES.map((n) => [n, ''])) as Record<WatchdogName, string>,
+  };
+}
+
+/** The slot ids owned by the controls whose Phaser slot has been up for too long. */
+function stuckOwners(snap: DiagSnapshot): number[] {
+  const owners = snap.game?.controls?.owners ?? [];
+  return owners
+    .filter((o) => snap.slots.some((s) => s.id === o.id && !s.isDown && s.upMs >= STUCK_OWNER_MS))
+    .map((o) => o.id);
+}
+
+/**
+ * The text each watchdog would show right now, or null when its condition is false. The
+ * conditions are in docs/decisions/0010-diagnostics-log.md.
+ */
+export function watchdogConditions(snap: DiagSnapshot): Record<WatchdogName, string | null> {
+  const controls = snap.game?.controls ?? null;
+  const stuckIds = stuckOwners(snap);
+  const downSlots = snap.slots.filter((s) => s.isDown);
+  const phaserLag = snap.domTouchStart - snap.touchStartAtPhaserDown;
+  const controlsLag = snap.phaserGameDown - snap.gameDownAtClaim;
+  return {
+    phaserMissed:
+      snap.visible && phaserLag >= MISSED_TOUCHES
+        ? `${phaserLag} touches not seen by Phaser`
+        : null,
+    controlsMissed:
+      controls && controlsLag >= MISSED_TOUCHES ? `${controlsLag} downs not claimed` : null,
+    stuckOwner: stuckIds.length ? `owner of slot ${stuckIds.join(',')} is up` : null,
+    heldNoFinger:
+      controls?.held.length && !controls.owners.length
+        ? `held ${controls.held.join(',')} with no finger`
+        : null,
+    stuckSlot:
+      snap.touches === 0 && downSlots.some((s) => s.wasTouch)
+        ? `slot ${downSlots.map((s) => s.id).join(',')} down, browser has no touches`
+        : null,
+    stuckDying:
+      snap.dyingMs > STUCK_DYING_MS ? `dying for ${(snap.dyingMs / 1000).toFixed(1)}s` : null,
+    orphanPause:
+      snap.scenes.some((s) => s.key === 'Game' && s.status === 'paused') &&
+      !snap.scenes.some((s) => OVERLAYS.some((k) => k === s.key) && s.status === 'running')
+        ? 'Game paused with no overlay'
+        : null,
+    ghostFinger:
+      snap.touches > 0 &&
+      snap.sinceTouchEventMs !== null &&
+      snap.sinceTouchEventMs > GHOST_FINGER_MS &&
+      downSlots.length === 0
+        ? `${snap.touches} touches in the browser, none in Phaser`
+        : null,
+  };
+}
+
+/**
+ * Moves the watchdogs on by one tick and returns the ones that fired or cleared. A condition must
+ * hold for CONFIRM_TICKS ticks before it fires, so a state that lasts one frame is ignored. It
+ * clears as soon as it stops holding.
+ */
+export function evaluateWatchdogs(snap: DiagSnapshot, state: WatchdogState): WatchdogChange[] {
+  const conditions = watchdogConditions(snap);
+  const changes: WatchdogChange[] = [];
+  for (const name of WATCHDOG_NAMES) {
+    const text = conditions[name];
+    if (text !== null) {
+      state.streak[name] += 1;
+      state.detail[name] = text;
+      if (state.streak[name] >= CONFIRM_TICKS && !state.active[name]) {
+        state.active[name] = true;
+        changes.push({ name, active: true, detail: text });
+      }
+    } else {
+      state.streak[name] = 0;
+      if (state.active[name]) {
+        state.active[name] = false;
+        changes.push({ name, active: false, detail: state.detail[name] });
+      }
+    }
+  }
+  return changes;
+}
+
+const seconds = (ms: number | null) => (ms === null ? 'never' : `${(ms / 1000).toFixed(1)}s`);
+const yesNo = (v: boolean) => (v ? 'yes' : 'no');
+const onOff = (v: boolean) => (v ? 'on' : 'off');
+
+function sceneText(s: SceneInfo): string {
+  return `${s.key}:${s.status}(${onOff(s.inputOn)})`;
+}
+
+function slotText(s: SlotInfo): string {
+  if (!s.isDown) return `${s.id}:up`;
+  return `${s.id}:DOWN${s.onCanvas ? '' : '(off-canvas)'} ${seconds(s.sinceDownMs)}`;
+}
+
+function entryText(e: LogEntry): string {
+  const data = e.data
+    ? ` ${Object.entries(e.data)
+        .map(([k, v]) => `${k}=${String(v)}`)
+        .join(' ')}`
+    : '';
+  const flag = e.level === 'error' ? '!' : e.level === 'warn' ? '?' : ' ';
+  return `${(e.tMs / 1000).toFixed(1)}${flag}${e.cat} ${e.msg}${data}`;
+}
+
+/** The status lines above the log tail. */
+function statusLines(snap: DiagSnapshot): string[] {
+  const lines = [
+    `DIAG ${snap.build} up ${seconds(snap.upMs)} vis:${snap.visible ? 'visible' : 'hidden'} focus:${yesNo(snap.hasFocus)}`,
+    `screen ${snap.innerW}x${snap.innerH} rot:${yesNo(snap.rotated)} fs:${yesNo(snap.fullscreen)} canvas ${snap.canvasW}x${snap.canvasH} audio:${snap.audio}`,
+    `scenes ${
+      snap.scenes
+        .filter((s) => s.status !== 'stopped')
+        .map(sceneText)
+        .join(' ') || '-'
+    }`,
+    `input mgr:${onOff(snap.inputManagerOn)} touch:${onOff(snap.touchManagerOn)}`,
+    `dom ts ${snap.domTouchStart} te ${snap.domTouchEnd} tc ${snap.domTouchCancel} pd ${snap.domPointerDown} pu ${snap.domPointerUp} pc ${snap.domPointerCancel}`,
+    `    touches:${snap.touches} last:${snap.lastTouchTarget} ${seconds(snap.sinceTouchEventMs)} ago`,
+    `phaser down ${snap.phaserDown} out ${snap.phaserOutside} up ${snap.phaserUp} last ${seconds(snap.sincePhaserDownMs)}`,
+    `slots ${snap.slots.map(slotText).join(' ')}`,
+  ];
+  const c = snap.game?.controls;
+  lines.push(
+    c
+      ? `ctrl owners {${c.owners.map((o) => `${o.id}:${o.control}`).join(',')}} held: ${c.held.join(',') || '-'} claims ${c.claims}`
+      : 'ctrl none',
+  );
+  const g = snap.game;
+  lines.push(
+    g
+      ? `game ${g.map} ${g.level} ${g.hero} lives ${g.lives} hp ${g.hp}/${g.hpMax} dying:${yesNo(g.dying)} done:${yesNo(g.levelDone)}`
+      : 'game not running',
+  );
+  return lines;
+}
+
+/**
+ * Builds the panel text: status lines, one line per firing watchdog, then the newest log entries
+ * with the most recent at the bottom. At most PANEL_MAX_LINES lines of PANEL_MAX_CHARS characters.
+ * The three counts on the `dom` and `phaser` lines are the verdict: the layer whose count stops
+ * rising while the others keep rising is the one that lost the touch.
+ */
+export function formatPanel(
+  snap: DiagSnapshot,
+  state: WatchdogState,
+  entries: readonly LogEntry[],
+): string[] {
+  const lines = statusLines(snap);
+  for (const name of WATCHDOG_NAMES) {
+    if (state.active[name]) lines.push(`WARN ${name}: ${state.detail[name]}`);
+  }
+  const room = PANEL_MAX_LINES - lines.length - 1;
+  if (room > 0) {
+    lines.push(`--- last ${Math.min(room, entries.length)} ---`);
+    for (const e of entries.slice(-room)) lines.push(entryText(e));
+  }
+  return lines.slice(0, PANEL_MAX_LINES).map((l) => l.slice(0, PANEL_MAX_CHARS));
+}
+
+/** Names what a browser event hit without keeping the element. */
+function targetKind(target: EventTarget | null): string {
+  if (target instanceof HTMLCanvasElement) return 'canvas';
+  if (target === document.body) return 'body';
+  return 'other';
+}
+
+function hasDiagState(
+  scene: Phaser.Scene | null,
+): scene is Phaser.Scene & { diagState(): GameDiagState } {
+  return scene !== null && 'diagState' in scene && typeof scene.diagState === 'function';
+}
+
+/** The file name of the running bundle, without its path. */
+function buildName(): string {
+  return import.meta.url.split('/').pop()?.split('?')[0] ?? 'unknown';
+}
+
+/** Cuts an error's text to ERROR_TEXT_MAX characters and splits it over two log fields. */
+function errorText(text: string): { m1: string; m2: string } {
+  const cut = text.slice(0, ERROR_TEXT_MAX);
+  return { m1: cut.slice(0, ERROR_TEXT_HALF), m2: cut.slice(ERROR_TEXT_HALF) };
+}
+
+/** Passive, capture-phase listeners on the page. They count and record, and change nothing. */
+function installBrowserListeners(track: { touches: number; lastEventMs: number; target: string }) {
+  const opts = { capture: true, passive: true } as const;
+  const touch = (name: 'touchstart' | 'touchend' | 'touchcancel', counter: CounterName) => {
+    window.addEventListener(
+      name,
+      (e) => {
+        log.count(counter);
+        track.touches = e.touches.length;
+        track.lastEventMs = performance.now();
+        track.target = targetKind(e.target);
+        if (name === 'touchcancel') {
+          log.warn('dom', 'touchcancel', { touches: e.touches.length, target: track.target });
+        } else if (log.on('debug')) {
+          log.debug('dom', name, {
+            touches: e.touches.length,
+            changed: e.changedTouches.length,
+            target: track.target,
+          });
+        }
+      },
+      opts,
+    );
+  };
+  touch('touchstart', 'dom.touchstart');
+  touch('touchend', 'dom.touchend');
+  touch('touchcancel', 'dom.touchcancel');
+  window.addEventListener(
+    'touchmove',
+    (e) => {
+      // Only the time and count: a moving finger is alive, so it is not a ghost.
+      track.touches = e.touches.length;
+      track.lastEventMs = performance.now();
+    },
+    opts,
+  );
+  const pointer = (
+    name: 'pointerdown' | 'pointerup' | 'pointercancel' | 'lostpointercapture',
+    counter: CounterName,
+  ) => {
+    window.addEventListener(
+      name,
+      (e) => {
+        log.count(counter);
+        if (log.on('debug')) {
+          log.debug('pointer', name, { type: e.pointerType, target: targetKind(e.target) });
+        }
+      },
+      opts,
+    );
+  };
+  pointer('pointerdown', 'dom.pointerdown');
+  pointer('pointerup', 'dom.pointerup');
+  pointer('pointercancel', 'dom.pointercancel');
+  pointer('lostpointercapture', 'dom.lostcapture');
+}
+
+/** Page, focus, fullscreen and error events. */
+function installPageListeners() {
+  document.addEventListener('visibilitychange', () => {
+    log.info('page', 'visibilitychange', { state: document.visibilityState });
+  });
+  window.addEventListener('pagehide', (e) => {
+    log.info('page', 'pagehide', { persisted: e.persisted });
+  });
+  window.addEventListener('pageshow', (e) => {
+    log.info('page', 'pageshow', { persisted: e.persisted });
+  });
+  window.addEventListener('blur', () => {
+    log.info('page', 'window blur');
+  });
+  window.addEventListener('focus', () => {
+    log.info('page', 'window focus');
+  });
+  document.addEventListener('fullscreenchange', () => {
+    log.info('screen', 'fullscreenchange', { fullscreen: document.fullscreenElement !== null });
+  });
+  document.addEventListener('fullscreenerror', () => {
+    log.info('screen', 'fullscreenerror');
+  });
+  // A thrown error inside an event handler can stop input handling without a visible crash.
+  window.addEventListener('error', (e) => {
+    log.error('error', 'window error', {
+      ...errorText(e.message),
+      file: e.filename.split('/').pop() ?? '',
+      line: e.lineno,
+      col: e.colno,
+    });
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const reason: unknown = e.reason;
+    const message = reason instanceof Error ? reason.message : '';
+    log.error('error', 'unhandled rejection', { name: errorName(reason), ...errorText(message) });
+  });
+}
+
+/**
+ * Starts diagnostics. In production nothing is installed unless `showPanel` is true (the page
+ * was opened with `?diag=1`). A dev build always installs the listeners and watchdogs, and shows
+ * the panel only when asked. Call once, after the game is created.
+ */
+export function startDiagnostics(game: Phaser.Game, showPanel: boolean) {
+  if (!showPanel && !import.meta.env.DEV) return;
+  if (showPanel) log.setThreshold('debug');
+
+  const track = { touches: 0, lastEventMs: -1, target: '-' };
+  const phaser = { lastDownMs: -1, touchStartAtDown: 0, lastDownAt: [0, 0, 0, 0, 0, 0] };
+  const links = { claims: 0, gameDownAtClaim: 0 };
+  const upSince: (number | null)[] = [null, null, null, null, null, null];
+  let dyingSince: number | null = null;
+  const watchdogs = createWatchdogState();
+
+  installBrowserListeners(track);
+  installPageListeners();
+  hookPhaser(game, phaser);
+
+  const panel = showPanel ? createPanel() : null;
+
+  const tick = () => {
+    // Phaser creates its input manager and scenes while it boots, a moment after the constructor.
+    if (!game.isBooted) return;
+    const now = performance.now();
+    const snap = collect(game, track, phaser, links, upSince, now);
+    dyingSince = snap.game?.dying ? (dyingSince ?? now) : null;
+    const withDying = { ...snap, dyingMs: dyingSince === null ? 0 : now - dyingSince };
+    for (const change of evaluateWatchdogs(withDying, watchdogs)) {
+      log.warn('touchui', change.active ? `watchdog ${change.name}` : `clear ${change.name}`, {
+        detail: change.detail,
+      });
+    }
+    if (panel) panel.textContent = formatPanel(withDying, watchdogs, log.entries()).join('\n');
+  };
+  window.setInterval(tick, TICK_MS);
+}
+
+function createPanel(): HTMLElement {
+  const el = document.createElement('pre');
+  el.className = 'diag-panel';
+  el.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(el);
+  return el;
+}
+
+interface PhaserTrack {
+  lastDownMs: number;
+  touchStartAtDown: number;
+  lastDownAt: number[];
+}
+
+/** Hooks every scene's lifecycle and input events once, so no scene needs its own log calls. */
+function hookPhaser(game: Phaser.Game, phaser: PhaserTrack) {
+  for (const ev of ['blur', 'focus', 'hidden', 'visible']) {
+    game.events.on(ev, () => {
+      log.info('page', 'phaser event', { ev });
+    });
+  }
+  let hooked = false;
+  const hookScenes = () => {
+    if (hooked) return;
+    hooked = true;
+    for (const scene of game.scene.scenes) hookScene(game, scene, phaser);
+  };
+  if (game.scene.scenes.length > 0) hookScenes();
+  else game.events.once('ready', hookScenes);
+}
+
+function inputFlags(game: Phaser.Game, scene: Phaser.Scene) {
+  return {
+    scene: scene.sys.settings.key,
+    gameIn: game.input.enabled,
+    sceneIn: scene.input.enabled,
+    mgrTouch: game.input.touch.enabled,
+  };
+}
+
+function hookScene(game: Phaser.Game, scene: Phaser.Scene, phaser: PhaserTrack) {
+  const key = scene.sys.settings.key;
+  const events = scene.sys.events;
+  const lifecycle = (ev: string, withInput: boolean) => {
+    events.on(ev, () => {
+      const dataKeys = ev === 'start' ? Object.keys(scene.sys.settings.data).join(',') : '';
+      log.info('scene', ev, withInput ? { ...inputFlags(game, scene), data: dataKeys } : { key });
+    });
+  };
+  lifecycle('start', true);
+  lifecycle('shutdown', false);
+  lifecycle('pause', true);
+  lifecycle('resume', true);
+  lifecycle('sleep', false);
+  lifecycle('wake', false);
+
+  const onDown = (p: Phaser.Input.Pointer) => {
+    log.count('phaser.down');
+    if (key === 'Game') log.count('phaser.gameDown');
+    phaser.lastDownMs = performance.now();
+    phaser.touchStartAtDown = log.counter('dom.touchstart');
+    if (p.id < phaser.lastDownAt.length) phaser.lastDownAt[p.id] = phaser.lastDownMs;
+    if (log.on('debug')) {
+      log.debug('pointer', 'phaser down', { scene: key, id: p.id, canvas: true });
+    }
+  };
+  const onOutside = (p: Phaser.Input.Pointer) => {
+    log.count('phaser.outside');
+    if (log.on('debug')) {
+      log.debug('pointer', 'phaser outside', { scene: key, id: p.id, canvas: false });
+    }
+  };
+  const onUp = (p: Phaser.Input.Pointer) => {
+    log.count('phaser.up');
+    if (log.on('debug')) {
+      log.debug('pointer', 'phaser up', { scene: key, id: p.id, canceled: p.wasCanceled });
+    }
+  };
+  // A scene's input plugin drops every listener when it shuts down, so attach again at each start.
+  const attach = () => {
+    const input = scene.input;
+    input.off('pointerdown', onDown);
+    input.off('pointerdownoutside', onOutside);
+    input.off('pointerup', onUp);
+    input.off('pointerupoutside', onUp);
+    input.on('pointerdown', onDown);
+    input.on('pointerdownoutside', onOutside);
+    input.on('pointerup', onUp);
+    input.on('pointerupoutside', onUp);
+  };
+  events.on('start', attach);
+  if (scene.sys.isActive()) attach();
+}
+
+function sceneStatus(game: Phaser.Game, key: string): SceneInfo['status'] {
+  if (game.scene.isActive(key)) return 'running';
+  if (game.scene.isPaused(key)) return 'paused';
+  if (game.scene.isSleeping(key)) return 'sleeping';
+  return 'stopped';
+}
+
+function collect(
+  game: Phaser.Game,
+  track: { touches: number; lastEventMs: number; target: string },
+  phaser: PhaserTrack,
+  links: { claims: number; gameDownAtClaim: number },
+  upSince: (number | null)[],
+  now: number,
+): DiagSnapshot {
+  const gameScene = game.scene.getScene('Game');
+  const state =
+    hasDiagState(gameScene) && sceneStatus(game, 'Game') !== 'stopped'
+      ? gameScene.diagState()
+      : null;
+  const claims = log.counter('ctrl.claim');
+  // The claim count only moves on a tick here, so a lag below two downs is never flagged.
+  if (claims !== links.claims) {
+    links.claims = claims;
+    links.gameDownAtClaim = log.counter('phaser.gameDown');
+  }
+  const slots: SlotInfo[] = game.input.pointers.map((p) => {
+    if (p.isDown) upSince[p.id] = null;
+    else upSince[p.id] ??= now;
+    const downAt = phaser.lastDownAt[p.id] ?? 0;
+    const since = upSince[p.id];
+    return {
+      id: p.id,
+      isDown: p.isDown,
+      wasTouch: p.wasTouch,
+      onCanvas: p.downElement instanceof HTMLCanvasElement,
+      sinceDownMs: downAt > 0 ? now - downAt : null,
+      upMs: p.isDown || since === null ? 0 : now - since,
+    };
+  });
+  const rect = game.canvas;
+  return {
+    build: buildName(),
+    upMs: now,
+    visible: document.visibilityState === 'visible',
+    hasFocus: document.hasFocus(),
+    innerW: window.innerWidth,
+    innerH: window.innerHeight,
+    rotated: document.body.classList.contains('rotated'),
+    fullscreen: document.fullscreenElement !== null,
+    canvasW: Math.round(rect.clientWidth),
+    canvasH: Math.round(rect.clientHeight),
+    audio: audioState(),
+    scenes: PANEL_SCENES.map((key) => ({
+      key,
+      status: sceneStatus(game, key),
+      inputOn: game.scene.getScene(key).input.enabled,
+    })),
+    inputManagerOn: game.input.enabled,
+    touchManagerOn: game.input.touch.enabled,
+    domTouchStart: log.counter('dom.touchstart'),
+    domTouchEnd: log.counter('dom.touchend'),
+    domTouchCancel: log.counter('dom.touchcancel'),
+    domPointerDown: log.counter('dom.pointerdown'),
+    domPointerUp: log.counter('dom.pointerup'),
+    domPointerCancel: log.counter('dom.pointercancel'),
+    touches: track.touches,
+    lastTouchTarget: track.target,
+    sinceTouchEventMs: track.lastEventMs < 0 ? null : now - track.lastEventMs,
+    phaserDown: log.counter('phaser.down'),
+    phaserOutside: log.counter('phaser.outside'),
+    phaserUp: log.counter('phaser.up'),
+    phaserGameDown: log.counter('phaser.gameDown'),
+    sincePhaserDownMs: phaser.lastDownMs < 0 ? null : now - phaser.lastDownMs,
+    touchStartAtPhaserDown: phaser.touchStartAtDown,
+    gameDownAtClaim: links.gameDownAtClaim,
+    slots,
+    game: state,
+    dyingMs: 0,
+  };
+}

@@ -17,6 +17,10 @@ keyboard and touch (PR #8).
 
 ## TODO
 
+- [ ] In progress on `feat/diagnostics-log`: the in-memory diagnostics log with the on-screen
+      panel on the live site behind `?diag=1` (ADR 0010, option 1, docs/spec/privacy.md
+      Diagnostics). Then the iPad run: reproduce the touch bug with the panel on and send a
+      screenshot. The CLAUDE.md rule 6 change the user approved is already on this branch.
 - [ ] Upgrade to TypeScript 7 as soon as typescript-eslint supports it. The weekly
       `typescript-7-watch` workflow opens an issue when that happens (ADR 0006).
 - [ ] Check touch controls on a real iPhone (Safari, upright and sideways) and a real Android

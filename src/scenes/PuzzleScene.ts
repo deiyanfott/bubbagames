@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { H, W } from '../constants';
 import type { ChoicePuzzle } from '../puzzles';
 import { HANGMAN_WORDS, RIDDLES, TEASERS } from '../puzzles';
+import { log } from '../log';
 import { sfx } from '../sfx';
 import { style } from './MenuScenes';
 import { tapZone } from '../ui/tap';
@@ -245,6 +246,7 @@ export class PuzzleScene extends Phaser.Scene {
     sfx.confirm();
     this.feedback.setColor('#63c74d').setText('CORRECT!  THE GATE IS OPENING...');
     this.time.delayedCall(1100, () => {
+      log.info('level', 'puzzle closed', { kind: this.kind, result: 'solved' });
       gameSceneOf(this).puzzleSolved(this.mistakes);
       this.scene.stop();
       this.scene.resume('Game');
@@ -254,6 +256,7 @@ export class PuzzleScene extends Phaser.Scene {
   private failed(msg: string) {
     this.busy = true;
     this.mistakes++;
+    log.info('level', 'puzzle wrong', { kind: this.kind, mistakes: this.mistakes });
     sfx.wrong();
     this.feedback.setColor('#e43b44').setText(`NOT QUITE! (-1 HIT)  ${msg}`);
     this.time.delayedCall(1900, () => {

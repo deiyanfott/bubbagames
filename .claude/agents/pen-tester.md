@@ -27,7 +27,12 @@ You are an authorised penetration tester for this project's OWN build only.
   origins, and the page can't be framed.
 - Storage and URL input: tampered saves and key bindings (wrong types, huge values, prototype keys,
   very long strings) can't crash the game, inject markup or unlock content.
-- Production build: no `window.__game`, no dev URL shortcuts, no source maps or secrets in `dist/`.
+- Production build: no `window.__game` or `window.__log`, no dev URL shortcuts, no source maps or
+  secrets in `dist/`.
+- Diagnostics (ADR 0010): the production bundle reads exactly one URL parameter, `diag`, and only
+  `?diag=1` shows the panel. Other values (`?diag=true`, `?diag=<b>x</b>`) show nothing and inject
+  nothing. The panel uses `textContent` only, makes no network request and causes no CSP
+  violation. Without `?diag=1` there is no panel and nothing from the log in the console.
 - Dependencies: `pnpm audit`.
 
 ## Report format

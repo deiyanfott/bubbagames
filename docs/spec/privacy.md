@@ -37,6 +37,69 @@ memory for the current visit. They are never stored or sent. Finger positions an
 also kept in memory only and cleared on release, pause, resume and scene shutdown. Reading any
 other device information needs the architect to add it here first.
 
+## Diagnostics
+
+The game keeps a small diagnostics log so device-only bugs can be traced (ADR 0010,
+`src/log.ts` and `src/diag.ts`). It helps find bugs and is not tracking. Nothing in it identifies a player.
+
+### What a log entry may hold
+
+An entry is a time in whole milliseconds since the page loaded, a level, a category, a short
+fixed message written in code, and at most 8 values (numbers, true or false, or short strings cut
+to 60 characters). The values may only be:
+
+- game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, boss kind, move and
+  hp, puzzle kind and result, power-up, level seed and obstacle counts
+- hero positions and velocities in game coordinates
+- counts of browser and Phaser touch and pointer events, `touches.length` and
+  `changedTouches.length`, the pointer type, and whether the target was the canvas, the body or
+  something else
+- Phaser pointer slot numbers (1 to 4) and their down, touch and canvas flags
+- control names (`joy`, `attack`, `special`, `menu`, `jump`), owner counts and button labels
+- scene keys, scene events and the data keys passed (not their values)
+- the device information in the section above, plus page visibility, window and Phaser focus,
+  the fullscreen state and the audio context state
+- error names, error messages cut to 120 characters, script file names without their path, and
+  line and column numbers
+- which save or bindings check failed, and the operation that hit blocked storage
+- the name of the game's own script file, shown on the panel to identify the build
+
+### What a log entry must never hold
+
+- finger or pointer coordinates (the control a finger hit is enough)
+- browser touch identifiers (`Touch.identifier`) or pointer ids from the browser
+- the user agent, platform, language, time zone or any other device detail not listed here
+- stored text: the saved progress string, key codes from the bindings, or any other value read
+  from storage
+- anything from the URL other than whether `diag` equals `1`
+
+### Where it lives
+
+The log is a ring buffer of 400 entries plus a few counters, in memory only. Reloading or
+closing the page empties it. It is never written to storage and never sent: `src/log.ts` and
+`src/diag.ts` call no network or storage API. On a normal visit the threshold is `off`, so
+nothing is recorded and no listener, timer or panel exists.
+
+### The panel and the `diag` parameter
+
+The panel shows only when the player opens the page with `?diag=1`. No other value turns it on,
+and nothing from the URL is shown, stored or parsed further. The panel is text over the game
+that takes no touches. The log leaves the device only if the player takes a screenshot of the
+panel and chooses to share it.
+
+### Console output
+
+The production console prints nothing from the log, with or without `?diag=1`. Only the dev build
+(`pnpm dev`) mirrors log entries to the console. Uncaught errors still reach the browser console
+in every build, because the browser prints them itself.
+
+## URL parameters
+
+The production build reads one URL parameter, `diag`, and only checks whether it equals `1`
+(ADR 0010). The level shortcuts (`map`, `level`, `char`, `diff`) and `log` work in the dev build
+only (CLAUDE.md rule 6). Adding another parameter to the production build needs the architect to
+add it here first.
+
 ## Hosting
 
 Cloudflare serves the static files. The game adds no Cloudflare analytics or logging of its own.

@@ -6,6 +6,8 @@ import { PuzzleScene } from './scenes/PuzzleScene';
 import { ControlsScene } from './scenes/ControlsScene';
 import { touchOnly } from './touch';
 import { setupLandscape } from './orientation';
+import { isDiagRequested, startDiagnostics } from './diag';
+import { log } from './log';
 import {
   BootScene,
   GameOverScene,
@@ -49,4 +51,10 @@ const game = new Phaser.Game({
 
 if (touchOnly) setupLandscape(game);
 
-if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
+// The one URL parameter production reads: ?diag=1 shows the diagnostics panel (ADR 0010).
+startDiagnostics(game, isDiagRequested(window.location.search));
+
+if (import.meta.env.DEV) {
+  (window as unknown as { __game: Phaser.Game }).__game = game;
+  (window as unknown as { __log: typeof log }).__log = log;
+}

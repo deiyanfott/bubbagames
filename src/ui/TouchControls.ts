@@ -6,6 +6,8 @@
 // See docs/spec/controls.md and docs/decisions/0007-touch-controls.md.
 import Phaser from 'phaser';
 import { H, W } from '../constants';
+import type { Action } from '../controls';
+import { log } from '../log';
 import { clampKnob, joystickActions, touch } from '../touch';
 
 const DEPTH = 200;
@@ -59,6 +61,19 @@ const ARROWS = (
   })),
 );
 
+/** Actions the controls can hold down, for the diagnostics panel. */
+const HELD_ACTIONS: readonly Action[] = ['left', 'right', 'aim', 'attack', 'special', 'jump'];
+
+/** A read-only view of the controls for the diagnostics panel (ADR 0010). */
+export interface TouchDiagState {
+  /** Each finger the controls own: Phaser pointer id and the control it is on. */
+  readonly owners: readonly { id: number; control: string }[];
+  /** Actions the shared `touch` state reports as held. */
+  readonly held: readonly string[];
+  /** How many fingers the controls have claimed since the page loaded. */
+  readonly claims: number;
+}
+
 type Control = 'joy' | 'attack' | 'special' | 'menu' | 'jump';
 
 const within = (p: { x: number; y: number }, c: { x: number; y: number }, r: number) =>
@@ -73,6 +88,8 @@ const inJoyZone = (p: { x: number; y: number }) =>
  * scene. It removes its listeners when the scene shuts down.
  */
 export class TouchControls {
+  /** Live instances. More than one means a scene made a second set without removing the first. */
+  private static live = 0;
   /** Drawn once: joystick base, arrows, outlines, icons and the menu button. */
   private readonly base: Phaser.GameObjects.Graphics;
   /** Redrawn each frame under the base: button fills and the special glow. */
@@ -89,6 +106,7 @@ export class TouchControls {
   private specialHeld = false;
   private wasReady = true;
   private flashUntil = 0;
+  private claims = 0;
 
   /**
    * @param specialProgress Recharge of the special attack at a scene time, 0 to 1 (1 is ready).
@@ -130,13 +148,32 @@ export class TouchControls {
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.endFrame);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
     touch.reset();
+    TouchControls.live += 1;
+    log.info('touchui', 'created', { scene: scene.scene.key, live: TouchControls.live });
+  }
+
+  /** The fingers and held actions right now, for the diagnostics panel. Allocates, so call rarely. */
+  diagState(): TouchDiagState {
+    return {
+      owners: Array.from(this.owners, ([id, control]) => ({ id, control })),
+      held: HELD_ACTIONS.filter((a) => touch.isDown(a)),
+      claims: this.claims,
+    };
   }
 
   /**
    * Lets go of every finger. Call before the game pauses and when it resumes. A finger still on
    * the joystick takes it back on its next move. Jump and the buttons need a fresh touch.
+   * @param cause Why, for the diagnostics log.
    */
-  releaseAll() {
+  releaseAll(cause: 'pause' | 'resume' = 'pause') {
+    if (log.on('info')) {
+      log.info('touchui', 'releaseAll', {
+        cause,
+        owners: this.owners.size,
+        held: HELD_ACTIONS.filter((a) => touch.isDown(a)).join(','),
+      });
+    }
     this.owners.clear();
     this.knobDx = 0;
     this.knobDy = 0;
@@ -155,6 +192,10 @@ export class TouchControls {
   private down = (p: Phaser.Input.Pointer) => {
     const c = this.hit(p);
     this.owners.set(p.id, c);
+    this.claims += 1;
+    log.count('ctrl.claim');
+    // No coordinates: the control a finger hit is enough to see where it went.
+    log.info('touchui', 'down', { id: p.id, control: c, owners: this.owners.size });
     if (c === 'joy') this.moveKnob(p);
     else if (c === 'menu') this.onMenu();
     this.sync();
@@ -164,16 +205,23 @@ export class TouchControls {
     if (!p.isDown) return;
     const owner = this.owners.get(p.id);
     // A finger that was let go by releaseAll and is still on the joystick takes it back.
-    if (owner === undefined && inJoyZone(p)) this.owners.set(p.id, 'joy');
-    else if (owner !== 'joy') return;
+    if (owner === undefined && inJoyZone(p)) {
+      this.owners.set(p.id, 'joy');
+      if (log.on('debug')) log.debug('touchui', 'rejoin', { id: p.id });
+    } else if (owner !== 'joy') return;
     this.moveKnob(p);
     this.sync();
   };
 
   private up = (p: Phaser.Input.Pointer) => {
     const c = this.owners.get(p.id);
-    if (!c) return;
+    if (!c) {
+      // An up for a finger nobody owns means its down was missed, or releaseAll let it go.
+      log.info('touchui', 'up unowned', { id: p.id });
+      return;
+    }
     this.owners.delete(p.id);
+    log.info('touchui', 'up', { id: p.id, control: c, owners: this.owners.size });
     if (c === 'joy') {
       this.knobDx = 0;
       this.knobDy = 0;
@@ -275,6 +323,18 @@ export class TouchControls {
     input.off(Phaser.Input.Events.POINTER_UP, this.up);
     input.off(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.up);
     this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.endFrame);
+    if (log.on('info')) {
+      const listeners =
+        input.listenerCount(Phaser.Input.Events.POINTER_DOWN) +
+        input.listenerCount(Phaser.Input.Events.POINTER_MOVE) +
+        input.listenerCount(Phaser.Input.Events.POINTER_UP);
+      log.info('touchui', 'destroyed', {
+        scene: this.scene.scene.key,
+        owners: this.owners.size,
+        listeners,
+      });
+    }
+    TouchControls.live -= 1;
     // Forget every finger when the scene shuts down, as docs/spec/privacy.md says.
     this.owners.clear();
     this.knobDx = 0;
