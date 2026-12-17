@@ -365,3 +365,49 @@ describe('ActionKeys with the touch controls', () => {
     expect(ctl.released('jump')).toBe(false);
   });
 });
+
+describe('binding warnings in the diagnostics log', () => {
+  const warnings = async () => {
+    const { log } = await import('./log');
+    return log
+      .entries()
+      .filter((e) => e.cat === 'save')
+      .map((e) => `${e.msg}:${Object.values(e.data ?? {}).join(',')}`);
+  };
+  const clearLog = async () => {
+    const { log } = await import('./log');
+    log.setThreshold('warn');
+    log.clear();
+  };
+
+  it('says which reason reset the bindings, never the stored text', async () => {
+    await clearLog();
+    storage.setItem(STORE, '"secret"');
+    loadBindings();
+    storage.setItem(STORE, JSON.stringify({ attack: 5 }));
+    loadBindings();
+    storage.setItem(STORE, JSON.stringify({ nonsense: [1, 2] }));
+    loadBindings();
+
+    expect(await warnings()).toEqual([
+      'bindings reset:shape',
+      'bindings reset:shape',
+      'bindings reset:unknown action',
+    ]);
+  });
+
+  it('names the blocked storage operation and the error', async () => {
+    await clearLog();
+    storage.failing = true;
+
+    loadBindings();
+    saveBindings(fresh());
+    resetBindings();
+
+    expect(await warnings()).toEqual([
+      'storage blocked:read,Error',
+      'storage blocked:write,Error',
+      'storage blocked:remove,Error',
+    ]);
+  });
+});

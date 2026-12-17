@@ -25,13 +25,13 @@ export default defineConfig({
   projects: [
     {
       name: 'gameplay',
-      testIgnore: /(production|touch[\w-]*)\.spec\.ts/,
+      testIgnore: /(production|diag|touch[\w-]*)\.spec\.ts/,
       use: { baseURL: `http://localhost:${DEV_PORT}` },
     },
     // A phone in touch mode, held upright (the game turns itself sideways) and held sideways.
     {
       name: 'phone-portrait',
-      testMatch: /touch[\w-]*\.spec\.ts/,
+      testMatch: /(diag|touch[\w-]*)\.spec\.ts/,
       use: {
         baseURL: `http://localhost:${DEV_PORT}`,
         viewport: { width: 390, height: 844 },
@@ -41,7 +41,7 @@ export default defineConfig({
     },
     {
       name: 'phone-landscape',
-      testMatch: /touch[\w-]*\.spec\.ts/,
+      testMatch: /(diag|touch[\w-]*)\.spec\.ts/,
       use: {
         baseURL: `http://localhost:${DEV_PORT}`,
         viewport: { width: 844, height: 390 },

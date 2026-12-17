@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 // The production build, served with the public/_headers rules Cloudflare applies.
 
@@ -46,3 +47,104 @@ test('does not expose the dev-only game handle', async ({ page }) => {
 
   expect(await page.evaluate(() => '__game' in window)).toBe(false);
 });
+
+// Diagnostics (ADR 0010). The panel is the only thing the production build reads from the URL.
+
+/** Waits for the game to draw some frames, using the page's own frame clock. */
+async function waitForPageFrames(page: Page, frames = 30) {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let seen = 0;
+        const tick = () => {
+          seen += 1;
+          if (seen >= n) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    frames,
+  );
+}
+
+test('is quiet without ?diag=1: no panel and no game console output', async ({ page }) => {
+  const output: string[] = [];
+  page.on('console', (m) => {
+    if (['info', 'log', 'debug'].includes(m.type())) output.push(`${m.type()}: ${m.text()}`);
+  });
+
+  await page.goto('/');
+  await expect(page.locator('canvas')).toBeVisible();
+  await waitForPageFrames(page);
+
+  // Matter.js, inside Phaser, prints one console.info banner at boot. It is not from the game.
+  const fromGame = output.filter((line) => !/matter/i.test(line));
+  expect(fromGame).toEqual([]);
+  expect(output.length).toBeLessThanOrEqual(1);
+  await expect(page.locator('.diag-panel')).toHaveCount(0);
+  expect(await page.evaluate(() => '__log' in window)).toBe(false);
+});
+
+test('?diag=1 shows the panel with no network request and no policy violation', async ({
+  page,
+}) => {
+  const violations: string[] = [];
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective);
+    });
+    (window as unknown as { __csp: string[] }).__csp = [];
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') violations.push(m.text());
+  });
+  await page.goto('/?diag=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  const panel = page.locator('.diag-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('DIAG');
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(r.url()));
+
+  // The panel rewrites itself every 500 ms, so a changed "up" time shows the timer is running.
+  const first = await panel.textContent();
+  await expect.poll(async () => panel.textContent(), { timeout: 5000 }).not.toBe(first);
+  await waitForPageFrames(page);
+
+  expect(requests).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+  expect(violations.filter((v) => /content security policy/i.test(v))).toEqual([]);
+  expect(await page.evaluate(() => '__log' in window)).toBe(false);
+});
+
+test('?diag=1 keeps the panel to 24 lines of 64 characters and out of the way of touches', async ({
+  page,
+}) => {
+  await page.goto('/?diag=1');
+  const panel = page.locator('.diag-panel');
+  await expect(panel).toContainText('DIAG');
+
+  const text = (await panel.textContent()) ?? '';
+  const pointerEvents = await panel.evaluate((el) => getComputedStyle(el).pointerEvents);
+
+  const lines = text.split('\n');
+  expect(lines.length).toBeLessThanOrEqual(24);
+  expect(Math.max(...lines.map((l) => l.length))).toBeLessThanOrEqual(64);
+  expect(pointerEvents).toBe('none');
+});
+
+for (const [name, query] of [
+  ['markup', '?diag=%3Cb%3Ex%3C/b%3E'],
+  ['true', '?diag=true'],
+  ['0', '?diag=0'],
+] as const) {
+  test(`?diag=${name} shows no panel and no markup`, async ({ page }) => {
+    await page.goto(`/${query}`);
+    await expect(page.locator('canvas')).toBeVisible();
+    await waitForPageFrames(page);
+
+    await expect(page.locator('.diag-panel')).toHaveCount(0);
+    expect(await page.locator('body b').count()).toBe(0);
+    expect(await page.evaluate(() => document.body.innerHTML.includes('<b>'))).toBe(false);
+  });
+}
