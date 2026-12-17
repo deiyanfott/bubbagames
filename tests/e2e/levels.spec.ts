@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { clearStorage, gameSnapshot, holdUntil, openGame, press, waitForScene } from './helpers';
+import {
+  clearStorage,
+  GAME_WAIT_MS,
+  gameSnapshot,
+  holdUntil,
+  openGame,
+  press,
+  waitForScene,
+} from './helpers';
 
 /** Moves the hero just before a point and makes them safe from enemies for the test. */
 async function placeHero(page: Page, where: 'totem' | 'exit') {
@@ -45,7 +53,9 @@ test('a weak hero has 14 hp, loses a life on the fifth hit and respawns with a f
   await hitHero(page);
   expect(await gameSnapshot(page)).toMatchObject({ lives: 2, dying: true });
 
-  await expect.poll(async () => (await gameSnapshot(page)).dying, { timeout: 10_000 }).toBe(false);
+  await expect
+    .poll(async () => (await gameSnapshot(page)).dying, { timeout: GAME_WAIT_MS })
+    .toBe(false);
   expect(await gameSnapshot(page)).toMatchObject({ hp: 14, lives: 2 });
 });
 
@@ -89,12 +99,14 @@ test('lava costs three hits, so a weak hero loses a life on the second fall', as
   await page.waitForFunction(
     () => (window.__game.scene.getScene('Game') as unknown as { hp: number }).hp < 14,
     undefined,
-    { timeout: 10_000 },
+    { timeout: GAME_WAIT_MS },
   );
   expect(await gameSnapshot(page)).toMatchObject({ hp: 5, lives: 3 });
 
   await dropIntoLava();
-  await expect.poll(async () => (await gameSnapshot(page)).lives, { timeout: 10_000 }).toBe(2);
+  await expect
+    .poll(async () => (await gameSnapshot(page)).lives, { timeout: GAME_WAIT_MS })
+    .toBe(2);
 });
 
 test('solving the riddle opens the gate, a wrong answer costs one hit', async ({ page }) => {
@@ -118,7 +130,7 @@ test('solving the riddle opens the gate, a wrong answer costs one hit', async ({
       return !p.busy;
     },
     undefined,
-    { timeout: 15_000 },
+    { timeout: GAME_WAIT_MS },
   );
   const next = await page.evaluate(
     () =>
@@ -153,7 +165,7 @@ test('a wrong puzzle answer never takes the last hit point', async ({ page }) =>
   await page.waitForFunction(
     () => !(window.__game.scene.getScene('Puzzle') as unknown as { busy: boolean }).busy,
     undefined,
-    { timeout: 15_000 },
+    { timeout: GAME_WAIT_MS },
   );
   await press(page, String((await answerNow()) + 1));
   await waitForScene(page, 'Game');
@@ -210,7 +222,7 @@ test('beating the Tundra boss moves on to the Cloud Palace', async ({ page }) =>
   await page.waitForFunction(
     () => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === 'cloud',
     undefined,
-    { timeout: 15_000 },
+    { timeout: GAME_WAIT_MS },
   );
 
   const g = await gameSnapshot(page);

@@ -3,6 +3,7 @@ import {
   actionHeld,
   activeScenes,
   clearStorage,
+  GAME_WAIT_MS,
   gameSnapshot,
   heroCard,
   openTouchGame,
@@ -82,7 +83,7 @@ test('the joystick moves, a tap jumps while moving, and the buttons attack and u
       (window.__game.scene.getScene('Game') as unknown as { player: { x: number } }).player.x >
       x0 + 100,
     start,
-    { timeout: 20_000 },
+    { timeout: GAME_WAIT_MS },
   );
   // A second finger taps open sky to jump while the first still holds the joystick.
   const groundY = await page.evaluate(
@@ -94,7 +95,7 @@ test('the joystick moves, a tap jumps while moving, and the buttons attack and u
       (window.__game.scene.getScene('Game') as unknown as { player: { y: number } }).player.y <
       y0 - 40,
     groundY,
-    { timeout: 10_000 },
+    { timeout: GAME_WAIT_MS },
   );
   // Lifting the jump finger leaves the joystick held, so the hero keeps running.
   await fingers.up(2);
@@ -114,7 +115,7 @@ test('the joystick moves, a tap jumps while moving, and the buttons attack and u
         }
       ).playerShots.getLength() > 0,
     undefined,
-    { timeout: 10_000 },
+    { timeout: GAME_WAIT_MS },
   );
   await fingers.up(3);
 
@@ -218,7 +219,7 @@ test('the joystick has a dead zone, walks left and aims up', async ({ page }) =>
       (window.__game.scene.getScene('Game') as unknown as { player: { x: number } }).player.x <
       x - 40,
     x0,
-    { timeout: 15_000 },
+    { timeout: GAME_WAIT_MS },
   );
 
   await fingers.move(1, PAD.joystick.x, PAD.joystick.y - 60);
@@ -235,7 +236,7 @@ test('the joystick has a dead zone, walks left and aims up', async ({ page }) =>
         .getChildren()
         .some((s) => s.body.velocity.y < 0),
     undefined,
-    { timeout: 10_000 },
+    { timeout: GAME_WAIT_MS },
   );
   await fingers.up(2);
   await fingers.up(1);

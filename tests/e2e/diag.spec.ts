@@ -3,7 +3,14 @@ import type { Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { LogEntry } from '../../src/log';
 import type { GameScene } from '../../src/scenes/GameScene';
-import { clearStorage, gameSnapshot, openTouchGame, waitFrames, waitForScene } from './helpers';
+import {
+  clearStorage,
+  GAME_WAIT_MS,
+  gameSnapshot,
+  openTouchGame,
+  waitFrames,
+  waitForScene,
+} from './helpers';
 import { Fingers, PAD } from './touch-helpers';
 
 // The diagnostics panel and log (ADR 0010) in touch mode, on the dev server where window.__log
@@ -144,7 +151,7 @@ test('a pit death with the joystick and SPECIAL held is logged and the controls 
     .poll(() => dropOverPit(page, livesBefore), { timeout: 30_000, intervals: [300] })
     .toBe(true);
   await page.waitForFunction(() => window.__log.entries().some((e) => e.msg === 'respawn'), {
-    timeout: 15_000,
+    timeout: GAME_WAIT_MS,
   });
 
   const log = await entries(page);
