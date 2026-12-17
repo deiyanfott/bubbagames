@@ -45,10 +45,9 @@ keyboard and touch (PR #8).
       anywhere in the game, even in the middle of the screen, while the GAME OVER buttons still
       work. Going to the iPad home screen and back fixes it. Not reproduced in Chromium (12
       stress rounds with the Penguin on an iPad-sized screen). Next step agreed: touch logs, to
-      show whether the browser, Phaser or the touch controls lost the touch. Options put to the
-      user: an on-screen panel on the live site with `?diag=1` (recommended, needs a rule and
-      privacy spec change), console logs read through Safari's Web Inspector, or the panel on the
-      dev build only. Open question: does it happen with only two fingers down?
+      show whether the browser, Phaser or the touch controls lost the touch. The user chose the
+      on-screen panel on the live site with `?diag=1` (ADR 0010, option 1), being built on
+      `feat/diagnostics-log`. Open question: does it happen with only two fingers down?
 - [ ] Touches that start in the letterbox bars are ignored. On an iPad the 16:9 game leaves empty
       bars above and below it, right next to the joystick, ATTACK, SPECIAL and the menu button.
       A touch starting there reaches Phaser as `POINTER_DOWN_OUTSIDE`, which `TouchControls`

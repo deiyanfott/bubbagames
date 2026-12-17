@@ -10,7 +10,8 @@ change it needs.
 The user asked for logs "at locations where it can be bug prone areas and other areas which the
 architect thinks it is important to place logs".
 
-The first bug they are for is on hold (docs/STATUS.md, On hold, added by PR #16): on an iPad (Chrome, so WebKit),
+The first bug they are for is on hold (docs/STATUS.md, under TODO, "On hold: iPad touch controls
+stop working", added by PR #16): on an iPad (Chrome, so WebKit),
 touch controls stop responding after the hero dies while the joystick and SPECIAL are held (seen
 with the Penguin in the Cloud Palace boss fight). After that no tap works anywhere in the game,
 while the GAME OVER buttons still work. Going to the iPad home screen and back fixes it. Chromium
@@ -19,8 +20,8 @@ touch emulation doesn't reproduce it, so the only evidence will come from the iP
 A touch passes three layers before it moves the hero, and the log must show which layer lost it:
 
 1. The browser: `touchstart`, `touchend` and `touchcancel` on the page.
-2. Phaser: its input manager turns them into pointers (4 slots, `activePointers: 4` in
-   `src/main.ts`) and each running scene's input plugin emits `POINTER_DOWN`, or
+2. Phaser: its input manager turns them into pointers (`activePointers: 4` in `src/main.ts`
+   gives 4 touch slots, numbered 1 to 4, after slot 0, which is the mouse) and each running scene's input plugin emits `POINTER_DOWN`, or
    `POINTER_DOWN_OUTSIDE` when the touch didn't start on the canvas (`pointer.downElement`).
 3. `TouchControls` (`src/ui/TouchControls.ts`): listens for `POINTER_DOWN`, `POINTER_MOVE`,
    `POINTER_UP` and `POINTER_UP_OUTSIDE` only, keeps `owners` (pointer id to control), and is
@@ -108,12 +109,12 @@ Capture-phase, passive listeners on `window`, so they see every touch first and 
 
 ### Touch, layer 2: Phaser (`src/diag.ts`)
 
-| Point                                                       | Level                              | Records                                                                                      | Why                                                                             |
-| ----------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `POINTER_DOWN` and `POINTER_DOWN_OUTSIDE` per running scene | Always (counts), verbose (entries) | Scene key, pointer id (Phaser slot 1 to 4), `downElement` is canvas or not                   | `TouchControls` ignores `POINTER_DOWN_OUTSIDE`. A rise in that count is the bug |
-| `POINTER_UP` and `POINTER_UP_OUTSIDE`                       | Verbose                            | Scene key, pointer id, `wasCanceled`                                                         | Matches each down to its up                                                     |
-| Pointer slots, read by the watchdog timer                   | Panel                              | Per slot: id, `isDown`, `wasTouch`, `downElement` is canvas, ms since its last down          | A slot still `isDown` after every finger lifted blocks Phaser from reusing it   |
-| Input enabled flags at each scene start, pause and resume   | Always                             | `game.input.enabled`, the scene's `input.enabled`, its manager's touch or mouse enabled flag | A scene whose input was left disabled after a transition would drop every tap   |
+| Point                                                                   | Level                              | Records                                                                                      | Why                                                                             |
+| ----------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `POINTER_DOWN` and `POINTER_DOWN_OUTSIDE` per running scene             | Always (counts), verbose (entries) | Scene key, pointer id (Phaser slot 0 to 4), `downElement` is canvas or not                   | `TouchControls` ignores `POINTER_DOWN_OUTSIDE`. A rise in that count is the bug |
+| `POINTER_UP` and `POINTER_UP_OUTSIDE`                                   | Verbose                            | Scene key, pointer id, `wasCanceled`                                                         | Matches each down to its up                                                     |
+| All 5 pointer slots (0 mouse, 1 to 4 touch), read by the watchdog timer | Panel                              | Per slot: id, `isDown`, `wasTouch`, `downElement` is canvas, ms since its last down          | A slot still `isDown` after every finger lifted blocks Phaser from reusing it   |
+| Input enabled flags at each scene start, pause and resume               | Always                             | `game.input.enabled`, the scene's `input.enabled`, its manager's touch or mouse enabled flag | A scene whose input was left disabled after a transition would drop every tap   |
 
 ### Touch, layer 3: `TouchControls` and taps
 
@@ -190,24 +191,28 @@ touches watchdog.
 
 ### Levels, bosses and the reef (`src/game/level.ts` callers, `src/game/bosses.ts`, `src/scenes/GameScene.ts`)
 
-| Point                                                                                            | Level               | Records                                                    | Why                                                                                    |
-| ------------------------------------------------------------------------------------------------ | ------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Level built                                                                                      | Always              | Map, level, seed, counts of pits, winds, blockers, hazards | A layout bug report needs the seed                                                     |
-| Puzzle opened, answered right or wrong, closed                                                   | Always              | Puzzle kind, result                                        | The puzzle is an overlay with its own pause and resume                                 |
-| Power-up picked up, gold switch Yes or No                                                        | Always              | Power-up, hero before and after                            | The gold switch is the only mid-game hero change                                       |
-| Boss move change (`next` in `bosses.ts`)                                                         | Always              | Boss kind, move, hp, enraged                               | Every boss move and the half-health speed-up, for any boss bug report                  |
-| Boss summon skipped at the enemy cap                                                             | Verbose             | Active enemy count                                         | Explains a summon that "didn't happen"                                                 |
-| Boss defeated, next map or Victory                                                               | Always              | Boss kind, next                                            | The reef moves Victory from the Storm King to the Empress                              |
-| Reef: respawn point saved or refused (in undertow)                                               | Always              | Reason, game coordinates                                   | A respawn point inside undertow would loop the hero into the trench (level guarantees) |
-| Reef: undertow surge start and end                                                               | Verbose             | Zone index, hero inside or not                             | Checks the 3600 ms timer and the drag in the playtest                                  |
-| Reef: hero above the sea surface (y 96) or below the floor, or a non-finite position or velocity | Warn, once per life | Position, velocity                                         | Underwater physics edge cases: a stroke at the ceiling, undertow drag into the floor   |
-| Reef: trench hazard and the position it puts the hero back to                                    | Always              | `lastSafe`                                                 | The reef saves respawn points while swimming, unlike every other world                 |
-| Reef: totem, checkpoint or exit triggered from high in the water                                 | Verbose             | Hero y                                                     | Their trigger zones grow to the full water height in the reef (ADR 0009)               |
+| Point                                                                                            | Level               | Records                                                                                                     | Why                                                                                    |
+| ------------------------------------------------------------------------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Level built                                                                                      | Always              | Map, level, seed (levels 1 to 5 only, `buildBossArena` uses none), counts of pits, winds, blockers, hazards | A layout bug report needs the seed                                                     |
+| Puzzle opened, answered right or wrong, closed                                                   | Always              | Puzzle kind, result                                                                                         | The puzzle is an overlay with its own pause and resume                                 |
+| Power-up picked up, gold switch Yes or No                                                        | Always              | Power-up, hero before and after                                                                             | The gold switch is the only mid-game hero change                                       |
+| Boss move change (`next` in `bosses.ts`)                                                         | Always              | Boss kind, move, hp, enraged                                                                                | Every boss move and the half-health speed-up, for any boss bug report                  |
+| Boss summon skipped at the enemy cap                                                             | Verbose             | Active enemy count                                                                                          | Explains a summon that "didn't happen"                                                 |
+| Boss defeated, next map or Victory                                                               | Always              | Boss kind, next                                                                                             | The reef moves Victory from the Storm King to the Empress                              |
+| Reef: respawn point saved or refused (in undertow)                                               | Always              | Reason, game coordinates                                                                                    | A respawn point inside undertow would loop the hero into the trench (level guarantees) |
+| Reef: undertow surge start and end                                                               | Verbose             | Zone index, hero inside or not                                                                              | Checks the 3600 ms timer and the drag in the playtest                                  |
+| Reef: hero above the sea surface (y 96) or below the floor, or a non-finite position or velocity | Warn, once per life | Position, velocity                                                                                          | Underwater physics edge cases: a stroke at the ceiling, undertow drag into the floor   |
+| Reef: trench hazard and the position it puts the hero back to                                    | Always              | `lastSafe`                                                                                                  | The reef saves respawn points while swimming, unlike every other world                 |
+| Reef: totem, checkpoint or exit triggered from high in the water                                 | Verbose             | Hero y                                                                                                      | Their trigger zones grow to the full water height in the reef (ADR 0009)               |
 
 ### Watchdogs (`src/diag.ts`, on the 500 ms timer)
 
-Each one logs a warn once when its condition becomes true and once more when it clears. They read
-state, change nothing.
+A watchdog fires only after its condition has held on 2 ticks in a row (`CONFIRM_TICKS`), so it
+warns about 500 ms to 1 s after the condition starts, not at once. This ignores one-frame states,
+such as the moment an overlay launches and pauses Game. It logs a warn once when it fires and
+once more on the first tick its condition stops holding. The times in the table below are how
+long a state must last before the condition is true, so the warning comes up to one tick after
+that. Watchdogs read state and change nothing.
 
 | Watchdog                     | Condition                                                                                                                                                                                                                                                                                 |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -267,25 +272,53 @@ same panel behind `import.meta.env.DEV` and `?diag=1`.
 Sized for one screenshot from a phone or an iPad in landscape: a monospace block in the top left
 corner, at most 24 lines of at most 64 characters, 11 CSS pixels, white text on a 70% black
 background, and the newest log lines at the bottom. It refreshes every 500 ms from its own timer,
-so it keeps updating when Phaser's loop or input has stopped. The `scenes` line always shows
-Game and adds every other scene that is running or paused, menus included.
+so it keeps updating when Phaser's loop or input has stopped.
+
+The lines, top to bottom (`formatPanel` in `src/diag.ts`):
+
+- `DIAG`: bundle file name, time since load, page visibility and focus.
+- `screen`: window size, rotated, fullscreen, canvas box size, audio state.
+- `scenes`: Game always, then every other scene that is running or paused (menus and overlays
+  included), as key and status only. It ends with `+n` when more would not fit. Each scene's
+  input flag is collected but not shown, and its changes are in the log.
+- `input`: the input manager (`mgr`) and its touch manager, on or off.
+- `dom`: browser counts: `ts` touchstart, `cv` touchstart on the canvas, `te` touchend, `tc`
+  touchcancel, `pd`, `pu`, `pc` pointerdown, pointerup, pointercancel. The indented line under it
+  gives the browser's current `touches.length`, the last touch target and how long ago it was.
+- `phaser`: `POINTER_DOWN`, `POINTER_DOWN_OUTSIDE` (`out`) and up counts, and the time since the
+  last down.
+- `slots`: every Phaser pointer slot, 0 (mouse) to 4. A down slot shows `DOWN`, `(off-canvas)`
+  when it started off the canvas, and how long it has been down.
+- `ctrl`: `TouchControls` owners (slot id to control), held actions, claims count.
+- `game`: map, level, hero, lives, hp, `dying`, `levelDone`.
+- One `WARN name: detail` line per watchdog that is firing.
+- `--- last N ---` and the newest log entries, newest at the bottom. An entry is time in
+  seconds, a flag (`?` warn, `!` error, a space otherwise), category, message and data.
+
+Every line is cut to 64 characters, so long entries end mid-word. A sample after the iPad bug,
+with a slot left down by a lost `touchend` and later taps that Phaser never saw:
 
 ```
-DIAG build index-3f9c2a1b.js  up 312.4s  vis:visible focus:yes
+DIAG index-3f9c2a1b.js up 312.4s vis:visible focus:yes
 screen 1180x820 rot:no fs:no canvas 1180x664 audio:running
-scenes Game:running(in:on) Pause:- GameOver:-  mgr:in:on touch:on
-dom   ts 214 te 211 tc 3  touches:0  last:canvas 0.8s ago
-phaser down 198 outside 12  up 197  last 0.8s ago
-slot1 down:no canvas:yes  slot2 down:YES canvas:no 41.2s
-ctrl  owners {2:special} held: special  claims 186
-game  coral 6 penguin lives 2 hp 14/14 dying:no done:no
-WARN  Phaser missed touches (12 since 4.1s)
-WARN  stuck slot 2
---- last 12 ---
-308.1 life   loseLife cause=boss lives=2 owners=2 slots=2
-309.4 life   respawn at=start owners=0
-311.0 touchui down id=1 control=jump owners=1
+scenes Game:running
+input mgr:on touch:on
+dom ts 214 cv 210 te 211 tc 3 pd 214 pu 211 pc 3
+    touches:0 last:canvas 0.4s ago
+phaser down 198 out 0 up 197 last 1.4s
+slots 0:up 1:up 2:DOWN 4.4s 3:up 4:up
+ctrl owners {} held: - claims 186
+game cloud 6 penguin lives 2 hp 14/14 dying:no done:no
+WARN phaserMissed: 12 canvas touches not seen by Phaser (outside
+WARN stuckSlot: slot 2 down, browser has no touches
+--- last 11 ---
 ...
+308.1 life loseLife cause=boss lives=2 dying=true owners=2 held=
+309.4 life respawn at=start x=96 y=356 dying=false owners=0
+310.6?pointer watchdog stuckSlot detail=slot 2 down, browser has
+311.0 touchui down id=1 control=jump owners=1
+311.2 touchui up id=1 control=jump owners=0
+312.0?pointer watchdog phaserMissed detail=12 canvas touches not
 ```
 
 ## Privacy, security and reviews
@@ -356,8 +389,8 @@ Unit tests (task 4): the buffer keeps the newest 400 in order after wrapping. `o
 nothing and `debug` records everything. Strings are cut to 60 characters and `data` to 8 keys.
 Counters count. Nothing touches storage or network (spy on `localStorage`, `fetch`, `sendBeacon`
 and `XMLHttpRequest`, and assert none is called). Console output only when DEV is stubbed true.
-`diag` parsing: `'1'` on, absent, `'0'`, `'true'` and `'<b>'` off. Each watchdog fires once on
-its condition and once on clearing. The panel text stays within 24 lines of 64 characters and
+`diag` parsing: `'1'` on, absent, `'0'`, `'true'` and `'<b>'` off. Each watchdog stays quiet on a
+one-tick condition, fires once after 2 ticks and once on clearing. The panel text stays within 24 lines of 64 characters and
 gives the right verdict line for each of the three layers.
 
 Journeys (task 5):

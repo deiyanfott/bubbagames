@@ -53,12 +53,13 @@ fixed message written in code, and at most 8 values (numbers, true or false, or 
 to 60 characters). The values may only be:
 
 - game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, boss kind, move and
-  hp, puzzle kind and result, power-up, level seed and obstacle counts
+  hp, puzzle kind and result, power-up, level seed (levels 1 to 5) and obstacle counts
 - hero positions and velocities in game coordinates
 - counts of browser and Phaser touch and pointer events, `touches.length` and
   `changedTouches.length`, the pointer type, and whether the target was the canvas, the body or
   something else
-- Phaser pointer slot numbers (1 to 4) and their down, touch and canvas flags
+- Phaser pointer slot numbers (0 to 4: slot 0 is the mouse, 1 to 4 are touches) and their down,
+  touch and canvas flags
 - control names (`joy`, `attack`, `special`, `menu`, `jump`), owner counts and button labels
 - scene keys, scene events and the data keys passed (not their values)
 - the device information in the section above, plus page visibility, window and Phaser focus,
@@ -106,8 +107,9 @@ in every build, because the browser prints them itself.
 ## URL parameters
 
 The production build reads one URL parameter, `diag`, and only checks whether it equals `1`
-(ADR 0010). The level shortcuts (`map`, `level`, `char`, `diff`) and `log` work in the dev build
-only (CLAUDE.md rule 6). Adding another parameter to the production build needs the architect to
+(ADR 0010). The level shortcuts (`map`, `level`, `char`, `diff`), `log` and `touch` (`?touch=1`
+or `?touch=0` forces touch mode on or off, `src/touch.ts`) work in the dev build only (CLAUDE.md
+rule 6). Adding another parameter to the production build needs the architect to
 add it here first.
 
 ## Hosting
