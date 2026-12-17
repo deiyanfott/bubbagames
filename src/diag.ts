@@ -445,7 +445,7 @@ function installPageListeners() {
     log.info('screen', 'fullscreenchange', { fullscreen: document.fullscreenElement !== null });
   });
   document.addEventListener('fullscreenerror', () => {
-    log.info('screen', 'fullscreenerror');
+    log.info('screen', 'fullscreenerror', { fullscreen: document.fullscreenElement !== null });
   });
   // A thrown error inside an event handler can stop input handling without a visible crash.
   window.addEventListener('error', (e) => {

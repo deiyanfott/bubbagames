@@ -26,6 +26,23 @@ function reject(check: string): null {
   return null;
 }
 
+/** Validates stored text. `fail` is told which check failed, never the text itself. */
+function parse(raw: string, fail: (check: string) => null): Progress | null {
+  let p: unknown;
+  try {
+    p = JSON.parse(raw);
+  } catch {
+    return fail('json');
+  }
+  // Only accept known values, so edited or corrupted storage can't break the game.
+  if (typeof p !== 'object' || p === null) return fail('shape');
+  const { map, level, character, difficulty } = p as Record<string, unknown>;
+  if (!isMapId(map)) return fail('map');
+  if (!isLevel(level)) return fail('level');
+  if (!isCharId(character)) return fail('character');
+  return { map, level, character, difficulty: isDifficulty(difficulty) ? difficulty : 'normal' };
+}
+
 /** Reads the saved progress, or null when there is none or it fails a check. */
 export function loadProgress(): Progress | null {
   let raw: string | null;
@@ -37,19 +54,7 @@ export function loadProgress(): Progress | null {
     return null;
   }
   if (!raw) return null;
-  let p: unknown;
-  try {
-    p = JSON.parse(raw);
-  } catch {
-    return reject('json');
-  }
-  // Only accept known values, so edited or corrupted storage can't break the game.
-  if (typeof p !== 'object' || p === null) return reject('shape');
-  const { map, level, character, difficulty } = p as Record<string, unknown>;
-  if (!isMapId(map)) return reject('map');
-  if (!isLevel(level)) return reject('level');
-  if (!isCharId(character)) return reject('character');
-  return { map, level, character, difficulty: isDifficulty(difficulty) ? difficulty : 'normal' };
+  return parse(raw, reject);
 }
 
 /** Saves the progress. Blocked storage is logged and the game plays on without saving. */
@@ -65,8 +70,11 @@ export function saveProgress(p: Progress) {
 /** Erases the saved progress. */
 export function clearProgress() {
   try {
+    // Read first so the entry can say what was erased. Only validated fields are logged.
+    const raw = window.localStorage.getItem(KEY);
+    const before = raw ? parse(raw, () => null) : null;
     window.localStorage.removeItem(KEY);
-    log.info('save', 'cleared');
+    log.info('save', 'cleared', before ? { map: before.map, level: before.level } : undefined);
   } catch (e) {
     log.warn('save', 'storage blocked', { op: 'remove', name: errorName(e) });
   }

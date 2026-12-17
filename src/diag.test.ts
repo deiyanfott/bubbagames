@@ -884,6 +884,8 @@ describe('startDiagnostics', () => {
         'unhandled rejection',
       ]),
     );
+    const fsErr = log.entries().find((e) => e.msg === 'fullscreenerror');
+    expect(fsErr?.data).toEqual({ fullscreen: false });
     const err = log.entries().find((e) => e.msg === 'window error');
     expect(err?.level).toBe('error');
     expect(err?.data).toEqual({

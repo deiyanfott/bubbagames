@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { CharDef, CharId, Difficulty, DiffDef, MapId, PowerId } from '../constants';
 import { damagePerHit, hazardDamage, lifeBar } from '../game/health';
 import {
+  BOSS_LEVEL,
   BOSS_NAMES,
   COMMON_POWERS,
   MAP_ORDER,
@@ -281,7 +282,8 @@ export class GameScene extends Phaser.Scene {
     log.info('level', 'built', {
       map: this.map,
       level: this.level,
-      seed: levelSeed(this.map, this.level),
+      // The boss arena is fixed, so it has no seed.
+      ...(this.level === BOSS_LEVEL ? {} : { seed: levelSeed(this.map, this.level) }),
       pits: this.def.pits.length,
       winds: this.def.winds.length,
       blockers: this.def.statics.filter((s) => isBlocker(s.kind)).length,
@@ -904,7 +906,12 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(3400, () => {
       // at() returns undefined after the last map, which means the player has won.
       const next = MAP_ORDER.at(MAP_ORDER.indexOf(this.map) + 1);
-      log.info('scene', 'boss end', { next: next ?? 'Victory', lives: this.lives });
+      log.info('scene', 'boss end', {
+        next: next ?? 'Victory',
+        lives: this.lives,
+        map: this.map,
+        level: this.level,
+      });
       if (next) {
         this.scene.start('Game', {
           map: next,
@@ -992,11 +999,11 @@ export class GameScene extends Phaser.Scene {
   private openPuzzle() {
     if (this.gateSolved || this.puzzleOpen || this.dying) return;
     this.puzzleOpen = true;
-    log.info('level', 'puzzle opened', { level: this.level });
     (this.player.body as Body).setVelocity(0, 0);
     this.player.x = this.def.totemX - 10;
     // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
     const kind = (['riddle', 'teaser', 'hangman'] as const)[(this.level - 1) % 3];
+    log.info('level', 'puzzle opened', { level: this.level, kind });
     this.banner.setAlpha(0);
     this.pauseUnder('Puzzle', { kind });
   }
@@ -1196,7 +1203,13 @@ export class GameScene extends Phaser.Scene {
     this.showBanner('LEVEL CLEAR!', 1600);
     this.tweens.add({ targets: this.player, alpha: 0, scale: 0.2, duration: 700, delay: 300 });
     this.time.delayedCall(2000, () => {
-      log.info('scene', 'level end', { to: 'Game', lives: this.lives, level: this.level + 1 });
+      log.info('scene', 'level end', {
+        from: 'Game',
+        to: 'Game',
+        lives: this.lives,
+        map: this.map,
+        level: this.level + 1,
+      });
       this.scene.start('Game', {
         map: this.map,
         level: this.level + 1,

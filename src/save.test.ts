@@ -179,8 +179,22 @@ describe('save entries in the diagnostics log', () => {
 
     expect(saveEntries()).toEqual([
       expect.objectContaining({ level: 'info', msg: 'saved', data: { map: 'tundra', level: 3 } }),
-      expect.objectContaining({ level: 'info', msg: 'cleared' }),
+      expect.objectContaining({
+        level: 'info',
+        msg: 'cleared',
+        data: { map: 'tundra', level: 3 },
+      }),
     ]);
+  });
+
+  it('records no map or level when a reset finds no save or an invalid one', () => {
+    clearProgress();
+    storage.setItem(KEY, JSON.stringify({ ...valid, map: 'secret', level: 2 }));
+    clearProgress();
+
+    const cleared = saveEntries().filter((e) => e.msg === 'cleared');
+    expect(cleared).toHaveLength(2);
+    for (const e of cleared) expect(e.data).toBeUndefined();
   });
 
   it('never puts stored text in an entry, whichever check rejects it', () => {
