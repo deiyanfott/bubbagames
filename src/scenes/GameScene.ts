@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { CharDef, CharId, Difficulty, DiffDef, MapId, PowerId } from '../constants';
+import { damagePerHit, hazardDamage, lifeBar } from '../game/health';
 import {
   BOSS_NAMES,
   COMMON_POWERS,
@@ -147,6 +148,12 @@ export interface GameDiagState {
   /** The touch controls, or null on laptops and desktops. */
   readonly controls: TouchDiagState | null;
 }
+
+/**
+ * HUD life bar segments, in game pixels. The pitch and width are set so the bar fills most of the
+ * 300-pixel HUD panel, beside the hero portrait.
+ */
+const BAR = { x: 66, y: 32, pitch: 32, w: 28, h: 13 };
 
 export class GameScene extends Phaser.Scene {
   def!: LevelDef;
@@ -637,15 +644,17 @@ export class GameScene extends Phaser.Scene {
     const g = this.hud;
     g.clear();
     g.fillStyle(0x1a1a2e, 0.92).fillRoundedRect(6, 4, 300, 70, 8);
-    // Life bar: 10 segments, each one hit
-    for (let i = 0; i < 10; i++) {
-      const x = 66 + i * 23,
-        y = 32;
-      g.fillStyle(0x1a1a2e).fillRect(x - 1, y - 1, 21, 15);
-      const v = this.hp - i * HIT;
-      g.fillStyle(0x3a4466).fillRect(x, y, 19, 13);
-      if (v >= HIT) g.fillStyle(this.hp <= 6 ? 0xfeae34 : 0xe43b44).fillRect(x, y, 19, 13);
-      else if (v > 0) g.fillStyle(0xe43b44).fillRect(x, y, 9, 13);
+    // Life bar: the segments and colours come from lifeBar (src/game/health.ts).
+    const bar = lifeBar(this.hp);
+    for (let i = 0; i < bar.length; i++) {
+      const seg = bar[i],
+        x = BAR.x + i * BAR.pitch,
+        y = BAR.y;
+      g.fillStyle(0x1a1a2e).fillRect(x - 1, y - 1, BAR.w + 2, BAR.h + 2);
+      g.fillStyle(0x3a4466).fillRect(x, y, BAR.w, BAR.h);
+      if (seg.fill === 'empty') continue;
+      g.fillStyle(seg.low ? 0xfeae34 : 0xe43b44);
+      g.fillRect(x, y, seg.fill === 'full' ? BAR.w : BAR.w / 2, BAR.h);
     }
     this.hudText.name.setText(this.charDef.name);
     this.hudText.lives.setText(`LIVES x${this.lives}`);
@@ -992,7 +1001,10 @@ export class GameScene extends Phaser.Scene {
     this.pauseUnder('Puzzle', { kind });
   }
 
-  /** Called by the puzzle overlay. Each wrong answer costs one hit but never the last bit of health. */
+  /**
+   * Called by the puzzle overlay. Each wrong answer costs one segment (`HIT`) on every world, but
+   * never the last hit point.
+   */
   puzzleSolved(mistakes: number) {
     log.info('level', 'puzzle solved', { mistakes });
     this.gateSolved = true;
@@ -1015,12 +1027,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- damage
-  private damagePerHit() {
-    if (this.charDef.strong.includes(this.map)) return 1;
-    if (this.charDef.weak.includes(this.map)) return 3;
-    return HIT;
-  }
-
   hurtPlayer(hits = 1, knockFromX?: number, cause: 'enemy' | 'shot' | 'boss' = 'enemy') {
     const t = this.time.now;
     if (
@@ -1031,8 +1037,9 @@ export class GameScene extends Phaser.Scene {
       t < this.burrowUntil
     )
       return;
-    this.hp -= hits * this.damagePerHit();
-    if (log.on('debug')) log.debug('life', 'hurt', { hp: this.hp, damage: this.damagePerHit() });
+    const damage = hits * damagePerHit(this.charDef, this.map);
+    this.hp -= damage;
+    if (log.on('debug')) log.debug('life', 'hurt', { hp: this.hp, damage });
     this.invulnUntil = t + HURT_INVULN_MS;
     sfx.hit();
     this.cameras.main.shake(120, 0.005);
@@ -1049,7 +1056,7 @@ export class GameScene extends Phaser.Scene {
     if (this.map === 'desert' && this.has('blue')) return;
     this.hazardCooldownUntil = t + 600;
     if (!this.has('rainbow')) {
-      this.hp -= 3 * this.damagePerHit();
+      this.hp -= hazardDamage(this.charDef, this.map);
       sfx.hit();
       this.cameras.main.shake(160, 0.006);
     }

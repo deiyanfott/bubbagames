@@ -38,6 +38,23 @@ keyboard and touch (PR #8).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
 
+### On hold: iPad touch controls stop working (user, 2026-12-17)
+
+- [ ] On an iPad Pro (Chrome, Penguin, Cloud Palace boss), the touch controls sometimes stop
+      answering after the hero dies while the joystick and SPECIAL are held. No tap works
+      anywhere in the game, even in the middle of the screen, while the GAME OVER buttons still
+      work. Going to the iPad home screen and back fixes it. Not reproduced in Chromium (12
+      stress rounds with the Penguin on an iPad-sized screen). Next step agreed: touch logs, to
+      show whether the browser, Phaser or the touch controls lost the touch. Options put to the
+      user: an on-screen panel on the live site with `?diag=1` (recommended, needs a rule and
+      privacy spec change), console logs read through Safari's Web Inspector, or the panel on the
+      dev build only. Open question: does it happen with only two fingers down?
+- [ ] Touches that start in the letterbox bars are ignored. On an iPad the 16:9 game leaves empty
+      bars above and below it, right next to the joystick, ATTACK, SPECIAL and the menu button.
+      A touch starting there reaches Phaser as `POINTER_DOWN_OUTSIDE`, which `TouchControls`
+      doesn't listen for. Confirmed on a 1366 by 1024 touch screen. Fix: handle touches that
+      start outside the canvas too, with an iPad-sized journey.
+
 ### Deferred from the PR #8 review (docs/reviews/2026-12-15-touch-controls-fixes.md)
 
 - [ ] Coalesce `scale.refresh()` calls on rotation into one rAF. A short burst on rotation only.
@@ -77,8 +94,9 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       already says puzzles drop power-ups.
 - [ ] Spec: `game-design.md` gives the Fairy's special as hover only. The code and README also
       give her a double jump (`src/scenes/GameScene.ts`).
-- [ ] Spec: `game-design.md` names strong and weak maps but not their damage per hit: 1 hp on a
-      strong map, 2 normal, 3 weak (`src/scenes/GameScene.ts`).
+- [x] Spec: `game-design.md` names strong and weak maps but not their damage per hit: 1 hp on a
+      strong map, 2 normal, 3 weak. Done with the 7-segment life bar (Damage section, now
+      `src/game/health.ts`).
 - [ ] Spec: `game-design.md` placement covers levels 1 to 5 only. The boss arena also places a
       common power-up (`src/game/level.ts`).
 - [ ] Spec: `docs/spec/deployment.md` and `docs/spec/privacy.md` describe the CSP as "'self'
