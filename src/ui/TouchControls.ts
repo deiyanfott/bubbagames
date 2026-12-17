@@ -166,7 +166,7 @@ export class TouchControls {
    * the joystick takes it back on its next move. Jump and the buttons need a fresh touch.
    * @param cause Why, for the diagnostics log.
    */
-  releaseAll(cause: 'pause' | 'resume' = 'pause') {
+  releaseAll(cause: 'pause' | 'resume') {
     if (log.on('info')) {
       log.info('touchui', 'releaseAll', {
         cause,
@@ -194,6 +194,10 @@ export class TouchControls {
     this.owners.set(p.id, c);
     this.claims += 1;
     log.count('ctrl.claim');
+    // Read now, not on the next panel tick, so the controls missed watchdog compares like with
+    // like. Whichever of this and the diagnostics `POINTER_DOWN` handler runs first, the lag right
+    // after a claim is at most 1, below the watchdog's threshold of 2.
+    log.setCounter('ctrl.gameDownAtClaim', log.counter('phaser.gameDown'));
     // No coordinates: the control a finger hit is enough to see where it went.
     log.info('touchui', 'down', { id: p.id, control: c, owners: this.owners.size });
     if (c === 'joy') this.moveKnob(p);
@@ -323,16 +327,10 @@ export class TouchControls {
     input.off(Phaser.Input.Events.POINTER_UP, this.up);
     input.off(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.up);
     this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.endFrame);
+    // No listener count here: Phaser's input plugin removes all its listeners on SHUTDOWN before
+    // this runs, so the count would always read 0 and look clean whatever happened.
     if (log.on('info')) {
-      const listeners =
-        input.listenerCount(Phaser.Input.Events.POINTER_DOWN) +
-        input.listenerCount(Phaser.Input.Events.POINTER_MOVE) +
-        input.listenerCount(Phaser.Input.Events.POINTER_UP);
-      log.info('touchui', 'destroyed', {
-        scene: this.scene.scene.key,
-        owners: this.owners.size,
-        listeners,
-      });
+      log.info('touchui', 'destroyed', { scene: this.scene.scene.key, owners: this.owners.size });
     }
     TouchControls.live -= 1;
     // Forget every finger when the scene shuts down, as docs/spec/privacy.md says.

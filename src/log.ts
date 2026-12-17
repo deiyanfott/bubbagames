@@ -43,6 +43,7 @@ export interface LogEntry {
 /** Events too frequent to record one by one. Each is a fixed number, so counting allocates nothing. */
 export type CounterName =
   | 'dom.touchstart'
+  | 'dom.touchstart.canvas'
   | 'dom.touchend'
   | 'dom.touchcancel'
   | 'dom.pointerdown'
@@ -53,7 +54,8 @@ export type CounterName =
   | 'phaser.outside'
   | 'phaser.up'
   | 'phaser.gameDown'
-  | 'ctrl.claim';
+  | 'ctrl.claim'
+  | 'ctrl.gameDownAtClaim';
 
 /** How many entries the ring buffer keeps (about 40 KB). */
 export const LOG_CAPACITY = 400;
@@ -91,6 +93,7 @@ let size = 0;
 
 const counters: Record<CounterName, number> = {
   'dom.touchstart': 0,
+  'dom.touchstart.canvas': 0,
   'dom.touchend': 0,
   'dom.touchcancel': 0,
   'dom.pointerdown': 0,
@@ -102,6 +105,7 @@ const counters: Record<CounterName, number> = {
   'phaser.up': 0,
   'phaser.gameDown': 0,
   'ctrl.claim': 0,
+  'ctrl.gameDownAtClaim': 0,
 };
 
 /** Production records nothing until `?diag=1` turns it on. Dev records from `info` up. */
@@ -185,6 +189,10 @@ export const log = {
   /** Adds one to a counter. Does nothing while the log is off. */
   count(name: CounterName) {
     if (rank > 0) counters[name] += 1;
+  },
+  /** Sets a counter to a value, for a reading taken at one moment. Does nothing while off. */
+  setCounter(name: CounterName, value: number) {
+    if (rank > 0) counters[name] = value;
   },
   /** The current value of a counter. */
   counter(name: CounterName): number {

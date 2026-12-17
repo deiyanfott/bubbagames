@@ -5,7 +5,7 @@
 import type Phaser from 'phaser';
 import { audioState } from './sfx';
 import { errorName, log } from './log';
-import type { CounterName, LogEntry } from './log';
+import type { CounterName, LogCategory, LogEntry } from './log';
 import type { GameDiagState } from './scenes/GameScene';
 
 /** How often the watchdogs and the panel refresh, in ms. One timer serves both. */
@@ -30,8 +30,10 @@ const ERROR_TEXT_MAX = 120;
 const ERROR_TEXT_HALF = 60;
 /** The overlay scenes that may pause the Game scene. */
 const OVERLAYS = ['Pause', 'Puzzle', 'Select'] as const;
-/** The scenes the panel reports on. */
-const PANEL_SCENES = ['Game', 'Pause', 'Puzzle', 'Select', 'GameOver'] as const;
+/** The scene the panel line always names, running or not. */
+const MAIN_SCENE = 'Game';
+/** The `scenes` panel line stops here, and ends with `+n` for the scenes cut off. */
+const SCENES_LINE_MAX = PANEL_MAX_CHARS - 'scenes '.length;
 
 /**
  * Whether the page was opened with `?diag=1`. Only the exact value `1` counts, and nothing else
@@ -76,7 +78,10 @@ export interface DiagSnapshot {
   readonly scenes: readonly SceneInfo[];
   readonly inputManagerOn: boolean;
   readonly touchManagerOn: boolean;
+  /** Every browser touchstart, whatever it hit. */
   readonly domTouchStart: number;
+  /** Browser touchstarts whose target was the canvas. Taps on the letterbox are not in it. */
+  readonly domTouchStartCanvas: number;
   readonly domTouchEnd: number;
   readonly domTouchCancel: number;
   readonly domPointerDown: number;
@@ -92,9 +97,9 @@ export interface DiagSnapshot {
   readonly phaserUp: number;
   readonly phaserGameDown: number;
   readonly sincePhaserDownMs: number | null;
-  /** The browser touchstart count when Phaser last reported a down. */
-  readonly touchStartAtPhaserDown: number;
-  /** The Game scene's down count when the controls last claimed a finger. */
+  /** The canvas touchstart count when Phaser last reported a `POINTER_DOWN`. */
+  readonly touchStartCanvasAtPhaserDown: number;
+  /** The Game scene's down count recorded at the moment the controls last claimed a finger. */
   readonly gameDownAtClaim: number;
   readonly slots: readonly SlotInfo[];
   readonly game: GameDiagState | null;
@@ -131,19 +136,39 @@ export interface WatchdogChange {
   readonly detail: string;
 }
 
-/** A fresh watchdog state with every watchdog quiet. */
-export function createWatchdogState(): WatchdogState {
-  const zero = () =>
-    Object.fromEntries(WATCHDOG_NAMES.map((n) => [n, 0])) as Record<WatchdogName, number>;
+/**
+ * One value per watchdog. Written out in full so the compiler fails here when a watchdog is added
+ * and not listed, which an `Object.fromEntries` plus a cast would hide.
+ */
+function perWatchdog<T>(value: T): Record<WatchdogName, T> {
   return {
-    streak: zero(),
-    active: Object.fromEntries(WATCHDOG_NAMES.map((n) => [n, false])) as Record<
-      WatchdogName,
-      boolean
-    >,
-    detail: Object.fromEntries(WATCHDOG_NAMES.map((n) => [n, ''])) as Record<WatchdogName, string>,
+    phaserMissed: value,
+    controlsMissed: value,
+    stuckOwner: value,
+    heldNoFinger: value,
+    stuckSlot: value,
+    stuckDying: value,
+    orphanPause: value,
+    ghostFinger: value,
   };
 }
+
+/** A fresh watchdog state with every watchdog quiet. */
+export function createWatchdogState(): WatchdogState {
+  return { streak: perWatchdog(0), active: perWatchdog(false), detail: perWatchdog('') };
+}
+
+/** The log category each watchdog reports under: the area it is about, not a generic one. */
+export const WATCHDOG_CATEGORY: Readonly<Record<WatchdogName, LogCategory>> = {
+  phaserMissed: 'pointer',
+  controlsMissed: 'touchui',
+  stuckOwner: 'touchui',
+  heldNoFinger: 'touchui',
+  stuckSlot: 'pointer',
+  ghostFinger: 'pointer',
+  stuckDying: 'life',
+  orphanPause: 'scene',
+};
 
 /** The slot ids owned by the controls whose Phaser slot has been up for too long. */
 function stuckOwners(snap: DiagSnapshot): number[] {
@@ -161,12 +186,15 @@ export function watchdogConditions(snap: DiagSnapshot): Record<WatchdogName, str
   const controls = snap.game?.controls ?? null;
   const stuckIds = stuckOwners(snap);
   const downSlots = snap.slots.filter((s) => s.isDown);
-  const phaserLag = snap.domTouchStart - snap.touchStartAtPhaserDown;
+  // Phaser only hears touches that start on the canvas, so a tap on the letterbox is no miss.
+  const phaserLag = snap.domTouchStartCanvas - snap.touchStartCanvasAtPhaserDown;
+  const ownedIds = new Set(controls?.owners.map((o) => o.id));
+  const ownedDown = downSlots.filter((s) => ownedIds.has(s.id)).length;
   const controlsLag = snap.phaserGameDown - snap.gameDownAtClaim;
   return {
     phaserMissed:
       snap.visible && phaserLag >= MISSED_TOUCHES
-        ? `${phaserLag} touches not seen by Phaser`
+        ? `${phaserLag} canvas touches not seen by Phaser (outside ${snap.phaserOutside})`
         : null,
     controlsMissed:
       controls && controlsLag >= MISSED_TOUCHES ? `${controlsLag} downs not claimed` : null,
@@ -190,8 +218,8 @@ export function watchdogConditions(snap: DiagSnapshot): Record<WatchdogName, str
       snap.touches > 0 &&
       snap.sinceTouchEventMs !== null &&
       snap.sinceTouchEventMs > GHOST_FINGER_MS &&
-      downSlots.length === 0
-        ? `${snap.touches} touches in the browser, none in Phaser`
+      ownedDown < snap.touches
+        ? `${snap.touches} touches, ${downSlots.length} slots down, ${ownedDown} owned`
         : null,
   };
 }
@@ -199,7 +227,8 @@ export function watchdogConditions(snap: DiagSnapshot): Record<WatchdogName, str
 /**
  * Moves the watchdogs on by one tick and returns the ones that fired or cleared. A condition must
  * hold for CONFIRM_TICKS ticks before it fires, so a state that lasts one frame is ignored. It
- * clears as soon as it stops holding.
+ * clears as soon as it stops holding. Mutates `state` (the streaks, flags and detail text), so a
+ * caller keeps one `WatchdogState` for the whole session.
  */
 export function evaluateWatchdogs(snap: DiagSnapshot, state: WatchdogState): WatchdogChange[] {
   const conditions = watchdogConditions(snap);
@@ -228,8 +257,24 @@ const seconds = (ms: number | null) => (ms === null ? 'never' : `${(ms / 1000).t
 const yesNo = (v: boolean) => (v ? 'yes' : 'no');
 const onOff = (v: boolean) => (v ? 'on' : 'off');
 
-function sceneText(s: SceneInfo): string {
-  return `${s.key}:${s.status}(${onOff(s.inputOn)})`;
+/**
+ * The `scenes` line: Game always, then every other scene that is running or paused (Title, menus
+ * and overlays too), as key and status only. It ends with `+n` when more would pass the limit.
+ */
+function scenesLine(scenes: readonly SceneInfo[]): string {
+  const shown = scenes.filter(
+    (s) => s.key === MAIN_SCENE || s.status === 'running' || s.status === 'paused',
+  );
+  shown.sort((a, b) => Number(b.key === MAIN_SCENE) - Number(a.key === MAIN_SCENE));
+  const parts = shown.map((s) => `${s.key}:${s.status}`);
+  let line = parts.join(' ');
+  let cut = 0;
+  while (line.length > SCENES_LINE_MAX && parts.length > 1) {
+    parts.pop();
+    cut += 1;
+    line = `${parts.join(' ')} +${cut}`;
+  }
+  return `scenes ${line || '-'}`;
 }
 
 function slotText(s: SlotInfo): string {
@@ -252,14 +297,9 @@ function statusLines(snap: DiagSnapshot): string[] {
   const lines = [
     `DIAG ${snap.build} up ${seconds(snap.upMs)} vis:${snap.visible ? 'visible' : 'hidden'} focus:${yesNo(snap.hasFocus)}`,
     `screen ${snap.innerW}x${snap.innerH} rot:${yesNo(snap.rotated)} fs:${yesNo(snap.fullscreen)} canvas ${snap.canvasW}x${snap.canvasH} audio:${snap.audio}`,
-    `scenes ${
-      snap.scenes
-        .filter((s) => s.status !== 'stopped')
-        .map(sceneText)
-        .join(' ') || '-'
-    }`,
+    scenesLine(snap.scenes),
     `input mgr:${onOff(snap.inputManagerOn)} touch:${onOff(snap.touchManagerOn)}`,
-    `dom ts ${snap.domTouchStart} te ${snap.domTouchEnd} tc ${snap.domTouchCancel} pd ${snap.domPointerDown} pu ${snap.domPointerUp} pc ${snap.domPointerCancel}`,
+    `dom ts ${snap.domTouchStart} cv ${snap.domTouchStartCanvas} te ${snap.domTouchEnd} tc ${snap.domTouchCancel} pd ${snap.domPointerDown} pu ${snap.domPointerUp} pc ${snap.domPointerCancel}`,
     `    touches:${snap.touches} last:${snap.lastTouchTarget} ${seconds(snap.sinceTouchEventMs)} ago`,
     `phaser down ${snap.phaserDown} out ${snap.phaserOutside} up ${snap.phaserUp} last ${seconds(snap.sincePhaserDownMs)}`,
     `slots ${snap.slots.map(slotText).join(' ')}`,
@@ -337,6 +377,7 @@ function installBrowserListeners(track: { touches: number; lastEventMs: number; 
         track.touches = e.touches.length;
         track.lastEventMs = performance.now();
         track.target = targetKind(e.target);
+        if (name === 'touchstart' && track.target === 'canvas') log.count('dom.touchstart.canvas');
         if (name === 'touchcancel') {
           log.warn('dom', 'touchcancel', { touches: e.touches.length, target: track.target });
         } else if (log.on('debug')) {
@@ -432,9 +473,15 @@ export function startDiagnostics(game: Phaser.Game, showPanel: boolean) {
   if (showPanel) log.setThreshold('debug');
 
   const track = { touches: 0, lastEventMs: -1, target: '-' };
-  const phaser = { lastDownMs: -1, touchStartAtDown: 0, lastDownAt: [0, 0, 0, 0, 0, 0] };
-  const links = { claims: 0, gameDownAtClaim: 0 };
-  const upSince: (number | null)[] = [null, null, null, null, null, null];
+  // One entry per Phaser pointer slot, sized from the input manager so a change to
+  // `activePointers` in main.ts needs no edit here.
+  const slotCount = game.input.pointers.length;
+  const phaser: PhaserTrack = {
+    lastDownMs: -1,
+    touchStartCanvasAtDown: 0,
+    lastDownAt: new Array<number>(slotCount).fill(0),
+  };
+  const upSince = new Array<number | null>(slotCount).fill(null);
   let dyingSince: number | null = null;
   const watchdogs = createWatchdogState();
 
@@ -448,13 +495,17 @@ export function startDiagnostics(game: Phaser.Game, showPanel: boolean) {
     // Phaser creates its input manager and scenes while it boots, a moment after the constructor.
     if (!game.isBooted) return;
     const now = performance.now();
-    const snap = collect(game, track, phaser, links, upSince, now);
+    const snap = collect(game, track, phaser, upSince, now);
     dyingSince = snap.game?.dying ? (dyingSince ?? now) : null;
     const withDying = { ...snap, dyingMs: dyingSince === null ? 0 : now - dyingSince };
     for (const change of evaluateWatchdogs(withDying, watchdogs)) {
-      log.warn('touchui', change.active ? `watchdog ${change.name}` : `clear ${change.name}`, {
-        detail: change.detail,
-      });
+      log.warn(
+        WATCHDOG_CATEGORY[change.name],
+        change.active ? `watchdog ${change.name}` : `clear ${change.name}`,
+        {
+          detail: change.detail,
+        },
+      );
     }
     if (panel) panel.textContent = formatPanel(withDying, watchdogs, log.entries()).join('\n');
   };
@@ -471,12 +522,14 @@ function createPanel(): HTMLElement {
 
 interface PhaserTrack {
   lastDownMs: number;
-  touchStartAtDown: number;
+  touchStartCanvasAtDown: number;
   lastDownAt: number[];
 }
 
 /** Hooks every scene's lifecycle and input events once, so no scene needs its own log calls. */
 function hookPhaser(game: Phaser.Game, phaser: PhaserTrack) {
+  // Phaser is imported as a type only, so these are the string values of Phaser.Core.Events
+  // BLUR, FOCUS, HIDDEN and VISIBLE. Keep them in step if Phaser renames them.
   for (const ev of ['blur', 'focus', 'hidden', 'visible']) {
     game.events.on(ev, () => {
       log.info('page', 'phaser event', { ev });
@@ -508,10 +561,11 @@ function isEnabled(manager: { enabled: boolean } | null): boolean {
 
 function inputFlags(game: Phaser.Game, scene: Phaser.Scene) {
   return {
-    scene: scene.sys.settings.key,
+    key: scene.sys.settings.key,
     gameIn: game.input.enabled,
     sceneIn: scene.input.enabled,
     mgrTouch: touchManagerOn(game),
+    mgrMouse: isEnabled(game.input.mouse),
   };
 }
 
@@ -535,22 +589,22 @@ function hookScene(game: Phaser.Game, scene: Phaser.Scene, phaser: PhaserTrack) 
     log.count('phaser.down');
     if (key === 'Game') log.count('phaser.gameDown');
     phaser.lastDownMs = performance.now();
-    phaser.touchStartAtDown = log.counter('dom.touchstart');
+    phaser.touchStartCanvasAtDown = log.counter('dom.touchstart.canvas');
     if (p.id < phaser.lastDownAt.length) phaser.lastDownAt[p.id] = phaser.lastDownMs;
     if (log.on('debug')) {
-      log.debug('pointer', 'phaser down', { scene: key, id: p.id, canvas: true });
+      log.debug('pointer', 'phaser down', { key, id: p.id, canvas: true });
     }
   };
   const onOutside = (p: Phaser.Input.Pointer) => {
     log.count('phaser.outside');
     if (log.on('debug')) {
-      log.debug('pointer', 'phaser outside', { scene: key, id: p.id, canvas: false });
+      log.debug('pointer', 'phaser outside', { key, id: p.id, canvas: false });
     }
   };
   const onUp = (p: Phaser.Input.Pointer) => {
     log.count('phaser.up');
     if (log.on('debug')) {
-      log.debug('pointer', 'phaser up', { scene: key, id: p.id, canceled: p.wasCanceled });
+      log.debug('pointer', 'phaser up', { key, id: p.id, canceled: p.wasCanceled });
     }
   };
   // A scene's input plugin drops every listener when it shuts down, so attach again at each start.
@@ -580,7 +634,6 @@ function collect(
   game: Phaser.Game,
   track: { touches: number; lastEventMs: number; target: string },
   phaser: PhaserTrack,
-  links: { claims: number; gameDownAtClaim: number },
   upSince: (number | null)[],
   now: number,
 ): DiagSnapshot {
@@ -589,17 +642,12 @@ function collect(
     hasDiagState(gameScene) && sceneStatus(game, 'Game') !== 'stopped'
       ? gameScene.diagState()
       : null;
-  const claims = log.counter('ctrl.claim');
-  // The claim count only moves on a tick here, so a lag below two downs is never flagged.
-  if (claims !== links.claims) {
-    links.claims = claims;
-    links.gameDownAtClaim = log.counter('phaser.gameDown');
-  }
   const slots: SlotInfo[] = game.input.pointers.map((p) => {
-    if (p.isDown) upSince[p.id] = null;
-    else upSince[p.id] ??= now;
-    const downAt = phaser.lastDownAt[p.id] ?? 0;
-    const since = upSince[p.id];
+    // One guard for both arrays, which are sized from the same pointer list at start.
+    const tracked = p.id < upSince.length;
+    if (tracked) upSince[p.id] = p.isDown ? null : (upSince[p.id] ?? now);
+    const downAt = tracked ? phaser.lastDownAt[p.id] : 0;
+    const since = tracked ? upSince[p.id] : null;
     return {
       id: p.id,
       isDown: p.isDown,
@@ -622,14 +670,14 @@ function collect(
     canvasW: Math.round(rect.clientWidth),
     canvasH: Math.round(rect.clientHeight),
     audio: audioState(),
-    scenes: PANEL_SCENES.map((key) => ({
-      key,
-      status: sceneStatus(game, key),
-      inputOn: game.scene.getScene(key).input.enabled,
-    })),
+    scenes: game.scene.scenes.map((scene) => {
+      const key = scene.sys.settings.key;
+      return { key, status: sceneStatus(game, key), inputOn: scene.input.enabled };
+    }),
     inputManagerOn: game.input.enabled,
     touchManagerOn: touchManagerOn(game),
     domTouchStart: log.counter('dom.touchstart'),
+    domTouchStartCanvas: log.counter('dom.touchstart.canvas'),
     domTouchEnd: log.counter('dom.touchend'),
     domTouchCancel: log.counter('dom.touchcancel'),
     domPointerDown: log.counter('dom.pointerdown'),
@@ -643,8 +691,8 @@ function collect(
     phaserUp: log.counter('phaser.up'),
     phaserGameDown: log.counter('phaser.gameDown'),
     sincePhaserDownMs: phaser.lastDownMs < 0 ? null : now - phaser.lastDownMs,
-    touchStartAtPhaserDown: phaser.touchStartAtDown,
-    gameDownAtClaim: links.gameDownAtClaim,
+    touchStartCanvasAtPhaserDown: phaser.touchStartCanvasAtDown,
+    gameDownAtClaim: log.counter('ctrl.gameDownAtClaim'),
     slots,
     game: state,
     dyingMs: 0,
