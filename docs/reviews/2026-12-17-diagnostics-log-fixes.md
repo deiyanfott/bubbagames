@@ -231,3 +231,46 @@ the source line for one run: the test failed, and the line was restored.
   are absent there and checks `destroyed` on the GAME OVER run. The pit journeys use the Ant,
   because the Penguin's slide carries it across the pit. One `?diag=1 shows the panel` run failed
   once and passed on every rerun, cause not found.
+
+## FIX NOW: CI journey timeouts on 1cf7566 (added 2026-12-17)
+
+CI e2e on 1cf7566: 2 failed, 2 flaky, 86 passed in 28.9 minutes (a fast runner takes about 15).
+Every failure is a wait on a game timer that ran out on a slow runner. The branch did not cause
+it: from `onBossDefeated` to Victory running took 10.2 s on `main` and 10.8 s on this branch at
+12x CPU throttle, and game time kept pace with wall time, so the cost is scene start-up work. A
+15 s wait leaves too little room on a runner slower than that. The fix is in the waits, not the
+game.
+
+### D11. One named budget for waits on game time (CI 1cf7566)
+
+- Owner: test-writer
+- Files: `tests/e2e/helpers.ts`, `tests/e2e/levels.spec.ts`, `tests/e2e/touch.spec.ts`,
+  `tests/e2e/diag.spec.ts`. Read-only check of `tests/e2e/touch-menus.spec.ts` (it already goes
+  through `waitForScene`).
+- Fix:
+  - Add two exported constants to `helpers.ts`, each with a TSDoc comment giving the reason
+    (slow CI runners, the 12x throttle measurement above, and the 60 s Playwright test timeout
+    they must stay well inside):
+    - `SCENE_WAIT_MS = 30_000`: used by `waitForScene`. Covers scenes started after a game delay
+      plus start-up work, such as Victory 3400 ms of game time after the boss falls.
+    - `GAME_WAIT_MS = 20_000`: every other wait for something the game does on its own clock
+      (a respawn, a hit landing, the hero moving or jumping, a shot appearing, a puzzle's
+      feedback ending, a level change, a frame count).
+  - Use `GAME_WAIT_MS` in place of the literal at: `helpers.ts` `holdUntil` default (line 86),
+    `waitUntilStill` (130), `waitForMoveRight` (142), `waitFrames` (275). `levels.spec.ts` lines
+    48 (the failing respawn poll), 92, 97, 121, 156, 213. `touch.spec.ts` lines 85, 97 (the
+    failing jump wait), 117, 221, 238. `diag.spec.ts` line 147 (the respawn log entry).
+  - Leave alone: the `30_000` pit-drop polls in `diag.spec.ts` (144, 203), which repeat drops
+    and already have their own budget, the `60_000` invulnerability values (game data, not a
+    wait), and the `5000` panel polls in `production.spec.ts` (a wall-clock 500 ms refresh on
+    the production build).
+  - No new bare timeouts, no `scene.start`, no change to `playwright.config.ts`, retries or CI.
+    A longer budget costs time only when a wait would have failed anyway.
+- Check:
+  - `grep -nE 'timeout: ?[0-9]' tests/e2e` lists only the pit-drop polls and the production
+    panel polls. `pnpm typecheck` and `pnpm lint` pass.
+  - `pnpm test:e2e` passes locally on all projects.
+  - CI e2e on the fix commit: 0 failed, and none of `VICTORY: BACK TO TITLE is tapped`,
+    `a weak hero has 14 hp...` or the joystick and jump journey in `touch.spec.ts` is flaky. If
+    any still fails at the new budget, stop and report to the architect with the run time. Do
+    not raise the numbers again.

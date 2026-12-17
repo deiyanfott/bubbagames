@@ -37,6 +37,12 @@ keyboard and touch (PR #8).
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
+- [ ] CI e2e headroom (user decision): on a slow runner the job took 28.9 of its 35 minutes
+      (1cf7566, one worker, retries 1), against about 15 on a fast one. Each new journey and
+      each retry eats the margin. Options: shard the e2e job, run two workers, or raise the job
+      limit. Each is a change to `.github/workflows/ci.yml` or `playwright.config.ts` and needs
+      the user's approval. Fix D11 in `docs/reviews/2026-12-17-diagnostics-log-fixes.md` only
+      widens the waits.
 
 ### On hold: iPad touch controls stop working (user, 2026-12-17)
 
