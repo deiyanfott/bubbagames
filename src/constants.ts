@@ -12,11 +12,19 @@ export const GRAVITY = 1500;
 
 /**
  * Health per life: 7 segments of `HIT` points each (docs/spec/game-design.md, Health). A normal
- * hit costs one segment. Was 10 segments until the user shortened it on 2026-12-17.
+ * hit costs one segment.
  */
 export const HP_MAX = 14;
+/** Hit points one enemy hit costs on a world that is neither strong nor weak for the hero. */
 export const HIT = 2;
-/** How many segments the HUD life bar draws. */
+/** Hit points one enemy hit costs on a hero's strong world (spec, Damage). */
+export const STRONG_HIT = 1;
+/** Hit points one enemy hit costs on a hero's weak world (spec, Damage). */
+export const WEAK_HIT = 3;
+/**
+ * How many segments the HUD life bar draws. `HP_MAX` must stay a multiple of `HIT`, or the bar
+ * would end in a part segment.
+ */
 export const LIFE_SEGMENTS = HP_MAX / HIT;
 /** A hazard (lava, a pit, broken ice) costs this many hits' worth of damage. */
 export const HAZARD_HITS = 3;

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { CharDef, CharId, Difficulty, DiffDef, MapId, PowerId } from '../constants';
-import { damagePerHit, hazardDamage } from '../game/health';
+import { damagePerHit, hazardDamage, lifeBar } from '../game/health';
 import {
   BOSS_NAMES,
   COMMON_POWERS,
@@ -14,8 +14,6 @@ import {
   H,
   HIT,
   HP_MAX,
-  LIFE_SEGMENTS,
-  LOW_HP,
   HURT_INVULN_MS,
   LIVES,
   MAP_NAMES,
@@ -128,7 +126,10 @@ export function gameSceneOf(scene: Phaser.Scene): GameScene {
   return game;
 }
 
-/** HUD life bar segments, in game pixels. Seven segments fill about the old 10-segment width. */
+/**
+ * HUD life bar segments, in game pixels. The pitch and width are set so the bar fills most of the
+ * 300-pixel HUD panel, beside the hero portrait.
+ */
 const BAR = { x: 66, y: 32, pitch: 32, w: 28, h: 13 };
 
 export class GameScene extends Phaser.Scene {
@@ -578,16 +579,17 @@ export class GameScene extends Phaser.Scene {
     const g = this.hud;
     g.clear();
     g.fillStyle(0x1a1a2e, 0.92).fillRoundedRect(6, 4, 300, 70, 8);
-    // Life bar: one segment per normal hit, half filled when a strong-world hit leaves 1 hp.
-    for (let i = 0; i < LIFE_SEGMENTS; i++) {
-      const x = BAR.x + i * BAR.pitch,
+    // Life bar: the segments and colours come from lifeBar (src/game/health.ts).
+    const bar = lifeBar(this.hp);
+    for (let i = 0; i < bar.length; i++) {
+      const seg = bar[i],
+        x = BAR.x + i * BAR.pitch,
         y = BAR.y;
       g.fillStyle(0x1a1a2e).fillRect(x - 1, y - 1, BAR.w + 2, BAR.h + 2);
-      const v = this.hp - i * HIT;
       g.fillStyle(0x3a4466).fillRect(x, y, BAR.w, BAR.h);
-      g.fillStyle(this.hp <= LOW_HP ? 0xfeae34 : 0xe43b44);
-      if (v >= HIT) g.fillRect(x, y, BAR.w, BAR.h);
-      else if (v > 0) g.fillRect(x, y, BAR.w / 2, BAR.h);
+      if (seg.fill === 'empty') continue;
+      g.fillStyle(seg.low ? 0xfeae34 : 0xe43b44);
+      g.fillRect(x, y, seg.fill === 'full' ? BAR.w : BAR.w / 2, BAR.h);
     }
     this.hudText.name.setText(this.charDef.name);
     this.hudText.lives.setText(`LIVES x${this.lives}`);

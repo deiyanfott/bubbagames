@@ -33,6 +33,8 @@ export interface GameSnapshot {
   hero: string;
   hp: number;
   lives: number;
+  /** True from losing the last hit point until the respawn. */
+  dying: boolean;
   gateSolved: boolean;
   playerX: number;
   bossHp: number | null;
@@ -48,6 +50,7 @@ export async function gameSnapshot(page: Page): Promise<GameSnapshot> {
       hero: g.charDef.id,
       hp: g.hp,
       lives: g.lives,
+      dying: g.dying,
       gateSolved: g.gateSolved,
       playerX: Math.round(g.player.x),
       bossHp: g.boss?.active ? g.boss.hp : null,

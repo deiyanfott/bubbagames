@@ -32,11 +32,11 @@ broken ice, falling off the world) costs three hits' worth: 3, 6 or 9 hp, then p
 hero back on the last safe ground. Difficulty never changes damage (see Difficulty), so these
 numbers are the same on easy, normal and hard.
 
-| Hero on this world | Per enemy hit     | Enemy hits to lose a life | Per hazard | Hazards to lose a life |
-| ------------------ | ----------------- | ------------------------- | ---------- | ---------------------- |
-| Strong             | 1 hp (½ segment)  | 14 (was 20)               | 3 hp       | 5 (was 7)              |
-| Normal             | 2 hp (1 segment)  | 7 (was 10)                | 6 hp       | 3 (was 4)              |
-| Weak               | 3 hp (1½ segment) | 5 (was 7)                 | 9 hp       | 2 (was 3)              |
+| Hero on this world | Per enemy hit      | Enemy hits to lose a life | Per hazard | Hazards to lose a life |
+| ------------------ | ------------------ | ------------------------- | ---------- | ---------------------- |
+| Strong             | 1 hp (½ segment)   | 14 (was 20)               | 3 hp       | 5 (was 7)              |
+| Normal             | 2 hp (1 segment)   | 7 (was 10)                | 6 hp       | 3 (was 4)              |
+| Weak               | 3 hp (1½ segments) | 5 (was 7)                 | 9 hp       | 2 (was 3)              |
 
 A weak hero has one segment (2 hp) left after four hits, and the fifth ends the life. Half
 segments already show on the bar (a half-filled segment), so no number needs rounding.
