@@ -195,9 +195,14 @@ const SPAWNS: Partial<Record<MapId, SpawnTable>> = {
   ],
 };
 
+/** The seed a level is built from, so a bug report can name an exact layout. */
+export function levelSeed(map: MapId, level: number): number {
+  return (map === 'desert' ? 1000 : 2000) + level * 37;
+}
+
 export function buildLevel(map: MapId, level: number): LevelDef {
   if (level === BOSS_LEVEL) return buildBossArena(map);
-  const r = rng((map === 'desert' ? 1000 : 2000) + level * 37);
+  const r = rng(levelSeed(map, level));
   const tiles = 62 + level * 12; // 74, 86, 98, 110, 122 tiles long
   const length = tiles * T;
   const def: LevelDef = {

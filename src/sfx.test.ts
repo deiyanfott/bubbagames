@@ -147,3 +147,84 @@ describe('sfx', () => {
     expect(FakeAudioContext.played).toContain(160);
   });
 });
+
+describe('sfx diagnostics', () => {
+  it('logs the audio state each time the browser changes it', async () => {
+    // iOS interrupts audio on a home-screen swipe, which is when the touch bug clears.
+    const made: WatchedContext[] = [];
+    class WatchedContext extends FakeAudioContext {
+      onstatechange: (() => void) | null = null;
+      constructor() {
+        super();
+        made.push(this);
+      }
+    }
+    vi.stubGlobal('window', { AudioContext: WatchedContext });
+    const sfx = await loadSfx();
+    const { log } = await import('./log');
+    log.clear();
+
+    sfx.jump();
+    made[0].state = 'interrupted';
+    made[0].onstatechange?.();
+
+    const states = log
+      .entries()
+      .filter((e) => e.msg === 'state')
+      .map((e) => e.data?.state);
+    expect(states).toEqual(['interrupted']);
+    expect(log.entries().some((e) => e.msg === 'context created')).toBe(true);
+  });
+
+  it('logs a failed context once and stays silent', async () => {
+    const BrokenContext = function () {
+      const err = new Error('blocked');
+      err.name = 'NotAllowedError';
+      throw err;
+    };
+    vi.stubGlobal('window', { AudioContext: BrokenContext });
+    const sfx = await loadSfx();
+    const { log } = await import('./log');
+    log.clear();
+
+    sfx.jump();
+    sfx.attack();
+
+    const failures = log.entries().filter((e) => e.msg === 'construction failed');
+    expect(failures).toHaveLength(1);
+    expect(failures[0].data).toEqual({ name: 'NotAllowedError' });
+  });
+
+  it('warns when resume is rejected and still plays on', async () => {
+    class RefusedContext extends FakeAudioContext {
+      override state = 'suspended';
+      override resume() {
+        const err = new Error('refused');
+        err.name = 'InvalidStateError';
+        return Promise.reject(err);
+      }
+    }
+    vi.stubGlobal('window', { AudioContext: RefusedContext });
+    const sfx = await loadSfx();
+    const { log } = await import('./log');
+    log.clear();
+
+    sfx.jump();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const warn = log.entries().find((e) => e.msg === 'resume rejected');
+    expect(warn?.level).toBe('warn');
+    expect(warn?.data).toEqual({ name: 'InvalidStateError' });
+    expect(FakeAudioContext.played).toContain(300);
+  });
+
+  it('reports the audio state, or none before any sound', async () => {
+    vi.stubGlobal('window', { AudioContext: FakeAudioContext });
+    const sfx = await loadSfx();
+    const { audioState } = await import('./sfx');
+
+    expect(audioState()).toBe('none');
+    sfx.jump();
+    expect(audioState()).toBe('running');
+  });
+});

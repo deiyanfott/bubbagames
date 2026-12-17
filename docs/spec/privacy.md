@@ -29,13 +29,94 @@ the production journeys check the policy is sent.
 
 To choose keyboard or touch controls and the landscape layout, the game reads
 `navigator.maxTouchPoints`, `'ontouchstart' in window`, `matchMedia('(pointer: coarse)')`, the
-window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). In touch mode it
-also checks whether the page is fullscreen (`document.fullscreenElement`), whether the browser
-supports fullscreen (`'requestFullscreen' in document.documentElement`) and the size of the
-game's box on the page (`getBoundingClientRect`). The results stay in
-memory for the current visit. They are never stored or sent. Finger positions and pointer ids are
-also kept in memory only and cleared on release, pause, resume and scene shutdown. Reading any
-other device information needs the architect to add it here first.
+window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). In touch mode, and
+on any device when diagnostics are on (`?diag=1`), it also checks whether the page is fullscreen
+(`document.fullscreenElement`). In touch mode it checks whether the browser supports fullscreen
+(`'requestFullscreen' in document.documentElement`) and the size of the game's box on the page
+(`getBoundingClientRect`). With diagnostics on it also reads what the Diagnostics section below
+lists: page visibility (`document.visibilityState`), window focus (`document.hasFocus()`), the
+canvas size on the page, whether a page came back from the browser's back and forward cache
+(`pageshow` `persisted`) and the audio context state. The results stay in memory for the current
+visit. They are never stored or sent. Finger positions and pointer ids are also kept in memory
+only and cleared on release, pause, resume and scene shutdown. Reading any other device
+information needs the architect to add it here first.
+
+## Diagnostics
+
+The game keeps a small diagnostics log so device-only bugs can be traced (ADR 0010,
+`src/log.ts` and `src/diag.ts`). It helps find bugs and is not tracking. Nothing in it identifies a player.
+
+### What a log entry may hold
+
+An entry is a time in whole milliseconds since the page loaded, a level, a category, a short
+fixed message written in code, and at most 8 values (numbers, true or false, or short strings cut
+to 60 characters). The values may only be:
+
+- game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, boss kind, move and
+  hp, puzzle kind and result, power-up, level seed (levels 1 to 5) and obstacle counts
+- hero positions and velocities in game coordinates
+- counts of browser and Phaser touch and pointer events, `touches.length` and
+  `changedTouches.length`, the pointer type, and whether the target was the canvas, the body or
+  something else
+- Phaser pointer slot numbers (0 to 4: slot 0 is the mouse, 1 to 4 are touches) and their down,
+  touch and canvas flags
+- control names (`joy`, `attack`, `special`, `menu`, `jump`), owner counts and button labels
+- scene keys, scene events and the data keys passed (not their values)
+- the device information in the section above, plus page visibility, window and Phaser focus,
+  the fullscreen state, `pageshow` `persisted` and the audio context state
+- error names, error messages cut to 120 characters, script file names without their path, and
+  line and column numbers. The message is the browser's text as is. It can come from any script
+  on the page, including browser extensions, so with `?diag=1` it can show on the panel and in a
+  screenshot. It is drawn as plain text and never as markup
+- which save or bindings check failed, and the operation that hit blocked storage (`read`,
+  `write` or `remove`)
+- in the `save cleared` entry (Reset Progress), the map and level of the save being removed, only
+  after both pass the checks in `parse` (`src/save.ts`). If any check fails, the entry has no
+  values
+- the name of the game's own script file, shown on the panel to identify the build
+
+### What a log entry must never hold
+
+- finger or pointer coordinates (the control a finger hit is enough)
+- browser touch identifiers (`Touch.identifier`) or pointer ids from the browser
+- the user agent, platform, language, time zone or any other device detail not listed here
+- stored text: the saved progress string, key codes from the bindings, or any value read from
+  storage that failed a check. A value read from storage may be logged only once it has passed
+  validation and is a known game value: a map id from `MAP_ORDER` or a level from 1 to
+  `LEVELS_PER_MAP`, as in the `save cleared` entry
+- anything from the URL other than whether `diag` equals `1`
+
+Code that parses a stored value (`JSON.parse` in `src/save.ts` and `src/controls.ts`) keeps the
+parse inside `try` and logs only a reason code. Newer browsers quote part of the input in a
+`JSON.parse` error message, so an uncaught parse error would put stored text in the error log.
+
+### Where it lives
+
+The log is a ring buffer of 400 entries plus a few counters, in memory only. Reloading or
+closing the page empties it. It is never written to storage and never sent: `src/log.ts` and
+`src/diag.ts` call no network or storage API. On a normal visit the threshold is `off`, so
+nothing is recorded and no listener, timer or panel exists.
+
+### The panel and the `diag` parameter
+
+The panel shows only when the player opens the page with `?diag=1`. No other value turns it on,
+and nothing from the URL is shown, stored or parsed further. The panel is text over the game
+that takes no touches. The log leaves the device only if the player takes a screenshot of the
+panel and chooses to share it.
+
+### Console output
+
+The production console prints nothing from the log, with or without `?diag=1`. Only the dev build
+(`pnpm dev`) mirrors log entries to the console. Uncaught errors still reach the browser console
+in every build, because the browser prints them itself.
+
+## URL parameters
+
+The production build reads one URL parameter, `diag`, and only checks whether it equals `1`
+(ADR 0010). The level shortcuts (`map`, `level`, `char`, `diff`), `log` and `touch` (`?touch=1`
+or `?touch=0` forces touch mode on or off, `src/touch.ts`) work in the dev build only (CLAUDE.md
+rule 6). Adding another parameter to the production build needs the architect to
+add it here first.
 
 ## Hosting
 

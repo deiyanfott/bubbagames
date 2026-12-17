@@ -1,6 +1,6 @@
 # 0009 Coral Reef levels are fully underwater on the lake swim rules
 
-Status: proposed (2026-12-17), for the Coral Reef build on `feat/coral-reef`. The user answered
+Status: accepted (2026-12-18), for the Coral Reef build on `feat/coral-reef`. The user answered
 the reef questions the same day: blue resists stings and shocks, the Penguin swims at
 `waterSpeed` 4, hazards keep costing three hits, and the boss is the Driftlight Empress
 (docs/spec/game-design.md, Coral Reef). The 7-segment life bar ships first in its own PR.

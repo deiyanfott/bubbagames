@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from './test-support/memory-storage';
 
 // Phaser needs a browser, so tests use its real key code table and a stand-in for the rest.
@@ -363,5 +363,81 @@ describe('ActionKeys with the touch controls', () => {
     touch.endFrame();
 
     expect(ctl.released('jump')).toBe(false);
+  });
+});
+
+describe('binding warnings in the diagnostics log', () => {
+  const warnings = async () => {
+    const { log } = await import('./log');
+    return log
+      .entries()
+      .filter((e) => e.cat === 'save')
+      .map((e) => `${e.msg}:${Object.values(e.data ?? {}).join(',')}`);
+  };
+  const clearLog = async () => {
+    const { log } = await import('./log');
+    log.setThreshold('warn');
+    log.clear();
+  };
+  afterEach(async () => {
+    const { log } = await import('./log');
+    log.setThreshold('info');
+    log.clear();
+  });
+
+  it('says which reason reset the bindings, never the stored text', async () => {
+    await clearLog();
+    storage.setItem(STORE, '"secret"');
+    loadBindings();
+    storage.setItem(STORE, JSON.stringify({ attack: 5 }));
+    loadBindings();
+    storage.setItem(STORE, JSON.stringify({ nonsense: [1, 2] }));
+    loadBindings();
+
+    expect(await warnings()).toEqual([
+      'bindings reset:shape',
+      'bindings reset:shape',
+      'bindings reset:unknown action',
+    ]);
+  });
+
+  it('logs the json reason for unparseable storage, without the stored text', async () => {
+    await clearLog();
+    storage.setItem(STORE, 'secret{broken');
+
+    loadBindings();
+
+    expect(await warnings()).toEqual(['bindings reset:json']);
+    const { log } = await import('./log');
+    expect(JSON.stringify(log.entries())).not.toContain('secret');
+  });
+
+  it('logs the reserved key reason and never the key code', async () => {
+    await clearLog();
+    const reserved = RESERVED[0];
+    storage.setItem(STORE, JSON.stringify({ attack: [reserved, null] }));
+
+    loadBindings();
+
+    expect(await warnings()).toEqual(['bindings reset:reserved key']);
+    const { log } = await import('./log');
+    // Only msg and data are checked: the time stamp is a number that could match by chance.
+    const text = JSON.stringify(log.entries().map((e) => [e.msg, e.data]));
+    expect(text).not.toContain(`${reserved}`);
+  });
+
+  it('names the blocked storage operation and the error', async () => {
+    await clearLog();
+    storage.failing = true;
+
+    loadBindings();
+    saveBindings(fresh());
+    resetBindings();
+
+    expect(await warnings()).toEqual([
+      'storage blocked:read,Error',
+      'storage blocked:write,Error',
+      'storage blocked:remove,Error',
+    ]);
   });
 });

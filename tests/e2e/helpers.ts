@@ -12,6 +12,21 @@ declare global {
   }
 }
 
+/**
+ * Budget for a scene to start. Some scenes start after a game delay plus start-up work (Victory
+ * appears 3400 ms of game time after the boss falls), and CI runners are slow. It stays well
+ * inside the 60 s Playwright test timeout.
+ */
+export const SCENE_WAIT_MS = 30_000;
+
+/**
+ * Budget for anything the game does on its own clock: a respawn, a hit landing, the hero moving
+ * or jumping, a shot appearing, a puzzle's feedback ending, a level change or a frame count.
+ * Slow CI runners and the 12x throttle measurement need it, and it stays well inside the 60 s
+ * Playwright test timeout.
+ */
+export const GAME_WAIT_MS = 20_000;
+
 /** Keys of the scenes that are running (paused scenes are left out). */
 export async function activeScenes(page: Page): Promise<string[]> {
   return page.evaluate(() => window.__game.scene.getScenes(true).map((s) => s.scene.key));
@@ -22,7 +37,9 @@ export async function activeScenes(page: Page): Promise<string[]> {
  * set up. A player can't press a key in the same frame a scene appears, but a test can.
  */
 export async function waitForScene(page: Page, key: string) {
-  await page.waitForFunction((k) => window.__game.scene.isActive(k), key, { timeout: 15_000 });
+  await page.waitForFunction((k) => window.__game.scene.isActive(k), key, {
+    timeout: SCENE_WAIT_MS,
+  });
   await page.waitForTimeout(150);
 }
 
@@ -33,6 +50,8 @@ export interface GameSnapshot {
   hero: string;
   hp: number;
   lives: number;
+  /** True from losing the last hit point until the respawn. */
+  dying: boolean;
   gateSolved: boolean;
   playerX: number;
   bossHp: number | null;
@@ -48,6 +67,7 @@ export async function gameSnapshot(page: Page): Promise<GameSnapshot> {
       hero: g.charDef.id,
       hp: g.hp,
       lives: g.lives,
+      dying: g.dying,
       gateSolved: g.gateSolved,
       playerX: Math.round(g.player.x),
       bossHp: g.boss?.active ? g.boss.hp : null,
@@ -80,7 +100,12 @@ export async function press(page: Page, key: string) {
 }
 
 /** Holds a key until something happens in the game, instead of for a fixed time. */
-export async function holdUntil(page: Page, key: string, done: () => boolean, timeout = 20_000) {
+export async function holdUntil(
+  page: Page,
+  key: string,
+  done: () => boolean,
+  timeout = GAME_WAIT_MS,
+) {
   await page.keyboard.down(key);
   try {
     await page.waitForFunction(done, undefined, { timeout, polling: 100 });
@@ -124,7 +149,7 @@ export async function waitUntilStill(page: Page) {
       return window.__still.count >= 5;
     },
     undefined,
-    { timeout: 15_000, polling: 100 },
+    { timeout: GAME_WAIT_MS, polling: 100 },
   );
 }
 
@@ -136,7 +161,7 @@ export async function waitForMoveRight(page: Page, px: number) {
       (window.__game.scene.getScene('Game') as unknown as { player: { x: number } }).player.x >
       x0 + d,
     [start, px],
-    { timeout: 15_000 },
+    { timeout: GAME_WAIT_MS },
   );
 }
 
@@ -269,7 +294,7 @@ export async function waitFrames(page: Page, frames = 10) {
   await page.waitForFunction(
     ([s, n]) => window.__game.loop.frame >= s + n,
     [start, frames] as const,
-    { timeout: 15_000 },
+    { timeout: GAME_WAIT_MS },
   );
 }
 

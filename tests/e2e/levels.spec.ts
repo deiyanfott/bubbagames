@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { clearStorage, gameSnapshot, holdUntil, openGame, press, waitForScene } from './helpers';
+import {
+  clearStorage,
+  GAME_WAIT_MS,
+  gameSnapshot,
+  holdUntil,
+  openGame,
+  press,
+  waitForScene,
+} from './helpers';
 
 /** Moves the hero just before a point and makes them safe from enemies for the test. */
 async function placeHero(page: Page, where: 'totem' | 'exit') {
@@ -18,6 +26,87 @@ async function placeHero(page: Page, where: 'totem' | 'exit') {
 
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
+});
+
+/** A real enemy hit (set-up shortcut: skips the wait for the invulnerability after each one). */
+async function hitHero(page: Page) {
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      invulnUntil: number;
+      hurtPlayer: (hits?: number) => void;
+    };
+    g.invulnUntil = 0;
+    g.hurtPlayer();
+  });
+}
+
+test('a weak hero has 14 hp, loses a life on the fifth hit and respawns with a full bar', async ({
+  page,
+}) => {
+  // The Penguin is weak in the Desert: each hit costs 3 of the 14 hit points.
+  await openGame(page, '?map=desert&level=1&char=penguin');
+  await waitForScene(page, 'Game');
+  expect(await gameSnapshot(page)).toMatchObject({ hp: 14, lives: 3, dying: false });
+
+  for (let i = 0; i < 4; i++) await hitHero(page);
+  expect(await gameSnapshot(page)).toMatchObject({ hp: 2, lives: 3, dying: false });
+  await hitHero(page);
+  expect(await gameSnapshot(page)).toMatchObject({ lives: 2, dying: true });
+
+  await expect
+    .poll(async () => (await gameSnapshot(page)).dying, { timeout: GAME_WAIT_MS })
+    .toBe(false);
+  expect(await gameSnapshot(page)).toMatchObject({ hp: 14, lives: 2 });
+});
+
+test('a strong hero loses half a segment a hit', async ({ page }) => {
+  // The Ant is strong in the Desert: each hit costs 1 hit point.
+  await openGame(page, '?map=desert&level=1&char=ant');
+  await waitForScene(page, 'Game');
+
+  await hitHero(page);
+
+  expect((await gameSnapshot(page)).hp).toBe(13);
+});
+
+test('lava costs three hits, so a weak hero loses a life on the second fall', async ({ page }) => {
+  await openGame(page, '?map=desert&level=1&char=penguin');
+  await waitForScene(page, 'Game');
+  // Drop the hero onto the first lava pit. Enemies can't hurt them, so only the lava counts.
+  const dropIntoLava = () =>
+    page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        def: { pits: ({ x: number; w: number } | undefined)[] };
+        player: {
+          setPosition: (x: number, y: number) => void;
+          body: { setVelocity: (x: number, y: number) => void };
+        };
+        invulnUntil: number;
+        hazardCooldownUntil: number;
+        time: { now: number };
+      };
+      const pit = g.def.pits[0];
+      if (!pit) throw new Error('Desert level 1 has no lava pit');
+      g.invulnUntil = g.time.now + 60_000;
+      g.hazardCooldownUntil = 0;
+      g.player.setPosition(pit.x + pit.w / 2, 300);
+      g.player.body.setVelocity(0, 400);
+    });
+
+  await dropIntoLava();
+  // Wait for the first lava hit, then check its exact cost: 3 hits of the Penguin's 3 hp on its
+  // weak world. Polling for the value 5 itself could pass on a later, different hit.
+  await page.waitForFunction(
+    () => (window.__game.scene.getScene('Game') as unknown as { hp: number }).hp < 14,
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
+  expect(await gameSnapshot(page)).toMatchObject({ hp: 5, lives: 3 });
+
+  await dropIntoLava();
+  await expect
+    .poll(async () => (await gameSnapshot(page)).lives, { timeout: GAME_WAIT_MS })
+    .toBe(2);
 });
 
 test('solving the riddle opens the gate, a wrong answer costs one hit', async ({ page }) => {
@@ -41,7 +130,7 @@ test('solving the riddle opens the gate, a wrong answer costs one hit', async ({
       return !p.busy;
     },
     undefined,
-    { timeout: 15_000 },
+    { timeout: GAME_WAIT_MS },
   );
   const next = await page.evaluate(
     () =>
@@ -54,6 +143,34 @@ test('solving the riddle opens the gate, a wrong answer costs one hit', async ({
   const g = await gameSnapshot(page);
   expect(g.gateSolved).toBe(true);
   expect(g.hp).toBe(hpBefore - 2);
+});
+
+test('a wrong puzzle answer never takes the last hit point', async ({ page }) => {
+  await openGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  await page.evaluate(() => {
+    (window.__game.scene.getScene('Game') as unknown as { hp: number }).hp = 2;
+  });
+
+  await placeHero(page, 'totem');
+  await holdUntil(page, 'd', () => window.__game.scene.isActive('Puzzle'));
+  await waitForScene(page, 'Puzzle');
+  const answerNow = () =>
+    page.evaluate(
+      () =>
+        (window.__game.scene.getScene('Puzzle') as unknown as { puzzle: { answer: number } }).puzzle
+          .answer,
+    );
+  await press(page, String((((await answerNow()) + 1) % 4) + 1)); // a wrong answer
+  await page.waitForFunction(
+    () => !(window.__game.scene.getScene('Puzzle') as unknown as { busy: boolean }).busy,
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
+  await press(page, String((await answerNow()) + 1));
+  await waitForScene(page, 'Game');
+
+  expect(await gameSnapshot(page)).toMatchObject({ gateSolved: true, hp: 1, lives: 3 });
 });
 
 test('hangman is solved by typing letters', async ({ page }) => {
@@ -105,7 +222,7 @@ test('beating the Tundra boss moves on to the Cloud Palace', async ({ page }) =>
   await page.waitForFunction(
     () => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === 'cloud',
     undefined,
-    { timeout: 15_000 },
+    { timeout: GAME_WAIT_MS },
   );
 
   const g = await gameSnapshot(page);

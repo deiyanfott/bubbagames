@@ -26,6 +26,8 @@ reports drift.
 | `src/touch.ts`                | Touch mode detection and on-screen button state (read by `ActionKeys`) |
 | `src/ui/TouchControls.ts`     | Joystick, ATTACK, SPECIAL and menu button, drawn over the level        |
 | `src/orientation.ts`          | Landscape in touch mode: fullscreen and lock, or CSS rotation          |
+| `src/log.ts`                  | In-memory diagnostics log: levels, categories, counters (ADR 0010)     |
+| `src/diag.ts`                 | `?diag=1` panel, browser and Phaser input listeners, watchdogs         |
 | `src/save.ts`                 | Progress in localStorage, validated on load                            |
 | `src/art.ts`, `src/sfx.ts`    | All art (pixel maps drawn to canvas) and sound (Web Audio)             |
 | `src/puzzles.ts`              | Puzzle banks                                                           |

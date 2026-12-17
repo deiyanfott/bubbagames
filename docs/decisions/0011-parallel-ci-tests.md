@@ -1,0 +1,227 @@
+# 0011 Run the browser journeys in parallel shards in CI
+
+Status: accepted (2026-12-17). The user decided the direction: "it's better to run the browser
+tests (and other tests that qualify) as parallel." This ADR settles how. The user accepted three
+shards and their extra CI minutes on 2026-12-17. Amended the same day to shard by test
+(`fullyParallel: true`) after the file-based split came out at 40, 29 and 21 tests.
+
+## Context
+
+The `e2e` job in `.github/workflows/ci.yml` runs 90 Playwright journeys in four projects
+(`gameplay` and `production` at 960 by 540 on the desktop, `phone-portrait` and `phone-landscape`
+in touch mode) on one worker with one retry. It took 13.9 to 28.9 minutes depending on the runner,
+against a 35 minute limit (raised from 20 in PR #18). Each new journey, and each retry, eats the
+margin, and the Coral Reef, Forest Grove and Candyland maps will add more.
+
+The journeys are timing sensitive (game timers and frame waits). Slow runners already caused
+failures, fixed in D11 of the PR #18 review by sharing `SCENE_WAIT_MS` (30 s) and `GAME_WAIT_MS`
+(20 s). The repo is private on GitHub Free, so standard runners have few cores (2 on the private
+repo runners, from GitHub's runner docs, not re-checked today) and CI minutes are billed per job.
+
+The `check` job (15 minute limit) runs format check, lint, typecheck, unit tests with coverage,
+hook tests, the build, `pnpm audit` and the dash check in sequence on one runner. It is a few
+minutes long, far shorter than the journeys.
+
+Playwright starts every `webServer` in the config whatever projects run: the Vite dev server on
+`DEV_PORT` and the production build served by `tests/e2e/serve-dist.mjs` on `PROD_PORT`.
+
+## Options
+
+| Option                                                                                | For                                                                                                                         | Against                                                                                                                          |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Shard across runners (`--shard` with a matrix) (chosen)                            | Each shard gets a whole runner and one worker, so timing is the same as today. Wall time drops roughly by the shard count   | Every shard pays its own set-up (install, browser, build), so billed minutes go up. Reports come in pieces and need merging      |
+| 2. Two or more workers on one runner                                                  | No workflow change, one report, no extra minutes                                                                            | Two browsers plus Vite on 2 cores slow each other down, which brings back the timing failures D11 fixed. Gains little on 2 cores |
+| 3. Raise the job limit again                                                          | One line                                                                                                                    | Not parallel, nothing gets faster. Only moves the cliff                                                                          |
+| 4. `fullyParallel: true` so shards split by test, not by file (chosen, with option 1) | Shards balance by test count (30 each instead of 40, 29 and 21). With `workers: 1` each shard still runs one test at a time | Tests from one file can run on different shards. Safe only while every test is independent (checked below)                       |
+
+## Decision
+
+### Journeys: three shards, one worker each
+
+The `e2e` job becomes a matrix job, `e2e-shard`, with `shardIndex: [1, 2, 3]` and
+`shardTotal: [3]`, running `pnpm test:e2e --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}`.
+`fail-fast: false`, so one failing shard doesn't cancel the others and the report is complete.
+
+`playwright.config.ts` keeps `workers: 1` and `retries: process.env.CI ? 1 : 0`, and sets
+`fullyParallel: true`. Each shard runs on its own runner with one worker, one test at a time, so
+the D11 timing margins stay valid.
+
+`fullyParallel: true` is there for sharding, not for more workers. With it off, Playwright shards
+by file within a project, and `playwright test --list --shard=N/3` gave 40, 29 and 21 tests on
+the branch, so the slowest shard would have taken about twice as long as the fastest. With it on,
+Playwright shards by test and each shard gets 30. Test count is not time (the boss and touch
+journeys are longer than the header checks), but it is far closer than whole files. With one
+worker the only other effect is that a file's tests can land on different shards. Local runs
+without `--shard` are unchanged.
+
+Measured on the green PR #19 run, the shards took 5.8, 7.2 and 9.5 minutes of tests, so the
+slowest took 1.64 times the fastest. Playwright gives each shard a run of consecutive tests from
+the list, so the long journeys, which sit together in the same files and projects, bunch onto the
+same shard. A ratio between shards is therefore a poor limit. The limit is absolute (see Shard
+count below).
+
+That is safe because every spec file was checked for state shared between tests (2026-12-17):
+
+- No `beforeAll`, `afterAll`, `test.describe.serial` or `test.describe.configure` anywhere.
+- Every `beforeEach` (`levels`, `menus`, `diag`, `touch`, `touch-menus`) only clears
+  localStorage, and Playwright gives each test a new browser context anyway.
+- No module-level mutable state. Module constants (`SAVE` in `touch-menus.spec.ts`, `PAD`,
+  `SCENE_WAIT_MS`, `GAME_WAIT_MS`) are read-only. `Fingers` is created per test.
+- Every test opens its own URL and sets up its own save with `seedSave` where it needs one. None
+  reads what an earlier test left behind.
+- The `test.use` in `menus.spec.ts` ("a touchscreen laptop") sets context options for its one
+  test and goes with it to whichever shard runs it.
+- `production.spec.ts`'s bundle check reads `dist/assets`. Every shard starts both `webServer`
+  entries whatever tests it holds, so every shard runs `pnpm build` before any test.
+
+No file needs to stay whole. A future file that must run in order should first be rewritten so
+each test sets up its own state. If that isn't possible, mark only that group with
+`test.describe.configure({ mode: 'serial' })` and check with `--list --shard=N/3` that the group
+lands on one shard. Don't turn `fullyParallel` off for the whole suite again.
+
+### Shard count
+
+Three, not two or four. About 30 tests a shard measured 5.8 to 9.5 minutes of journeys on the
+PR #19 run. The old single-runner run took 13.9 to 28.9 minutes, so a slow runner is about twice
+as slow. Scaling the 28.9 minute run by the slowest shard's share of the tests (9.5 of 22.5
+minutes) gives about 12 minutes of journeys for the slowest shard on a slow runner. Four shards
+would save only about 2 to 3 more minutes of wall time while adding a fourth set-up to the bill.
+
+Revisit the count when the slowest shard goes over about 12 minutes of tests or the whole run
+over 15 minutes, and check both in the PR that adds a new map's journeys. Don't use the ratio
+between shards as the trigger.
+
+### The production build: each shard builds its own
+
+Each shard keeps the `webServer` entries as they are, so each runs `pnpm build` (well under a
+minute). Building once in a job and sharing `dist` as an artifact would save about a minute per
+shard but adds a job that every shard waits for, an upload and a download, and a second way to
+start the production server. Not worth it. Revisit if the build grows past about 2 minutes.
+
+### Reports: blob reports merged by a gate job named `e2e`
+
+- On CI the reporter becomes `[['list'], ['blob']]`. Local runs stay `'list'`.
+- Each shard uploads `blob-report` as an artifact named `blob-report-<shardIndex>` (names must be
+  unique per shard) with `if: ${{ !cancelled() }}` and `retention-days: 1`. The blob holds the
+  traces kept by `trace: 'retain-on-failure'`.
+- A new job named `e2e` (`needs: e2e-shard`, `if: ${{ !cancelled() }}`, `timeout-minutes: 5`) is
+  the gate:
+  - When `needs.e2e-shard.result` is not `success`: check out, install, download every
+    `blob-report-*` artifact into one folder (`merge-multiple: true`), run
+    `pnpm exec playwright merge-reports --reporter html <folder>` and upload `playwright-report`
+    with `retention-days: 7`, the same artifact name and retention as today.
+  - Last step, always: fail unless `needs.e2e-shard.result` is `success`.
+- On a green run the gate does nothing but the final check, so it costs a minute at most.
+
+The gate keeps the check name `e2e`, so anything that refers to it (a future ruleset, the PR
+checks list people are used to) doesn't change. Matrix jobs report as `e2e-shard (1, 3)` and so
+on, which are awkward to require.
+
+Merging needs `actions/download-artifact`, which ci.yml doesn't use yet. It is GitHub's own
+action, the counterpart of the `actions/upload-artifact` already in use, not a third-party one.
+Pin it to the commit of its current release like the others, and Dependabot keeps it current.
+No other new action is needed.
+
+### Unit tests and the rest of `check`: unchanged
+
+`check` stays one job. The workflow's wall time is the slowest parallel job, which after sharding
+is still a journey shard (10.2 minutes measured for the slowest shard job, about 13 estimated on a
+slow runner) and not `check` (a few minutes). Splitting
+`check` into lint, typecheck, unit and build jobs would not shorten a single run, and each job
+adds about a minute of set-up to the bill.
+
+Vitest already runs test files in parallel worker threads on one runner. Sharding Vitest across
+jobs would split coverage, and the thresholds in `vitest.config.ts` would then be checked against
+partial numbers unless the shards were merged again. The thresholds stay exactly as they are and
+are checked in one run of `pnpm test:coverage`.
+
+### Time limits
+
+| Job         | Limit      | Why                                                                                                      |
+| ----------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| `check`     | 15 minutes | Unchanged                                                                                                |
+| `e2e-shard` | 20 minutes | Slowest shard measured at 10.2 minutes with set-up. About 13 estimated on a slow runner (12 of journeys) |
+| `e2e`       | 5 minutes  | Install and a merge, or a single shell check                                                             |
+| `pr-title`  | 2 minutes  | Unchanged                                                                                                |
+
+### Local runs
+
+`pnpm test:e2e` is unchanged: one worker, all projects, `list` reporter. A builder can run one
+shard locally with `pnpm test:e2e --shard=2/3` to reproduce a CI shard. It holds the same tests as
+CI shard 2 as long as the test list is the same.
+
+### Branch protection
+
+None is set today (STATUS: not available on a private repo with GitHub Free). The planned ruleset
+requires `check` and `pr-title`. If it is set up later, require `e2e` as well. That is the gate
+job, so the name doesn't change with the shard count. Only the user can change this in GitHub
+settings.
+
+## Consequences
+
+- The workflow's wall time drops from 14 to 29 minutes to 10.5 measured on the PR #19 run, and
+  about 13 estimated on a slow runner. Adding journeys grows each shard by about a third of the
+  time they add, more on the shard that gets the long ones.
+- Billed minutes per run go up by about two set-ups (each shard job ran under a minute longer
+  than its tests) plus up to a minute for the gate. On a private repo with GitHub Free that comes
+  out of the monthly allowance.
+- Editing a PR description starts a new run (the `edited` trigger, there before this ADR), and
+  that now means three shards instead of one job.
+- If `e2e` becomes a required check, a gate that was skipped because the whole run was cancelled
+  counts as passing in GitHub. Close that gap before requiring it (STATUS).
+- A failure report is one merged HTML report, as now, plus a blob artifact per shard for a day.
+- Every journey must stand alone, because tests from one file can run on different runners. None
+  depends on another today (checked above). A new journey that needs an earlier one's state fails
+  on some shard, and review should catch it first.
+- Adding or removing journeys moves tests between shards. Check the shard times in the PR that
+  adds a batch of them.
+
+## Build brief
+
+One PR from `main`, branch `ci/parallel-tests`, title `ci: run e2e journeys in three parallel
+shards` (no scope: none of the scopes in `.claude/rules/git.md` covers CI).
+
+| Task | Owner      | Files                                                    | Check                                              |
+| ---- | ---------- | -------------------------------------------------------- | -------------------------------------------------- |
+| 1    | `game-dev` | `.github/workflows/ci.yml`                               | The acceptance check below                         |
+| 2    | `game-dev` | `playwright.config.ts` (CI reporter and `fullyParallel`) | `pnpm test:e2e` still green, `--list` shard counts |
+
+Task 1, `ci.yml`:
+
+- Rename the journeys job to `e2e-shard` with the matrix, `fail-fast: false`, `timeout-minutes:
+20`, the `--shard` argument and the blob upload described above. Keep checkout, pnpm, Node,
+  install and `playwright install --with-deps chromium` as they are.
+- Add the `e2e` gate job described above. Pin `actions/download-artifact` to its current release
+  commit with the version in a comment. Use the already pinned `actions/upload-artifact`.
+- Comment the matrix (why three, why one worker per runner, link this ADR) and the gate (why it
+  exists). Keep `permissions: contents: read` and the concurrency group.
+- Don't change `check` or `pr-title`.
+
+Task 2, `playwright.config.ts`: the CI reporter becomes `[['list'], ['blob']]` and
+`fullyParallel` becomes `true`. `workers: 1` stays. Put a comment on `fullyParallel` saying it is
+there so shards split by test, that `workers: 1` keeps one test at a time, and that every journey
+must stand alone (link this ADR). Nothing else changes. Check that
+`pnpm exec playwright test --list --shard=N/3` gives 30 tests for each of N = 1, 2 and 3, and put
+the counts in the PR description.
+
+Acceptance check, written into the PR description:
+
+1. All jobs green on the PR: `check`, `e2e-shard (1, 3)`, `e2e-shard (2, 3)`, `e2e-shard (3, 3)`,
+   `e2e`, `pr-title`.
+2. Wall time of the whole workflow run at most 15 minutes, and the slowest shard at most about
+   12 minutes of tests. Record each shard's test count and duration.
+3. A deliberately failing journey is reported: push a temporary commit that makes one journey
+   fail (for example an `expect` that can't pass in `menus.spec.ts`). Its shard fails, the other
+   two finish, the `e2e` gate fails, and the run has the `blob-report-1` to `blob-report-3`
+   artifacts and a merged `playwright-report` that shows the failure with its trace. Then remove
+   the commit (a new commit, not a force-push of shared history) and show the run green again.
+4. On the green run the three `blob-report-*` artifacts are present and no `playwright-report`
+   artifact is made.
+5. `pnpm test:e2e` locally still runs every project on one worker with the `list` reporter.
+
+## Result (PR #19, 2026-12-17)
+
+Green run: 10.5 minutes wall time. Each shard ran 30 tests, taking 5.8, 7.2 and 9.5 minutes of
+tests (6.6 to 10.2 minutes a shard job with set-up). Failure check passed: one shard failed, the
+other two finished, the gate failed and the merged `playwright-report` was uploaded. The temporary
+failing journey was removed. Review triage: `docs/reviews/2026-12-17-parallel-ci-tests.md`.

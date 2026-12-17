@@ -26,8 +26,9 @@ Cloudflare Worker (static assets) at https://bubbagames.deiyanfott.workers.dev. 
    against existing games and trademarks before using them.
 5. **Both input modes.** Every feature works with the keyboard on laptops and desktops and with
    touch on phones and tablets (touch mode, ADR 0008). Laptops and desktops stay keyboard-only.
-6. **Dev-only code stays dev-only.** `window.__game` and the URL level shortcuts sit behind
-   `import.meta.env.DEV`.
+6. **Dev-only code stays dev-only.** `window.__game`, `window.__log` and the URL level shortcuts
+   sit behind `import.meta.env.DEV`. The only URL parameter the production build reads is
+   `?diag=1`, which shows the diagnostics panel (ADR 0010).
 7. **Never read or write `.env`, keys or credentials.**
 8. **Security testing only against our own local build.** Never probe the live site, Cloudflare
    or any third-party host.

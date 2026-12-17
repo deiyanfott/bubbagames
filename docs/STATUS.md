@@ -17,37 +17,21 @@ ships first in its own PR from `main`, then the reef.
   Web Inspector on a Mac, or 3) a panel on the dev build opened over Wi-Fi with `pnpm dev --host`.
 - Forest Grove and Candyland: enemies, hazards, bosses and power-up effects are not designed yet.
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
-  public or moves to GitHub Pro (ruleset: squash only, require `check` and `pr-title`, block force
-  pushes and deletions).
+  public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
+  block force pushes and deletions). `e2e` is the gate job from ADR 0011.
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
 ## TODO
 
-### 7-segment life bar (its own PR from main, first)
-
-- [ ] Life bar to 7 segments: `HP_MAX` 14, HUD draws `HP_MAX / HIT` segments, amber at 4 hp,
-      damage per hit and hits-to-die as in game-design.md (Health, Damage). Hazards keep three
-      hits. README "Lives" line and the `game-rules` skill still say 10 segments.
-
-### Diagnostics log (its own PR from main, ADR 0010)
-
-- [ ] User chooses how to view the log (Open questions). Then the architect accepts ADR 0010,
-      adds the Diagnostics section to docs/spec/privacy.md and, for option 1, the coordinator
-      asks the user to approve the CLAUDE.md rule 6 change and updates the pen-tester and
-      security-reviewer agents and the code-style rule.
-- [ ] Build `src/log.ts`, `src/diag.ts` and the log points (ADR 0010, Build brief). The module
-      and log points can start before the viewing answer.
-- [ ] Real-device run on the iPad with the log on: reproduce the touch bug and send a screenshot.
-
-### Coral Reef (feat/coral-reef, after the life bar)
+### Coral Reef (feat/coral-reef)
 
 - [ ] Coral Reef: constants, level generation, art, enemies, obstacles, underwater movement,
       the Driftlight Empress (`BossKind` `'empress'`), hangman words, README rows (add-map
       checklist).
 - [ ] Penguin `waterSpeed` 4 in `src/constants.ts`, and the README hero notes say the Penguin is
       fast in water (reef and Desert lakes).
-- [ ] Reef log points from ADR 0010, if the logging PR is merged first.
+- [ ] Reef log points from ADR 0010.
 - [ ] Move the three Victory journeys from the Cloud Palace boss to the Coral Reef boss, and
       add a journey for Storm King to Coral Reef level 1.
 - [ ] Trademark search for "Driftlight Empress" and "Driftlight" (IP Australia register and the
@@ -74,6 +58,27 @@ ships first in its own PR from `main`, then the reef.
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
+- [ ] In progress on `ci/parallel-tests` (PR #19): CI e2e headroom. Decided by the user (run the
+      tests in parallel): three Playwright shards on separate runners, one worker each, split by
+      test (`fullyParallel: true`, 30 tests a shard), with an `e2e` gate job that merges the blob
+      reports on failure (ADR 0011, accepted). `check` stays one job. Acceptance check passed
+      (10.5 minute run). Review fixes in docs/reviews/2026-12-17-parallel-ci-tests.md.
+
+### On hold: iPad touch controls stop working (user, 2026-12-17)
+
+- [ ] On an iPad Pro (Chrome, Penguin, Cloud Palace boss), the touch controls sometimes stop
+      answering after the hero dies while the joystick and SPECIAL are held. No tap works
+      anywhere in the game, even in the middle of the screen, while the GAME OVER buttons still
+      work. Going to the iPad home screen and back fixes it. Not reproduced in Chromium (12
+      stress rounds with the Penguin on an iPad-sized screen). Next step agreed: touch logs, to
+      show whether the browser, Phaser or the touch controls lost the touch. The user chose the
+      on-screen panel on the live site with `?diag=1` (ADR 0010, option 1), being built on
+      `feat/diagnostics-log`. Open question: does it happen with only two fingers down?
+- [ ] Touches that start in the letterbox bars are ignored. On an iPad the 16:9 game leaves empty
+      bars above and below it, right next to the joystick, ATTACK, SPECIAL and the menu button.
+      A touch starting there reaches Phaser as `POINTER_DOWN_OUTSIDE`, which `TouchControls`
+      doesn't listen for. Confirmed on a 1366 by 1024 touch screen. Fix: handle touches that
+      start outside the canvas too, with an iPad-sized journey.
 
 ### Deferred from the PR #8 review (docs/reviews/2026-12-15-touch-controls-fixes.md)
 
@@ -95,6 +100,22 @@ ships first in its own PR from `main`, then the reef.
       Check both on the real-device pass.
 - [ ] A journey that reaches GAME OVER through real damage (for example a pit level).
 
+### Deferred from the PR #18 review (docs/reviews/2026-12-17-diagnostics-log-fixes.md)
+
+- [ ] Guard `diagState()` in GameScene pause, resume, death and respawn with `log.on('info')`.
+      Event paths only, a few small objects.
+- [ ] Guard the level built data (`def.statics` filter) in GameScene `create()` with
+      `log.on('info')`. Once per level.
+- [ ] Add `log.tail(n)` so the `?diag=1` panel stops copying all 400 entries every 500 ms.
+- [ ] Guard the boss move data object in `src/game/bosses.ts` `next()` with `log.on('info')`.
+
+### Deferred from the PR #19 review (docs/reviews/2026-12-17-parallel-ci-tests.md)
+
+- [ ] Before `e2e` becomes a required check: a gate skipped because the whole run was cancelled
+      counts as passing in GitHub. Make the gate fail or rerun in that case (ADR 0011).
+- [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
+      that trigger. Skip the journeys on `edited` without leaving the gate red.
+
 ### Spec drift found by spec sync before the PR #8 merge (already on main)
 
 Specs that say less than the code, or say it differently. The architect owns spec changes, and a
@@ -106,7 +127,8 @@ builder owns the test and code items. One docs PR can cover the spec and README 
 - [ ] Spec: `game-design.md` gives the Fairy's special as hover only. The code and README also
       give her a double jump (`src/scenes/GameScene.ts`).
 - [x] Spec: `game-design.md` names strong and weak maps but not their damage per hit: 1 hp on a
-      strong map, 2 normal, 3 weak (`src/scenes/GameScene.ts`). Now in game-design.md, Damage.
+      strong map, 2 normal, 3 weak. Done with the 7-segment life bar (Damage section, now
+      `src/game/health.ts`).
 - [ ] Spec: `game-design.md` placement covers levels 1 to 5 only. The boss arena also places a
       common power-up (`src/game/level.ts`).
 - [ ] Spec: `docs/spec/deployment.md` and `docs/spec/privacy.md` describe the CSP as "'self'

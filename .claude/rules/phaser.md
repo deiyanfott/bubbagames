@@ -29,6 +29,9 @@ Lessons from bugs we have already fixed. Check new code against them.
 - After a resume, reset keys (`input.keyboard.resetKeys()`), or a key held when the game paused
   stays down.
 
+- New scene events, overlays and touch or input handlers get a log call through `src/log.ts`, so
+  the `?diag=1` panel can show where input went (ADR 0010).
+
 ## Art and textures
 
 - All art is drawn in code from pixel maps in `src/art.ts`. No image files.
