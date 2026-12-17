@@ -34,6 +34,29 @@ The production journeys (`tests/e2e/production.spec.ts`) check these on every pu
 
 ## Continuous integration
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request: format, lint, typecheck,
-unit tests with coverage, hook tests, Playwright journeys, the build, `pnpm audit`, a check for em
-and en dashes, and the Conventional Commits title check. Actions are pinned to commit SHAs.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`.
+Actions are pinned to commit SHAs and Dependabot keeps them current. A newer push to the same
+branch cancels the older run.
+
+| Job                  | Runs                                                                                                                        | Limit  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, `pnpm audit`, the em and en dash check | 15 min |
+| `e2e-shard` (1 to 3) | One third of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report       | 20 min |
+| `e2e`                | Gate. Fails unless every shard passed. When one failed, merges the blob reports into one HTML `playwright-report`           | 5 min  |
+| `pr-title`           | The Conventional Commits title check (pull requests, not Dependabot's)                                                      | 2 min  |
+
+The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
+same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
+test rather than by file, so they balance (30 tests each), and every journey must stand alone.
+`check` stays one job, because the shards are the longest
+jobs and splitting `check` would add set-up minutes without shortening a run. Unit tests run once,
+so the coverage thresholds are checked against the whole suite.
+
+Artifacts: `blob-report-1` to `blob-report-3` for one day on every run that isn't cancelled, and
+the merged `playwright-report` for seven days when a journey failed.
+
+Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/3` runs the
+same tests as CI shard 2.
+
+If branch protection is set up later, require `check`, `e2e` and `pr-title`. `e2e` is the gate, so
+its name doesn't change with the shard count.
