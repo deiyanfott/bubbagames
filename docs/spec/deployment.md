@@ -56,7 +56,7 @@ set-up minutes without shortening a run. Unit tests run once, so the coverage th
 checked against the whole suite.
 
 Artifacts: `blob-report-1` to `blob-report-3` for one day on every run that isn't cancelled, and
-the merged `playwright-report` for seven days when a journey failed.
+the merged `playwright-report` for seven days when a shard did not pass (a failed journey, a time-out or a set-up failure).
 
 Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/3` runs the
 same tests as CI shard 2.

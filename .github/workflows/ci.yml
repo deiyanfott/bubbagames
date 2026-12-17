@@ -48,7 +48,7 @@ jobs:
   # The journeys run in three shards, each on its own runner with one worker, so every shard has the
   # same timing as the whole suite had on one runner (the margins from the PR #18 review still
   # hold). fullyParallel lets Playwright split by test, so each shard gets about 30 of the 90.
-  # Four would save about two minutes and cost another set-up. See
+  # Four would save about 2 to 3 minutes and cost another set-up. See
   # docs/decisions/0011-parallel-ci-tests.md.
   e2e-shard:
     name: e2e-shard (${{ matrix.shardIndex }}, ${{ matrix.shardTotal }})

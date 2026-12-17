@@ -33,6 +33,10 @@ paths:
   security headers and that the page loads with no errors.
 - Wait for scenes with `waitForScene`, never with a bare timeout before reading state.
 - Don't call `scene.start` from a test. Start levels with the dev URL (`?map=&level=&char=&diff=`).
+- Every journey stands alone. CI shards split by test, so tests from one file can run on different
+  runners in any order (ADR 0011). No state shared between tests, no reliance on an earlier test,
+  no `beforeAll` setup that a later test needs. If a group truly must run in order, mark it with
+  `test.describe.configure({ mode: 'serial' })` and check it lands on one shard.
 
 ## Coverage
 
