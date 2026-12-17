@@ -34,11 +34,38 @@ export const HAZARD_HITS = 3;
 /** The life bar turns amber at this many hit points or fewer: 2 segments, about 30% of the bar. */
 export const LOW_HP = 2 * HIT;
 export const LIVES = 3;
+
+/** Swim stroke: each press of Jump in water sets the vertical speed to this, upward (px/s). */
+export const SWIM_STROKE = 330;
+/** Most a swimmer sinks per second. */
+export const SWIM_SINK_MAX = 170;
+/** Share of world gravity cancelled in water, so net gravity is 25% (375 px/s squared). */
+export const SWIM_BUOYANCY = 0.75;
+/** Swim speed of a hero with no `waterSpeed`, as a share of land speed, in a Desert lake. */
+export const LAKE_SWIM_FACTOR = 0.55;
+/** The same in the Coral Reef, where all of a level is water (ADR 0009). */
+export const REEF_SWIM_FACTOR = 0.7;
+/** Top of the water in the reef, just below the HUD panel. The hero can't swim above it. */
+export const SEA_SURFACE_Y = 96;
+/** Undertow push toward the trench during a surge (px/s). The Cloud Palace gust is the same. */
+export const UNDERTOW_PUSH = 190;
+/** Net downward gravity during an undertow surge (px/s squared), double the calm water value. */
+export const UNDERTOW_NET_GRAVITY = 750;
+/** Sink cap during an undertow surge (px/s). */
+export const UNDERTOW_SINK_MAX = 280;
+/** Swimming enemies spawn no higher than this (px), clear of the HUD and the sea surface. */
+export const SWIM_LANE_MIN_Y = 136;
+/** Swimming enemies stay at least this far above the floor (px). */
+export const SWIM_LANE_FLOOR_GAP = 30;
+/** Height a box jellyfish spawns at, before it sinks into view (px). */
+export const JELLY_SPAWN_Y = 110;
+/** Boss current toward the Driftlight Empress during her pull (px/s). */
+export const BOSS_PULL_PUSH = 260;
 export const HURT_INVULN_MS = 1000;
 
 export type MapId = 'desert' | 'tundra' | 'cloud' | 'coral' | 'forest' | 'candy';
 /** Maps in play order. Only maps that have been built are listed. */
-export const MAP_ORDER: MapId[] = ['desert', 'tundra', 'cloud'];
+export const MAP_ORDER: MapId[] = ['desert', 'tundra', 'cloud', 'coral'];
 /** Levels 1-5 are normal stages, level 6 is the boss arena. */
 export const NORMAL_LEVELS = 5;
 export const BOSS_LEVEL = NORMAL_LEVELS + 1;
@@ -85,6 +112,7 @@ export const CHARACTERS: CharDef[] = [
     jump: 2,
     attack: 3,
     iceSpeed: 5,
+    waterSpeed: 4,
     attackName: 'Fish throw',
     specialName: 'Belly-slide charge',
     strong: ['tundra', 'coral'],
@@ -179,6 +207,7 @@ export const POWER_DESC: Partial<Record<MapId, Partial<Record<PowerId, string>>>
   desert: { blue: 'Resist lava' },
   tundra: { pink: 'Pass through seals' },
   cloud: { pink: 'Pass through statues', blue: 'Resist lightning' },
+  coral: { pink: 'Pass through seaweed', blue: 'Resist stings and shocks' },
 };
 export const powerDesc = (kind: PowerId, map: MapId) =>
   POWER_DESC[map]?.[kind] ?? POWERS[kind].desc;
@@ -187,7 +216,7 @@ export const COMMON_POWERS: Record<MapId, PowerId[]> = {
   desert: ['blue'],
   tundra: ['pink'],
   cloud: ['pink', 'blue'],
-  coral: ['pink', 'blue'],
+  coral: ['blue', 'pink'],
   forest: ['pink', 'blue'],
   candy: ['pink', 'blue'],
 };
@@ -212,9 +241,26 @@ export const BOSS_NAMES: Record<MapId, string> = {
   desert: 'THE LAVA MONSTER',
   tundra: 'THE EVIL PIRATE QUEEN',
   cloud: 'THE STORM KING',
-  coral: 'TBD',
+  coral: 'THE DRIFTLIGHT EMPRESS',
   forest: 'TBD',
   candy: 'TBD',
 };
+
+/** The Driftlight Empress's move order after her intro (spec, Coral Reef, Boss). */
+export const EMPRESS_QUEUE: readonly string[] = [
+  'drift',
+  'pulse',
+  'sting',
+  'pull',
+  'drift',
+  'summon',
+  'pulse',
+  'sting',
+];
+
+/** Shock orbs in one pulse ring: 8, or 12 below half health. */
+export function pulseOrbCount(enraged: boolean): number {
+  return enraged ? 12 : 8;
+}
 
 export const FONT = '"Courier New", Courier, monospace';

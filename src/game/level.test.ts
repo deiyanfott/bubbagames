@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_LEVEL, COMMON_POWERS, GROUND_Y, MAP_ORDER, NORMAL_LEVELS, T, W } from '../constants';
 import type { MapId } from '../constants';
-import { buildLevel, solidAt } from './level';
+import { buildLevel, levelSeed, solidAt } from './level';
 import type { LevelDef } from './level';
 
 const NORMAL = Array.from({ length: NORMAL_LEVELS }, (_, i) => i + 1);
@@ -137,7 +137,102 @@ describe('buildLevel', () => {
   });
 
   it('falls back to the desert enemy list for a map without its own', () => {
-    expect(buildLevel('coral', 2).spawnTable).toEqual(buildLevel('desert', 2).spawnTable);
+    expect(buildLevel('forest', 2).spawnTable).toEqual(buildLevel('desert', 2).spawnTable);
+  });
+});
+
+describe('Coral Reef levels', () => {
+  const reef = (level: number) => buildLevel('coral', level);
+  const count = (level: number, kind: string) =>
+    reef(level).statics.filter((s) => s.kind === kind).length;
+
+  it('uses its own seed, 4000 + level x 37', () => {
+    expect(levelSeed('coral', 1)).toBe(4037);
+    expect(levelSeed('coral', 5)).toBe(4185);
+    expect(levelSeed('desert', 1)).toBe(1037);
+    expect(levelSeed('tundra', 1)).toBe(2037);
+  });
+
+  it('is shaped differently from the Cloud Palace', () => {
+    expect(reef(3).segs).not.toEqual(buildLevel('cloud', 3).segs);
+  });
+
+  it('follows the spawn table in the spec', () => {
+    expect(reef(1).spawnTable).toEqual([
+      ['crab', 4],
+      ['shark', 1],
+    ]);
+    expect(reef(5).spawnTable).toEqual([
+      ['crab', 3],
+      ['shark', 3],
+      ['boxjelly', 3],
+      ['eel', 2],
+    ]);
+  });
+
+  it('adds box jellyfish and electric eels on levels 4 and 5 only', () => {
+    for (const level of NORMAL) {
+      const kinds = reef(level).spawnTable.map(([k]) => k);
+      expect(kinds.includes('boxjelly'), `level ${level}`).toBe(level >= 4);
+      expect(kinds.includes('eel'), `level ${level}`).toBe(level >= 4);
+    }
+  });
+
+  it('has the same length, spawn rate and enemy cap as the other worlds', () => {
+    for (const level of NORMAL) {
+      expect(reef(level).length).toBe(buildLevel('desert', level).length);
+      expect(reef(level).spawnEveryMs).toBe(buildLevel('desert', level).spawnEveryMs);
+      expect(reef(level).maxAlive).toBe(buildLevel('desert', level).maxAlive);
+    }
+  });
+
+  it('places seaweed and urchins as obstacles, and nothing else', () => {
+    const kinds = new Set(NORMAL.flatMap((l) => reef(l).statics.map((s) => s.kind)));
+    expect(kinds).toEqual(new Set(['seaweed', 'urchin']));
+  });
+
+  it('builds trenches and undertow, with no lakes and no cracked ice', () => {
+    for (const level of NORMAL) {
+      expect(reef(level).pits.length, `level ${level} trenches`).toBeGreaterThan(0);
+      expect(reef(level).lakes).toHaveLength(0);
+      expect(reef(level).cracks).toHaveLength(0);
+    }
+  });
+
+  it('keeps every undertow stretch in front of a two-tile trench', () => {
+    for (const level of NORMAL) {
+      for (const w of reef(level).winds)
+        expect(reef(level).pits).toContainEqual({ x: w.x + w.w, w: 2 * T });
+    }
+  });
+
+  it('asks for the feature counts in the spec when the level has room', () => {
+    // Trenches include the one that ends each undertow stretch.
+    const wanted = [
+      { undertow: 0, seaweed: 1, urchins: 2 },
+      { undertow: 1, seaweed: 2, urchins: 2 },
+      { undertow: 2, seaweed: 2, urchins: 3 },
+      { undertow: 2, seaweed: 3, urchins: 3 },
+      { undertow: 3, seaweed: 3, urchins: 4 },
+    ];
+    NORMAL.forEach((level, i) => {
+      expect(reef(level).winds.length, `undertow ${level}`).toBeLessThanOrEqual(wanted[i].undertow);
+      expect(count(level, 'seaweed'), `seaweed ${level}`).toBeLessThanOrEqual(wanted[i].seaweed);
+      expect(count(level, 'urchin'), `urchins ${level}`).toBeLessThanOrEqual(wanted[i].urchins);
+    });
+    // Levels 1 and 2 have plenty of room, so they get exactly what the spec lists.
+    expect(count(1, 'seaweed')).toBe(1);
+    expect(count(1, 'urchin')).toBe(2);
+    expect(reef(2).winds).toHaveLength(1);
+  });
+
+  it('opens the boss arena with blue on the top shelf', () => {
+    const arena = buildLevel('coral', BOSS_LEVEL);
+    expect(arena.pickups).toEqual([{ x: W / 2, y: GROUND_Y - 290, kind: 'blue' }]);
+  });
+
+  it('starts level 1 with pink', () => {
+    expect(reef(1).pickups.find((p) => p.x === 7 * T)?.kind).toBe('pink');
   });
 });
 

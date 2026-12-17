@@ -1,7 +1,9 @@
-// Enemy behaviours for both maps.
+// Enemy behaviours for every map.
 import Phaser from 'phaser';
 import { GROUND_Y, H } from '../constants';
 import type { EnemyKind } from './level';
+import { solidAt } from './level';
+import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
 
 interface KindDef {
@@ -17,6 +19,14 @@ interface KindDef {
   contact: number;
   /** Enemy belongs to the desert/heat side (for ant/penguin resistances). */
 }
+
+/** Urchin hitbox with spikes in, then out (1.5 times wider and taller, same bottom edge). */
+const URCHIN_BODY_IN: [number, number, number, number] = [30, 30, 6, 12];
+const URCHIN_BODY_OUT: [number, number, number, number] = [45, 45, -2, -3];
+/** Urchin cycle (spec, Obstacles): spikes in for 2400 ms, the last 400 ms wobbling, then out for 1400 ms. */
+const URCHIN_IN_MS = 2400;
+const URCHIN_OUT_MS = 1400;
+const URCHIN_WARN_MS = 400;
 
 const KINDS: Record<EnemyKind, KindDef> = {
   scorpion: {
@@ -166,12 +176,55 @@ const KINDS: Record<EnemyKind, KindDef> = {
     score: 80,
     contact: 1,
   },
+  crab: {
+    tex: 'crab',
+    hp: 3,
+    gravity: true,
+    solid: true,
+    body: [36, 24, 3, 3],
+    score: 100,
+    contact: 1,
+  },
+  shark: { tex: 'shark', hp: 5, gravity: false, body: [60, 27, 3, 3], score: 200, contact: 1 },
+  boxjelly: {
+    tex: 'boxjelly',
+    hp: 2,
+    gravity: false,
+    body: [30, 33, 3, 3],
+    score: 150,
+    contact: 1,
+  },
+  eel: { tex: 'eel', hp: 2, gravity: false, body: [54, 15, 3, 3], score: 150, contact: 1 },
+  urchin: {
+    tex: 'urchin',
+    hp: 1,
+    gravity: true,
+    solid: true,
+    invulnerable: true,
+    body: URCHIN_BODY_IN,
+    score: 0,
+    contact: 1,
+  },
+  seaweed: {
+    tex: 'seaweed',
+    hp: 1,
+    gravity: true,
+    solid: true,
+    invulnerable: true,
+    body: [30, 189, 3, 0],
+    score: 0,
+    contact: 0,
+  },
 };
 
 /** Gusty enemies drawn with graphics instead of a sprite texture. */
 export const isWind = (k: string) => k === 'whirlwind' || k === 'windsprite';
 /** Obstacles that block the way and can only be passed with the pink power-up. */
-export const isBlocker = (k: string) => k === 'seal' || k === 'statue';
+export const isBlocker = (k: string) => k === 'seal' || k === 'statue' || k === 'seaweed';
+/** Blockers that can't hurt: seaweed only stops the hero. */
+export const isHarmlessBlocker = (k: string) => k === 'seaweed';
+/** Reef enemies that swim with no gravity and are removed when far from the camera. */
+export const isSwimmer = (k: string) => k === 'shark' || k === 'boxjelly' || k === 'eel';
 
 /** Texture keys every enemy kind needs (frames _0 and _1). Used by a dev-only check at boot. */
 export const enemyTextureKeys = () =>
@@ -220,6 +273,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.stateAt = scene.time.now;
     this.nextAction = scene.time.now + 800 + Math.random() * 1200;
     if (isWind(kind)) this.setVisible(false);
+    // Each urchin starts at a random point in its spike cycle (spec, Obstacles).
+    if (kind === 'urchin') this.data2.phase = Math.random() * (URCHIN_IN_MS + URCHIN_OUT_MS);
   }
 
   get solid() {
@@ -234,6 +289,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   get harmful() {
     if (this.kind === 'cactus') return this.state === 'spiky';
     if (this.kind === 'sandworm') return this.state === 'up';
+    if (this.kind === 'urchin') return this.state === 'spiky';
     if (isWind(this.kind)) return false;
     if (this.kind === 'gargoyle') return this.state !== 'stone';
     return this.def.contact > 0;
@@ -499,6 +555,25 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         }
         break;
       }
+      case 'crab':
+        this.updateCrab(t, dx);
+        break;
+      case 'shark':
+        this.updateShark(t, dx, p.y - this.y, ms);
+        break;
+      case 'boxjelly':
+        this.updateJelly(t, dx, p.y, ms);
+        break;
+      case 'eel':
+        this.updateEel(t, ms);
+        break;
+      case 'urchin':
+        this.updateUrchin(t);
+        break;
+      case 'seaweed':
+        b.setVelocityX(0);
+        this.anim2(t, 500);
+        break;
       case 'deckhand': {
         this.dir = toward;
         b.setVelocityX(this.dir * 110 * ms);
@@ -512,6 +587,122 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       }
     }
     if (this.active && this.y > H + 120) this.destroy();
+    if (this.active && isSwimmer(this.kind) && !this.near(g.cameras.main.midPoint.x))
+      this.destroy();
+  }
+
+  /** Is this enemy within 1100 px of x? Swimmers beyond that are removed. */
+  private near(x: number) {
+    return Math.abs(this.x - x) <= SWIMMER_KEEP_PX;
+  }
+
+  /**
+   * Scuttles sideways: 1200 ms toward the hero then 500 ms back, so it closes in slowly. It
+   * turns back instead of walking into a trench.
+   */
+  private updateCrab(t: number, dx: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const ms = this.game2.diff.enemySpeed;
+    const toward = Math.sign(dx) || 1;
+    const forward = (t - this.stateAt) % (CRAB_FORWARD_MS + CRAB_BACK_MS) < CRAB_FORWARD_MS;
+    let heading = forward ? toward : -toward;
+    // Look a little ahead of the claws. A trench there means the floor is about to end.
+    if (!solidAt(this.game2.def, this.x + heading * CRAB_LOOKAHEAD_PX)) heading = -heading;
+    b.setVelocityX(heading * CRAB_SPEED * ms);
+    this.dir = toward;
+    this.anim2(t, 200);
+    this.setFlipX(toward < 0);
+  }
+
+  /** Cruises in its lane, flicks its tail as a warning, then charges straight along it. */
+  private updateShark(t: number, dx: number, dy: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const age = t - this.stateAt;
+    b.setVelocityY(0);
+    switch (this.state) {
+      case 'warn':
+        b.setVelocityX(0);
+        this.setTexture('shark_1');
+        if (age > SHARK_WARN_MS) {
+          this.setState2('charge', t);
+          this.dir = Math.sign(dx) || 1;
+          log.info('reef', 'shark charge', { level: this.game2.level });
+        }
+        break;
+      case 'charge':
+        b.setVelocityX(this.dir * SHARK_CHARGE_SPEED * ms);
+        this.setTexture('shark_0');
+        if (age > SHARK_CHARGE_MS) this.setState2('rest', t);
+        break;
+      case 'rest':
+        b.setVelocityX(0);
+        this.setTexture('shark_0');
+        if (age > SHARK_REST_MS / ms) this.setState2('cruise', t);
+        break;
+      default:
+        this.dir = Math.sign(dx) || 1;
+        b.setVelocityX(this.dir * SHARK_CRUISE_SPEED * ms);
+        this.setTexture('shark_0');
+        if (t > this.nextAction && Math.abs(dy) < SHARK_LANE_PX && Math.abs(dx) < SHARK_RANGE_PX) {
+          this.setState2('warn', t);
+          this.nextAction = t + SHARK_GAP_MS / ms;
+        }
+    }
+    this.setFlipX(this.dir < 0);
+  }
+
+  /** Drifts toward the hero and bobs: a short pulse up every 1400 ms, then a slow sink. */
+  private updateJelly(t: number, dx: number, heroY: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const sinceBeat = (t - this.stateAt) % (JELLY_BEAT_MS / ms);
+    const pulsing = sinceBeat < JELLY_PULSE_MS;
+    // The sink stops once it is level with the hero, so it bobs there instead of reaching the floor.
+    const sinking = this.y < heroY && this.y < GROUND_Y - JELLY_FLOOR_GAP_PX;
+    b.setVelocity(
+      (Math.sign(dx) || 1) * JELLY_DRIFT_SPEED * ms,
+      pulsing ? -JELLY_PULSE_SPEED : sinking ? JELLY_SINK_SPEED : 0,
+    );
+    this.setTexture(`boxjelly_${pulsing ? 1 : 0}`);
+  }
+
+  /** Lurks at a screen edge, crackling (a warning), then darts straight across. */
+  private updateEel(t: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    if (this.state === 'dart') {
+      b.setVelocityX(this.dir * EEL_DART_SPEED * ms);
+      this.setTexture('eel_0');
+    } else {
+      b.setVelocityX(0);
+      if (!this.data2.zapped) {
+        this.data2.zapped = 1;
+        this.game2.sfxZap();
+      }
+      // Flicker between the glowing and plain frames so the warning is easy to see.
+      this.setTexture(`eel_${Math.floor(t / 90) % 2}`);
+      if (t - this.stateAt > EEL_LURK_MS / ms) this.setState2('dart', t);
+    }
+    b.setVelocityY(0);
+    this.setFlipX(this.dir < 0);
+  }
+
+  /**
+   * Spikes cycle from the clock alone, offset per urchin, so each starts at a random point in the
+   * cycle. The hitbox grows while the spikes are out.
+   */
+  private updateUrchin(t: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const at = (t + this.data2.phase) % (URCHIN_IN_MS + URCHIN_OUT_MS);
+    const out = at >= URCHIN_IN_MS;
+    if (out !== (this.state === 'spiky')) {
+      const box = out ? URCHIN_BODY_OUT : URCHIN_BODY_IN;
+      b.setSize(box[0], box[1]).setOffset(box[2], box[3]);
+      this.setState2(out ? 'spiky' : 'idle', t);
+    }
+    // A short wobble warns that the spikes are about to come out.
+    const warn = !out && at >= URCHIN_IN_MS - URCHIN_WARN_MS;
+    this.angle = warn ? Math.sin(t / 30) * 6 : 0;
+    this.setTexture(out ? 'urchin_1' : 'urchin_0');
+    b.setVelocityX(0);
   }
 
   setState2(s: string, t: number) {
@@ -519,6 +710,33 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.stateAt = t;
   }
 }
+
+/** Crab scuttle (spec, Enemies): toward the hero, then back, at one speed. */
+const CRAB_FORWARD_MS = 1200;
+const CRAB_BACK_MS = 500;
+const CRAB_SPEED = 110;
+const CRAB_LOOKAHEAD_PX = 30;
+/** Shark (spec, Enemies). */
+const SHARK_CRUISE_SPEED = 80;
+const SHARK_CHARGE_SPEED = 480;
+const SHARK_WARN_MS = 350;
+const SHARK_CHARGE_MS = 1100;
+const SHARK_REST_MS = 800;
+const SHARK_GAP_MS = 2500;
+const SHARK_LANE_PX = 40;
+const SHARK_RANGE_PX = 420;
+/** Box jellyfish (spec, Enemies). The pulse length makes one beat rise as far as it sinks. */
+const JELLY_DRIFT_SPEED = 40;
+const JELLY_BEAT_MS = 1400;
+const JELLY_PULSE_MS = 350;
+const JELLY_PULSE_SPEED = 120;
+const JELLY_SINK_SPEED = 40;
+const JELLY_FLOOR_GAP_PX = 60;
+/** Electric eel (spec, Enemies). */
+const EEL_LURK_MS = 700;
+const EEL_DART_SPEED = 460;
+/** Swimmers farther than this from the camera centre are removed (spec, Enemies). */
+const SWIMMER_KEEP_PX = 1100;
 
 /** Half of gravity, used for lob calculations (vy = g*t/2 to land after t seconds). */
 const GRAV_HALF = 750;

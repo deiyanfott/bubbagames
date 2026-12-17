@@ -13,8 +13,8 @@ Full detail: docs/spec/game-design.md. Change a rule there first, with the user'
 2. **Health:** a 7-segment life bar (`HP_MAX` 14, a normal hit is one segment), refilled at the
    start of every level. **3 lives.** A midpoint checkpoint in every normal level. Losing every
    life restarts level 1 of the **current** map.
-3. **Maps:** five levels then a boss. Released in order: Desert, Tundra, Cloud Palace. Planned:
-   Coral Reef, Forest Grove, Candyland.
+3. **Maps:** five levels then a boss. Released in order: Desert, Tundra, Cloud Palace, Coral Reef. Planned:
+   Forest Grove, Candyland.
 4. **Heroes:** six, each strong in exactly two maps and weak in exactly two.
 5. **Power-ups:** pink and blue last 10 s and do something different on each map, gold is a
    one-time hero switch, rainbow is 30 s of invincibility.

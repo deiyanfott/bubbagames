@@ -26,12 +26,12 @@ ships first in its own PR from `main`, then the reef.
 
 ### Coral Reef (feat/coral-reef)
 
-- [ ] Coral Reef: constants, level generation, art, enemies, obstacles, underwater movement,
+- [x] Coral Reef: constants, level generation, art, enemies, obstacles, underwater movement,
       the Driftlight Empress (`BossKind` `'empress'`), hangman words, README rows (add-map
       checklist).
-- [ ] Penguin `waterSpeed` 4 in `src/constants.ts`, and the README hero notes say the Penguin is
+- [x] Penguin `waterSpeed` 4 in `src/constants.ts`, and the README hero notes say the Penguin is
       fast in water (reef and Desert lakes).
-- [ ] Reef log points from ADR 0010.
+- [x] Reef log points from ADR 0010.
 - [ ] Move the three Victory journeys from the Cloud Palace boss to the Coral Reef boss, and
       add a journey for Storm King to Coral Reef level 1.
 - [ ] Trademark search for "Driftlight Empress" and "Driftlight" (IP Australia register and the

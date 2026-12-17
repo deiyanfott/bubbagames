@@ -151,4 +151,13 @@ export const HANGMAN_WORDS: { word: string; hint: string }[] = [
   { word: 'FEATHER', hint: 'Birds are covered in them' },
   { word: 'PALACE', hint: 'Where a king or queen lives' },
   { word: 'CLOUD', hint: 'Fluffy and white, floats in the sky' },
+  { word: 'CORAL', hint: 'Tiny sea animals build it into colourful reefs' },
+  { word: 'SHELL', hint: 'A hard home that a snail or a clam carries' },
+  { word: 'CRAB', hint: 'A sea animal that walks sideways and has claws' },
+  { word: 'SHARK', hint: 'A big fish with a fin on its back and sharp teeth' },
+  { word: 'TURTLE', hint: 'A slow swimmer that carries its home on its back' },
+  { word: 'STARFISH', hint: 'A sea animal shaped like a star with five arms' },
+  { word: 'SEAHORSE', hint: 'A tiny fish with a head like a horse' },
+  { word: 'OCTOPUS', hint: 'A sea animal with eight arms' },
+  { word: 'BUBBLE', hint: 'A round ball of air that floats up in water' },
 ];

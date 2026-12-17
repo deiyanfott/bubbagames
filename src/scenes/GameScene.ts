@@ -14,15 +14,18 @@ import {
   GROUND_Y,
   H,
   HIT,
+  JELLY_SPAWN_Y,
   HP_MAX,
   HURT_INVULN_MS,
   LIVES,
   MAP_NAMES,
   POWERS,
+  SEA_SURFACE_Y,
   T,
   W,
   charById,
   jumpPx,
+  UNDERTOW_PUSH,
   speedPx,
 } from '../constants';
 import type { EnemyKind, LevelDef } from '../game/level';
@@ -34,7 +37,15 @@ import {
   PIT_SURFACE,
   solidAt,
 } from '../game/level';
-import { Enemy, isBlocker } from '../game/enemies';
+import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
+import {
+  isFullyUnderwater,
+  sinkCap,
+  strokeSpeed,
+  swimGravityY,
+  swimLaneY,
+  swimSpeed,
+} from '../game/swim';
 import type { BossKind } from '../game/bosses';
 import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
@@ -86,6 +97,8 @@ interface Theme {
   crack: string;
   sky: string;
   boss: BossKind;
+  /** Colour of the boss health bar. */
+  bossBar: number;
 }
 const DESERT_THEME: Theme = {
   top: 'sand_top',
@@ -95,6 +108,7 @@ const DESERT_THEME: Theme = {
   crack: 'crack_top',
   sky: '#41a6f6',
   boss: 'lavaboss',
+  bossBar: 0xf77622,
 };
 
 const THEMES: Partial<Record<MapId, Theme>> = {
@@ -107,6 +121,7 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     crack: 'crack_top',
     sky: '#14184a',
     boss: 'queen',
+    bossBar: 0xb55088,
   },
   cloud: {
     top: 'cloud_top',
@@ -116,6 +131,18 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     crack: 'cloud_thin',
     sky: '#76b9f3',
     boss: 'stormking',
+    bossBar: 0xb55088,
+  },
+  coral: {
+    top: 'reef_top',
+    fill: 'reef_fill',
+    pit: 'trench',
+    plat: 'plat_coral',
+    // The reef has no cracked ice, so this is never drawn.
+    crack: 'crack_top',
+    sky: '#0b3d6b',
+    boss: 'empress',
+    bossBar: 0x2ce8f5,
   },
 };
 const themeFor = (m: MapId): Theme => THEMES[m] ?? DESERT_THEME;
@@ -207,6 +234,13 @@ export class GameScene extends Phaser.Scene {
   hazardCooldownUntil = 0;
   private bossWindDir = 0;
   private bossWindUntil = 0;
+  private bossWindPush = 0;
+  private surging = false;
+  private wasInUndertow = false;
+  private reefWarned = false;
+  private lastSaveLogAt = 0;
+  private totemZone?: Phaser.GameObjects.Rectangle;
+  private exitZone?: Phaser.GameObjects.Rectangle;
   private windGfx!: Phaser.GameObjects.Graphics;
 
   private bg: Phaser.GameObjects.TileSprite[] = [];
@@ -244,6 +278,12 @@ export class GameScene extends Phaser.Scene {
     this.dying = false;
     this.boss = undefined;
     this.flag = this.totem = this.exitDoor = undefined;
+    this.totemZone = this.exitZone = undefined;
+    this.inWater = false;
+    this.surging = false;
+    this.wasInUndertow = false;
+    this.reefWarned = false;
+    this.lastSaveLogAt = 0;
     this.gate = undefined;
     this.gateBody = undefined;
     this.bg = [];
@@ -392,6 +432,7 @@ export class GameScene extends Phaser.Scene {
         this.add.tileSprite(0, 0, W, H, key).setOrigin(0).setScrollFactor(0).setDepth(depth),
       );
     }
+    if (isFullyUnderwater(this.map)) this.buildWaterTint();
     if (this.def.boss && this.map === 'tundra') {
       this.add
         .image(W / 2 + 120, GROUND_Y - 30, 'ship')
@@ -399,6 +440,30 @@ export class GameScene extends Phaser.Scene {
         .setDepth(-7)
         .setScale(1.6);
     }
+  }
+
+  /** A blue wash over the whole view and a bright line at the sea surface, for the reef. */
+  private buildWaterTint() {
+    this.add
+      .rectangle(W / 2, H / 2, W, H, 0x0b6fb8, 0.2)
+      .setScrollFactor(0)
+      .setDepth(7);
+    this.add
+      .rectangle(W / 2, SEA_SURFACE_Y, W, 3, 0xcdf6ff, 0.55)
+      .setScrollFactor(0)
+      .setDepth(7);
+  }
+
+  /**
+   * An invisible trigger as tall as the water, so a hero swimming high above the totem or the exit
+   * still triggers it (ADR 0009). The reef's floor-standing props would otherwise be out of reach.
+   */
+  private fullHeightZone(x: number, w: number) {
+    const r = this.add
+      .rectangle(x, (SEA_SURFACE_Y + GROUND_Y) / 2, w, GROUND_Y - SEA_SURFACE_Y)
+      .setVisible(false);
+    this.physics.add.existing(r, true);
+    return r;
   }
 
   private solidRect(x: number, y: number, w: number, h: number) {
@@ -482,6 +547,10 @@ export class GameScene extends Phaser.Scene {
         .setOrigin(0.5, 1)
         .setDepth(2);
       this.physics.add.existing(this.exitDoor, true);
+      if (isFullyUnderwater(this.map)) {
+        this.totemZone = this.fullHeightZone(d.totemX + T / 2, this.totem.width);
+        this.exitZone = this.fullHeightZone(d.exitX, this.exitDoor.width);
+      }
       this.add
         .text(d.totemX + T / 2, GROUND_Y - 70, 'PUZZLE', this.textStyle(14, '#fee761'))
         .setOrigin(0.5)
@@ -587,12 +656,14 @@ export class GameScene extends Phaser.Scene {
         this.shotHits(s as Shot, boss);
       });
     }
-    if (this.totem)
-      this.physics.add.overlap(p, this.totem, () => {
+    const totemTrigger = this.totemZone ?? this.totem;
+    if (totemTrigger)
+      this.physics.add.overlap(p, totemTrigger, () => {
         this.openPuzzle();
       });
-    if (this.exitDoor)
-      this.physics.add.overlap(p, this.exitDoor, () => {
+    const exitTrigger = this.exitZone ?? this.exitDoor;
+    if (exitTrigger)
+      this.physics.add.overlap(p, exitTrigger, () => {
         this.completeLevel();
       });
   }
@@ -690,7 +761,7 @@ export class GameScene extends Phaser.Scene {
         y = 62;
       g.fillStyle(0x1a1a2e).fillRect(x - 3, y - 3, bw + 6, 18);
       g.fillStyle(0x3a4466).fillRect(x, y, bw, 12);
-      g.fillStyle(this.map === 'desert' ? 0xf77622 : 0xb55088).fillRect(
+      g.fillStyle(themeFor(this.map).bossBar).fillRect(
         x,
         y,
         bw * Math.max(0, this.boss.hp / this.boss.maxHp),
@@ -703,6 +774,10 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- helpers
   has(p: TimedPower) {
     return this.time.now < this.powers[p];
+  }
+
+  sfxZap() {
+    sfx.zap();
   }
 
   sfxBite() {
@@ -814,6 +889,34 @@ export class GameScene extends Phaser.Scene {
       case 'thundercloud': {
         const right = Math.random() < 0.7;
         this.spawnEnemy(kind, right ? cam.scrollX + W + 50 : Math.max(60, cam.scrollX - 50), 105);
+        break;
+      }
+      case 'shark': {
+        // Anywhere in the water off the screen edge, at about the hero's height.
+        const right = Math.random() < 0.65;
+        const x = right ? cam.scrollX + W + 40 : cam.scrollX - 40;
+        if (x < 60 || x > d.length - 60) break;
+        const e = this.spawnEnemy(kind, x, swimLaneY(p.y + (Math.random() * 120 - 60)));
+        e.dir = right ? -1 : 1;
+        break;
+      }
+      case 'boxjelly': {
+        const x = Phaser.Math.Clamp(
+          p.x + this.facing * (250 + Math.random() * 350),
+          60,
+          d.length - 60,
+        );
+        this.spawnEnemy(kind, x, JELLY_SPAWN_Y);
+        break;
+      }
+      case 'eel': {
+        const right = Math.random() < 0.5;
+        const e = this.spawnEnemy(
+          kind,
+          right ? cam.scrollX + W - 30 : cam.scrollX + 30,
+          swimLaneY(p.y),
+        );
+        e.dir = right ? -1 : 1;
         break;
       }
       case 'icicle':
@@ -999,6 +1102,8 @@ export class GameScene extends Phaser.Scene {
   private openPuzzle() {
     if (this.gateSolved || this.puzzleOpen || this.dying) return;
     this.puzzleOpen = true;
+    if (isFullyUnderwater(this.map) && this.player.y < GROUND_Y - 100 && log.on('debug'))
+      log.debug('reef', 'totem from high', { y: Math.round(this.player.y) });
     (this.player.body as Body).setVelocity(0, 0);
     this.player.x = this.def.totemX - 10;
     // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
@@ -1069,6 +1174,11 @@ export class GameScene extends Phaser.Scene {
     }
     this.burst(this.map === 'desert' ? 'boom' : 'poof', this.player.x, this.player.y);
     log.info('life', 'hazardHit', { map: this.map, level: this.level, hp: this.hp });
+    if (this.map === 'coral')
+      log.info('reef', 'trench hit', {
+        backX: Math.round(this.lastSafe.x),
+        backY: Math.round(this.lastSafe.y),
+      });
     if (this.hp <= 0) {
       this.loseLife('hazard');
       return;
@@ -1079,6 +1189,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private touchSeal(e: Enemy) {
+    // Seaweed only blocks. Seals and statues hurt.
+    if (isHarmlessBlocker(e.kind)) return;
     this.hurtPlayer(1, e.x);
   }
 
@@ -1101,7 +1213,23 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (t < this.burrowUntil) return;
+    if (this.resistsContact(e)) {
+      if (t - e.lastContactHit > 350) {
+        e.lastContactHit = t;
+        log.info('reef', 'sting resisted', { kind: e.kind, level: this.level });
+      }
+      return;
+    }
+    if (this.map === 'coral' && t >= this.invulnUntil && !this.has('rainbow'))
+      log.info('reef', 'sting hit', { kind: e.kind, level: this.level, hp: this.hp });
     this.hurtPlayer(1, e.x, e.isBoss ? 'boss' : 'enemy');
+  }
+
+  /** Blue resists the reef's stings and shocks on contact (spec, Power-ups). */
+  private resistsContact(e: Foe) {
+    if (this.map !== 'coral' || !this.has('blue')) return false;
+    if (e instanceof Boss) return e.bossKind === 'empress';
+    return e.kind === 'boxjelly' || e.kind === 'eel';
   }
 
   private enemyShotHits(s: Shot) {
@@ -1109,11 +1237,13 @@ export class GameScene extends Phaser.Scene {
     const t = this.time.now;
     if (t < this.burrowUntil) return;
     if (this.has('rainbow') || (s.lava && this.has('blue'))) {
+      if (this.map === 'coral' && log.on('debug')) log.debug('reef', 'shock resisted', {});
       this.burst('poof', s.x, s.y, 0.6);
       s.destroy();
       return;
     }
     if (t < this.invulnUntil) return;
+    if (this.map === 'coral') log.info('reef', 'shock hit', { level: this.level, hp: this.hp });
     this.hurtPlayer(s.hits ?? 1, s.x, 'shot');
     this.burst('poof', s.x, s.y, 0.6);
     s.destroy();
@@ -1178,6 +1308,7 @@ export class GameScene extends Phaser.Scene {
     this.invulnUntil = this.time.now + 2000;
     this.nextSpawn = this.time.now + 2500;
     this.dying = false;
+    this.reefWarned = false;
     log.info('life', 'respawn', {
       at: this.def.boss || !this.checkpointReached ? 'start' : 'checkpoint',
       x: Math.round(x),
@@ -1191,6 +1322,8 @@ export class GameScene extends Phaser.Scene {
   private completeLevel() {
     if (this.levelDone || this.dying) return;
     this.levelDone = true;
+    if (isFullyUnderwater(this.map) && this.player.y < GROUND_Y - 100 && log.on('debug'))
+      log.debug('reef', 'exit from high', { y: Math.round(this.player.y) });
     log.info('life', 'completeLevel', {
       map: this.map,
       level: this.level,
@@ -1446,6 +1579,8 @@ export class GameScene extends Phaser.Scene {
       this.spawnTick(t);
       if (this.flag && !this.checkpointReached && this.player.x >= this.def.checkpointX) {
         this.checkpointReached = true;
+        if (isFullyUnderwater(this.map) && this.player.y < GROUND_Y - 100 && log.on('debug'))
+          log.debug('reef', 'checkpoint from high', { y: Math.round(this.player.y) });
         this.flag.setTexture('flag_on');
         sfx.confirm();
         this.showBanner('CHECKPOINT!', 900);
@@ -1458,8 +1593,9 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- wind (Cloud Palace)
   /** Called by the Storm King: blow the player in one direction for a while. */
-  bossWind(dir: number, ms: number) {
+  bossWind(dir: number, ms: number, push = 260) {
     this.bossWindDir = dir;
+    this.bossWindPush = push;
     this.bossWindUntil = this.time.now + ms;
   }
 
@@ -1467,14 +1603,17 @@ export class GameScene extends Phaser.Scene {
     return (t + w.x * 3) % GUST_PERIOD < GUST_ON;
   }
 
-  /** Extra horizontal speed from wind gusts at the player's position. */
-  private windPush(t: number) {
-    let push = 0;
-    if (t < this.bossWindUntil) push += this.bossWindDir * 260;
+  /** The wind stretch (Cloud Palace) or undertow (reef) blowing on the hero right now, if any. */
+  private activeGust(t: number) {
     const p = this.player;
-    for (const w of this.def.winds) {
-      if (p.x > w.x && p.x < w.x + w.w + T && this.gustOn(w, t)) push += w.dir * 190;
-    }
+    return this.def.winds.find((w) => p.x > w.x && p.x < w.x + w.w + T && this.gustOn(w, t));
+  }
+
+  /** Extra horizontal speed from wind gusts and the boss current at the player's position. */
+  private windPush(t: number, gust = this.activeGust(t)) {
+    let push = 0;
+    if (t < this.bossWindUntil) push += this.bossWindDir * this.bossWindPush;
+    if (gust) push += gust.dir * UNDERTOW_PUSH;
     return push;
   }
 
@@ -1482,20 +1621,24 @@ export class GameScene extends Phaser.Scene {
     const g = this.windGfx;
     g.clear();
     const cam = this.cameras.main;
-    const streaks = (x0: number, x1: number, dir: number, alpha: number) => {
+    const reef = isFullyUnderwater(this.map);
+    // Undertow is drawn low in the water as sand and bubble streaks. Wind is white streaks.
+    const streaks = (x0: number, x1: number, dir: number, alpha: number, low = false) => {
       for (let i = 0; i < 12; i++) {
         const span = x1 - x0;
         const x = x0 + ((((t * 0.5 * dir + i * 137) % span) + span) % span);
-        const y = 150 + ((i * 53) % (GROUND_Y - 160));
-        g.fillStyle(0xffffff, alpha).fillRect(Math.round(x), y, 36, 3);
+        const y = low ? GROUND_Y - 130 + ((i * 37) % 120) : 150 + ((i * 53) % (GROUND_Y - 160));
+        if (!reef) g.fillStyle(0xffffff, alpha).fillRect(Math.round(x), y, 36, 3);
+        else if (i % 2) g.fillStyle(0xe4a672, alpha).fillRect(Math.round(x), y, 36, 3);
+        else g.fillStyle(0xcdf6ff, alpha).fillRect(Math.round(x), y, 5, 5);
       }
     };
     if (t < this.bossWindUntil) streaks(cam.scrollX, cam.scrollX + W, this.bossWindDir, 0.7);
     for (const w of this.def.winds) {
       if (w.x + w.w < cam.scrollX - 50 || w.x > cam.scrollX + W + 50) continue;
       const phase = (t + w.x * 3) % GUST_PERIOD;
-      if (phase < GUST_ON) streaks(w.x, w.x + w.w + T, w.dir, 0.75);
-      else if (phase > GUST_PERIOD - 500) streaks(w.x, w.x + w.w + T, w.dir, 0.2); // warning before the next gust
+      if (phase < GUST_ON) streaks(w.x, w.x + w.w + T, w.dir, 0.75, reef);
+      else if (phase > GUST_PERIOD - 500) streaks(w.x, w.x + w.w + T, w.dir, 0.2, reef); // warning before the next gust
     }
   }
 
@@ -1527,12 +1670,20 @@ export class GameScene extends Phaser.Scene {
       this.doubleJumped = false;
     }
     const lake = this.def.lakes.find((l) => p.x > l.x && p.x < l.x + l.w);
-    this.inWater = !!lake && p.y > LAKE_SURFACE;
+    this.setSwimming(isFullyUnderwater(this.map) || (!!lake && p.y > LAKE_SURFACE));
+    const gust = this.activeGust(t);
+    const surging = !!gust && isFullyUnderwater(this.map);
+    this.trackSurge(surging, gust);
     const onIce = this.map === 'tundra' && onGround;
     // Respawn points are never inside a windy stretch, so a gust can't blow you straight back into the gap
     const inWind = this.def.winds.some((w) => p.x > w.x - T && p.x < w.x + w.w + T);
-    if (onGround && !this.inWater && !inWind && (solidAt(this.def, p.x) || p.y < GROUND_Y - 60))
+    // The reef is all water, so there a point is saved while swimming too (ADR 0009).
+    const canSave = !this.inWater || isFullyUnderwater(this.map);
+    if (onGround && canSave && !inWind && (solidAt(this.def, p.x) || p.y < GROUND_Y - 60)) {
       this.lastSafe = { x: p.x, y: p.y };
+      this.logSavedPoint(t);
+    }
+    this.logUndertowRefusal(onGround && inWind);
 
     // Horizontal movement
     let dir = 0;
@@ -1542,8 +1693,8 @@ export class GameScene extends Phaser.Scene {
     let stat = c.speed;
     if (onIce && c.iceSpeed) stat = c.iceSpeed;
     let vmax = speedPx(stat);
-    if (this.inWater) vmax = c.waterSpeed ? speedPx(c.waterSpeed) : speedPx(c.speed) * 0.55;
-    let target = dir * vmax + this.windPush(t);
+    if (this.inWater) vmax = swimSpeed(c, this.map);
+    let target = dir * vmax + this.windPush(t, gust);
     let rate = onGround ? (onIce ? (c.iceSpeed ? 9 : 4.5) : 22) : 10;
     if (t < this.slideUntil) {
       target = this.facing * 720;
@@ -1559,14 +1710,14 @@ export class GameScene extends Phaser.Scene {
     const hovering = t < this.hoverUntil;
     b.setAllowGravity(!hovering);
     if (hovering) b.setVelocityY(Math.min(b.velocity.y, 0) * 0.9);
-    b.setGravityY(this.inWater ? -GRAVITY * 0.75 : 0);
-    if (this.inWater && b.velocity.y > 170) b.setVelocityY(170);
+    b.setGravityY(this.inWater ? swimGravityY(surging) : 0);
+    if (this.inWater && b.velocity.y > sinkCap(surging)) b.setVelocityY(sinkCap(surging));
 
     // Jumping
     if (this.ctl.pressed('jump')) {
       if (this.inWater) {
         const atSurface = p.y - 24 < LAKE_SURFACE + 16;
-        b.setVelocityY(atSurface ? -jumpPx(c.jump) * 0.95 : -330);
+        b.setVelocityY(strokeSpeed(this.map, atSurface, jumpPx(c.jump)));
         sfx.jump();
       } else if (onGround || t - this.lastGroundAt < 100) {
         b.setVelocityY(-jumpPx(c.jump));
@@ -1587,6 +1738,8 @@ export class GameScene extends Phaser.Scene {
     const burrowed = t < this.burrowUntil;
     if (this.ctl.isDown('attack') && t >= this.attackReadyAt && !burrowed) this.attack(t);
     if (this.ctl.pressed('special') && t >= this.specialReadyAt) this.special(t);
+
+    if (isFullyUnderwater(this.map)) this.keepBelowSurface(b);
 
     // Falling off the bottom of the world (safety net)
     if (p.y > H + 40) this.hazardHit();
@@ -1609,6 +1762,63 @@ export class GameScene extends Phaser.Scene {
       this.burst('poof', p.x - this.facing * 20, p.y + 12, 0.6);
     if (hovering && Math.random() < 0.3)
       this.burst('sparkle', p.x + (Math.random() - 0.5) * 30, p.y + 22, 0.7);
+  }
+
+  /** Records a change between swimming and walking. The reef logs once, as the level starts. */
+  private setSwimming(now: boolean) {
+    if (now === this.inWater) return;
+    this.inWater = now;
+    log.info('reef', now ? 'swim enter' : 'swim leave', { map: this.map, level: this.level });
+  }
+
+  /** Logs the start and end of each undertow surge, for checking the 3600 ms timer. */
+  private trackSurge(surging: boolean, gust: { x: number } | undefined) {
+    if (surging === this.surging) return;
+    this.surging = surging;
+    if (log.on('debug'))
+      log.debug('reef', surging ? 'surge start' : 'surge end', {
+        zone: gust ? Math.round(gust.x / T) : -1,
+        level: this.level,
+      });
+  }
+
+  /** Logs a saved respawn point at most every 2 s, since the hero saves one every frame on the floor. */
+  private logSavedPoint(t: number) {
+    if (!isFullyUnderwater(this.map) || t - this.lastSaveLogAt < 2000) return;
+    this.lastSaveLogAt = t;
+    log.info('reef', 'respawn point saved', {
+      x: Math.round(this.lastSafe.x),
+      y: Math.round(this.lastSafe.y),
+    });
+  }
+
+  /** Logs once each time the hero stands in undertow, where a respawn point is refused. */
+  private logUndertowRefusal(refused: boolean) {
+    if (refused && !this.wasInUndertow && isFullyUnderwater(this.map))
+      log.info('reef', 'respawn point refused', { reason: 'undertow' });
+    this.wasInUndertow = refused;
+  }
+
+  /** Stops the hero swimming above the sea surface and warns once a life about odd positions. */
+  private keepBelowSurface(b: Body) {
+    const p = this.player;
+    if (b.top < SEA_SURFACE_Y) {
+      p.y += SEA_SURFACE_Y - b.top;
+      if (b.velocity.y < 0) b.setVelocityY(0);
+    }
+    const bad =
+      !Number.isFinite(p.x) ||
+      !Number.isFinite(p.y) ||
+      !Number.isFinite(b.velocity.y) ||
+      b.bottom > H;
+    if (bad && !this.reefWarned) {
+      this.reefWarned = true;
+      log.warn('reef', 'odd swim state', {
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        vy: Math.round(b.velocity.y),
+      });
+    }
   }
 
   private updateCracks(t: number) {
