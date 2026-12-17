@@ -10,8 +10,8 @@ keyboard and touch (PR #8).
 - Coral Reef, Forest Grove and Candyland: enemies, hazards, bosses and power-up effects are not
   designed yet (docs/spec/game-design.md). Coral Reef is underwater and every hero swims.
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
-  public or moves to GitHub Pro (ruleset: squash only, require `check` and `pr-title`, block force
-  pushes and deletions).
+  public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
+  block force pushes and deletions). `e2e` is the gate job from ADR 0011.
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
@@ -37,12 +37,11 @@ keyboard and touch (PR #8).
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
-- [ ] CI e2e headroom (user decision): on a slow runner the job took 28.9 of its 35 minutes
-      (1cf7566, one worker, retries 1), against about 15 on a fast one. Each new journey and
-      each retry eats the margin. Options: shard the e2e job, run two workers, or raise the job
-      limit. Each is a change to `.github/workflows/ci.yml` or `playwright.config.ts` and needs
-      the user's approval. Fix D11 in `docs/reviews/2026-12-17-diagnostics-log-fixes.md` only
-      widens the waits.
+- [ ] In progress on `ci/parallel-tests` (PR #19): CI e2e headroom. Decided by the user (run the
+      tests in parallel): three Playwright shards on separate runners, one worker each, split by
+      test (`fullyParallel: true`, 30 tests a shard), with an `e2e` gate job that merges the blob
+      reports on failure (ADR 0011, accepted). `check` stays one job. Acceptance check passed
+      (10.5 minute run). Review fixes in docs/reviews/2026-12-17-parallel-ci-tests.md.
 
 ### On hold: iPad touch controls stop working (user, 2026-12-17)
 
@@ -88,6 +87,13 @@ keyboard and touch (PR #8).
       `log.on('info')`. Once per level.
 - [ ] Add `log.tail(n)` so the `?diag=1` panel stops copying all 400 entries every 500 ms.
 - [ ] Guard the boss move data object in `src/game/bosses.ts` `next()` with `log.on('info')`.
+
+### Deferred from the PR #19 review (docs/reviews/2026-12-17-parallel-ci-tests.md)
+
+- [ ] Before `e2e` becomes a required check: a gate skipped because the whole run was cancelled
+      counts as passing in GitHub. Make the gate fail or rerun in that case (ADR 0011).
+- [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
+      that trigger. Skip the journeys on `edited` without leaving the gate red.
 
 ### Spec drift found by spec sync before the PR #8 merge (already on main)
 
