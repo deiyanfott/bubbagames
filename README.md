@@ -25,7 +25,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
   | Santa   | 2              | 2    | 5      | Gift bomb        | Sleigh dash               | Tundra, Candyland       | Cloud Palace, Forest Grove |
   | Mermaid | 2 (5 in water) | 3    | 3      | Bubble shot      | Tidal wave                | Tundra, Coral Reef      | Desert, Candyland          |
 
-- **Lives:** the life bar holds 7 hits and you have 3 lives. Hits hurt less on a hero's strong map and more on a weak one. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
+- **Lives:** the life bar has 7 segments and you have 3 lives. A hit costs one segment, half a segment on a hero's strong map and one and a half on a weak one, so a life lasts 7, 14 or 5 hits. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
 - **Power-ups (10 s unless noted):**
 
   | Power-up | Desert      | Tundra             | Cloud Palace         |

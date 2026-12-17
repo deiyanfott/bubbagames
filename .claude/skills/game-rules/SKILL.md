@@ -19,7 +19,7 @@ Full detail: docs/spec/game-design.md. Change a rule there first, with the user'
 5. **Power-ups:** pink and blue last 10 s and do something different on each map, gold is a
    one-time hero switch, rainbow is 30 s of invincibility.
 6. **Puzzles** at the gate of every normal level, cycling riddle, brain teaser, hangman. A wrong
-   answer costs one hit but never a life.
+   answer costs one segment (`HIT`, on every world) but never the last hit point, so never a life.
 7. **Difficulty:** easy, normal, hard change spawn rate, enemies on screen, enemy speed and boss
    health only.
 8. **Saving:** only map, level, hero and difficulty, in this browser (see privacy-rules).

@@ -927,7 +927,10 @@ export class GameScene extends Phaser.Scene {
     this.pauseUnder('Puzzle', { kind });
   }
 
-  /** Called by the puzzle overlay. Each wrong answer costs one hit but never the last bit of health. */
+  /**
+   * Called by the puzzle overlay. Each wrong answer costs one segment (`HIT`) on every world, but
+   * never the last hit point.
+   */
   puzzleSolved(mistakes: number) {
     this.gateSolved = true;
     this.hp = Math.max(1, this.hp - mistakes * HIT);

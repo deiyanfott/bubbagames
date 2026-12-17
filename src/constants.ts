@@ -26,7 +26,10 @@ export const WEAK_HIT = 3;
  * would end in a part segment.
  */
 export const LIFE_SEGMENTS = HP_MAX / HIT;
-/** A hazard (lava, a pit, broken ice) costs this many hits' worth of damage. */
+/**
+ * A hazard (lava, a pit, broken ice, falling off the world) costs this many hits' worth of
+ * damage.
+ */
 export const HAZARD_HITS = 3;
 /** The life bar turns amber at this many hit points or fewer: 2 segments, about 30% of the bar. */
 export const LOW_HP = 2 * HIT;
