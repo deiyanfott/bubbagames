@@ -907,7 +907,7 @@ describe('startDiagnostics', () => {
   // BUG: Phaser leaves game.input.touch null on a device with no touch support, and diag.ts reads
   // game.input.touch.enabled unguarded (inputFlags and collect). It throws on every laptop or
   // desktop in dev, and with ?diag=1 in production. Remove `.fails` once diag.ts guards it.
-  it.fails('copes with a game that has no touch input manager (laptops and desktops)', () => {
+  it('copes with a game that has no touch input manager (laptops and desktops)', () => {
     const page = setUpPage();
     const game = fakeGame([fakeScene('Game')]);
     game.input.touch = null as never;

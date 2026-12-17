@@ -492,12 +492,26 @@ function hookPhaser(game: Phaser.Game, phaser: PhaserTrack) {
   else game.events.once('ready', hookScenes);
 }
 
+/**
+ * Whether Phaser's touch input manager is on. Phaser types `game.input.touch` as always present,
+ * but it is null on a device with no touch support (most laptops and desktops), so read it through
+ * a nullable type.
+ */
+function touchManagerOn(game: Phaser.Game): boolean {
+  return isEnabled(game.input.touch);
+}
+
+/** Reads `enabled` from a manager that may be null, whatever its declared type says. */
+function isEnabled(manager: { enabled: boolean } | null): boolean {
+  return manager?.enabled ?? false;
+}
+
 function inputFlags(game: Phaser.Game, scene: Phaser.Scene) {
   return {
     scene: scene.sys.settings.key,
     gameIn: game.input.enabled,
     sceneIn: scene.input.enabled,
-    mgrTouch: game.input.touch.enabled,
+    mgrTouch: touchManagerOn(game),
   };
 }
 
@@ -614,7 +628,7 @@ function collect(
       inputOn: game.scene.getScene(key).input.enabled,
     })),
     inputManagerOn: game.input.enabled,
-    touchManagerOn: game.input.touch.enabled,
+    touchManagerOn: touchManagerOn(game),
     domTouchStart: log.counter('dom.touchstart'),
     domTouchEnd: log.counter('dom.touchend'),
     domTouchCancel: log.counter('dom.touchcancel'),
