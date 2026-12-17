@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { log } from './log';
+import type { LogEntry } from './log';
 import { clearProgress, loadProgress, saveProgress } from './save';
 import type { Progress } from './save';
 import { MemoryStorage } from './test-support/memory-storage';
@@ -90,5 +92,113 @@ describe('when the browser blocks storage', () => {
     expect(() => {
       clearProgress();
     }).not.toThrow();
+  });
+});
+
+describe('save entries in the diagnostics log', () => {
+  const saveEntries = (): LogEntry[] => log.entries().filter((e) => e.cat === 'save');
+
+  beforeEach(() => {
+    log.setThreshold('info');
+    log.clear();
+  });
+  afterEach(() => {
+    log.setThreshold('info');
+    log.clear();
+  });
+
+  it.each([
+    ['json', '{oops'],
+    ['shape', '42'],
+    ['shape', 'null'],
+    ['map', JSON.stringify({ ...valid, map: 'moon' })],
+    ['level', JSON.stringify({ ...valid, level: 9 })],
+    ['character', JSON.stringify({ ...valid, character: 'dragon' })],
+  ])('logs the %s check as a warning when it rejects %s', (check, value) => {
+    storage.setItem(KEY, value);
+
+    expect(loadProgress()).toBeNull();
+
+    expect(saveEntries()).toEqual([
+      expect.objectContaining({ level: 'warn', msg: 'rejected', data: { check } }),
+    ]);
+  });
+
+  it('logs nothing for an empty store or a valid save', () => {
+    loadProgress();
+    storage.setItem(KEY, JSON.stringify(valid));
+    loadProgress();
+
+    expect(saveEntries()).toEqual([]);
+  });
+
+  it.each([
+    ['read', () => loadProgress()],
+    [
+      'write',
+      () => {
+        saveProgress(valid);
+      },
+    ],
+    [
+      'remove',
+      () => {
+        clearProgress();
+      },
+    ],
+  ])('names the %s operation and the error when storage is blocked', (op, run) => {
+    const error = new Error('Storage is blocked');
+    error.name = 'SecurityError';
+    const blocked = {
+      getItem: () => {
+        throw error;
+      },
+      setItem: () => {
+        throw error;
+      },
+      removeItem: () => {
+        throw error;
+      },
+    };
+    vi.stubGlobal('window', { localStorage: blocked });
+
+    run();
+
+    expect(saveEntries()).toEqual([
+      expect.objectContaining({
+        level: 'warn',
+        msg: 'storage blocked',
+        data: { op, name: 'SecurityError' },
+      }),
+    ]);
+  });
+
+  it('logs the map and level of a save, and that it was cleared', () => {
+    saveProgress(valid);
+    clearProgress();
+
+    expect(saveEntries()).toEqual([
+      expect.objectContaining({ level: 'info', msg: 'saved', data: { map: 'tundra', level: 3 } }),
+      expect.objectContaining({ level: 'info', msg: 'cleared' }),
+    ]);
+  });
+
+  it('never puts stored text in an entry, whichever check rejects it', () => {
+    log.setThreshold('debug');
+    const values = [
+      'secret{broken',
+      JSON.stringify({ ...valid, map: 'secret' }),
+      JSON.stringify({ ...valid, level: 'secret' }),
+      JSON.stringify({ ...valid, character: 'secret' }),
+      JSON.stringify('secret'),
+    ];
+
+    for (const value of values) {
+      storage.setItem(KEY, value);
+      loadProgress();
+    }
+
+    expect(saveEntries()).toHaveLength(values.length);
+    expect(JSON.stringify(log.entries())).not.toContain('secret');
   });
 });

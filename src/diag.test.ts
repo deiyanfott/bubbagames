@@ -11,6 +11,7 @@ const {
   CONFIRM_TICKS,
   PANEL_MAX_CHARS,
   PANEL_MAX_LINES,
+  WATCHDOG_CATEGORY,
   WATCHDOG_NAMES,
   createWatchdogState,
   evaluateWatchdogs,
@@ -62,6 +63,7 @@ const quiet = (over: Partial<DiagSnapshot> = {}): DiagSnapshot => ({
   inputManagerOn: true,
   touchManagerOn: true,
   domTouchStart: 10,
+  domTouchStartCanvas: 10,
   domTouchEnd: 10,
   domTouchCancel: 0,
   domPointerDown: 10,
@@ -75,7 +77,7 @@ const quiet = (over: Partial<DiagSnapshot> = {}): DiagSnapshot => ({
   phaserUp: 10,
   phaserGameDown: 10,
   sincePhaserDownMs: 800,
-  touchStartAtPhaserDown: 10,
+  touchStartCanvasAtPhaserDown: 10,
   gameDownAtClaim: 10,
   slots: [slot(1), slot(2), slot(3), slot(4)],
   game: gameState(),
@@ -111,7 +113,11 @@ describe('watchdogConditions', () => {
   });
 
   const cases: [string, Partial<DiagSnapshot>, string][] = [
-    ['phaserMissed', { domTouchStart: 13, touchStartAtPhaserDown: 10 }, '3 touches'],
+    [
+      'phaserMissed',
+      { domTouchStartCanvas: 13, touchStartCanvasAtPhaserDown: 10, phaserOutside: 1 },
+      '3 canvas touches not seen by Phaser (outside 1)',
+    ],
     ['controlsMissed', { phaserGameDown: 14, gameDownAtClaim: 10 }, '4 downs not claimed'],
     [
       'stuckOwner',
@@ -141,7 +147,7 @@ describe('watchdogConditions', () => {
     [
       'ghostFinger',
       { touches: 1, sinceTouchEventMs: 2500, slots: [slot(1), slot(2)] },
-      '1 touches in the browser',
+      '1 touches, 0 slots down, 0 owned',
     ],
   ];
 
@@ -154,14 +160,14 @@ describe('watchdogConditions', () => {
   });
 
   it('does not report missed touches while the page is hidden', () => {
-    const r = watchdogConditions(quiet({ visible: false, domTouchStart: 20 }));
+    const r = watchdogConditions(quiet({ visible: false, domTouchStartCanvas: 20 }));
 
     expect(r.phaserMissed).toBeNull();
   });
 
   it('allows one missed touch before it counts as lost', () => {
     const r = watchdogConditions(
-      quiet({ domTouchStart: 11, phaserGameDown: 11, touchStartAtPhaserDown: 10 }),
+      quiet({ domTouchStartCanvas: 11, phaserGameDown: 11, touchStartCanvasAtPhaserDown: 10 }),
     );
 
     expect(r.phaserMissed).toBeNull();
@@ -186,14 +192,114 @@ describe('watchdogConditions', () => {
     ).toBeNull();
   });
 
-  it('keeps the ghost finger quiet while any Phaser slot is down or the touch is recent', () => {
-    const base = { touches: 1, sinceTouchEventMs: 2500 };
+  describe('ghostFinger', () => {
+    const owning = (ids: number[]) =>
+      gameState({
+        controls: { owners: ids.map((id) => ({ id, control: 'joy' })), held: [], claims: 1 },
+      });
 
-    expect(
-      watchdogConditions(quiet({ ...base, slots: [slot(1, { isDown: true })] })).ghostFinger,
-    ).toBeNull();
-    expect(watchdogConditions(quiet({ ...base, sinceTouchEventMs: 1500 })).ghostFinger).toBeNull();
-    expect(watchdogConditions(quiet({ ...base, sinceTouchEventMs: null })).ghostFinger).toBeNull();
+    it('fires when a touchend was dropped: two touches, two slots down, none owned', () => {
+      const slots = [slot(1, { isDown: true }), slot(2, { isDown: true })];
+
+      const r = watchdogConditions(quiet({ touches: 2, sinceTouchEventMs: 2500, slots }));
+
+      expect(r.ghostFinger).toBe('2 touches, 2 slots down, 0 owned');
+    });
+
+    it('stays quiet when both touches are down in Phaser and owned by the controls', () => {
+      const slots = [slot(1, { isDown: true }), slot(2, { isDown: true })];
+      const game = owning([1, 2]);
+
+      const r = watchdogConditions(quiet({ touches: 2, sinceTouchEventMs: 2500, slots, game }));
+
+      expect(r.ghostFinger).toBeNull();
+    });
+
+    it('fires when only one of two touches is owned', () => {
+      const slots = [slot(1, { isDown: true }), slot(2, { isDown: true })];
+      const game = owning([1]);
+
+      const r = watchdogConditions(quiet({ touches: 2, sinceTouchEventMs: 2500, slots, game }));
+
+      expect(r.ghostFinger).toBe('2 touches, 2 slots down, 1 owned');
+    });
+
+    it('does not count an owner whose slot is up as an owned slot', () => {
+      const game = owning([1]);
+
+      const r = watchdogConditions(
+        quiet({ touches: 1, sinceTouchEventMs: 2500, slots: [slot(1)], game }),
+      );
+
+      expect(r.ghostFinger).toBe('1 touches, 0 slots down, 0 owned');
+    });
+
+    it('fires when the browser has a touch and no Phaser slot is down', () => {
+      const r = watchdogConditions(quiet({ touches: 1, sinceTouchEventMs: 2500 }));
+
+      expect(r.ghostFinger).toBe('1 touches, 0 slots down, 0 owned');
+    });
+
+    it('stays quiet for a touch event under 2 s ago, and at exactly 2 s', () => {
+      const base = { touches: 1 };
+
+      expect(
+        watchdogConditions(quiet({ ...base, sinceTouchEventMs: 1500 })).ghostFinger,
+      ).toBeNull();
+      expect(
+        watchdogConditions(quiet({ ...base, sinceTouchEventMs: 2000 })).ghostFinger,
+      ).toBeNull();
+    });
+
+    it('stays quiet with no touches or before any touch event', () => {
+      expect(
+        watchdogConditions(quiet({ touches: 0, sinceTouchEventMs: 5000 })).ghostFinger,
+      ).toBeNull();
+      expect(
+        watchdogConditions(quiet({ touches: 1, sinceTouchEventMs: null })).ghostFinger,
+      ).toBeNull();
+    });
+  });
+
+  describe('phaserMissed', () => {
+    it('ignores taps on the letterbox: all touchstarts rose, the canvas count did not', () => {
+      const r = watchdogConditions(
+        quiet({ domTouchStart: 40, domTouchStartCanvas: 10, touchStartCanvasAtPhaserDown: 10 }),
+      );
+
+      expect(r.phaserMissed).toBeNull();
+    });
+
+    it('fires for two canvas touches with no Phaser down, and names the outside count', () => {
+      const r = watchdogConditions(
+        quiet({ domTouchStartCanvas: 12, touchStartCanvasAtPhaserDown: 10, phaserOutside: 7 }),
+      );
+
+      expect(r.phaserMissed).toBe('2 canvas touches not seen by Phaser (outside 7)');
+    });
+  });
+
+  describe('controlsMissed', () => {
+    it('is measured from the downs counted at the last claim, not from zero', () => {
+      const claimed = quiet({ phaserGameDown: 51, gameDownAtClaim: 50 });
+      const unclaimed = quiet({ phaserGameDown: 52, gameDownAtClaim: 50 });
+
+      expect(watchdogConditions(claimed).controlsMissed).toBeNull();
+      expect(watchdogConditions(unclaimed).controlsMissed).toBe('2 downs not claimed');
+    });
+  });
+
+  it('reports each watchdog under the category of the area it is about', () => {
+    expect(WATCHDOG_CATEGORY).toEqual({
+      phaserMissed: 'pointer',
+      controlsMissed: 'touchui',
+      stuckOwner: 'touchui',
+      heldNoFinger: 'touchui',
+      stuckSlot: 'pointer',
+      ghostFinger: 'pointer',
+      stuckDying: 'life',
+      orphanPause: 'scene',
+    });
   });
 
   it('does not call a down mouse slot stuck', () => {
@@ -226,7 +332,7 @@ describe('watchdogConditions', () => {
 
 describe('evaluateWatchdogs', () => {
   const firing: Record<string, Partial<DiagSnapshot>> = Object.fromEntries([
-    ['phaserMissed', { domTouchStart: 13 }],
+    ['phaserMissed', { domTouchStartCanvas: 13 }],
     ['controlsMissed', { phaserGameDown: 14 }],
     [
       'stuckOwner',
@@ -282,7 +388,7 @@ describe('evaluateWatchdogs', () => {
 
   it('reports two watchdogs that fire on the same tick', () => {
     const state = createWatchdogState();
-    const bad = quiet({ dyingMs: 4000, domTouchStart: 15 });
+    const bad = quiet({ dyingMs: 4000, domTouchStartCanvas: 15 });
 
     evaluateWatchdogs(bad, state);
     const names = evaluateWatchdogs(bad, state).map((c) => c.name);
@@ -307,8 +413,8 @@ describe('formatPanel', () => {
 
     expect(text).toContain('DIAG index-abc.js up 12.3s vis:visible focus:yes');
     expect(text).toContain('screen 844x390 rot:no fs:no canvas 693x390 audio:running');
-    expect(text).toContain('scenes Game:running(on)');
-    expect(text).toContain('dom ts 10 te 10 tc 0');
+    expect(text).toContain('scenes Game:running\n');
+    expect(text).toContain('dom ts 10 cv 10 te 10 tc 0');
     expect(text).toContain('phaser down 10 out 0 up 10 last 0.8s');
     expect(text).toContain('game desert 1 ant lives 7 hp 7/7');
     expect(text).toContain('ctrl owners {} held: - claims 0');
@@ -335,10 +441,51 @@ describe('formatPanel', () => {
     expect(lines(snap).join('\n')).toContain('slots 1:DOWN 41.2s 2:DOWN(off-canvas) never 3:up');
   });
 
-  it('lists every scene as a dash when none is running', () => {
+  it('shows a dash when the game has no scenes at all', () => {
+    expect(lines(quiet({ scenes: [] }))).toContain('scenes -');
+  });
+
+  it('names Game even when it is stopped, so the line is never empty', () => {
     const snap = quiet({ scenes: [{ key: 'Game', status: 'stopped', inputOn: false }] });
 
-    expect(lines(snap).join('\n')).toContain('scenes -');
+    expect(lines(snap)).toContain('scenes Game:stopped');
+  });
+
+  it('names the menu scene that is running while Game is stopped', () => {
+    const snap = quiet({
+      scenes: [
+        { key: 'Title', status: 'running', inputOn: true },
+        { key: 'Game', status: 'stopped', inputOn: false },
+        { key: 'Pause', status: 'stopped', inputOn: false },
+      ],
+    });
+
+    expect(lines(snap)).toContain('scenes Game:stopped Title:running');
+  });
+
+  it('lists running and paused scenes with Game first, and leaves sleeping ones out', () => {
+    const snap = quiet({
+      scenes: [
+        { key: 'Pause', status: 'paused', inputOn: true },
+        { key: 'Puzzle', status: 'sleeping', inputOn: true },
+        { key: 'Game', status: 'running', inputOn: true },
+        { key: 'Select', status: 'stopped', inputOn: false },
+      ],
+    });
+
+    expect(lines(snap)).toContain('scenes Game:running Pause:paused');
+  });
+
+  it('cuts a long scenes line with +n and keeps it inside the panel width', () => {
+    const scenes = ['Game', 'TitleScreen', 'SettingsMenu', 'CharacterSelect', 'DifficultyPick'].map(
+      (key) => ({ key, status: 'running' as const, inputOn: true }),
+    );
+
+    const line = lines(quiet({ scenes })).find((l) => l.startsWith('scenes '));
+
+    expect(line).toMatch(/^scenes Game:running .* \+\d$/);
+    expect(line?.length).toBeLessThanOrEqual(PANEL_MAX_CHARS);
+    expect(line).not.toContain('DifficultyPick');
   });
 
   it('puts the newest log entries last, flagged by level', () => {
@@ -434,20 +581,31 @@ describe('formatPanel', () => {
 
   describe('verdict for each layer', () => {
     it('Phaser lost it: browser touches rose and Phaser stayed behind', () => {
-      const snap = quiet({ domTouchStart: 15, domTouchEnd: 15, touchStartAtPhaserDown: 10 });
+      const snap = quiet({
+        domTouchStart: 15,
+        domTouchStartCanvas: 15,
+        domTouchEnd: 15,
+        touchStartCanvasAtPhaserDown: 10,
+      });
 
       const out = lines(snap, [], fire(snap));
 
-      expect(out).toContain('WARN phaserMissed: 5 touches not seen by Phaser');
-      expect(out.join('\n')).toContain('dom ts 15 te 15');
+      // The panel cuts a line at 64 characters, so the end of the detail is not shown.
+      expect(out).toContain('WARN phaserMissed: 5 canvas touches not seen by Phaser (outside ');
+      expect(out.join('\n')).toContain('dom ts 15 cv 15 te 15');
       expect(out.join('\n')).toContain('phaser down 10');
       expect(out.some((l) => l.includes('controlsMissed'))).toBe(false);
     });
 
     it('controls lost it: Phaser downs rose and the controls claimed none', () => {
-      const snap = quiet({ phaserDown: 16, phaserGameDown: 16, domTouchStart: 16 });
+      const snap = quiet({
+        phaserDown: 16,
+        phaserGameDown: 16,
+        domTouchStart: 16,
+        domTouchStartCanvas: 16,
+      });
 
-      const out = lines(snap, [], fire({ ...snap, touchStartAtPhaserDown: 16 }));
+      const out = lines(snap, [], fire({ ...snap, touchStartCanvasAtPhaserDown: 16 }));
 
       expect(out).toContain('WARN controlsMissed: 6 downs not claimed');
       expect(out.some((l) => l.includes('phaserMissed'))).toBe(false);
@@ -458,7 +616,7 @@ describe('formatPanel', () => {
 
       const out = lines(snap, [], fire(snap));
 
-      expect(out).toContain('WARN ghostFinger: 1 touches in the browser, none in Phaser');
+      expect(out).toContain('WARN ghostFinger: 1 touches, 0 slots down, 0 owned');
       expect(out.join('\n')).toContain('touches:1 last:canvas 4.0s ago');
       expect(out.some((l) => l.includes('phaserMissed') || l.includes('controlsMissed'))).toBe(
         false,
@@ -593,14 +751,61 @@ describe('startDiagnostics', () => {
   it('installs nothing in production without ?diag=1', () => {
     vi.stubEnv('DEV', false);
     const page = setUpPage();
-    const game = fakeGame([fakeScene('Game')]);
+    const scene = fakeScene('Game');
+    const game = fakeGame([scene]);
 
     startDiagnostics(game as never, false);
 
     expect(page.win.handlers.size).toBe(0);
+    expect(page.doc.handlers.size).toBe(0);
+    expect(game.events.handlers.size).toBe(0);
+    expect(scene.sys.events.handlers.size).toBe(0);
+    expect(scene.input.handlers.size).toBe(0);
     expect(page.body.appendChild).not.toHaveBeenCalled();
     expect(log.threshold()).toBe('info');
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not touch storage or the network, with ?diag=1 and several ticks', () => {
+    const page = setUpPage();
+    const storageApi = () => ({
+      getItem: vi.fn(),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+      clear: vi.fn(),
+    });
+    const local = storageApi();
+    const session = storageApi();
+    const fetchSpy = vi.fn();
+    const beacon = vi.fn();
+    const xhr = vi.fn();
+    const socket = vi.fn();
+    Object.assign(page.win, { localStorage: local, sessionStorage: session });
+    vi.stubGlobal('localStorage', local);
+    vi.stubGlobal('sessionStorage', session);
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.stubGlobal('navigator', { sendBeacon: beacon });
+    vi.stubGlobal('XMLHttpRequest', xhr);
+    vi.stubGlobal('WebSocket', socket);
+    const game = fakeGame([fakeScene('Game', () => gameState())]);
+
+    startDiagnostics(game as never, true);
+    page.win.emit('touchstart', { touches: [1], changedTouches: [1], target: new FakeCanvas() });
+    page.win.emit('error', { message: 'x', filename: 'a.js', lineno: 1, colno: 1 });
+    game.scene.scenes[0].input.emit('pointerdown', { id: 1 });
+    vi.advanceTimersByTime(500 * 10);
+
+    for (const api of [local, session]) {
+      expect(api.getItem).not.toHaveBeenCalled();
+      expect(api.setItem).not.toHaveBeenCalled();
+      expect(api.removeItem).not.toHaveBeenCalled();
+      expect(api.clear).not.toHaveBeenCalled();
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(beacon).not.toHaveBeenCalled();
+    expect(xhr).not.toHaveBeenCalled();
+    expect(socket).not.toHaveBeenCalled();
+    expect(page.panel.textContent).toContain('DIAG');
   });
 
   it('installs listeners but no panel in dev without ?diag=1', () => {
@@ -701,11 +906,17 @@ describe('startDiagnostics', () => {
     scene.sys.events.emit('start');
     scene.sys.events.emit('pause');
     scene.sys.events.emit('shutdown');
+    scene.sys.events.emit('sleep');
 
     const msgs = log.entries().map((e) => e.msg);
-    expect(msgs).toEqual(expect.arrayContaining(['phaser event', 'start', 'pause', 'shutdown']));
+    expect(msgs).toEqual(
+      expect.arrayContaining(['phaser event', 'start', 'pause', 'shutdown', 'sleep']),
+    );
     const startEntry = log.entries().find((e) => e.msg === 'start');
-    expect(startEntry?.data).toMatchObject({ scene: 'Game', data: 'from', sceneIn: true });
+    expect(startEntry?.data).toMatchObject({ key: 'Game', data: 'from', sceneIn: true });
+    expect(startEntry?.data).not.toHaveProperty('scene');
+    const shutdown = log.entries().find((e) => e.msg === 'shutdown');
+    expect(shutdown?.data).toEqual({ key: 'Game' });
   });
 
   it('counts Phaser downs, outside downs and ups, and re-attaches at each scene start', () => {
@@ -838,21 +1049,107 @@ describe('startDiagnostics', () => {
     expect(text).not.toContain('last never');
   });
 
-  it('notes when the controls claim a finger, so a later lag is measured from it', () => {
+  it('measures controls missed from the downs counted at the claim, not at the tick', () => {
     const { game, panel } = start(true);
     const scene = game.scene.scenes[0];
+    // The controls claim the finger inside the same Game down, then one more down goes unclaimed.
     scene.input.emit('pointerdown', { id: 1 });
-    log.count('ctrl.claim');
-    vi.advanceTimersByTime(500);
+    log.setCounter('ctrl.gameDownAtClaim', log.counter('phaser.gameDown'));
     scene.input.emit('pointerdown', { id: 1 });
-    vi.advanceTimersByTime(500 * 3);
+    vi.advanceTimersByTime(500 * 4);
 
     expect(panel.textContent).not.toContain('controlsMissed');
 
     scene.input.emit('pointerdown', { id: 1 });
-    scene.input.emit('pointerdown', { id: 1 });
     vi.advanceTimersByTime(500 * 3);
-    expect(panel.textContent).toContain('WARN controlsMissed: 3 downs not claimed');
+    expect(panel.textContent).toContain('WARN controlsMissed: 2 downs not claimed');
+  });
+
+  it('fires controls missed when two downs follow a claim before the next tick', () => {
+    const { game } = start(true);
+    const scene = game.scene.scenes[0];
+    scene.input.emit('pointerdown', { id: 1 });
+    log.setCounter('ctrl.gameDownAtClaim', log.counter('phaser.gameDown'));
+    scene.input.emit('pointerdown', { id: 1 });
+    scene.input.emit('pointerdown', { id: 1 });
+
+    vi.advanceTimersByTime(500 * 3);
+
+    const fired = log.entries().find((e) => e.msg === 'watchdog controlsMissed');
+    expect(fired).toMatchObject({ cat: 'touchui', level: 'warn' });
+  });
+
+  it('fires ghostFinger for a dropped touchend: a touch, a slot down and unowned, quiet 2 s', () => {
+    const { game, win } = start(true);
+    win.emit('touchstart', { touches: [1], changedTouches: [1], target: new FakeCanvas() });
+    Object.assign(game.input.pointers[1], { isDown: true });
+
+    vi.advanceTimersByTime(1500);
+    expect(log.entries().some((e) => e.msg === 'watchdog ghostFinger')).toBe(false);
+    vi.advanceTimersByTime(2000);
+
+    const fired = log.entries().find((e) => e.msg === 'watchdog ghostFinger');
+    expect(fired).toMatchObject({ cat: 'pointer', level: 'warn' });
+    expect(fired?.data).toEqual({ detail: '1 touches, 1 slots down, 0 owned' });
+  });
+
+  it('raises no phaserMissed for taps on the letterbox', () => {
+    const { win } = start(true);
+
+    for (let i = 0; i < 5; i++) {
+      win.emit('touchstart', { touches: [1], changedTouches: [1], target: {} });
+      win.emit('touchend', { touches: [], changedTouches: [1], target: {} });
+    }
+    vi.advanceTimersByTime(500 * 6);
+
+    expect(log.counter('dom.touchstart')).toBe(5);
+    expect(log.counter('dom.touchstart.canvas')).toBe(0);
+    expect(log.entries().some((e) => e.msg.includes('phaserMissed'))).toBe(false);
+  });
+
+  it('raises phaserMissed for two canvas touches Phaser never saw', () => {
+    const { win } = start(true);
+
+    for (let i = 0; i < 2; i++) {
+      win.emit('touchstart', { touches: [1], changedTouches: [1], target: new FakeCanvas() });
+      win.emit('touchend', { touches: [], changedTouches: [1], target: new FakeCanvas() });
+    }
+    vi.advanceTimersByTime(500 * 3);
+
+    const fired = log.entries().find((e) => e.msg === 'watchdog phaserMissed');
+    expect(fired).toMatchObject({ cat: 'pointer' });
+    expect(fired?.data).toEqual({ detail: '2 canvas touches not seen by Phaser (outside 0)' });
+  });
+
+  it('shows the running menu scene on the scenes line while Game is stopped', () => {
+    const page = setUpPage();
+    const game = fakeGame([fakeScene('Game'), fakeScene('Title')]);
+    game.statuses.set('Game', 'stopped');
+    startDiagnostics(game as never, true);
+
+    vi.advanceTimersByTime(500);
+
+    expect(page.panel.textContent).toContain('scenes Game:stopped Title:running');
+  });
+
+  it('puts the diag lines inside 64 characters and the dom line shows the canvas count', () => {
+    const { win, panel } = start(true);
+    win.emit('touchstart', { touches: [1], changedTouches: [1], target: new FakeCanvas() });
+    win.emit('touchstart', { touches: [1], changedTouches: [1], target: {} });
+
+    vi.advanceTimersByTime(500);
+
+    const lines = panel.textContent.split('\n');
+    expect(lines.some((l) => l.startsWith('dom ts 2 cv 1 '))).toBe(true);
+    expect(Math.max(...lines.map((l) => l.length))).toBeLessThanOrEqual(PANEL_MAX_CHARS);
+  });
+
+  it('logs the stuckDying watchdog under the life category', () => {
+    start(true, { dying: true });
+
+    vi.advanceTimersByTime(500 * 10);
+
+    expect(log.entries().find((e) => e.msg === 'watchdog stuckDying')?.cat).toBe('life');
   });
 
   it('shows paused and sleeping scenes and tolerates a Game scene with no diagState', () => {
@@ -864,8 +1161,34 @@ describe('startDiagnostics', () => {
 
     vi.advanceTimersByTime(500);
 
-    expect(page.panel.textContent).toContain('Pause:paused(on) Puzzle:sleeping(on)');
+    expect(page.panel.textContent).toContain('Game:running Pause:paused');
+    expect(page.panel.textContent).not.toContain('Puzzle');
     expect(page.panel.textContent).toContain('game not running');
+  });
+
+  it('shows a pointer that appeared after start without tracking its age', () => {
+    const { game, panel } = start(true);
+    // The tracking arrays are sized from the pointer list at start, so a later extra pointer is
+    // shown as a slot but has no age to track.
+    game.input.pointers.push({
+      id: 9,
+      isDown: false,
+      wasTouch: true,
+      downElement: null,
+      wasCanceled: false,
+    });
+
+    vi.advanceTimersByTime(500);
+
+    expect(panel.textContent).toContain('9:up');
+  });
+
+  it('records no counter value while the log is off', () => {
+    log.setThreshold('off');
+
+    log.setCounter('ctrl.gameDownAtClaim', 5);
+
+    expect(log.counter('ctrl.gameDownAtClaim')).toBe(0);
   });
 
   it('shows a hidden page', () => {
@@ -904,9 +1227,9 @@ describe('startDiagnostics', () => {
     expect(log.counter('phaser.gameDown')).toBe(0);
   });
 
-  // BUG: Phaser leaves game.input.touch null on a device with no touch support, and diag.ts reads
-  // game.input.touch.enabled unguarded (inputFlags and collect). It throws on every laptop or
-  // desktop in dev, and with ?diag=1 in production. Remove `.fails` once diag.ts guards it.
+  // Regression: Phaser leaves game.input.touch null on a device with no touch support, and diag.ts
+  // once read game.input.touch.enabled unguarded (inputFlags and collect). That threw on every
+  // laptop or desktop in dev, and with ?diag=1 in production. It now reads it through a null guard.
   it('copes with a game that has no touch input manager (laptops and desktops)', () => {
     const page = setUpPage();
     const game = fakeGame([fakeScene('Game')]);

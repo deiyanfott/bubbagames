@@ -209,3 +209,25 @@ None.
 ## Questions for the user
 
 None. Every item is a correctness or test fix inside the design already approved in ADR 0010.
+
+## Done (builders, 2026-12-17)
+
+All FIX NOW items, D1 to D10, are done. Each test that guards a behaviour was checked by changing
+the source line for one run: the test failed, and the line was restored.
+
+- D1 to D3 (game-dev, 348ccb5): the new ghostFinger, phaserMissed and controlsMissed rules, a
+  canvas touchstart counter, a counter set when the controls claim a finger (`log.setCounter`),
+  `releaseAll` cause required, no `listeners` field on destroy, per-watchdog categories, the
+  scenes line with menus, and the clean-ups.
+- D4 to D6 (test-writer): save and bindings log tests with a "secret" check, the 12 diag tests
+  updated to the new rules, the dropped-touchend and letterbox cases, stronger "installs nothing
+  in production" checks, storage and network spies around `startDiagnostics`, and new
+  `src/ui/TouchControls.test.ts` and `src/ui/tap.test.ts`. 412 unit tests, 98.4% branches.
+- D7 and D8 (qa-tester): a quiet production console with `?diag=1`, a bundle check for dev-only
+  strings, markup through a thrown error and a rejection shown as text only, a real pit death
+  with two fingers held, a last-life run to GAME OVER, the panel tap making the hero jump, and no
+  phaserMissed for letterbox taps on phone and iPad sizes. 86 journeys pass.
+- Notes: a normal death logs neither `releaseAll` nor `destroyed`, so the journey asserts both
+  are absent there and checks `destroyed` on the GAME OVER run. The pit journeys use the Ant,
+  because the Penguin's slide carries it across the pit. One `?diag=1 shows the panel` run failed
+  once and passed on every rerun, cause not found.
