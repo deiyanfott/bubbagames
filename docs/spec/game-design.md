@@ -12,14 +12,42 @@ levels, solves a puzzle to open each level's gate, and beats a boss at the end o
 
 ## Health, lives and checkpoints
 
-| Rule              | Value                                                             |
-| ----------------- | ----------------------------------------------------------------- |
-| Life bar          | 10 segments (`HP_MAX` 20, each hit `HIT` 2). Refilled every level |
-| Lives             | 3                                                                 |
-| Checkpoint        | One, at about 45% of every normal level                           |
-| Losing a life     | Back to the checkpoint (or level start) with a full bar           |
-| Losing every life | Game over. Try again restarts level 1 of the **current** world    |
-| Wrong puzzle      | Costs one hit, never a life                                       |
+| Rule              | Value                                                                       |
+| ----------------- | --------------------------------------------------------------------------- |
+| Life bar          | 7 segments (`HP_MAX` 14, one segment is `HIT` 2). Refilled every level      |
+| Lives             | 3                                                                           |
+| Checkpoint        | One, at about 45% of every normal level                                     |
+| Losing a life     | Back to the checkpoint (or level start) with a full bar                     |
+| Losing every life | Game over. Try again restarts level 1 of the **current** world              |
+| Wrong puzzle      | Costs one segment (`HIT` 2 hp) per mistake, never the last hp, never a life |
+
+The life bar was 10 segments (`HP_MAX` 20) until 2026-12-17, when the user changed it to 7 for every
+world and level. Hazards still cost three hits (user, 2026-12-17).
+
+### Damage
+
+Each enemy hit or enemy shot costs hit points by how the hero fares on the current world:
+1 hp on a strong world, 2 hp (`HIT`) on a normal one and 3 hp on a weak one. A hazard (lava, a pit,
+broken ice, falling off the world) costs three hits' worth: 3, 6 or 9 hp, then puts the
+hero back on the last safe ground. Difficulty never changes damage (see Difficulty), so these
+numbers are the same on easy, normal and hard.
+
+| Hero on this world | Per enemy hit      | Enemy hits to lose a life | Per hazard | Hazards to lose a life |
+| ------------------ | ------------------ | ------------------------- | ---------- | ---------------------- |
+| Strong             | 1 hp (½ segment)   | 14 (was 20)               | 3 hp       | 5 (was 7)              |
+| Normal             | 2 hp (1 segment)   | 7 (was 10)                | 6 hp       | 3 (was 4)              |
+| Weak               | 3 hp (1½ segments) | 5 (was 7)                 | 9 hp       | 2 (was 3)              |
+
+A weak hero has one segment (2 hp) left after four hits, and the fifth ends the life. Half
+segments already show on the bar (a half-filled segment), so no number needs rounding.
+
+### Life bar drawing
+
+The HUD draws `HP_MAX / HIT` segments (7), never a fixed count. Each segment is 28 by 13 pixels
+on a 32-pixel pitch from x 66, so the bar keeps about its old width inside the 300-pixel HUD
+panel. A segment with 1 hp left is drawn half full. The bar, half segment included, turns amber at 2
+segments (4 hp) or fewer, which keeps the old warning point of about 30% of the bar (it was 6 hp of
+20).
 
 ## Worlds
 

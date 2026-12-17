@@ -81,8 +81,9 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       already says puzzles drop power-ups.
 - [ ] Spec: `game-design.md` gives the Fairy's special as hover only. The code and README also
       give her a double jump (`src/scenes/GameScene.ts`).
-- [ ] Spec: `game-design.md` names strong and weak maps but not their damage per hit: 1 hp on a
-      strong map, 2 normal, 3 weak (`src/scenes/GameScene.ts`).
+- [x] Spec: `game-design.md` names strong and weak maps but not their damage per hit: 1 hp on a
+      strong map, 2 normal, 3 weak. Done with the 7-segment life bar (Damage section, now
+      `src/game/health.ts`).
 - [ ] Spec: `game-design.md` placement covers levels 1 to 5 only. The boss arena also places a
       common power-up (`src/game/level.ts`).
 - [ ] Spec: `docs/spec/deployment.md` and `docs/spec/privacy.md` describe the CSP as "'self'
