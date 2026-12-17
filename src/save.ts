@@ -69,10 +69,16 @@ export function saveProgress(p: Progress) {
 
 /** Erases the saved progress. */
 export function clearProgress() {
+  // Read first so the entry can say what was erased. Only validated fields are logged.
+  // A failed read must not stop the removal, because clearing is what the player asked for.
+  let before: Progress | null = null;
   try {
-    // Read first so the entry can say what was erased. Only validated fields are logged.
     const raw = window.localStorage.getItem(KEY);
-    const before = raw ? parse(raw, () => null) : null;
+    before = raw ? parse(raw, () => null) : null;
+  } catch (e) {
+    log.warn('save', 'storage blocked', { op: 'read', name: errorName(e) });
+  }
+  try {
     window.localStorage.removeItem(KEY);
     log.info('save', 'cleared', before ? { map: before.map, level: before.level } : undefined);
   } catch (e) {

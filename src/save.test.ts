@@ -140,12 +140,6 @@ describe('save entries in the diagnostics log', () => {
         saveProgress(valid);
       },
     ],
-    [
-      'remove',
-      () => {
-        clearProgress();
-      },
-    ],
   ])('names the %s operation and the error when storage is blocked', (op, run) => {
     const error = new Error('Storage is blocked');
     error.name = 'SecurityError';
@@ -171,6 +165,59 @@ describe('save entries in the diagnostics log', () => {
         data: { op, name: 'SecurityError' },
       }),
     ]);
+  });
+
+  describe('when clearing finds storage blocked', () => {
+    const blockedError = () => {
+      const error = new Error('Storage is blocked');
+      error.name = 'SecurityError';
+      return error;
+    };
+
+    it('logs a failed read as read and still tries to remove', () => {
+      const removeItem = vi.fn();
+      vi.stubGlobal('window', {
+        localStorage: {
+          getItem: () => {
+            throw blockedError();
+          },
+          removeItem,
+        },
+      });
+
+      clearProgress();
+
+      expect(removeItem).toHaveBeenCalledWith(KEY);
+      expect(saveEntries()).toEqual([
+        expect.objectContaining({
+          level: 'warn',
+          msg: 'storage blocked',
+          data: { op: 'read', name: 'SecurityError' },
+        }),
+        expect.objectContaining({ level: 'info', msg: 'cleared' }),
+      ]);
+    });
+
+    it('logs a failed remove as remove', () => {
+      vi.stubGlobal('window', {
+        localStorage: {
+          getItem: () => null,
+          removeItem: () => {
+            throw blockedError();
+          },
+        },
+      });
+
+      clearProgress();
+
+      expect(saveEntries()).toEqual([
+        expect.objectContaining({
+          level: 'warn',
+          msg: 'storage blocked',
+          data: { op: 'remove', name: 'SecurityError' },
+        }),
+      ]);
+    });
   });
 
   it('logs the map and level of a save, and that it was cleared', () => {
