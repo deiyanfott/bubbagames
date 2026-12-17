@@ -17,6 +17,10 @@ keyboard and touch (PR #8).
 
 ## TODO
 
+- [ ] In progress on `feat/diagnostics-log`: the in-memory diagnostics log with the on-screen
+      panel on the live site behind `?diag=1` (ADR 0010, option 1, docs/spec/privacy.md
+      Diagnostics). Then the iPad run: reproduce the touch bug with the panel on and send a
+      screenshot. The CLAUDE.md rule 6 change the user approved is already on this branch.
 - [ ] Upgrade to TypeScript 7 as soon as typescript-eslint supports it. The weekly
       `typescript-7-watch` workflow opens an issue when that happens (ADR 0006).
 - [ ] Check touch controls on a real iPhone (Safari, upright and sideways) and a real Android
@@ -33,6 +37,12 @@ keyboard and touch (PR #8).
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
+- [ ] CI e2e headroom (user decision): on a slow runner the job took 28.9 of its 35 minutes
+      (1cf7566, one worker, retries 1), against about 15 on a fast one. Each new journey and
+      each retry eats the margin. Options: shard the e2e job, run two workers, or raise the job
+      limit. Each is a change to `.github/workflows/ci.yml` or `playwright.config.ts` and needs
+      the user's approval. Fix D11 in `docs/reviews/2026-12-17-diagnostics-log-fixes.md` only
+      widens the waits.
 
 ### On hold: iPad touch controls stop working (user, 2026-12-17)
 
@@ -41,10 +51,9 @@ keyboard and touch (PR #8).
       anywhere in the game, even in the middle of the screen, while the GAME OVER buttons still
       work. Going to the iPad home screen and back fixes it. Not reproduced in Chromium (12
       stress rounds with the Penguin on an iPad-sized screen). Next step agreed: touch logs, to
-      show whether the browser, Phaser or the touch controls lost the touch. Options put to the
-      user: an on-screen panel on the live site with `?diag=1` (recommended, needs a rule and
-      privacy spec change), console logs read through Safari's Web Inspector, or the panel on the
-      dev build only. Open question: does it happen with only two fingers down?
+      show whether the browser, Phaser or the touch controls lost the touch. The user chose the
+      on-screen panel on the live site with `?diag=1` (ADR 0010, option 1), being built on
+      `feat/diagnostics-log`. Open question: does it happen with only two fingers down?
 - [ ] Touches that start in the letterbox bars are ignored. On an iPad the 16:9 game leaves empty
       bars above and below it, right next to the joystick, ATTACK, SPECIAL and the menu button.
       A touch starting there reaches Phaser as `POINTER_DOWN_OUTSIDE`, which `TouchControls`
@@ -70,6 +79,15 @@ keyboard and touch (PR #8).
 - [ ] Hide the touch pads behind the hangman panel and enlarge the landscape Title footer hint.
       Check both on the real-device pass.
 - [ ] A journey that reaches GAME OVER through real damage (for example a pit level).
+
+### Deferred from the PR #18 review (docs/reviews/2026-12-17-diagnostics-log-fixes.md)
+
+- [ ] Guard `diagState()` in GameScene pause, resume, death and respawn with `log.on('info')`.
+      Event paths only, a few small objects.
+- [ ] Guard the level built data (`def.statics` filter) in GameScene `create()` with
+      `log.on('info')`. Once per level.
+- [ ] Add `log.tail(n)` so the `?diag=1` panel stops copying all 400 entries every 500 ms.
+- [ ] Guard the boss move data object in `src/game/bosses.ts` `next()` with `log.on('info')`.
 
 ### Spec drift found by spec sync before the PR #8 merge (already on main)
 

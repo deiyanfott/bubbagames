@@ -1,6 +1,7 @@
 // The two final bosses: the Lava Monster (desert) and the Evil Pirate Queen (tundra).
 import Phaser from 'phaser';
 import { GROUND_Y, T, W } from '../constants';
+import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
 
 export type BossKind = 'lavaboss' | 'queen' | 'stormking';
@@ -82,6 +83,12 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.state = move;
     this.stateAt = t;
     this.step = 0;
+    log.info('boss', 'move', {
+      kind: this.bossKind,
+      move,
+      hp: Math.round(this.hp),
+      enraged: this.rage,
+    });
   }
 
   update(t: number) {
@@ -172,6 +179,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
             if (g.enemies.countActive() < 4) {
               g.spawnEnemy('imp', 40, GROUND_Y - 40);
               g.spawnEnemy('imp', W - 40, GROUND_Y - 40);
+            } else if (log.on('debug')) {
+              log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
             }
           }
           if (age > 900) this.next(t);
@@ -240,6 +249,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
             if (g.enemies.countActive() < 4) {
               g.spawnEnemy('deckhand', 40, GROUND_Y - 50);
               g.spawnEnemy('deckhand', W - 40, GROUND_Y - 50);
+            } else if (log.on('debug')) {
+              log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
             }
           }
           if (age > 900) this.next(t);
@@ -336,6 +347,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           if (g.enemies.countActive() < 4) {
             g.spawnEnemy('stormimp', 40, GROUND_Y - 40);
             g.spawnEnemy('stormimp', W - 40, GROUND_Y - 40);
+          } else if (log.on('debug')) {
+            log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
           }
         }
         if (age > 900) this.next(t);

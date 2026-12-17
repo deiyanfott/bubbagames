@@ -48,3 +48,20 @@ body.touch.rotated #game {
   transform-origin: top left;
   transform: rotate(90deg);
 }
+
+/* Diagnostics panel, shown only with ?diag=1 (ADR 0010). It never takes a touch. */
+.diag-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  margin: 0;
+  padding: 2px 4px;
+  font: 11px/1.25 monospace;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.7);
+  white-space: pre;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

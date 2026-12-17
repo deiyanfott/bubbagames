@@ -1,4 +1,6 @@
 // Tiny retro sound effects made with the Web Audio API (no audio files).
+import { errorName, log } from './log';
+
 let ctx: AudioContext | null = null;
 let muted = false;
 
@@ -15,12 +17,39 @@ function ac(): AudioContext | null {
   const AudioCtor = w.AudioContext ?? w.webkitAudioContext;
   if (!AudioCtor) return null;
   try {
-    ctx ??= new AudioCtor();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (!ctx) {
+      const created = new AudioCtor();
+      ctx = created;
+      log.info('audio', 'context created', { state: created.state });
+      // iOS interrupts audio on a home-screen swipe, which is when the touch bug clears.
+      created.onstatechange = () => {
+        log.info('audio', 'state', { state: created.state });
+      };
+    }
+    if (ctx.state === 'suspended') void resumeContext(ctx);
     return ctx;
-  } catch {
+  } catch (e) {
+    // Web Audio is missing or blocked: play on without sound, but say so once.
+    if (!constructionLogged) log.info('audio', 'construction failed', { name: errorName(e) });
+    constructionLogged = true;
     return null;
   }
+}
+
+let constructionLogged = false;
+
+/** Resumes a suspended context. A rejection only means no sound, so it is logged and dropped. */
+async function resumeContext(c: AudioContext) {
+  try {
+    await c.resume();
+  } catch (e) {
+    log.warn('audio', 'resume rejected', { name: errorName(e) });
+  }
+}
+
+/** The audio context state (`running`, `suspended`, `interrupted`, `closed`), or `none`. */
+export function audioState(): string {
+  return ctx?.state ?? 'none';
 }
 
 function tone(

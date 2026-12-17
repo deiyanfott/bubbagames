@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { CharDef, CharId, Difficulty, DiffDef, MapId, PowerId } from '../constants';
 import { damagePerHit, hazardDamage, lifeBar } from '../game/health';
 import {
+  BOSS_LEVEL,
   BOSS_NAMES,
   COMMON_POWERS,
   MAP_ORDER,
@@ -25,14 +26,23 @@ import {
   speedPx,
 } from '../constants';
 import type { EnemyKind, LevelDef } from '../game/level';
-import { buildLevel, LAKE_FLOOR, LAKE_SURFACE, PIT_SURFACE, solidAt } from '../game/level';
+import {
+  buildLevel,
+  levelSeed,
+  LAKE_FLOOR,
+  LAKE_SURFACE,
+  PIT_SURFACE,
+  solidAt,
+} from '../game/level';
 import { Enemy, isBlocker } from '../game/enemies';
 import type { BossKind } from '../game/bosses';
 import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
+import { log } from '../log';
 import { sfx } from '../sfx';
 import { specialProgress, touchOnly } from '../touch';
+import type { TouchDiagState } from '../ui/TouchControls';
 import { TouchControls } from '../ui/TouchControls';
 
 export interface GameData {
@@ -124,6 +134,20 @@ export function gameSceneOf(scene: Phaser.Scene): GameScene {
   const game = scene.scene.get('Game');
   if (!(game instanceof GameScene)) throw new Error('The Game scene is not registered');
   return game;
+}
+
+/** A read-only view of the game for the diagnostics panel (ADR 0010). */
+export interface GameDiagState {
+  readonly map: string;
+  readonly level: number;
+  readonly hero: string;
+  readonly lives: number;
+  readonly hp: number;
+  readonly hpMax: number;
+  readonly dying: boolean;
+  readonly levelDone: boolean;
+  /** The touch controls, or null on laptops and desktops. */
+  readonly controls: TouchDiagState | null;
 }
 
 /**
@@ -231,8 +255,40 @@ export class GameScene extends Phaser.Scene {
     this.burrowUntil = this.hoverUntil = this.slideUntil = this.dashUntil = 0;
   }
 
+  /** The state the diagnostics panel shows. Allocates, so the panel calls it twice a second. */
+  diagState(): GameDiagState {
+    return {
+      map: this.map,
+      level: this.level,
+      hero: this.charDef.id,
+      lives: this.lives,
+      hp: this.hp,
+      hpMax: HP_MAX,
+      dying: this.dying,
+      levelDone: this.levelDone,
+      controls: this.touchUi?.diagState() ?? null,
+    };
+  }
+
+  /** Counts Phaser pointer slots that think a finger is down, for the death log. */
+  private slotsDown() {
+    let n = 0;
+    for (const p of this.input.manager.pointers) if (p.isDown) n += 1;
+    return n;
+  }
+
   create() {
     this.def = buildLevel(this.map, this.level);
+    log.info('level', 'built', {
+      map: this.map,
+      level: this.level,
+      // The boss arena is fixed, so it has no seed.
+      ...(this.level === BOSS_LEVEL ? {} : { seed: levelSeed(this.map, this.level) }),
+      pits: this.def.pits.length,
+      winds: this.def.winds.length,
+      blockers: this.def.statics.filter((s) => isBlocker(s.kind)).length,
+      hazards: this.def.pits.length + this.def.lakes.length,
+    });
     saveProgress({
       map: this.map,
       level: this.level,
@@ -300,7 +356,13 @@ export class GameScene extends Phaser.Scene {
    * stay held when the game resumes.
    */
   private pauseUnder(key: 'Pause' | 'Puzzle' | 'Select', data?: object) {
-    this.touchUi?.releaseAll();
+    log.info('scene', 'pauseUnder', {
+      key,
+      owners: this.touchUi?.diagState().owners.length ?? 0,
+      dying: this.dying,
+      levelDone: this.levelDone,
+    });
+    this.touchUi?.releaseAll('pause');
     this.scene.launch(key, data);
     this.scene.bringToTop(key); // overlays must draw above the paused game
     this.scene.pause();
@@ -310,7 +372,12 @@ export class GameScene extends Phaser.Scene {
   private onResume = () => {
     this.puzzleOpen = false;
     this.input.keyboard?.resetKeys();
-    this.touchUi?.releaseAll();
+    log.info('scene', 'onResume', {
+      owners: this.touchUi?.diagState().owners.length ?? 0,
+      dying: this.dying,
+      levelDone: this.levelDone,
+    });
+    this.touchUi?.releaseAll('resume');
   };
 
   // ---------------------------------------------------------------- building
@@ -835,9 +902,16 @@ export class GameScene extends Phaser.Scene {
       b.destroy();
     });
     this.showBanner(`${BOSS_NAMES[this.map]}\nDEFEATED!`, 2600);
+    log.info('boss', 'defeated', { kind: b.bossKind, levelDone: true });
     this.time.delayedCall(3400, () => {
       // at() returns undefined after the last map, which means the player has won.
       const next = MAP_ORDER.at(MAP_ORDER.indexOf(this.map) + 1);
+      log.info('scene', 'boss end', {
+        next: next ?? 'Victory',
+        lives: this.lives,
+        map: this.map,
+        level: this.level,
+      });
       if (next) {
         this.scene.start('Game', {
           map: next,
@@ -881,6 +955,7 @@ export class GameScene extends Phaser.Scene {
   private collectPower(s: Phaser.Physics.Arcade.Sprite) {
     if (this.dying || this.levelDone) return;
     const kind = s.getData('kind') as PowerId;
+    log.info('level', 'power-up', { kind, hero: this.charDef.id });
     s.destroy();
     sfx.power();
     this.score += 50;
@@ -902,6 +977,11 @@ export class GameScene extends Phaser.Scene {
 
   /** Called by the gold power-up overlay. No id (or the same hero) means the player kept their hero. */
   finishGoldSwitch(id?: CharId) {
+    log.info('level', 'gold switch', {
+      before: this.charDef.id,
+      after: id ?? this.charDef.id,
+      switched: !!id && id !== this.charDef.id,
+    });
     this.invulnUntil = this.time.now + 1500;
     if (!id || id === this.charDef.id) {
       this.showBanner(`KEEPING ${this.charDef.name}`, 900);
@@ -923,6 +1003,7 @@ export class GameScene extends Phaser.Scene {
     this.player.x = this.def.totemX - 10;
     // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
     const kind = (['riddle', 'teaser', 'hangman'] as const)[(this.level - 1) % 3];
+    log.info('level', 'puzzle opened', { level: this.level, kind });
     this.banner.setAlpha(0);
     this.pauseUnder('Puzzle', { kind });
   }
@@ -932,6 +1013,7 @@ export class GameScene extends Phaser.Scene {
    * never the last hit point.
    */
   puzzleSolved(mistakes: number) {
+    log.info('level', 'puzzle solved', { mistakes });
     this.gateSolved = true;
     this.hp = Math.max(1, this.hp - mistakes * HIT);
     sfx.confirm();
@@ -952,7 +1034,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- damage
-  hurtPlayer(hits = 1, knockFromX?: number) {
+  hurtPlayer(hits = 1, knockFromX?: number, cause: 'enemy' | 'shot' | 'boss' = 'enemy') {
     const t = this.time.now;
     if (
       this.dying ||
@@ -962,7 +1044,9 @@ export class GameScene extends Phaser.Scene {
       t < this.burrowUntil
     )
       return;
-    this.hp -= hits * damagePerHit(this.charDef, this.map);
+    const damage = hits * damagePerHit(this.charDef, this.map);
+    this.hp -= damage;
+    if (log.on('debug')) log.debug('life', 'hurt', { hp: this.hp, damage });
     this.invulnUntil = t + HURT_INVULN_MS;
     sfx.hit();
     this.cameras.main.shake(120, 0.005);
@@ -970,7 +1054,7 @@ export class GameScene extends Phaser.Scene {
       const dir = Math.sign(this.player.x - knockFromX) || -this.facing;
       (this.player.body as Body).setVelocity(dir * 260, -280);
     }
-    if (this.hp <= 0) this.loseLife();
+    if (this.hp <= 0) this.loseLife(cause);
   }
 
   private hazardHit() {
@@ -984,8 +1068,9 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(160, 0.006);
     }
     this.burst(this.map === 'desert' ? 'boom' : 'poof', this.player.x, this.player.y);
+    log.info('life', 'hazardHit', { map: this.map, level: this.level, hp: this.hp });
     if (this.hp <= 0) {
-      this.loseLife();
+      this.loseLife('hazard');
       return;
     }
     this.player.setPosition(this.lastSafe.x, this.lastSafe.y - 20);
@@ -1016,7 +1101,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (t < this.burrowUntil) return;
-    this.hurtPlayer(1, e.x);
+    this.hurtPlayer(1, e.x, e.isBoss ? 'boss' : 'enemy');
   }
 
   private enemyShotHits(s: Shot) {
@@ -1029,16 +1114,26 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (t < this.invulnUntil) return;
-    this.hurtPlayer(s.hits ?? 1, s.x);
+    this.hurtPlayer(s.hits ?? 1, s.x, 'shot');
     this.burst('poof', s.x, s.y, 0.6);
     s.destroy();
   }
 
-  private loseLife() {
+  private loseLife(cause: 'enemy' | 'shot' | 'boss' | 'hazard') {
     if (this.dying) return;
     this.dying = true;
     this.lives -= 1;
     this.hp = 0;
+    // The state of every input layer at the moment of death is what an input bug report needs.
+    const controls = this.touchUi?.diagState();
+    log.info('life', 'loseLife', {
+      cause,
+      lives: this.lives,
+      dying: true,
+      owners: controls?.owners.length ?? 0,
+      held: controls?.held.join(',') ?? '',
+      slots: this.slotsDown(),
+    });
     sfx.lifeLost();
     const p = this.player;
     (p.body as Body).setVelocity(0, -500).setAllowGravity(true);
@@ -1046,6 +1141,14 @@ export class GameScene extends Phaser.Scene {
     p.setTint(0xe43b44);
     this.tweens.add({ targets: p, angle: 360, duration: 900 });
     this.time.delayedCall(1300, () => {
+      // A paused scene never fires this timer, which would leave the hero dying forever.
+      log.info('life', 'death timer', {
+        next: this.lives > 0 ? 'respawn' : 'GameOver',
+        running: this.scene.isActive(),
+        lives: this.lives,
+        map: this.map,
+        level: this.level,
+      });
       if (this.lives > 0) this.respawn();
       else
         this.scene.start('GameOver', {
@@ -1075,18 +1178,38 @@ export class GameScene extends Phaser.Scene {
     this.invulnUntil = this.time.now + 2000;
     this.nextSpawn = this.time.now + 2500;
     this.dying = false;
+    log.info('life', 'respawn', {
+      at: this.def.boss || !this.checkpointReached ? 'start' : 'checkpoint',
+      x: Math.round(x),
+      y: Math.round(GROUND_Y - 40),
+      dying: false,
+      owners: this.touchUi?.diagState().owners.length ?? 0,
+    });
     this.showBanner(`${this.lives} ${this.lives === 1 ? 'LIFE' : 'LIVES'} LEFT`, 1200);
   }
 
   private completeLevel() {
     if (this.levelDone || this.dying) return;
     this.levelDone = true;
+    log.info('life', 'completeLevel', {
+      map: this.map,
+      level: this.level,
+      hp: this.hp,
+      levelDone: true,
+    });
     (this.player.body as Body).setVelocity(0, 0);
     sfx.win();
     this.score += 1000;
     this.showBanner('LEVEL CLEAR!', 1600);
     this.tweens.add({ targets: this.player, alpha: 0, scale: 0.2, duration: 700, delay: 300 });
     this.time.delayedCall(2000, () => {
+      log.info('scene', 'level end', {
+        from: 'Game',
+        to: 'Game',
+        lives: this.lives,
+        map: this.map,
+        level: this.level + 1,
+      });
       this.scene.start('Game', {
         map: this.map,
         level: this.level + 1,

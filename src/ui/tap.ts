@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { log } from '../log';
 import { TAP_MIN, TapTracker } from '../touch';
 
 /** Optional visual feedback for a tap target, such as a button frame lighting up while pressed. */
@@ -7,6 +8,8 @@ export interface TapFeedback {
   onPress?: () => void;
   /** Called when that finger lifts, slides off or the tap completes. */
   onRelease?: () => void;
+  /** Short name for the diagnostics log, such as the button text. */
+  label?: string;
 }
 
 /**
@@ -39,6 +42,7 @@ export function tapZone(
   zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (p: Phaser.Input.Pointer) => {
     // Phaser sends a touchcancel through the same up event as a lift. Only its pointer's
     // wasCanceled flag tells the two apart.
+    if (p.wasCanceled) log.info('touchui', 'tap cancelled', { label: feedback.label ?? 'zone' });
     const tapped = taps.release(p.id, p.wasCanceled);
     if (!taps.isPressed()) feedback.onRelease?.();
     if (tapped) fn(p);

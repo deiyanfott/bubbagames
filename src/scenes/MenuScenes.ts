@@ -14,6 +14,7 @@ import {
 } from '../constants';
 import { generateArt } from '../art';
 import { enemyTextureKeys } from '../game/enemies';
+import { log } from '../log';
 import { clearProgress, loadProgress } from '../save';
 import { keyboardOf, keysLabel, loadBindings, moveLabel } from '../controls';
 import { sfx } from '../sfx';
@@ -108,6 +109,7 @@ export function tapButton(
     .setStrokeStyle(BUTTON_STROKE, BUTTON_EDGE);
   const text = scene.add.text(x, y, label, style(20)).setOrigin(0.5);
   const zone = tapZone(scene, x, y, w, h, fn, {
+    label,
     onPress: () => box.setStrokeStyle(BUTTON_STROKE + 1, BUTTON_PRESSED),
     onRelease: () => box.setStrokeStyle(BUTTON_STROKE, BUTTON_EDGE),
   });
@@ -122,7 +124,11 @@ export class BootScene extends Phaser.Scene {
     generateArt(this);
     if (import.meta.env.DEV) {
       const missing = enemyTextureKeys().filter((k) => !this.textures.exists(k));
-      if (missing.length) console.error('Missing enemy textures:', missing);
+      if (missing.length)
+        log.error('error', 'missing enemy textures', {
+          count: missing.length,
+          keys: missing.join(','),
+        });
     }
     // Developer shortcut (dev server only, removed from production builds):
     // ?map=tundra&level=6&char=santa&diff=hard (level 6 is the boss)

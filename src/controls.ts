@@ -1,5 +1,6 @@
 // Player-configurable key bindings. Saved in this browser's localStorage only.
 import Phaser from 'phaser';
+import { errorName, log } from './log';
 import { touch } from './touch';
 
 export type Action = 'left' | 'right' | 'jump' | 'attack' | 'aim' | 'special' | 'pause' | 'mute';
@@ -100,44 +101,66 @@ export function keysLabel(b: Bindings, a: Action): string {
 
 const clone = (b: Bindings): Bindings => structuredClone(b);
 
+/** Logs why saved bindings were not used as they were. Key codes are never logged. */
+function rejectBindings(reason: string) {
+  log.warn('save', 'bindings reset', { reason });
+}
+
 export function loadBindings(): Bindings {
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(STORE);
-    if (!raw) return clone(DEFAULT_BINDINGS);
-    const saved = JSON.parse(raw) as Partial<Record<Action, unknown>>;
-    const out = clone(DEFAULT_BINDINGS);
-    for (const { id } of ACTIONS) {
-      const v = saved[id];
-      if (!Array.isArray(v) || v.length !== 2) continue;
-      const slots = v.map((k) =>
-        Number.isInteger(k) &&
-        (k as number) > 0 &&
-        (k as number) < 512 &&
-        !RESERVED.includes(k as number)
-          ? (k as number)
-          : null,
-      );
-      if (slots.some((k) => k !== null)) out[id] = [slots[0], slots[1]];
-    }
-    return out;
-  } catch {
+    raw = window.localStorage.getItem(STORE);
+  } catch (e) {
+    log.warn('save', 'storage blocked', { op: 'read', name: errorName(e) });
     return clone(DEFAULT_BINDINGS);
   }
+  if (!raw) return clone(DEFAULT_BINDINGS);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    rejectBindings('json');
+    return clone(DEFAULT_BINDINGS);
+  }
+  if (typeof parsed !== 'object' || parsed === null) {
+    rejectBindings('shape');
+    return clone(DEFAULT_BINDINGS);
+  }
+  // Every value is checked below before it is used.
+  const saved = parsed as Partial<Record<Action, unknown>>;
+  const out = clone(DEFAULT_BINDINGS);
+  if (Object.keys(saved).some((k) => !ACTIONS.some((a) => a.id === k)))
+    rejectBindings('unknown action');
+  for (const { id } of ACTIONS) {
+    const v = saved[id];
+    if (!Array.isArray(v) || v.length !== 2) {
+      if (v !== undefined) rejectBindings('shape');
+      continue;
+    }
+    const slots = v.map((k) => {
+      const ok = Number.isInteger(k) && (k as number) > 0 && (k as number) < 512;
+      if (ok && RESERVED.includes(k as number)) rejectBindings('reserved key');
+      return ok && !RESERVED.includes(k as number) ? (k as number) : null;
+    });
+    if (slots.some((k) => k !== null)) out[id] = [slots[0], slots[1]];
+  }
+  return out;
 }
 
 export function saveBindings(b: Bindings) {
   try {
     window.localStorage.setItem(STORE, JSON.stringify(b));
-  } catch {
-    /* storage unavailable: bindings last for this visit only */
+  } catch (e) {
+    // Bindings last for this visit only, so the log is the only trace.
+    log.warn('save', 'storage blocked', { op: 'write', name: errorName(e) });
   }
 }
 
 export function resetBindings(): Bindings {
   try {
     window.localStorage.removeItem(STORE);
-  } catch {
-    /* ignore */
+  } catch (e) {
+    log.warn('save', 'storage blocked', { op: 'remove', name: errorName(e) });
   }
   return clone(DEFAULT_BINDINGS);
 }

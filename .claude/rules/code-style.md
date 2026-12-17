@@ -39,6 +39,9 @@ disagree, fix the linter config, not the code, and say so.
   `enemyList()` and `isShot` in `GameScene.ts`). If an assertion is truly needed, add a comment
   saying why it's safe.
 - Throw only `Error` or a subclass, with a message that helps the person reading the console.
+- Log through `src/log.ts` (ADR 0010). No `console` calls anywhere else: ESLint's `no-console`
+  makes them an error. Log entries hold game state, counts and short fixed messages, never
+  coordinates of a finger, stored text or anything personal (docs/spec/privacy.md).
 - Never swallow errors. Catch only what you can handle (blocked storage, missing Web Audio), and
   say so in a comment.
 - Every promise is awaited, returned or explicitly marked with `void` and a comment.

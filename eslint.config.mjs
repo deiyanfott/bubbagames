@@ -32,7 +32,8 @@ export const config = tseslint.config(
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       'no-var': 'error',
       'prefer-const': 'error',
-      'no-console': ['warn', { allow: ['warn', 'error'] }],
+      // Log through src/log.ts instead (ADR 0010).
+      'no-console': 'error',
       // Google style: named exports only, no namespaces.
       'no-restricted-syntax': [
         'error',
@@ -60,6 +61,11 @@ export const config = tseslint.config(
     files: ['**/*.mjs', '**/*.js', '**/*.cjs'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // The log module is the one place that mirrors entries to the console (dev builds only).
+    files: ['src/log.ts'],
+    rules: { 'no-console': 'off' },
   },
   {
     // Tool config files (Vite, Vitest, Playwright) must use a default export.
