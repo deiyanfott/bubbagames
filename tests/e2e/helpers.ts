@@ -88,12 +88,25 @@ export async function openTouchGame(page: Page, query = '') {
   await page.waitForFunction(() => window.__game.scene.getScenes(true).length > 0);
 }
 
+/** Frames a pressed key stays down, so the game's input read sees it at any frame rate. */
+const HELD_FRAMES = 2;
+
 /**
  * Presses a key the way a player does: held across a few frames, so the game sees it even when
- * frames are slow (CI runners draw much more slowly than a laptop).
+ * frames are slow (CI runners draw much more slowly than a laptop). The hold counts frames as well
+ * as time. A key released inside one frame is never seen as pressed, and a throttled page can take
+ * longer than the time hold for a single frame.
  */
 export async function press(page: Page, key: string) {
+  const start = await page.evaluate(() => window.__game.loop.frame);
   await page.keyboard.down(key);
+  await page.waitForFunction(
+    ([s, n]) => window.__game.loop.frame >= s + n,
+    [start, HELD_FRAMES] as const,
+    {
+      timeout: GAME_WAIT_MS,
+    },
+  );
   await page.waitForTimeout(120);
   await page.keyboard.up(key);
   await page.waitForTimeout(60);

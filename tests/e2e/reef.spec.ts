@@ -125,13 +125,6 @@ async function resultOf<T>(handle: JSHandle<T | null>): Promise<T> {
   return value;
 }
 
-/** Whether the hero's body top is at or above `limit` right now. */
-const bodyTopWithin = (page: Page, limit: number) =>
-  page.evaluate(
-    (l) => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.body.top <= l,
-    limit,
-  );
-
 /**
  * Waits until the Empress has sent `waves` rings of shock orbs and returns the size of each. A
  * ring appears in one frame, so the orbs not seen before are one ring.
@@ -160,7 +153,7 @@ async function orbRings(page: Page, waves: number): Promise<number[]> {
 /**
  * Puts the hero on the floor under the Empress as her sting begins, with the hero's safety off,
  * then waits for the log entry. Returns the hp from before the sting and in the frame the entry
- * was logged, and the foe that stung.
+ * was logged, and the foe that stung. The level must be started with `debug`, for the hurt entry.
  */
 async function standUnderSting(page: Page, logged: 'sting hit' | 'sting resisted') {
   const handle = await page.waitForFunction(
@@ -178,9 +171,13 @@ async function standUnderSting(page: Page, logged: 'sting hit' | 'sting resisted
       }
       const e = window.__log.entries().find((x) => x.msg === msg);
       if (!e) return null;
+      // The hp is taken from the entry logged as the hit lands. A slow frame can pass the whole
+      // invulnerable time before this check runs, and she stings again under a hero who stays.
+      const hurt = window.__log.entries().find((x) => x.msg === 'hurt');
+      const landed = (hurt?.data as { hp?: number } | undefined)?.hp;
       return {
         before: w.__sting.before,
-        after: g.hp,
+        after: landed ?? g.hp,
         kind: String((e.data as { kind?: string } | undefined)?.kind),
       };
     },
@@ -220,20 +217,11 @@ test('swimming: a stroke lifts the hero, it sinks slowly, and it never rises abo
     { timeout: GAME_WAIT_MS },
   );
 
-  // Strokes carry the hero up to the surface line.
-  await placeHero(page, 3 * T, SEA_SURFACE_Y + 40);
-  for (let i = 0; i < 10 && !(await bodyTopWithin(page, SEA_SURFACE_Y + 4)); i++)
-    await press(page, 'ArrowUp');
-  await page.waitForFunction(
-    (limit) =>
-      (window.__game.scene.getScene('Game') as unknown as ReefScene).player.body.top <= limit,
-    SEA_SURFACE_Y + 4,
-    { timeout: GAME_WAIT_MS },
-  );
-
-  // More strokes push against the line and never cross it. A recorder keeps the highest point the
-  // hero reaches between the checks. The game moves the sprite back under the line and the body
-  // follows on the next frame, so the top is worked out from the sprite.
+  // A recorder keeps the highest point the hero reaches in every frame. A stroke peaks and the hero
+  // sinks again between the test's checks, and on a slow page one check can fall anywhere in that
+  // arc, so the top is read from the recorder and not from the moment of a check. The game moves
+  // the sprite back under the line and the body follows on the next frame, so the top is worked
+  // out from the sprite.
   await page.evaluate((above) => {
     const w = window as unknown as { __minTop: number };
     const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
@@ -244,9 +232,22 @@ test('swimming: a stroke lifts the hero, it sinks slowly, and it never rises abo
     };
     record();
   }, topAboveSprite);
+  const highestTop = () =>
+    page.evaluate(() => (window as unknown as { __minTop: number }).__minTop);
+
+  // Strokes carry the hero up to the surface line.
+  await placeHero(page, 3 * T, SEA_SURFACE_Y + 40);
+  for (let i = 0; i < 10 && (await highestTop()) > SEA_SURFACE_Y + 4; i++)
+    await press(page, 'ArrowUp');
+  expect(await highestTop()).toBeLessThanOrEqual(SEA_SURFACE_Y + 4);
+
+  // More strokes push against the line and never cross it.
+  await page.evaluate(() => {
+    (window as unknown as { __minTop: number }).__minTop = Number.POSITIVE_INFINITY;
+  });
   for (let i = 0; i < 5; i++) await press(page, 'ArrowUp');
   await waitFrames(page);
-  const minTop = await page.evaluate(() => (window as unknown as { __minTop: number }).__minTop);
+  const minTop = await highestTop();
 
   expect(minTop).toBeGreaterThanOrEqual(SEA_SURFACE_Y - 1);
 });
@@ -483,7 +484,7 @@ test('the Empress sends 8 shock orbs at full health and 12 below half health', a
 
 test('the Empress stings a hero without blue for exactly one hit', async ({ page }) => {
   // Elfvis is neither strong nor weak on the reef, so a hit costs the plain amount.
-  await startReef(page, 6, 'elfvis');
+  await startReef(page, 6, 'elfvis', { debug: true });
   await quiet(page);
 
   const sting = await standUnderSting(page, 'sting hit');
@@ -494,7 +495,7 @@ test('the Empress stings a hero without blue for exactly one hit', async ({ page
 });
 
 test('blue resists the Empress sting and the hero keeps its hp', async ({ page }) => {
-  await startReef(page, 6, 'elfvis');
+  await startReef(page, 6, 'elfvis', { debug: true });
   await quiet(page);
   await page.evaluate(() => {
     const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
