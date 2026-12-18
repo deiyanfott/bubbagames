@@ -226,6 +226,19 @@ describe('Coral Reef levels', () => {
     expect(reef(2).winds).toHaveLength(1);
   });
 
+  it('has seaweed and urchins on every level, and no more trenches than the spec table', () => {
+    // Trenches per level from the Coral Reef level table, not counting the one ending each undertow.
+    const maxTrenches = [1, 2, 2, 3, 3];
+    NORMAL.forEach((level, i) => {
+      const def = reef(level);
+      expect(count(level, 'seaweed'), `seaweed ${level}`).toBeGreaterThanOrEqual(1);
+      expect(count(level, 'urchin'), `urchins ${level}`).toBeGreaterThanOrEqual(1);
+      expect(def.pits.length - def.winds.length, `trenches ${level}`).toBeLessThanOrEqual(
+        maxTrenches[i],
+      );
+    });
+  });
+
   it('opens the boss arena with blue on the top shelf', () => {
     const arena = buildLevel('coral', BOSS_LEVEL);
     expect(arena.pickups).toEqual([{ x: W / 2, y: GROUND_Y - 290, kind: 'blue' }]);
@@ -233,6 +246,17 @@ describe('Coral Reef levels', () => {
 
   it('starts level 1 with pink', () => {
     expect(reef(1).pickups.find((p) => p.x === 7 * T)?.kind).toBe('pink');
+  });
+});
+
+describe('wind and undertow stretches', () => {
+  // GameScene.activeGust returns the first stretch that matches, which is only right if no two overlap.
+  it.each(EVERY_LEVEL)('%s level %i has no overlapping stretches', (map, level) => {
+    const winds = [...buildLevel(map, level).winds].sort((a, b) => a.x - b.x);
+
+    winds.slice(1).forEach((w, i) => {
+      expect(w.x, `stretch ${i + 1}`).toBeGreaterThanOrEqual(winds[i].x + winds[i].w);
+    });
   });
 });
 

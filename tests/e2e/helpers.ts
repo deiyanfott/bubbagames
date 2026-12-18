@@ -375,3 +375,11 @@ export async function puzzleState(
     return { mistakes: p.mistakes, guessed: p.guessed?.size ?? 0, feedback: p.feedback.text };
   });
 }
+
+/**
+ * Budget for a boss to reach a given move. The Driftlight Empress's queue is about 16 s of game
+ * time (intro, then eight moves), so this covers one full queue, waiting for the same move to come
+ * round a second time, and margin for a slow CI runner. It stays inside the 60 s Playwright test
+ * timeout.
+ */
+export const BOSS_CYCLE_WAIT_MS = 40_000;

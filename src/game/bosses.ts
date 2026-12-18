@@ -442,8 +442,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       case 'pull': {
         if (this.step === 0) {
           this.step = 1;
-          // The boss current points at her, so the hero is drawn in toward the stinging bell.
-          g.bossWind(Math.sign(this.x - p.x) || 1, PULL_MS, BOSS_PULL_PUSH);
+          // The current points at her and is worked out every frame, so a hero who passes under
+          // her is drawn back.
+          g.bossPull(this, PULL_MS, BOSS_PULL_PUSH);
         }
         if (age > 2000) this.next(t);
         break;

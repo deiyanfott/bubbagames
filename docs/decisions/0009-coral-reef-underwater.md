@@ -43,3 +43,25 @@ data and timer, plus a downward drag during a surge). Both reuse existing level 
   change on top of this one.
 - The swim numbers (x0.7, the 280 px/s undertow sink cap) are first guesses to tune in the
   real-device playtest.
+- Santa swims at 168 px/s and a surge pushes at 190 px/s, so during a surge he can't hold his
+  place or swim back against it (review 2026-12-18, code #4). The push goes toward the trench and
+  strokes carry him over it, so it never softlocks. Accepted for the release. The playtest checks
+  whether it feels unfair. If it does, the fix is a lower push or a higher swim factor, not a
+  Santa-only rule.
+
+## Addendum (2026-12-18): difficulty and reef enemy timings
+
+The review found reef enemy timings scaled by difficulty in different ways (code #3). The spec
+said only "speeds multiplied, cooldowns divided".
+
+| Option                                                                | For                                                                               | Against                                                                                       |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Scale every timing by enemy speed                                     | One rule, everything faster on hard                                               | Warnings shrink on hard (the eel's 700 ms lurk becomes 560 ms), harsh for children on a phone |
+| Scale nothing but speeds                                              | Simplest                                                                          | On hard, enemies move faster but don't act more often. Rests and gaps stay as long as on easy |
+| Speeds and cooldowns scale, warnings and action lengths stay (chosen) | Telegraphs stay readable on every difficulty. Matches what the shark already does | Two kinds of timing to tell apart in code, so the constants need a comment                    |
+
+Chosen: speeds are multiplied by the difficulty's enemy speed, cooldowns, rests and gaps between
+actions are divided by it, and warnings and action lengths are the same on every difficulty
+(docs/spec/game-design.md, Coral Reef, Enemies). Only the eel's lurk changes in code. The box
+jellyfish also gets a new rule for when it pulses, so it reaches the hero's height on every
+difficulty. The other worlds keep their current timings.

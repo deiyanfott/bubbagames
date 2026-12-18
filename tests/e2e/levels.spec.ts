@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
+  BOSS_CYCLE_WAIT_MS,
   clearStorage,
   GAME_WAIT_MS,
   gameSnapshot,
@@ -210,7 +211,14 @@ test('reaching the exit starts the next level and saves progress', async ({ page
 test('beating the Tundra boss moves on to the Cloud Palace', async ({ page }) => {
   await openGame(page, '?map=tundra&level=6&char=santa');
   await waitForScene(page, 'Game');
-  await page.waitForTimeout(1500);
+  // The boss can't be hurt during its intro.
+  await page.waitForFunction(
+    () =>
+      (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } }).boss
+        .state !== 'intro',
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
 
   await page.evaluate(() => {
     (
@@ -234,18 +242,21 @@ test('the Storm King fights back, and beating him leads to Coral Reef level 1', 
 }) => {
   await openGame(page, '?map=cloud&level=6&char=fairy');
   await waitForScene(page, 'Game');
-  const moves = new Set<string>();
 
-  for (let i = 0; i < 16; i++) {
-    await page.waitForTimeout(500);
-    moves.add(
-      await page.evaluate(
-        () =>
-          (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } }).boss
-            .state,
-      ),
-    );
-  }
+  // Record each move the Storm King makes until he has shown three different ones.
+  const handle = await page.waitForFunction(
+    () => {
+      const w = window as unknown as { __moves?: string[] };
+      const moves = (w.__moves ??= []);
+      const boss = (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } })
+        .boss;
+      if (boss.state !== 'intro' && !moves.includes(boss.state)) moves.push(boss.state);
+      return moves.length >= 3 ? moves : null;
+    },
+    undefined,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+  const moves = await handle.jsonValue();
   await page.evaluate(() => {
     (
       window.__game.scene.getScene('Game') as unknown as {
@@ -260,6 +271,8 @@ test('the Storm King fights back, and beating him leads to Coral Reef level 1', 
   );
 
   const g = await gameSnapshot(page);
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
   expect([g.map, g.level]).toEqual(['coral', 1]);
-  expect(moves.size).toBeGreaterThanOrEqual(3);
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'coral', level: 1 });
+  expect(moves?.length).toBeGreaterThanOrEqual(3);
 });

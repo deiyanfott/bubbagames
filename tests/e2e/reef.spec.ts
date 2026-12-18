@@ -4,12 +4,14 @@
 // `quiet`, `placeHero` and the spawn calls are set-up shortcuts. They stop the level's own spawns
 // from hitting the hero mid-test and put the hero where the rule under test applies. The keys
 // pressed are real.
-import { expect, test, type Page } from '@playwright/test';
-import { GROUND_Y, SEA_SURFACE_Y, T } from '../../src/constants';
+import { expect, test, type JSHandle, type Page } from '@playwright/test';
+import { GROUND_Y, HAZARD_HITS, HIT, JELLY_SPAWN_Y, SEA_SURFACE_Y, T } from '../../src/constants';
 import {
+  BOSS_CYCLE_WAIT_MS,
   clearStorage,
   GAME_WAIT_MS,
   gameSnapshot,
+  holdUntil,
   openGame,
   press,
   waitForScene,
@@ -21,21 +23,35 @@ interface ReefScene {
   def: {
     pits: { x: number; w: number }[];
     winds: { x: number; w: number; dir: number }[];
+    totemX: number;
+    exitX: number;
   };
   player: {
     x: number;
     y: number;
     setPosition: (x: number, y: number) => void;
-    body: { top: number; velocity: { x: number; y: number } };
+    body: {
+      top: number;
+      velocity: { x: number; y: number };
+      blocked: { down: boolean };
+    };
   };
-  boss?: { state: string; takeDamage: (n: number) => void };
-  enemies: { getChildren: () => { kind: string }[] };
+  boss?: {
+    x: number;
+    y: number;
+    state: string;
+    hp: number;
+    maxHp: number;
+    takeDamage: (n: number) => void;
+  };
+  enemies: { getChildren: () => { kind: string; y: number }[] };
   enemyShots: { getChildren: () => { texture: { key: string } }[] };
   powers: { blue: number };
   invulnUntil: number;
   nextSpawn: number;
-  lastSafe: { x: number; y: number };
-  wasInUndertow: boolean;
+  gateSolved: boolean;
+  hp: number;
+  level: number;
   inWater: boolean;
   time: { now: number };
   spawnEnemy: (kind: string, x: number, y: number) => void;
@@ -45,8 +61,18 @@ test.beforeEach(async ({ page }) => {
   await clearStorage(page);
 });
 
-async function startReef(page: Page, level: number, hero = 'ant') {
-  await openGame(page, `?map=coral&level=${level}&char=${hero}&diff=normal`);
+interface StartOptions {
+  diff?: 'easy' | 'normal' | 'hard';
+  /** Adds `log=debug` to the dev URL, for the entries the game only logs at debug level. */
+  debug?: boolean;
+}
+
+async function startReef(page: Page, level: number, hero = 'ant', opts: StartOptions = {}) {
+  const log = opts.debug ? '&log=debug' : '';
+  await openGame(
+    page,
+    `?map=coral&level=${level}&char=${hero}&diff=${opts.diff ?? 'normal'}${log}`,
+  );
   await waitForScene(page, 'Game');
 }
 
@@ -73,6 +99,96 @@ async function placeHero(page: Page, x: number, y: number) {
 const heroY = (page: Page) =>
   page.evaluate(() => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.y);
 
+/**
+ * Waits until the diagnostics log holds an entry with this message whose data has every field in
+ * `where`, and returns that entry's data.
+ */
+async function waitForLog(page: Page, msg: string, where: Record<string, string | number> = {}) {
+  const handle = await page.waitForFunction(
+    ([m, fields]) => {
+      const e = window.__log.entries().find((x) => {
+        const d = (x.data ?? {}) as Record<string, unknown>;
+        return x.msg === m && Object.entries(fields).every(([k, v]) => d[k] === v);
+      });
+      return e ? (e.data ?? {}) : null;
+    },
+    [msg, where] as const,
+    { timeout: GAME_WAIT_MS },
+  );
+  return (await handle.jsonValue()) as Record<string, unknown>;
+}
+
+/** The value a finished `waitForFunction` returned. It is never null, because null means keep waiting. */
+async function resultOf<T>(handle: JSHandle<T | null>): Promise<T> {
+  const value = await handle.jsonValue();
+  if (value === null) throw new Error('waitForFunction finished with no value');
+  return value;
+}
+
+/** Whether the hero's body top is at or above `limit` right now. */
+const bodyTopWithin = (page: Page, limit: number) =>
+  page.evaluate(
+    (l) => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.body.top <= l,
+    limit,
+  );
+
+/**
+ * Waits until the Empress has sent `waves` rings of shock orbs and returns the size of each. A
+ * ring appears in one frame, so the orbs not seen before are one ring.
+ */
+async function orbRings(page: Page, waves: number): Promise<number[]> {
+  const handle = await page.waitForFunction(
+    (n) => {
+      const w = window as unknown as {
+        __rings?: { seen: WeakSet<object>; sizes: number[] };
+      };
+      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      const rings = (w.__rings ??= { seen: new WeakSet(), sizes: [] });
+      const fresh = g.enemyShots
+        .getChildren()
+        .filter((s) => s.texture.key === 'shock' && !rings.seen.has(s));
+      for (const s of fresh) rings.seen.add(s);
+      if (fresh.length > 0) rings.sizes.push(fresh.length);
+      return rings.sizes.length >= n ? rings.sizes : null;
+    },
+    waves,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+  return resultOf(handle);
+}
+
+/**
+ * Puts the hero on the floor under the Empress as her sting begins, with the hero's safety off,
+ * then waits for the log entry. Returns the hp from before the sting and in the frame the entry
+ * was logged, and the foe that stung.
+ */
+async function standUnderSting(page: Page, logged: 'sting hit' | 'sting resisted') {
+  const handle = await page.waitForFunction(
+    ([msg, floorY]) => {
+      const w = window as unknown as { __sting?: { before: number } };
+      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      if (!w.__sting) {
+        if (g.boss?.state !== 'sting') return null;
+        // Set-up shortcut: safety off and the hero under her, so only her sting acts on it.
+        g.invulnUntil = 0;
+        g.player.setPosition(g.boss.x, floorY - 40);
+        g.player.body.velocity.x = 0;
+        g.player.body.velocity.y = 0;
+        w.__sting = { before: g.hp };
+      }
+      const e = window.__log.entries().find((x) => x.msg === msg);
+      if (!e) return null;
+      return {
+        before: w.__sting.before,
+        after: g.hp,
+        kind: String((e.data as { kind?: string } | undefined)?.kind),
+      };
+    },
+    [logged, GROUND_Y] as const,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+  return resultOf(handle);
+}
 test('swimming: a stroke lifts the hero, it sinks slowly, and it never rises above the sea surface', async ({
   page,
 }) => {
@@ -91,6 +207,12 @@ test('swimming: a stroke lifts the hero, it sinks slowly, and it never rises abo
     { timeout: GAME_WAIT_MS },
   );
   const sunk = await heroY(page);
+  // The body's top is a fixed distance above the sprite's y. Measured here, mid-water, where the
+  // body and sprite agree.
+  const topAboveSprite = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+    return g.player.body.top - g.player.y;
+  });
   await press(page, 'Space');
   await page.waitForFunction(
     (y) => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.y < y - 40,
@@ -98,53 +220,75 @@ test('swimming: a stroke lifts the hero, it sinks slowly, and it never rises abo
     { timeout: GAME_WAIT_MS },
   );
 
-  // Strokes at the top of the water push against the surface line and never leave it.
+  // Strokes carry the hero up to the surface line.
   await placeHero(page, 3 * T, SEA_SURFACE_Y + 40);
-  for (let i = 0; i < 4; i++) await press(page, 'ArrowUp');
-  await waitFrames(page);
-  const top = await page.evaluate(
-    () => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.body.top,
+  for (let i = 0; i < 10 && !(await bodyTopWithin(page, SEA_SURFACE_Y + 4)); i++)
+    await press(page, 'ArrowUp');
+  await page.waitForFunction(
+    (limit) =>
+      (window.__game.scene.getScene('Game') as unknown as ReefScene).player.body.top <= limit,
+    SEA_SURFACE_Y + 4,
+    { timeout: GAME_WAIT_MS },
   );
 
-  expect(top).toBeGreaterThanOrEqual(SEA_SURFACE_Y - 1);
+  // More strokes push against the line and never cross it. A recorder keeps the highest point the
+  // hero reaches between the checks. The game moves the sprite back under the line and the body
+  // follows on the next frame, so the top is worked out from the sprite.
+  await page.evaluate((above) => {
+    const w = window as unknown as { __minTop: number };
+    const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+    w.__minTop = Number.POSITIVE_INFINITY;
+    const record = () => {
+      w.__minTop = Math.min(w.__minTop, g.player.y + above);
+      requestAnimationFrame(record);
+    };
+    record();
+  }, topAboveSprite);
+  for (let i = 0; i < 5; i++) await press(page, 'ArrowUp');
+  await waitFrames(page);
+  const minTop = await page.evaluate(() => (window as unknown as { __minTop: number }).__minTop);
+
+  expect(minTop).toBeGreaterThanOrEqual(SEA_SURFACE_Y - 1);
 });
 
 test('undertow pushes the hero toward the trench and no respawn point is saved in it', async ({
   page,
 }) => {
-  await startReef(page, 2);
+  await startReef(page, 2, 'ant', { debug: true });
   await quiet(page);
   const wind = await page.evaluate(() => {
     const w = (window.__game.scene.getScene('Game') as unknown as ReefScene).def.winds[0];
     return { x: w.x, w: w.w, dir: w.dir };
   });
 
-  // Control: a respawn point is saved on the floor outside the undertow.
-  const sentinel = { x: -1, y: -1 };
-  await page.evaluate((s) => {
-    (window.__game.scene.getScene('Game') as unknown as ReefScene).lastSafe = s;
-  }, sentinel);
+  // Control: on the floor outside the undertow, a respawn point is saved (logged at debug level).
   await placeHero(page, wind.x - 3 * T, GROUND_Y - 40);
   await page.waitForFunction(
-    () => (window.__game.scene.getScene('Game') as unknown as ReefScene).lastSafe.x !== -1,
-    undefined,
+    (x) =>
+      window.__log
+        .entries()
+        .some((e) => e.msg === 'respawn point saved' && (e.data as { x: number }).x >= x),
+    wind.x - 5 * T,
     { timeout: GAME_WAIT_MS },
   );
 
-  // Standing in the undertow, the point is refused.
-  await page.evaluate((s) => {
-    (window.__game.scene.getScene('Game') as unknown as ReefScene).lastSafe = s;
-  }, sentinel);
+  // Standing in the undertow, the point is refused and none is saved inside the stretch.
   await placeHero(page, wind.x + 2 * T, GROUND_Y - 40);
-  await page.waitForFunction(
-    () => (window.__game.scene.getScene('Game') as unknown as ReefScene).wasInUndertow,
-    undefined,
-    { timeout: GAME_WAIT_MS },
+  const refused = await waitForLog(page, 'respawn point refused', {
+    reason: 'undertow',
+  });
+  await waitFrames(page, 150);
+  const savedInside = await page.evaluate(
+    ([from, to]) =>
+      window.__log.entries().filter((e) => {
+        const x = (e.data as { x?: number } | undefined)?.x ?? -1;
+        return e.msg === 'respawn point saved' && x >= from && x <= to;
+      }).length,
+    [wind.x, wind.x + wind.w],
   );
-  const saved = await page.evaluate(
-    () => (window.__game.scene.getScene('Game') as unknown as ReefScene).lastSafe,
-  );
-  expect(saved).toEqual(sentinel);
+
+  expect(refused).toEqual({ reason: 'undertow' });
+  expect(savedInside).toBe(0);
 
   // A surge pushes the idle hero along the stretch, toward the trench.
   const start = await page.evaluate(
@@ -161,33 +305,49 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
 test('a trench hit costs hazard damage and sends the hero back to the last safe ground', async ({
   page,
 }) => {
-  await startReef(page, 1, 'ant');
+  // Elfvis is neither strong nor weak on the reef, so a hit costs the plain amount.
+  await startReef(page, 1, 'elfvis', { debug: true });
+  await quiet(page);
   const pit = await page.evaluate(
     () => (window.__game.scene.getScene('Game') as unknown as ReefScene).def.pits[0],
   );
-  await page.evaluate(() => {
-    (window.__game.scene.getScene('Game') as unknown as ReefScene).nextSpawn =
-      Number.POSITIVE_INFINITY;
-  });
 
   // Stand on the floor just before the trench so a respawn point is saved there.
   await placeHero(page, pit.x - 2 * T, GROUND_Y - 40);
   await page.waitForFunction(
-    (x) => (window.__game.scene.getScene('Game') as unknown as ReefScene).lastSafe.x > x - 150,
-    pit.x,
+    (x) =>
+      window.__log
+        .entries()
+        .some((e) => e.msg === 'respawn point saved' && (e.data as { x: number }).x > x),
+    pit.x - 150,
     { timeout: GAME_WAIT_MS },
   );
+  const hpBefore = (await gameSnapshot(page)).hp;
   await placeHero(page, pit.x + pit.w / 2, GROUND_Y + T);
-  await page.waitForFunction(
-    (x) => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.x < x,
-    pit.x,
-    { timeout: GAME_WAIT_MS },
+  // Read in the frame the hit is logged, before the hero has moved on from where it was sent.
+  const handle = await page.waitForFunction(
+    () => {
+      const e = window.__log.entries().find((x) => x.msg === 'hazard hit');
+      if (!e) return null;
+      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      return {
+        data: e.data as { kind: string; backX: number; backY: number },
+        hp: g.hp,
+        x: g.player.x,
+        y: g.player.y,
+      };
+    },
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
   );
+  const hit = await resultOf(handle);
 
-  const g = await gameSnapshot(page);
-  // The Ant is weak on the reef: 3 hits of 3 hp from 14 (src/game/health.ts).
-  expect(g.hp).toBe(14 - 9);
-  expect(g.lives).toBe(3);
+  expect(hit.data.kind).toBe('trench');
+  expect(hit.hp).toBe(hpBefore - HAZARD_HITS * HIT);
+  expect(Math.abs(hit.x - hit.data.backX)).toBeLessThanOrEqual(2);
+  // The hero is put 20 px above the saved point.
+  expect(Math.abs(hit.y - (hit.data.backY - 20))).toBeLessThanOrEqual(8);
+  expect((await gameSnapshot(page)).lives).toBe(3);
 });
 
 test('blue resists jellyfish and eel contact, but not crabs', async ({ page }) => {
@@ -227,22 +387,50 @@ test('blue resists jellyfish and eel contact, but not crabs', async ({ page }) =
   expect(before).toBe(14);
 });
 
+for (const diff of ['normal', 'hard'] as const) {
+  test(`a box jellyfish sinks to the hero's height on ${diff}`, async ({ page }) => {
+    await startReef(page, 4, 'ant', { diff });
+    await quiet(page);
+    await page.waitForFunction(
+      () => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.body.blocked.down,
+      undefined,
+      { timeout: GAME_WAIT_MS },
+    );
+
+    // Set-up shortcut: one jellyfish, up at its spawn height and 300 px ahead of the hero.
+    await page.evaluate((spawnY) => {
+      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      g.spawnEnemy('boxjelly', g.player.x + 300, spawnY);
+    }, JELLY_SPAWN_Y);
+
+    await page.waitForFunction(
+      () => {
+        const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+        const jelly = g.enemies.getChildren().find((e) => e.kind === 'boxjelly');
+        return !!jelly && Math.abs(jelly.y - g.player.y) < 40;
+      },
+      undefined,
+      { timeout: GAME_WAIT_MS },
+    );
+  });
+}
+
 test('the Driftlight Empress follows her moves in order, summons eels, and beating her wins the game', async ({
   page,
 }) => {
   await startReef(page, 6, 'fairy');
   await quiet(page);
 
-  // Record every move and the most shock orbs seen at once, until the first summon adds eels.
+  // Record every move until the first summon adds eels.
   await page.waitForFunction(
     () => {
-      const w = window as unknown as { __seen?: { moves: string[]; orbs: number; eels: number } };
+      const w = window as unknown as {
+        __seen?: { moves: string[]; eels: number };
+      };
       const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
-      const seen = (w.__seen ??= { moves: [], orbs: 0, eels: 0 });
+      const seen = (w.__seen ??= { moves: [], eels: 0 });
       const state = g.boss?.state ?? '';
       if (state && seen.moves.at(-1) !== state) seen.moves.push(state);
-      const orbs = g.enemyShots.getChildren().filter((s) => s.texture.key === 'shock').length;
-      seen.orbs = Math.max(seen.orbs, orbs);
       seen.eels = Math.max(
         seen.eels,
         g.enemies.getChildren().filter((e) => e.kind === 'eel').length,
@@ -250,10 +438,10 @@ test('the Driftlight Empress follows her moves in order, summons eels, and beati
       return seen.moves.includes('summon') && seen.eels >= 2;
     },
     undefined,
-    { timeout: 40_000, polling: 'raf' },
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
   );
   const seen = await page.evaluate(
-    () => (window as unknown as { __seen: { moves: string[]; orbs: number; eels: number } }).__seen,
+    () => (window as unknown as { __seen: { moves: string[]; eels: number } }).__seen,
   );
   await page.evaluate(() => {
     (window.__game.scene.getScene('Game') as unknown as ReefScene).boss?.takeDamage(999);
@@ -268,6 +456,160 @@ test('the Driftlight Empress follows her moves in order, summons eels, and beati
     'drift',
     'summon',
   ]);
-  expect(seen.moves).toContain('summon');
-  expect(seen.orbs).toBeGreaterThanOrEqual(8);
+});
+
+test('the Empress sends 8 shock orbs at full health and 12 below half health', async ({ page }) => {
+  await startReef(page, 6, 'fairy');
+  await quiet(page);
+  const first = await orbRings(page, 1);
+
+  // Set-up shortcut: damage in place of the many hits it would take to bring her below half.
+  await page.evaluate(() => {
+    const boss = (window.__game.scene.getScene('Game') as unknown as ReefScene).boss;
+    boss?.takeDamage(boss.maxHp * 0.6);
+  });
+  const rings = await orbRings(page, 2);
+
+  expect(first).toEqual([8]);
+  expect(rings).toEqual([8, 12]);
+});
+
+test('the Empress stings a hero without blue for exactly one hit', async ({ page }) => {
+  // Elfvis is neither strong nor weak on the reef, so a hit costs the plain amount.
+  await startReef(page, 6, 'elfvis');
+  await quiet(page);
+
+  const sting = await standUnderSting(page, 'sting hit');
+
+  // The log names every Boss 'boss', so this is the Empress only because she is the one on screen.
+  expect(sting.kind).toBe('boss');
+  expect(sting.after).toBe(sting.before - HIT);
+});
+
+test('blue resists the Empress sting and the hero keeps its hp', async ({ page }) => {
+  await startReef(page, 6, 'elfvis');
+  await quiet(page);
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+    g.powers.blue = g.time.now + 60_000;
+  });
+
+  const sting = await standUnderSting(page, 'sting resisted');
+
+  // The log names every Boss 'boss', so this is the Empress only because she is the one on screen.
+  expect(sting.kind).toBe('boss');
+  expect(sting.after).toBe(sting.before);
+  expect(await page.evaluate(() => window.__log.entries().some((e) => e.msg === 'sting hit'))).toBe(
+    false,
+  );
+});
+
+test('blue resists the Empress shock orbs and the hero keeps its hp', async ({ page }) => {
+  await startReef(page, 6, 'elfvis', { debug: true });
+  await quiet(page);
+  const hpBefore = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+    g.powers.blue = g.time.now + 60_000;
+    g.invulnUntil = 0;
+    return g.hp;
+  });
+
+  // Set-up shortcut: while she pulses, keep the hero level with her and in the path of an orb.
+  await page.waitForFunction(
+    () => {
+      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      if (g.boss?.state === 'pulse') {
+        const side = g.boss.x > 480 ? -1 : 1;
+        g.player.setPosition(g.boss.x + side * 160, g.boss.y);
+        g.player.body.velocity.x = 0;
+        g.player.body.velocity.y = 0;
+      }
+      return window.__log.entries().some((e) => e.msg === 'shock resisted');
+    },
+    undefined,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+
+  expect((await gameSnapshot(page)).hp).toBe(hpBefore);
+  expect(await page.evaluate(() => window.__log.entries().some((e) => e.msg === 'shock hit'))).toBe(
+    false,
+  );
+});
+
+test('the Empress pull drifts the hero toward her from both sides', async ({ page }) => {
+  await startReef(page, 6, 'fairy');
+  await quiet(page);
+
+  // Set-up shortcut: within one pull, put the hero left of her, then right of her. Her x is read
+  // each time, because she drifts toward the hero before the pull.
+  const handle = await page.waitForFunction(
+    () => {
+      const w = window as unknown as {
+        __pull?: { phase: number; from: number; fromRight: number };
+      };
+      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      const boss = g.boss;
+      if (!boss) return null;
+      const put = (x: number) => {
+        g.player.setPosition(x, boss.y);
+        g.player.body.velocity.x = 0;
+        g.player.body.velocity.y = 0;
+      };
+      const pull = w.__pull;
+      if (!pull) {
+        if (boss.state !== 'pull') return null;
+        const from = Math.max(boss.x - 80, 24);
+        w.__pull = { phase: 1, from, fromRight: 0 };
+        put(from);
+        return null;
+      }
+      if (boss.state !== 'pull') return { leftSide: pull.phase > 1, rightSide: false };
+      if (pull.phase === 1 && g.player.x > pull.from + 15) {
+        pull.phase = 2;
+        pull.fromRight = boss.x + 80;
+        put(pull.fromRight);
+      } else if (pull.phase === 2 && g.player.x < pull.fromRight - 15) {
+        return { leftSide: true, rightSide: true };
+      }
+      return null;
+    },
+    undefined,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+
+  expect(await handle.jsonValue()).toEqual({ leftSide: true, rightSide: true });
+});
+
+test('swimming high above the totem still opens its puzzle', async ({ page }) => {
+  await startReef(page, 1);
+  await quiet(page);
+  const totemX = await page.evaluate(
+    () => (window.__game.scene.getScene('Game') as unknown as ReefScene).def.totemX,
+  );
+
+  await placeHero(page, totemX - 100, SEA_SURFACE_Y + 30);
+  await holdUntil(page, 'd', () => window.__game.scene.isActive('Puzzle'));
+
+  await waitForScene(page, 'Puzzle');
+});
+
+test('swimming high through the exit with the gate open starts the next level', async ({
+  page,
+}) => {
+  await startReef(page, 1);
+  await quiet(page);
+  const exitX = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+    g.gateSolved = true;
+    return g.def.exitX;
+  });
+
+  await placeHero(page, exitX - 100, SEA_SURFACE_Y + 30);
+  await holdUntil(
+    page,
+    'd',
+    () => (window.__game.scene.getScene('Game') as unknown as ReefScene).level === 2,
+  );
+
+  expect((await gameSnapshot(page)).level).toBe(2);
 });

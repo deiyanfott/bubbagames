@@ -74,6 +74,17 @@ describe('loadProgress with edited or corrupted storage', () => {
   it('accepts the boss level', () => {
     expect(load(JSON.stringify({ ...valid, level: 6 }))?.level).toBe(6);
   });
+
+  it('returns a Coral Reef boss save unchanged', () => {
+    const reefBoss: Progress = {
+      map: 'coral',
+      level: 6,
+      character: 'mermaid',
+      difficulty: 'hard',
+    };
+
+    expect(load(JSON.stringify(reefBoss))).toEqual(reefBoss);
+  });
 });
 
 describe('when the browser blocks storage', () => {

@@ -47,8 +47,10 @@ export const LAKE_SWIM_FACTOR = 0.55;
 export const REEF_SWIM_FACTOR = 0.7;
 /** Top of the water in the reef, just below the HUD panel. The hero can't swim above it. */
 export const SEA_SURFACE_Y = 96;
-/** Undertow push toward the trench during a surge (px/s). The Cloud Palace gust is the same. */
-export const UNDERTOW_PUSH = 190;
+/** Push of a wind gust or an undertow surge (px/s). Cloud Palace wind and reef undertow share it. */
+export const GUST_PUSH = 190;
+/** Push of the Storm King's boss wind (px/s). */
+export const BOSS_WIND_PUSH = 260;
 /** Net downward gravity during an undertow surge (px/s squared), double the calm water value. */
 export const UNDERTOW_NET_GRAVITY = 750;
 /** Sink cap during an undertow surge (px/s). */
@@ -59,6 +61,19 @@ export const SWIM_LANE_MIN_Y = 136;
 export const SWIM_LANE_FLOOR_GAP = 30;
 /** Height a box jellyfish spawns at, before it sinks into view (px). */
 export const JELLY_SPAWN_Y = 110;
+/** Box jellyfish (spec, Coral Reef, Enemies). Speeds scale with enemy speed, the beat divides by it. */
+export const JELLY_DRIFT_SPEED = 40;
+export const JELLY_BEAT_MS = 1400;
+/** Length of an upward pulse. It is an action length, so enemy speed doesn't change it. */
+export const JELLY_PULSE_MS = 350;
+export const JELLY_PULSE_SPEED = 120;
+export const JELLY_SINK_SPEED = 40;
+/** The sink stops this far above the floor (px). */
+export const JELLY_FLOOR_GAP_PX = 60;
+/** Half the jellyfish's hitbox height (px), so its top can be kept under the sea surface. */
+export const JELLY_HALF_HEIGHT_PX = 17;
+/** Within this many px of the Empress's x her pull pushes neither way. */
+export const PULL_DEAD_ZONE_PX = 16;
 /** Boss current toward the Driftlight Empress during her pull (px/s). */
 export const BOSS_PULL_PUSH = 260;
 export const HURT_INVULN_MS = 1000;

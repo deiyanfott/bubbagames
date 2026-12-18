@@ -1,6 +1,7 @@
 // Enemy behaviours for every map.
 import Phaser from 'phaser';
-import { GROUND_Y, H } from '../constants';
+import { GROUND_Y, H, JELLY_BEAT_MS, JELLY_DRIFT_SPEED, JELLY_PULSE_MS } from '../constants';
+import { jellyPulsesAtBeat, jellyVelocityY } from './swim';
 import type { EnemyKind } from './level';
 import { solidAt } from './level';
 import { log } from '../log';
@@ -651,18 +652,22 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.setFlipX(this.dir < 0);
   }
 
-  /** Drifts toward the hero and bobs: a short pulse up every 1400 ms, then a slow sink. */
+  /** Drifts toward the hero, sinking to its height, then bobbing there with a pulse each beat. */
   private updateJelly(t: number, dx: number, heroY: number, ms: number) {
     const b = this.body as Phaser.Physics.Arcade.Body;
-    const sinceBeat = (t - this.stateAt) % (JELLY_BEAT_MS / ms);
-    const pulsing = sinceBeat < JELLY_PULSE_MS;
-    // The sink stops once it is level with the hero, so it bobs there instead of reaching the floor.
-    const sinking = this.y < heroY && this.y < GROUND_Y - JELLY_FLOOR_GAP_PX;
+    const beatMs = JELLY_BEAT_MS / ms;
+    const beat = Math.floor((t - this.stateAt) / beatMs);
+    // Decided once at the start of the beat and kept, so a pulse can't flicker off mid-way.
+    if (beat !== this.data2.beat) {
+      this.data2.beat = beat;
+      this.data2.pulse = jellyPulsesAtBeat(this.y, heroY) ? 1 : 0;
+    }
+    const pulsing = !!this.data2.pulse && (t - this.stateAt) % beatMs < JELLY_PULSE_MS;
     b.setVelocity(
       (Math.sign(dx) || 1) * JELLY_DRIFT_SPEED * ms,
-      pulsing ? -JELLY_PULSE_SPEED : sinking ? JELLY_SINK_SPEED : 0,
+      jellyVelocityY(this.y, heroY, pulsing, ms),
     );
-    this.setTexture(`boxjelly_${pulsing ? 1 : 0}`);
+    this.setFrame2(JELLY_FRAMES, pulsing ? 1 : 0);
   }
 
   /** Lurks at a screen edge, crackling (a warning), then darts straight across. */
@@ -670,7 +675,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const b = this.body as Phaser.Physics.Arcade.Body;
     if (this.state === 'dart') {
       b.setVelocityX(this.dir * EEL_DART_SPEED * ms);
-      this.setTexture('eel_0');
+      this.setFrame2(EEL_FRAMES, 0);
     } else {
       b.setVelocityX(0);
       if (!this.data2.zapped) {
@@ -678,8 +683,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.game2.sfxZap();
       }
       // Flicker between the glowing and plain frames so the warning is easy to see.
-      this.setTexture(`eel_${Math.floor(t / 90) % 2}`);
-      if (t - this.stateAt > EEL_LURK_MS / ms) this.setState2('dart', t);
+      this.setFrame2(EEL_FRAMES, Math.floor(t / 90) % 2);
+      if (t - this.stateAt > EEL_LURK_MS) this.setState2('dart', t);
     }
     b.setVelocityY(0);
     this.setFlipX(this.dir < 0);
@@ -705,12 +710,22 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     b.setVelocityX(0);
   }
 
+  /** Sets a texture from a constant key list, only when the frame changes. */
+  private setFrame2(keys: readonly string[], i: number) {
+    if (this.texture.key !== keys[i]) this.setTexture(keys[i]);
+  }
+
   setState2(s: string, t: number) {
     this.state = s;
     this.stateAt = t;
   }
 }
 
+/**
+ * Coral Reef timing rule (spec, Coral Reef, Enemies): speeds are multiplied by the difficulty's
+ * enemy speed, cooldowns, rests and gaps are divided by it, and warnings and action lengths
+ * (lurk, tail flick, charge, pulse, crab legs, urchin cycle) never change.
+ */
 /** Crab scuttle (spec, Enemies): toward the hero, then back, at one speed. */
 const CRAB_FORWARD_MS = 1200;
 const CRAB_BACK_MS = 500;
@@ -725,16 +740,11 @@ const SHARK_REST_MS = 800;
 const SHARK_GAP_MS = 2500;
 const SHARK_LANE_PX = 40;
 const SHARK_RANGE_PX = 420;
-/** Box jellyfish (spec, Enemies). The pulse length makes one beat rise as far as it sinks. */
-const JELLY_DRIFT_SPEED = 40;
-const JELLY_BEAT_MS = 1400;
-const JELLY_PULSE_MS = 350;
-const JELLY_PULSE_SPEED = 120;
-const JELLY_SINK_SPEED = 40;
-const JELLY_FLOOR_GAP_PX = 60;
 /** Electric eel (spec, Enemies). */
 const EEL_LURK_MS = 700;
 const EEL_DART_SPEED = 460;
+const JELLY_FRAMES = ['boxjelly_0', 'boxjelly_1'] as const;
+const EEL_FRAMES = ['eel_0', 'eel_1'] as const;
 /** Swimmers farther than this from the camera centre are removed (spec, Enemies). */
 const SWIMMER_KEEP_PX = 1100;
 
