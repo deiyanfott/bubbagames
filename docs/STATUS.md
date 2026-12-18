@@ -1,18 +1,20 @@
 # Status
 
-**Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace, on
-keyboard and touch (PR #8).
+**Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra, Cloud Palace and Coral
+Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
-**This phase: Coral Reef (world 4)** on `feat/coral-reef`: built, reviewed (CONCERNS), review
-fixes in docs/reviews/2026-12-18-coral-reef-fixes.md. Designed in docs/spec/game-design.md
-(Coral Reef section) and ADR 0009. It goes live when the PR merges.
-**Next:** per-world backgrounds (texture memory, below), then Forest Grove and Candyland, one at
-a time.
+**This phase: world 5 design (PR #20)** on `docs/forest-sugarplum-design`: Mossvine Wilds
+(world 5, renamed from "Forest Grove", a Steam game's title) and Sugarplum Peaks (world 6,
+renamed from "Candyland", a Hasbro trademark), designed together in docs/spec/game-design.md
+and ADR 0012, built one at a time, each in its own PR.
+**Next:** B1, the per-world backgrounds (texture memory, below, ADR 0012), then Mossvine Wilds.
 
 ## Open questions (user)
 
-- Forest Grove and Candyland: enemies, hazards, bosses and power-up effects are not designed yet.
+- Pink in Mossvine Wilds: decided by default (not asked separately) to pass through boulders,
+  the pattern of every other world. The user can change it before the build. (Sugarplum Peaks
+  pink was confirmed on 2026-12-19.)
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
   block force pushes and deletions). `e2e` is the gate job from ADR 0011.
@@ -21,7 +23,7 @@ a time.
 
 ## TODO
 
-### Coral Reef (feat/coral-reef)
+### Coral Reef (PR #21, merged 2026-12-19)
 
 - [x] Coral Reef: constants, level generation, art, enemies, obstacles, underwater movement,
       the Driftlight Empress (`BossKind` `'empress'`), hangman words, README rows (add-map
@@ -37,16 +39,77 @@ a time.
 - [x] Trademark search for "Driftlight Empress" and "Driftlight" before the merge (the user's
       decision, 2026-12-18): web search and IP Australia quick search done, the user kept the
       name. Results in the Coral Reef Names section of docs/spec/game-design.md.
-- [ ] Real-device playtest of swimming on iPad and phone, after the merge: tap per stroke, swim
-      speeds (ADR 0009 x0.7), undertow (Santa can't swim against a surge, ADR 0009), box
-      jellyfish reaching the hero's height on hard, and the Empress's pull.
+- [ ] Real-device playtest of swimming on iPad and phone: tap per stroke, swim speeds (ADR 0009
+      x0.7), undertow (Santa can't swim against a surge, ADR 0009), box jellyfish reaching the
+      hero's height on hard, and the Empress's pull. Also watch for lava in the Desert not
+      costing hp (flaky lava journey, below).
 
-### Before Forest Grove
+### Before Mossvine Wilds
 
-- [ ] Texture memory: about 50 MB with four worlds (about 12.4 MB a world: 6.2 MB GPU texture
-      plus 6.2 MB source canvas, perf review 2026-12-18). Fine for the reef. First task before
-      Forest Grove: draw only the current world's three backgrounds and remove the other worlds'
+- [ ] B1 (ADR 0012, `perf/world-backgrounds`): texture memory is about 50 MB with four worlds
+      (about 12.4 MB a world: 6.2 MB GPU texture plus 6.2 MB source canvas, perf review
+      2026-12-18). Draw only the current world's three backgrounds and remove the other worlds'
       textures on a world change. This also takes the reef's extra boot draws (perf #2) off boot.
+- [ ] Flaky lava journey: `tests/e2e/levels.spec.ts` 'lava costs three hits...' sometimes times
+      out on CI's slow runner (about 15 fps). On 2026-12-19 the first lava fall never cost hp
+      (line 103) and the retry passed. That part of the test matches main, so either the test's
+      drop races the game or a real lava fall sometimes doesn't register at a low frame rate.
+      Investigate before the next world. Watch for lava not hurting during the device playtest.
+
+### Mossvine Wilds (world 5, `feat/mossvine-wilds` after B1)
+
+Design: docs/spec/game-design.md (Mossvine Wilds) and ADR 0012 (build brief tasks F1 to F6). The
+`MapId` and log category stay `'forest'`.
+
+- [ ] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn tables, features (ravines, boulders, flytraps), seed 5000 + level x 37.
+- [ ] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
+      and evil fairy (levels 4 and 5).
+- [ ] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
+      fairies summons in turns.
+- [ ] F4 hangman words, `buzz` and `bark` sounds, `forest` log points, README rows.
+- [ ] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Mossvine Wilds level 1,
+      a touch run, pink ending inside a boulder.
+- [ ] F6 real-device check (fire ants under the touch pads, branch warnings, walking against the
+      bark on touch).
+- [ ] IP Australia register search for "Mossvine Wilds", "Mossvine", "Baboon King" and "The
+      Baboon King" before release. The web search (2026-12-18) found no game or product with
+      these names. Never shorten the boss to "Baboon" on screen (a live US mark for game
+      software).
+- [ ] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts`, done in F1. The docs, README
+      and the `game-rules` skill are renamed.
+
+### Sugarplum Peaks (world 6, `feat/sugarplum-peaks` after Mossvine Wilds)
+
+Design: docs/spec/game-design.md (Sugarplum Peaks) and ADR 0012 (tasks S1 to S6). The `MapId`
+stays `'candy'`.
+
+- [ ] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
+      (caramel pits, candy cane statues, cream shooters), seed 6000 + level x 37.
+- [ ] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy
+      cane statue, evil elf and gingerbread mini (levels 4 and 5).
+- [ ] S3 the Gingerbread Nutcracker (`BossKind` `'nutcracker'`): run, crack, hop, rain, minis
+      and elves summons in turns. Check the 26-character name fits on a phone.
+- [ ] S4 hangman words, `boing` sound, `candy` log points, README rows.
+- [ ] S5 journeys: Victory moves to the Gingerbread Nutcracker, Baboon King to Sugarplum Peaks
+      level 1, a touch run.
+- [ ] S6 real-device check (gumball warnings beside the touch pads, jumping the Nutcracker's
+      run).
+- [ ] IP Australia register search for "Sugarplum Peaks", "Sugar Plum Peaks", "Gingerbread
+      Nutcracker" and "The Gingerbread Nutcracker" before release. The web search (2026-12-18)
+      found no game using them. "Gingerbread nutcracker" is a common decoration description, so
+      the boss art must not copy those decorations. Never show "candy" in a player-facing name
+      (King holds CANDY for video games).
+- [ ] Rename "Candyland" in `src/constants.ts` (`MAP_NAMES`, `MAP_TITLES`), done in S1. The docs,
+      README and the `game-rules` skill are renamed.
+
+### Second attack and special keys (own PR, or with Mossvine Wilds or Sugarplum Peaks)
+
+- [ ] Keyboard: add Shift as a second attack key and M as a second special key (the empty second
+      slots in `DEFAULT_BINDINGS`, `src/controls.ts`). Update `docs/spec/controls.md`, the README
+      controls table and the controls unit test. Its own PR, `feat(controls): ...`, or folded
+      into the Mossvine Wilds or Sugarplum Peaks build (the user's decision, 2026-12-19). Players
+      with saved bindings keep their own slots. Tapping Shift quickly can open Windows Sticky
+      Keys.
 
 ### Deferred from the Coral Reef review (docs/reviews/2026-12-18-coral-reef-fixes.md)
 

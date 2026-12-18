@@ -13,7 +13,7 @@ The `e2e` job in `.github/workflows/ci.yml` runs 90 Playwright journeys in four 
 (`gameplay` and `production` at 960 by 540 on the desktop, `phone-portrait` and `phone-landscape`
 in touch mode) on one worker with one retry. It took 13.9 to 28.9 minutes depending on the runner,
 against a 35 minute limit (raised from 20 in PR #18). Each new journey, and each retry, eats the
-margin, and the Coral Reef, Forest Grove and Candyland maps will add more.
+margin, and the Coral Reef, Mossvine Wilds and Sugarplum Peaks maps will add more.
 
 The journeys are timing sensitive (game timers and frame waits). Slow runners already caused
 failures, fixed in D11 of the PR #18 review by sharing `SCENE_WAIT_MS` (30 s) and `GAME_WAIT_MS`

@@ -54,14 +54,14 @@ segments (4 hp) or fewer, which keeps the old warning point of about 30% of the 
 Each world has five normal levels, then a boss arena (level 6). Levels get longer, enemies come
 faster and more are allowed on screen as the level number goes up.
 
-| Order | World        | Status   | Enemies                                                | Obstacles                                | Boss                   |
-| ----- | ------------ | -------- | ------------------------------------------------------ | ---------------------------------------- | ---------------------- |
-| 1     | Desert       | Released | Scorpion, vulture, whirlwind, sandworm, imp            | Lava pits, lakes, cacti                  | The Lava Monster       |
-| 2     | Tundra       | Released | Bear, snowman, icicle, yeti, deckhand                  | Pits, cracked ice, seals                 | The Evil Pirate Queen  |
-| 3     | Cloud Palace | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp  | Sky gaps, wind, statues                  | The Storm King         |
-| 4     | Coral Reef   | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5) | Trenches, undertow, seaweed, sea urchins | The Driftlight Empress |
-| 5     | Forest Grove | Planned  | To design                                              | To design                                | To design              |
-| 6     | Candyland    | Planned  | To design                                              | To design                                | To design              |
+| Order | World           | Status   | Enemies                                                                                                            | Obstacles                                | Boss                       |
+| ----- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | -------------------------- |
+| 1     | Desert          | Released | Scorpion, vulture, whirlwind, sandworm, imp                                                                        | Lava pits, lakes, cacti                  | The Lava Monster           |
+| 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Pits, cracked ice, seals                 | The Evil Pirate Queen      |
+| 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, wind, statues                  | The Storm King             |
+| 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins | The Driftlight Empress     |
+| 5     | Mossvine Wilds  | Designed | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                        | The Baboon King            |
+| 6     | Sugarplum Peaks | Designed | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues         | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
 
@@ -72,20 +72,24 @@ Level guarantees, tested in `src/game/level.test.ts` for every released world an
 - Cloud Palace wind and Coral Reef undertow always push toward a two-tile gap. Respawn points are
   never saved inside wind or undertow.
 - Coral Reef rules are listed under Coral Reef below.
+- Mossvine Wilds boulders and Sugarplum Peaks candy cane statues are lower than the lowest jump of
+  any hero, so every hero can jump them without the pink power-up (ADR 0012).
+- Mossvine Wilds and Sugarplum Peaks interleave their feature types like the Cloud Palace, so each
+  listed type appears at least once on every level.
 
 ## Heroes
 
 One hero for the whole game. The gold power-up is the only way to switch (see Power-ups). Each
 hero is strong in exactly two worlds and weak in exactly two.
 
-| Hero    | Speed | Jump | Attack | Attack move                   | Special move                   | Special cooldown | Strong in               | Weak in                    |
-| ------- | ----- | ---- | ------ | ----------------------------- | ------------------------------ | ---------------- | ----------------------- | -------------------------- |
-| Ant     | 3     | 2    | 4      | Mandible bite (close range)   | Burrow: dodge underground      | 4 s              | Desert, Forest Grove    | Tundra, Coral Reef         |
-| Penguin | 2     | 2    | 3      | Fish throw                    | Belly-slide charge             | 2.5 s            | Tundra, Coral Reef      | Desert, Forest Grove       |
-| Fairy   | 4     | 5    | 2      | Wand sparkle (long range)     | Hover in the air               | 3 s              | Cloud Palace, Candyland | Coral Reef, Tundra         |
-| Elfvis  | 3     | 3    | 3      | Guitar soundwave (short cone) | Hip shake: stun nearby enemies | 5 s              | Forest Grove, Tundra    | Cloud Palace, Desert       |
-| Santa   | 2     | 2    | 5      | Gift bomb (lobbed)            | Sleigh dash                    | 3.5 s            | Tundra, Candyland       | Cloud Palace, Forest Grove |
-| Mermaid | 2     | 3    | 3      | Bubble shot                   | Tidal wave across the screen   | 8 s              | Tundra, Coral Reef      | Desert, Candyland          |
+| Hero    | Speed | Jump | Attack | Attack move                   | Special move                   | Special cooldown | Strong in                     | Weak in                      |
+| ------- | ----- | ---- | ------ | ----------------------------- | ------------------------------ | ---------------- | ----------------------------- | ---------------------------- |
+| Ant     | 3     | 2    | 4      | Mandible bite (close range)   | Burrow: dodge underground      | 4 s              | Desert, Mossvine Wilds        | Tundra, Coral Reef           |
+| Penguin | 2     | 2    | 3      | Fish throw                    | Belly-slide charge             | 2.5 s            | Tundra, Coral Reef            | Desert, Mossvine Wilds       |
+| Fairy   | 4     | 5    | 2      | Wand sparkle (long range)     | Hover in the air               | 3 s              | Cloud Palace, Sugarplum Peaks | Coral Reef, Tundra           |
+| Elfvis  | 3     | 3    | 3      | Guitar soundwave (short cone) | Hip shake: stun nearby enemies | 5 s              | Mossvine Wilds, Tundra        | Cloud Palace, Desert         |
+| Santa   | 2     | 2    | 5      | Gift bomb (lobbed)            | Sleigh dash                    | 3.5 s            | Tundra, Sugarplum Peaks       | Cloud Palace, Mossvine Wilds |
+| Mermaid | 2     | 3    | 3      | Bubble shot                   | Tidal wave across the screen   | 8 s              | Tundra, Coral Reef            | Desert, Sugarplum Peaks      |
 
 Penguin has speed 5 on ice and speed 4 in water (`waterSpeed` 4, 330 px/s, from the Coral Reef
 release, user 2026-12-17). It applies in the Coral Reef and in the Desert lakes, and the select
@@ -105,7 +109,9 @@ not based on any real person.
 Placement: a starter common power-up on level 1, gold on levels 2 and 4, rainbow on levels 3 and
 5, a common power-up just after each checkpoint, and rare drops from enemies. Common power-ups by
 world: Desert blue, Tundra pink, Cloud Palace pink and blue, Coral Reef blue and pink (blue first,
-so the boss arena places blue). The Coral Reef effects are under Coral Reef, Power-ups.
+so the boss arena places blue). The Coral Reef effects are under Coral Reef, Power-ups. Mossvine
+Wilds and Sugarplum Peaks also use blue and pink, blue first. Their effects are under each
+world's Power-ups section.
 
 ## Puzzles
 
@@ -130,8 +136,8 @@ screen resumes from the start of the saved level. See docs/spec/privacy.md for e
 
 ## Coral Reef (world 4)
 
-Status: released when `feat/coral-reef` merges, because every merge to `main` deploys
-(docs/spec/deployment.md). The real-device swim playtest stays open after the merge in
+Status: released 2026-12-19 (PR #21). Every merge to `main` deploys (docs/spec/deployment.md).
+The real-device swim playtest stays open after the merge in
 docs/STATUS.md. The trademark search for "Driftlight" was done before the merge (see Names).
 Designed 2026-12-17 from the user's list of enemies, hazards and boss. The user answered the open
 proposals the same day (blue, the Penguin's swim speed, hazard damage and the boss name). The
@@ -139,7 +145,7 @@ underwater approach is ADR 0009. The reef builds on the 7-segment life bar (Heal
 checkpoints), which merged first.
 
 The Coral Reef comes after the Cloud Palace in `MAP_ORDER`. Beating the Storm King now leads to
-Coral Reef level 1, and beating the Driftlight Empress leads to Victory until Forest Grove is
+Coral Reef level 1, and beating the Driftlight Empress leads to Victory until Mossvine Wilds is
 built.
 Strong heroes: Penguin and Mermaid. Weak heroes: Ant and Fairy. Every hero stays at two strong
 and two weak worlds.
@@ -318,8 +324,9 @@ Every texture is drawn at boot. Each world adds about 12.4 MB of memory, mostly 
 960 by 540 backgrounds: about 6.2 MB of GPU texture plus 6.2 MB for the source canvas, which
 `textures.addCanvas` keeps alive. With the reef the game holds about 50 MB (perf review,
 2026-12-18). That is fine on the iPad and current phones, so the reef ships without a change.
-Before Forest Grove, which would take it to about 62 MB and Candyland to about 75 MB, draw only
-the current world's backgrounds and remove the others on a world change (docs/STATUS.md).
+Before Mossvine Wilds, which would take it to about 62 MB and Sugarplum Peaks to about 75 MB, the
+game draws only the current world's backgrounds and removes the others on a world change (ADR
+0012, task B1, its own PR before Mossvine Wilds).
 
 New hangman words for the shared list: CORAL, SHELL, CRAB, SHARK, TURTLE, STARFISH, SEAHORSE,
 OCTOPUS, BUBBLE. Each with a short hint written for children.
@@ -344,3 +351,425 @@ search and an IP Australia trademark search (2026-12-18), as its entry says:
   (class 9), which is not games. A quick search of IP Australia's trademark register the same
   day found no mark for DRIFTLIGHT or DRIFT LIGHT. The user decided on 2026-12-18 to keep the
   name.
+
+## Mossvine Wilds (world 5)
+
+Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Not built. The
+user chose the boss (the Baboon King), his helpers (chimpanzees and evil fairies, in turns), the
+enemies and the blue power-up. Pink is decided by default (see Power-ups). Decisions shared with
+Sugarplum Peaks are in ADR 0012. The world was first called Forest Grove. The user renamed it on
+2026-12-18 because a Steam game has that title (see Names). The `MapId` stays `'forest'`.
+
+Mossvine Wilds is built in its own PR (`feat/mossvine-wilds`) after the background memory change
+in ADR 0012 (task B1). The Coral Reef it follows merged on 2026-12-19. It comes after the Coral
+Reef in `MAP_ORDER`. Beating the Driftlight Empress then leads to Mossvine Wilds level 1, and
+beating the Baboon King leads to Victory until Sugarplum Peaks is built.
+Strong heroes: Ant and Elfvis. Weak heroes: Penguin and Santa. These are the existing lists.
+
+### Terrain and movement
+
+Ordinary land levels with the normal walking and jumping rules. No water, no wind or undertow and
+no cracked ice, so nothing new to learn on either input mode.
+
+| Part      | In Mossvine Wilds                                                                                                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Floor     | Grass and roots on top (`forest_top`), dark soil below (`forest_fill`)                                                                                                                                                     |
+| Ravines   | The forest's pits: gaps 2 to 3 tiles wide with a bed of bramble thorns at `PIT_SURFACE`. Touching the thorns is a hazard hit, then the hero goes back to the last safe ground. Half get a branch platform above, like pits |
+| Platforms | Tree branches (`plat_forest`), one-way like every other platform                                                                                                                                                           |
+| Canopy    | Leaves along the top of the background, where falling branches start. Art only, it doesn't block anything                                                                                                                  |
+
+### Enemies
+
+Speeds are multiplied by the difficulty's enemy speed and cooldowns are divided by it, as
+elsewhere. Flying enemies are removed when they are more than 1100 px from the camera centre.
+
+| Enemy          | Levels       | hp            | Contact               | Score | Behaviour                                                                                                                                                                                                                                                                                                                                        | Spawns                                                                                                                                                                                                                       |
+| -------------- | ------------ | ------------- | --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Venus flytrap  | 1 to 5       | 4             | 1 hit, only on a snap | 150   | Rooted to the floor (no gravity, immovable, like a seal). Turns to face the hero. When the hero is within 110 px across and 80 px up or down, it opens wide for 350 ms (warning), then snaps for 250 ms with a hitbox that reaches 36 px toward the hero, then rests closed for 1400 ms. Harmless to touch when it isn't snapping. Can be killed | Placed by the level generator (`deco2` slots), not by the spawn table                                                                                                                                                        |
+| Falling branch | 1 to 5       | Can't be hurt | 1 hit                 | 0     | The icicle rule (ADR 0012): appears in the canopy, shakes for 700 ms while leaves drop below it (warning), then falls with gravity and breaks on the first floor or platform it meets. Wide and flat (body about 72 by 18 px), so the hero dodges sideways, not by jumping. Over a ravine it falls through and is removed below the world        | At y 30, above the hero's position about 0.45 s ahead (hero x + velocity x 0.45, then -40 to +80 px at random), like the icicle                                                                                              |
+| Fire ant       | 1 to 5       | 1             | 1 hit                 | 40    | Gravity, solid. Runs toward the hero at 160 px/s and turns back instead of running into a ravine. Body at least 27 px tall (the scorpion's height), so every hero's attack that hits a scorpion also hits an ant                                                                                                                                 | A group (ADR 0012): 2 ants on levels 1 and 2, 3 from level 3, in a line 30 px apart, from one off-screen edge on solid floor (65% ahead). Each ant counts toward the level's enemies on screen, and the group shrinks to fit |
+| Mosquito       | 1 to 5       | 1             | 1 hit                 | 80    | No gravity. Hovers about 140 px from the hero, 60 px above the hero's height, with a 20 px wobble. Every 2000 ms it glows and whines for 300 ms (warning), then darts at where the hero was at 360 px/s for 500 ms, then backs off for 400 ms                                                                                                    | Off-screen edge, 65% ahead, between y 140 and 260                                                                                                                                                                            |
+| Chimpanzee     | 4 and 5 only | 4             | 1 hit                 | 150   | Gravity, solid. Runs toward the hero at 140 px/s. On the ground within 220 px of the hero it crouches for 300 ms (warning) and leaps at the hero (190 px/s across, -480 px/s up). 1600 ms between leaps. Also a Baboon King helper                                                                                                               | Off-screen edge on solid floor, 65% ahead (the default ground spawn)                                                                                                                                                         |
+| Evil fairy     | 4 and 5 only | 2             | 1 hit                 | 150   | No gravity. Flies to a point about 220 px from the hero (on her side) at `GROUND_Y` - 180, drifting at up to 90 px/s. Every 2400 ms she flashes for 400 ms (warning), then fires one thorn bolt at the hero, 300 px/s, no gravity, 1 hit. Also a Baboon King helper                                                                              | Off-screen edge, 65% ahead, between y 150 and 230                                                                                                                                                                            |
+
+### Obstacles
+
+| Obstacle | From level | Rule                                                                                                                                                                                                                                                                                                                         |
+| -------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ravine   | 1          | A pit 2 to 3 tiles wide with bramble thorns at the bottom (see Terrain). The level's hazard, worth three hits like every hazard                                                                                                                                                                                              |
+| Boulder  | 1          | A big, still boulder, built and behaving exactly like the Cloud Palace statue (a blocker: immovable, not pushable, no gravity, pinned to the floor, can't be hurt, the statue's contact rule). Body about 60 by 60 px, wider than a statue and lower than every hero's lowest jump (136 px). Pink lets the hero pass through |
+
+Boulders take the `deco` slots and flytraps the `deco2` slots. A branch platform goes above 60%
+of those slots (at 125 or 230 px), as elsewhere.
+
+### Levels
+
+Lengths, spawn intervals and enemies on screen follow the shared tables. Puzzles keep cycling
+riddle, brain teaser, hangman.
+
+| Level | Tiles | Spawn every | Max on screen | Spawn weights                                                 | Ravines | Boulders | Flytraps | Puzzle  |
+| ----- | ----- | ----------- | ------------- | ------------------------------------------------------------- | ------- | -------- | -------- | ------- |
+| 1     | 74    | 2600 ms     | 4             | fire ants 3, mosquito 1, branch 2                             | 1       | 1        | 2        | Riddle  |
+| 2     | 86    | 2200 ms     | 5             | fire ants 3, mosquito 2, branch 2                             | 2       | 2        | 2        | Teaser  |
+| 3     | 98    | 1900 ms     | 6             | fire ants 3, mosquito 3, branch 3                             | 2       | 2        | 3        | Hangman |
+| 4     | 110   | 1650 ms     | 7             | fire ants 3, mosquito 3, branch 3, chimpanzee 2, evil fairy 1 | 3       | 3        | 3        | Riddle  |
+| 5     | 122   | 1450 ms     | 8             | fire ants 3, mosquito 3, branch 4, chimpanzee 2, evil fairy 2 | 3       | 3        | 4        | Teaser  |
+
+In formulas: ravines and boulders are `ceil((level + 1) / 2)`, flytraps `1 + ceil(level / 2)`.
+"Fire ants" is one spawn table entry that spawns a group. The generator interleaves the feature
+types like the Cloud Palace. Mossvine Wilds gets its own seed, 5000 + level x 37.
+
+### Boss: the Baboon King
+
+A big, bossy baboon who rules the grove, with chimpanzees and evil fairies as helpers. The user
+chose the name and the baboon design on 2026-12-18. In code: `BOSS_NAMES.forest` is
+`'THE BABOON KING'`, his `BossKind` id is `'baboon'` and his textures are `baboon_0` and
+`baboon_1`.
+
+The arena is the standard one-screen arena (flat floor, three branch shelves, a common power-up
+on the top shelf, which is blue in the forest). Health is 60 times the difficulty's boss health
+(45, 60, 78).
+
+Baboons live and fight on the ground, so he is a ground boss like the Evil Pirate Queen (gravity,
+kept between x `T` and `W` - `T`). Touching him is 1 hit. His moves repeat in this order after a
+1600 ms intro: toss, bark, chimps, pound, drum, toss, bark, fairies, pound.
+
+| Move    | Rule                                                                                                                                                                                                                                                                                                                        |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Toss    | Lobs 3 rocks at the hero (5 below half health), 420 ms apart, the way the Lava Monster throws. Each breaks on the floor. 1 hit each. Ends 600 ms after the last                                                                                                                                                             |
+| Bark    | Throws his head back and bares his teeth for 500 ms (warning), then barks: sound rings spread from his mouth and a boss wind pushes the hero away from him at 260 px/s for 1200 ms (the Storm King's boss wind, pointed away). The bark does no damage itself but pushes toward the walls. Walk against it. Ends at 1900 ms |
+| Pound   | Jumps at the hero like the Evil Pirate Queen's jump. On landing, a small camera shake and two dust shockwaves (`quake`, about 36 px tall) run along the floor from where he landed, one each way, at 340 px/s, removed at the walls. 1 hit each. Jump over them. Ends on landing plus 600 ms, or at 3000 ms                 |
+| Drum    | Slaps the ground with both hands for 600 ms (leaves fall from the canopy, warning), then branches fall at 3 x positions (5 below half health), one at the hero's x, each with a ground warning of 800 ms plus 160 ms per branch. 1 hit each. Ends at 2000 ms                                                                |
+| Chimps  | Two chimpanzees at x 40 and `W` - 40 on the floor, if fewer than 4 enemies are active. Ends at 900 ms                                                                                                                                                                                                                       |
+| Fairies | Two evil fairies at x 40 and `W` - 40, at `GROUND_Y` - 200, if fewer than 4 enemies are active. Ends at 900 ms                                                                                                                                                                                                              |
+
+The two summon moves alternate the helpers, which is how "in turns" works (ADR 0012). Below half
+health he moves 1.3 times faster, as every boss does. His boss bar is leaf green (`0x63c74d`).
+
+### Power-ups
+
+Blue decided by the user on 2026-12-18. Pink follows every other world and was not asked
+separately, so it is decided by default and the user can still change it (docs/STATUS.md).
+
+- Pink: pass through boulders.
+- Blue: resist falling things. No damage from falling branches, the Baboon King's rocks or the
+  branches from his drum. It doesn't help against fire ants, mosquitoes, flytraps, chimpanzees,
+  evil fairies, shockwaves or ravines.
+- `COMMON_POWERS.forest` becomes `['blue', 'pink']`, so the starter on level 1 is pink and the boss
+  arena places blue, the useful one against the Baboon King.
+
+### Art and sound
+
+All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
+
+| Texture keys                                       | What                                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `forest_top`, `forest_fill`                        | Grass and roots on top, dark soil below                                                |
+| `ravine`                                           | A dark gap with brambles at the bottom (pit texture)                                   |
+| `plat_forest`                                      | A tree branch with a few leaves                                                        |
+| `bg_forest_sky`, `bg_forest_far`, `bg_forest_near` | Pale green sky through the canopy, distant tree trunks, near ferns and trunks          |
+| `exit_forest`                                      | A door in a hollow tree trunk (`door()` helper)                                        |
+| `flytrap_0`, `flytrap_1`                           | Closed, and open wide (warning and snap)                                               |
+| `branch_0`, `branch_1`                             | Still, and shaking                                                                     |
+| `fireant_0`, `fireant_1`                           | Running frames                                                                         |
+| `mosquito_0`, `mosquito_1`                         | Wings up and down. Frame 1 is also the glow before a dart                              |
+| `boulder_0`, `boulder_1`                           | Two nearly identical frames (a moss shimmer), because enemies need both                |
+| `chimp_0`, `chimp_1`                               | Running, and crouched to leap                                                          |
+| `evilfairy_0`, `evilfairy_1`                       | Wings up and down                                                                      |
+| `baboon_0`, `baboon_1`                             | The boss, drawn at `PX` x 2 like the Storm King. Frame 1 is the open-mouthed bark      |
+| `rock`, `quake`, `thornbolt`, `branchfall`         | His rock, the shockwave, the evil fairy's bolt, and a falling branch shot for his drum |
+
+Theme in `GameScene.ts`: top `forest_top`, fill `forest_fill`, pit `ravine`, platform
+`plat_forest`, crack `crack_top` (unused), sky `#7fbf9a`, boss `baboon`, boss bar `0x63c74d`.
+
+Sound reuses the existing effects, plus two new ones (Web Audio, made in code): `buzz` for the
+mosquito's warning and `bark` for the Baboon King's bark.
+
+The art must be original:
+
+- The Baboon King is a big olive-brown baboon with a long dog-like muzzle, a thick shoulder mane,
+  a crown woven from twigs and leaves and a cape of large leaves. He must not look like Rafiki
+  from The Lion King (no red and blue face, no staff or gourds, no white beard, no wise-elder
+  pose), like the mandrill bosses of known games (no bright red and blue face colouring at all),
+  like King Louie from The Jungle Book, or like Donkey Kong (no tie, no barrels, no chest
+  beating). Nothing from any Sun Wukong design either (no golden circlet, no staff, no cloud).
+- The flytrap looks like a real Venus flytrap (two green hinged lobes with bristles, pink inside,
+  rooted in soil). It must not look like Nintendo's Piranha Plant (red head with white spots,
+  pipes) or Audrey II from Little Shop of Horrors (lips, talking).
+- The evil fairy has dark violet moth wings and a thorn crown, so she can't be mistaken for the
+  Fairy hero. Nothing from Tinker Bell, Navi or Maleficent.
+- Chimpanzees wear nothing (no cap or shirt like Diddy Kong).
+
+New hangman words for the shared list, each with a short hint written for children: ACORN,
+BRANCH, MUSHROOM, SQUIRREL, MONKEY, BANANA, BEETLE, PINECONE, FERN. Proposed hints: "An oak
+tree's seed", "The arm of a tree", "It grows on the forest floor and has a cap", "A tree climber
+with a fluffy tail", "It swings through the trees", "A long yellow fruit", "A bug with a hard
+shiny shell", "A woody cone from a pine tree", "A green plant with feathery leaves".
+
+### Log points (ADR 0010)
+
+New log category `forest`. Game coordinates only, never finger positions.
+
+| Point                                                              | Level               | Records                                             | Why                                                                  |
+| ------------------------------------------------------------------ | ------------------- | --------------------------------------------------- | -------------------------------------------------------------------- |
+| Fire ant group spawned                                             | Verbose             | Ants asked for, ants spawned, active, cap           | A group spawn is new and must never go over the level's cap          |
+| Falling branch spawned                                             | Verbose             | x, over solid ground or not                         | Dodging reports, and branches over ravines                           |
+| Flytrap snap                                                       | Verbose             | Hit or not, hero burrowing, dashing or invulnerable | The Ant's burrow and Santa's dash must dodge a snap like any contact |
+| Hero inside a blocker when pink ends (shared with Sugarplum Peaks) | Warn, once per life | Blocker kind, hero x and blocker x                  | Boulders are wider than statues, so a hero can be left inside one    |
+| Baboon King bark push start and end                                | Verbose             | Hero x, hero against a wall or not                  | The push plus a shockwave near a wall is the likeliest unfair hit    |
+
+The existing boss rows cover the rest: every move change (`chimps` and `fairies` show which helper
+came) and summons skipped at the enemy cap.
+
+### Controls on keyboard and touch
+
+Nothing new. Dodging a falling branch is moving sideways (arrows or A and D, or the joystick).
+Walking against the Baboon King's bark is holding a direction (arrow or A and D, or the
+joystick), and his shockwaves are jumped with Jump or a tap. Fire ants come in low from the
+screen edges, right where the joystick and the ATTACK and SPECIAL buttons sit on touch, so their
+art needs a bright outline that reads through the translucent pads. The real-device check covers
+it.
+
+### Names
+
+The coordinator ran a web search on 2026-12-18. Nobody has searched IP Australia's trademark
+register yet, and that search stays open before release (docs/STATUS.md).
+
+- Mossvine Wilds (the world, chosen by the user 2026-12-18). The web search found no game or
+  product named Mossvine. Similar but different names exist: Mossvale (an RPG on Steam), Mossmire
+  and Mossroot.
+- Names rejected on 2026-12-18, for the record:
+  - Forest Grove, the first name: a 2023 detective game on Steam (Miga Games, published by
+    Blowfish Studios) has that title.
+  - Forest Labyrinth: several games have that name, including a 2D platformer on itch.io and a
+    2026 puzzle game by Widgilt.
+  - Labyrinth Forest: no exact match, but "Labyrinth" is a strong Jim Henson film brand with a
+    Goblin King, too close with the Baboon King.
+  - Tanglebark Wilds: too close to TANGLEWOOD, a registered 2018 Mega Drive platformer.
+  - Junglevine Wilds: considered. A "JUNGLEVINE" mark exists only for yarns and fabrics, but a
+    small browser game called "Jungle Vine Quest" is similar.
+- The Baboon King (chosen by the user 2026-12-18, in place of "The Monkey King", which many
+  films, shows and games use for Sun Wukong). The web search found no game or product with that
+  name. BABOON is a live US trademark for computer game software (Project Noah Publishers), so
+  the boss name is never shortened to "Baboon" anywhere players see it.
+- Venus flytrap, falling branch, fire ant, mosquito, boulder, chimpanzee, evil fairy and ravine
+  are plain words for real plants, animals and hazards.
+
+The `MapId` stays `'forest'` and the log category stays `forest`. They are internal and never
+shown to players. `MAP_NAMES.forest` (`'MOSSVINE WILDS'`) and `MAP_TITLES.forest`
+(`'Mossvine Wilds'`) in `src/constants.ts` are renamed in task F1.
+
+## Sugarplum Peaks (world 6)
+
+Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Not built. The
+user chose the name (replacing "Candyland", because "Candyland" and "Candy Land" are registered
+Hasbro trademarks), the boss (the Gingerbread Nutcracker), his helpers (gingerbread minis and
+evil elves, in turns), the enemies and both power-ups (pink confirmed 2026-12-19). Decisions shared with Mossvine Wilds are in ADR 0012.
+
+The `MapId` stays `'candy'` in code. It is never shown to players and changing it would touch the
+save validation for no gain. `MAP_NAMES.candy` becomes `'SUGARPLUM PEAKS'` and `MAP_TITLES.candy`
+`'Sugarplum Peaks'`.
+
+Sugarplum Peaks is built in its own PR (`feat/sugarplum-peaks`) after the Mossvine Wilds PR is
+merged. It comes after Mossvine Wilds in `MAP_ORDER`. Beating the Baboon King then leads to
+Sugarplum Peaks level 1, and beating the Gingerbread Nutcracker leads to Victory, the end of the
+game.
+Strong heroes: Fairy and Santa. Weak hero: the Mermaid. These are the existing lists. Only one
+hero is weak here, which is fine because each hero still has two strong and two weak worlds.
+
+### Terrain and movement
+
+Ordinary land levels with the normal walking and jumping rules. No water, wind or cracked ice.
+
+| Part         | In Sugarplum Peaks                                                                                                                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Floor        | Frosting with sprinkles on top (`candy_top`), layered biscuit and cake below (`candy_fill`)                                                                                                                                     |
+| Caramel pits | The world's pits: gaps 2 to 3 tiles wide filled with bubbling hot caramel at `PIT_SURFACE` (animated, like lava). Touching it is a hazard hit, then the hero goes back to the last safe ground. Half get a wafer platform above |
+| Platforms    | Wafers (`plat_candy`), one-way like every other platform                                                                                                                                                                        |
+
+### Enemies
+
+Speeds and cooldowns follow the difficulty as elsewhere. Flying enemies are removed more than
+1100 px from the camera centre.
+
+| Enemy                 | Levels       | hp            | Contact | Score | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                               | Spawns                                                                                                            |
+| --------------------- | ------------ | ------------- | ------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Whipped cream shooter | 1 to 5       | 3             | 1 hit   | 120   | A piping-bag turret that stands still (gravity, solid) and turns to face the hero. When the hero is within 520 px, every 2400 ms it fires two cream blobs 250 ms apart in a low lob toward the hero. 1 hit each, the blob splats on the floor                                                                                                                                                                           | Placed by the level generator (`deco2` slots) and from the spawn table at the edge ahead, like the Tundra snowman |
+| Falling gumball       | 1 to 5       | Can't be hurt | 1 hit   | 0     | The icicle rule with a bounce (ADR 0012). A ground warning shows where it will land for 600 ms, then it drops from above the screen with gravity, bounces twice (each bounce keeps 55% of its speed) and rolls 120 px/s toward where the hero was when it spawned. It pops after the second bounce plus 1200 ms, on hitting a blocker, or falls into a caramel pit and is removed below the world. Random colour (tint) | Landing x is the hero's position about 0.45 s ahead (like the icicle), dropped from y -20                         |
+| Reindeer              | 1 to 5       | 5             | 1 hit   | 200   | Gravity, solid. Walks toward the hero at 70 px/s. When the hero is level with it (within 80 px vertically) and within 360 px, it paws the ground for 450 ms (warning) and charges at 420 px/s for 1000 ms, then rests 800 ms. 2600 ms between charges. Turns back at a caramel pit edge instead of charging in                                                                                                          | Off-screen edge on solid floor, 65% ahead (the default ground spawn)                                              |
+| Marshmallow monster   | 1 to 5       | 9             | 1 hit   | 300   | Big and puffy (body about 54 by 63 px), gravity, solid. Walks toward the hero at 40 px/s. Within 260 px, every 2800 ms it squats for 400 ms (warning) and hops at the hero (180 px/s across, -480 px/s up). Squashes for a frame when hit (art only)                                                                                                                                                                    | Off-screen edge on solid floor, 65% ahead                                                                         |
+| Evil elf              | 4 and 5 only | 2             | 1 hit   | 100   | Gravity, solid. Runs toward the hero at 130 px/s. Within 420 px, every 2000 ms it stops for 300 ms and lobs a peppermint at the hero. 1 hit. Also a Gingerbread Nutcracker helper                                                                                                                                                                                                                                       | Off-screen edge on solid floor, 65% ahead                                                                         |
+| Gingerbread mini      | 4 and 5 only | 1             | 1 hit   | 60    | Small (body at least 27 px tall, like the fire ant), gravity, solid. Hops toward the hero every 800 ms (180 px/s across, -400 px/s up), like the imp. Also a Gingerbread Nutcracker helper                                                                                                                                                                                                                              | Off-screen edge on solid floor, 65% ahead                                                                         |
+
+### Obstacles
+
+| Obstacle          | From level | Rule                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caramel pit       | 1          | A pit 2 to 3 tiles wide with hot caramel at the bottom (see Terrain). The level's hazard, worth three hits like every hazard                                                                                                                                                                                           |
+| Candy cane statue | 1          | A tall striped candy cane standing on the floor, built and behaving exactly like the Cloud Palace statue (a blocker: immovable, not pushable, no gravity, pinned to the floor, can't be hurt, the statue's contact rule). Body about 36 by 66 px, lower than every hero's lowest jump. Pink lets the hero pass through |
+
+Candy cane statues take the `deco` slots and whipped cream shooters the `deco2` slots. A wafer
+platform goes above 60% of those slots (at 125 or 230 px), as elsewhere.
+
+### Levels
+
+| Level | Tiles | Spawn every | Max on screen | Spawn weights                                                                         | Caramel pits | Candy canes | Cream shooters placed | Puzzle  |
+| ----- | ----- | ----------- | ------------- | ------------------------------------------------------------------------------------- | ------------ | ----------- | --------------------- | ------- |
+| 1     | 74    | 2600 ms     | 4             | reindeer 3, gumball 2, cream shooter 1, marshmallow 1                                 | 1            | 1           | 1                     | Riddle  |
+| 2     | 86    | 2200 ms     | 5             | reindeer 3, gumball 2, cream shooter 2, marshmallow 1                                 | 2            | 2           | 1                     | Teaser  |
+| 3     | 98    | 1900 ms     | 6             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2                                 | 2            | 2           | 2                     | Hangman |
+| 4     | 110   | 1650 ms     | 7             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2, evil elf 1, gingerbread mini 1 | 3            | 3           | 2                     | Riddle  |
+| 5     | 122   | 1450 ms     | 8             | reindeer 3, gumball 4, cream shooter 2, marshmallow 3, evil elf 2, gingerbread mini 2 | 3            | 3           | 3                     | Teaser  |
+
+In formulas: caramel pits and candy canes are `ceil((level + 1) / 2)`, placed cream shooters
+`ceil(level / 2)`. The generator interleaves the feature types like the Cloud Palace. Sugarplum
+Peaks gets its own seed, 6000 + level x 37.
+
+### Boss: the Gingerbread Nutcracker
+
+The runaway gingerbread man of the folk tale, baked as a giant nutcracker soldier, with
+gingerbread minis and evil elves as helpers. The user chose the name and the nutcracker design on
+2026-12-18. In code: `BOSS_NAMES.candy` is `'THE GINGERBREAD NUTCRACKER'`, his `BossKind` id is
+`'nutcracker'` and his textures are `nutcracker_0` and `nutcracker_1`. The name is 26 characters,
+the longest boss name so far, so the builder checks it fits the boss bar label and the banner on
+a phone.
+
+The arena is the standard one-screen arena (flat floor, three wafer shelves, a common power-up on
+the top shelf, which is blue here). Health is 60 times the difficulty's boss health (45, 60, 78).
+
+He is a ground boss like the Evil Pirate Queen (gravity, kept between x `T` and `W` - `T`).
+Touching him is 1 hit. His moves repeat in this order after a 1600 ms intro: run, crack, minis,
+hop, rain, run, crack, elves, hop. He keeps the folk tale's "CAN'T CATCH ME!" on his run, because
+underneath the uniform he is still the gingerbread man who runs away.
+
+| Move  | Rule                                                                                                                                                                                                                                                                                                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run   | "CAN'T CATCH ME!" shows above him for 900 ms (text drawn by the game, from the public domain folk tale). He crouches for 450 ms facing the far wall (warning), then sprints at 680 px/s to the far side, like the Evil Pirate Queen's dash. Stops at x 110 or `W` - 110, or at 2500 ms. Jump over him or stand on a shelf |
+| Crack | Clacks his hinged jaw 3 times (5 below half health), 400 ms apart, and spits a hard walnut shell at the hero on each clack, lobbed the way the Lava Monster throws. 1 hit each. Ends 600 ms after the last                                                                                                                |
+| Hop   | Jumps at the hero like the Evil Pirate Queen's jump, stiff-legged like a wooden soldier, and lands with a small camera shake. Ends on landing, or at 3000 ms                                                                                                                                                              |
+| Rain  | Gumballs fall at 4 x positions (6 below half health), one at the hero's x, each with a ground warning of 900 ms plus 150 ms per gumball. They pop on the floor without bouncing. 1 hit each. Ends at 1900 ms                                                                                                              |
+| Minis | Two gingerbread minis at x 40 and `W` - 40 on the floor, if fewer than 4 enemies are active. Ends at 900 ms                                                                                                                                                                                                               |
+| Elves | Two evil elves at x 40 and `W` - 40 on the floor, if fewer than 4 enemies are active. Ends at 900 ms                                                                                                                                                                                                                      |
+
+The two summon moves alternate the helpers (ADR 0012). Below half health he moves 1.3 times
+faster, as every boss does. His boss bar is candy pink (`0xf6757a`).
+
+### Power-ups
+
+Blue decided by the user on 2026-12-18. Pink follows every other world, confirmed by the user on
+2026-12-19.
+
+- Pink: pass through candy cane statues.
+- Blue: resist sweets. No damage from falling gumballs, whipped cream blobs, the evil elves'
+  peppermints, or the Gingerbread Nutcracker's walnut shells (the "crumbs" of the first draft)
+  and gumball rain. It doesn't help against reindeer, marshmallow monsters, gingerbread minis,
+  touching the Nutcracker or caramel pits.
+- `COMMON_POWERS.candy` becomes `['blue', 'pink']`, so the starter on level 1 is pink and the boss
+  arena places blue.
+- `POWER_DESC.candy` is `{ pink: 'Pass through peppermint canes', blue: 'Gain sweets resistance' }`
+  (the user's wording, 2026-12-19). The word "candy" stays off screen (see Names).
+
+### Art and sound
+
+All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
+
+| Texture keys                                    | What                                                                                                             |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `candy_top`, `candy_fill`                       | Frosting with sprinkles on top, layered biscuit and cake below                                                   |
+| `syrup`                                         | Bubbling hot caramel (pit texture, animated)                                                                     |
+| `plat_candy`                                    | A wafer                                                                                                          |
+| `bg_candy_sky`, `bg_candy_far`, `bg_candy_near` | Pink sky with candyfloss clouds, distant frosted peaks with plum-purple tops, near cupcake hills and wafer trees |
+| `exit_candy`                                    | A gingerbread archway (`door()` helper)                                                                          |
+| `candycane_0`, `candycane_1`                    | Two nearly identical frames (a glint on the stripes)                                                             |
+| `cream_0`, `cream_1`                            | The shooter idle, and squeezing                                                                                  |
+| `gumball_0`, `gumball_1`                        | Rolling frames (white highlight in two places), tinted per gumball                                               |
+| `reindeer_0`, `reindeer_1`                      | Walking, and pawing the ground                                                                                   |
+| `marshmallow_0`, `marshmallow_1`                | Walking, and squashed (squat and hit)                                                                            |
+| `evilelf_0`, `evilelf_1`                        | Running, and throwing                                                                                            |
+| `gingermini_0`, `gingermini_1`                  | Standing, and mid-hop                                                                                            |
+| `nutcracker_0`, `nutcracker_1`                  | The boss, drawn at `PX` x 2 like the Storm King. Frame 1 has his jaw open                                        |
+| `creamblob`, `walnut`, `peppermint`             | Shots. The rain reuses `gumball_0`                                                                               |
+
+Theme in `GameScene.ts`: top `candy_top`, fill `candy_fill`, pit `syrup`, platform `plat_candy`,
+crack `crack_top` (unused), sky `#ffc8e6`, boss `nutcracker`, boss bar `0xf6757a`.
+
+Sound reuses the existing effects, plus one new `boing` (Web Audio, made in code) for gumball
+bounces and the marshmallow monster's hop.
+
+The art must be original:
+
+- The world must not look like the Candy Land board game: no rainbow path of coloured squares, no
+  gumdrop mountains, and none of its place or character names (Lollipop Woods, Peppermint Forest,
+  Gumdrop Mountains, Molasses Swamp, King Kandy, Lord Licorice, Gloppy and the rest). Nothing from
+  Candy Crush either.
+- The Gingerbread Nutcracker is a tall gingerbread man shaped like a toy nutcracker soldier: a
+  tall gingerbread shako with an icing plume, a jacket piped in red and white icing, peppermint
+  swirl buttons, a liquorice belt, stiff wooden-soldier legs and a square hinged jaw that drops
+  open (frame 1). The Nutcracker story (Hoffmann, 1816) and the ballet (1892) are public domain,
+  but modern versions are not: nothing from Disney's The Nutcracker and the Four Realms, Barbie
+  in the Nutcracker, The Nutcracker Prince (1990) or other film and stage productions, and no
+  copy of a branded nutcracker figure (Steinbach and similar makers) or of a commercial
+  gingerbread nutcracker decoration (Kurt Adler and similar). No gumdrop buttons and no
+  plain icing smile, which are Gingy's look in Shrek.
+- The marshmallow monster is one big, square, toasted marshmallow (pastel pink with a browned top)
+  on stubby legs, with a frown. It must not resemble the Michelin Man (Bibendum: stacked white
+  rings) or the Stay Puft Marshmallow Man (sailor cap, collar and ribbon, rounded stacked body),
+  and not Marshmallow, the snow giant in Disney's Frozen.
+- Reindeer are brown with plain dark noses, never a red or glowing nose (Rudolph), and have no
+  names.
+- Evil elves wear dark green and purple with pointy hats. No red suit with a white collar (Elf on
+  the Shelf), and nothing like Elfvis, the hero.
+- Gingerbread minis are small plain gingerbread figures. Players see them called "gingerbread
+  minis" (README), not "minions", to stay clear of Illumination's Minions.
+- The whipped cream shooter is a piping bag on a stand, not an aerosol can (no brand look).
+
+New hangman words for the shared list, each with a short hint written for children: COOKIE,
+CUPCAKE, TOFFEE, CARAMEL, SPRINKLE, LOLLIPOP, PUDDING, PRETZEL, REINDEER. Proposed hints: "A sweet
+biscuit to dunk in milk", "A small cake in a paper cup", "A chewy golden sweet", "Sticky golden
+sauce made from sugar", "One tiny coloured bit on top of a cake", "A sweet on a stick", "A soft
+dessert you eat with a spoon", "A twisty snack with salt on it", "It pulls a sleigh".
+
+### Log points (ADR 0010)
+
+New log category `candy`. Game coordinates only, never finger positions.
+
+| Point                                 | Level                  | Records                                                    | Why                                                                 |
+| ------------------------------------- | ---------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| Gumball removed                       | Verbose                | Reason (popped, pit, blocker, off screen), bounces         | Bouncing and rolling are new enemy physics                          |
+| Gumball still alive after 5 s         | Warn, once per gumball | x, y, velocity                                             | A gumball stuck rolling against a wall or wedged on a platform edge |
+| Reindeer charge stopped at a pit edge | Verbose                | Turned back or fell                                        | Charging enemies near caramel pits                                  |
+| Hero inside a blocker when pink ends  | Warn, once per life    | Blocker kind, hero x and blocker x                         | Shared with Mossvine Wilds                                          |
+| Gingerbread Nutcracker run end        | Info                   | End x, reason (wall or time), hero pinned at a wall or not | A hero squeezed between him and a wall is the likeliest unfair hit  |
+
+The existing boss rows cover every move change (`minis` and `elves` show which helper came) and
+summons skipped at the enemy cap.
+
+### Controls on keyboard and touch
+
+Nothing new. Gumballs and branches are dodged by moving sideways, and the Nutcracker's run by
+jumping or standing on a shelf, on the keyboard and with the joystick and a tap. Gumball ground
+warnings near the screen corners can sit under the touch pads, so the warning must also show
+above the pads (a marker high enough to be seen). The real-device check covers it.
+
+### Names
+
+The coordinator ran a web search on 2026-12-18. Nobody has searched IP Australia's trademark
+register yet, and that search stays open before release (docs/STATUS.md).
+
+- Sugarplum Peaks (the world, chosen by the user 2026-12-18 in place of "Candyland"). "Sugar plum"
+  is an old word for a sweet and the Sugar Plum Fairy comes from the public domain Nutcracker
+  ballet. The web search found no game or product with that name. The nearest is a real
+  mountain, Sugarplum Spire in Canada.
+- "Candy" is never part of a name players see. King (Candy Crush) has registered CANDY for video
+  games and has sent notices to other games. The internal `MapId` `'candy'` and the log category
+  `candy` are fine because players never see them.
+- The Gingerbread Nutcracker (chosen by the user 2026-12-18). The gingerbread man and "you can't
+  catch me" come from a public domain folk tale (printed in 1875), and the Nutcracker from
+  Hoffmann's 1816 story and the 1892 ballet. The web search found that "gingerbread nutcracker"
+  is a common description for Christmas decorations (for example Kurt Adler's gingerbread
+  nutcracker figures), not a brand, and no game uses it. The boss design must not copy those
+  decorations.
+- Whipped cream shooter, gumball, reindeer, marshmallow monster, evil elf, gingerbread mini,
+  candy cane and caramel pit are plain descriptive words. "Gumball" is also the name of a Cartoon
+  Network show character, and "Marshmallow" names Frozen's snow giant, but here they name a sweet
+  and a kind of enemy.
