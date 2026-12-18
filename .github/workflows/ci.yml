@@ -45,6 +45,51 @@ jobs:
             exit 1
           fi
 
+  # Decides whether the journeys need to run. A change that only touches docs, Markdown, Claude
+  # config or the licence can't change how the game plays, and the journeys cost about 35 runner
+  # minutes. `check` still runs on every change, so formatting, the dash check and the hook tests
+  # cover those files. Anything this job can't work out counts as code, so it fails toward running
+  # the tests. See docs/decisions/0011-parallel-ci-tests.md.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: List the changed files
+        id: diff
+        # SHAs come in through environment variables, never inlined into the script.
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            base="$PR_BASE" head="$PR_HEAD" range="..."
+          else
+            base="$PUSH_BEFORE" head="$PUSH_AFTER" range=".."
+          fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+            || ! files=$(git diff --name-only "$base$range$head"); then
+            echo "Could not list the changed files, so the journeys run."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s\n' "$files"
+          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|\.claude/)|\.md$|^LICENSE$' | grep -c . || true)
+          if [ "$code" -gt 0 ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only docs or Claude config changed, so the journeys are skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # The journeys run in three shards, each on its own runner with one worker, so every shard has the
   # same timing as the whole suite had on one runner (the margins from the PR #18 review still
   # hold). fullyParallel lets Playwright split by test, so each shard gets about 30 of the 90.
@@ -52,6 +97,8 @@ jobs:
   # docs/decisions/0011-parallel-ci-tests.md.
   e2e-shard:
     name: e2e-shard (${{ matrix.shardIndex }}, ${{ matrix.shardTotal }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # Slowest shard measured 10.2 min, about 13 estimated on a slow runner (ADR 0011).
     timeout-minutes: 20
@@ -84,38 +131,39 @@ jobs:
           retention-days: 1
 
   # The gate keeps the check name "e2e", so a future ruleset can require one stable name instead of
-  # "e2e-shard (1, 3)" and so on. It merges the blob reports only when a shard did not pass.
+  # "e2e-shard (1, 3)" and so on. It merges the blob reports only when a shard did not pass. It also
+  # passes when the shards were skipped because no code changed, so docs-only PRs still show green.
   e2e:
-    needs: e2e-shard
+    needs: [changes, e2e-shard]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.e2e-shard.result != 'success'
+        if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: needs.e2e-shard.result != 'success'
+        if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.e2e-shard.result != 'success'
+        if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-        if: needs.e2e-shard.result != 'success'
+        if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
       - name: Download every shard's blob report
-        if: needs.e2e-shard.result != 'success'
+        if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: blob-report-*
           merge-multiple: true
           path: all-blob-reports
       - name: Merge into one HTML report
-        if: needs.e2e-shard.result != 'success'
+        if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
         run: pnpm exec playwright merge-reports --reporter html ./all-blob-reports
       - name: Keep the report when a journey fails
-        if: needs.e2e-shard.result != 'success'
+        if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
@@ -123,10 +171,17 @@ jobs:
           retention-days: 7
       # Passed through an environment variable, like the PR title check, to keep expressions out of
       # the shell script.
-      - name: Fail unless every shard passed
+      # Skipped shards pass only when `changes` said no code changed. If `changes` itself failed, the
+      # shards are skipped too, but CODE is empty, so the gate fails.
+      - name: Fail unless every shard passed or no code changed
         env:
           SHARD_RESULT: ${{ needs.e2e-shard.result }}
+          CODE: ${{ needs.changes.outputs.code }}
         run: |
+          if [ "$SHARD_RESULT" = "skipped" ] && [ "$CODE" = "false" ]; then
+            echo "No code changed, so the journeys were skipped."
+            exit 0
+          fi
           if [ "$SHARD_RESULT" != "success" ]; then
             echo "The e2e shards finished as: $SHARD_RESULT"
             exit 1
