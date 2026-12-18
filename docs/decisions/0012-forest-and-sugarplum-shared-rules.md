@@ -4,7 +4,8 @@ Status: accepted (2026-12-18). The user chose both worlds' enemies, bosses and h
 2026-12-18 and asked for them to be designed together and built apart. The same day the user
 named the bosses (the Baboon King and the Gingerbread Nutcracker) and chose the blue power-up
 effects (falling things in the forest, sweets in Sugarplum Peaks). Pink passing through boulders
-and candy cane statues is decided by default (docs/STATUS.md). The world designs are in
+is decided by default (docs/STATUS.md). Pink passing through candy cane statues was confirmed by
+the user on 2026-12-19. The world designs are in
 docs/spec/game-design.md (Mossvine Wilds, Sugarplum Peaks). Mossvine Wilds was called Forest
 Grove until the user renamed it on 2026-12-18. Its `MapId` stays `'forest'`, which is why this
 file's name still says forest.

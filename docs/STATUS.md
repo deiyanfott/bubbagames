@@ -12,9 +12,9 @@ and ADR 0012, built one at a time, each in its own PR.
 
 ## Open questions (user)
 
-- Pink in Mossvine Wilds and Sugarplum Peaks: decided by default (not asked separately) to pass
-  through boulders and candy cane statues, the pattern of every other world. The user can change
-  it before the builds.
+- Pink in Mossvine Wilds: decided by default (not asked separately) to pass through boulders,
+  the pattern of every other world. The user can change it before the build. (Sugarplum Peaks
+  pink was confirmed on 2026-12-19.)
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
   block force pushes and deletions). `e2e` is the gate job from ADR 0011.

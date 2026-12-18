@@ -564,8 +564,7 @@ shown to players. `MAP_NAMES.forest` (`'MOSSVINE WILDS'`) and `MAP_TITLES.forest
 Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Not built. The
 user chose the name (replacing "Candyland", because "Candyland" and "Candy Land" are registered
 Hasbro trademarks), the boss (the Gingerbread Nutcracker), his helpers (gingerbread minis and
-evil elves, in turns), the enemies and the blue power-up. Pink is decided by default (see
-Power-ups). Decisions shared with Mossvine Wilds are in ADR 0012.
+evil elves, in turns), the enemies and both power-ups (pink confirmed 2026-12-19). Decisions shared with Mossvine Wilds are in ADR 0012.
 
 The `MapId` stays `'candy'` in code. It is never shown to players and changing it would touch the
 save validation for no gain. `MAP_NAMES.candy` becomes `'SUGARPLUM PEAKS'` and `MAP_TITLES.candy`
@@ -657,8 +656,8 @@ faster, as every boss does. His boss bar is candy pink (`0xf6757a`).
 
 ### Power-ups
 
-Blue decided by the user on 2026-12-18. Pink follows every other world and was not asked
-separately, so it is decided by default and the user can still change it (docs/STATUS.md).
+Blue decided by the user on 2026-12-18. Pink follows every other world, confirmed by the user on
+2026-12-19.
 
 - Pink: pass through candy cane statues.
 - Blue: resist sweets. No damage from falling gumballs, whipped cream blobs, the evil elves'
@@ -667,8 +666,8 @@ separately, so it is decided by default and the user can still change it (docs/S
   touching the Nutcracker or caramel pits.
 - `COMMON_POWERS.candy` becomes `['blue', 'pink']`, so the starter on level 1 is pink and the boss
   arena places blue.
-- `POWER_DESC.candy` is `{ pink: 'Pass through cane statues', blue: 'Resist sweets' }`. The word
-  "candy" stays off screen (see Names).
+- `POWER_DESC.candy` is `{ pink: 'Pass through peppermint canes', blue: 'Gain sweets resistance' }`
+  (the user's wording, 2026-12-19). The word "candy" stays off screen (see Names).
 
 ### Art and sound
 
