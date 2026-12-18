@@ -32,7 +32,7 @@ a time.
 - [x] Move the three Victory journeys from the Cloud Palace boss to the Coral Reef boss, and
       add a journey for Storm King to Coral Reef level 1.
 - [x] Review fixes R1 to R9 in docs/reviews/2026-12-18-coral-reef-fixes.md.
-- [ ] R10 (user): the per-world texture figure from 6 MB to 12 MB in `.claude/rules/phaser.md`
+- [x] R10 (user): the per-world texture figure from 6 MB to 12 MB in `.claude/rules/phaser.md`
       and `.claude/agents/perf-reviewer.md`.
 - [x] Trademark search for "Driftlight Empress" and "Driftlight" before the merge (the user's
       decision, 2026-12-18): web search and IP Australia quick search done, the user kept the
@@ -167,4 +167,8 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       work (`src/scenes/PuzzleScene.ts`).
 - [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code places
       it on levels 3 and 5.
+- [ ] Spec: `game-design.md` says a wrong puzzle answer "costs one segment per mistake". The
+      code takes the total (`HIT` per mistake, never below 1 hp) when the puzzle is solved, while
+      "-1 HIT" shows straight away (`src/scenes/GameScene.ts`, `src/scenes/PuzzleScene.ts`).
+      Found by the Coral Reef spec sync (2026-12-18).
 - [ ] Once the items above are done, run spec sync on `main` once to confirm a clean baseline.
