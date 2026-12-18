@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   BOSS_LEVEL,
   CHARACTERS,
+  BOSS_NAMES,
   COMMON_POWERS,
+  EMPRESS_QUEUE,
   LEVELS_PER_MAP,
   MAP_ORDER,
   NORMAL_LEVELS,
   charById,
   jumpPx,
   powerDesc,
+  pulseOrbCount,
   speedPx,
 } from './constants';
 import type { CharId } from './constants';
@@ -52,8 +55,8 @@ describe('levels and maps', () => {
     expect(LEVELS_PER_MAP).toBe(BOSS_LEVEL);
   });
 
-  it('plays the released maps in order: Desert, Tundra, Cloud Palace', () => {
-    expect(MAP_ORDER).toEqual(['desert', 'tundra', 'cloud']);
+  it('plays the released maps in order: Desert, Tundra, Cloud Palace, Coral Reef', () => {
+    expect(MAP_ORDER).toEqual(['desert', 'tundra', 'cloud', 'coral']);
   });
 
   it('gives every map at least one common power-up', () => {
@@ -65,11 +68,13 @@ describe('power-up descriptions', () => {
   it('uses the map-specific wording where there is one', () => {
     expect(powerDesc('blue', 'desert')).toBe('Resist lava');
     expect(powerDesc('pink', 'cloud')).toBe('Pass through statues');
+    expect(powerDesc('pink', 'coral')).toBe('Pass through seaweed');
+    expect(powerDesc('blue', 'coral')).toBe('Resist stings and shocks');
   });
 
   it('falls back to the general wording', () => {
     expect(powerDesc('rainbow', 'desert')).toBe('Invincible');
-    expect(powerDesc('pink', 'coral')).toBe('Pass through blockers');
+    expect(powerDesc('pink', 'forest')).toBe('Pass through blockers');
   });
 });
 
@@ -77,5 +82,30 @@ describe('movement stats', () => {
   it('turns higher stats into faster running and higher jumps', () => {
     expect(speedPx(5)).toBeGreaterThan(speedPx(1));
     expect(jumpPx(5)).toBeGreaterThan(jumpPx(1));
+  });
+});
+
+describe('Coral Reef', () => {
+  it('names the boss and starts with pink, then blue, with blue first in the list', () => {
+    expect(BOSS_NAMES.coral).toBe('THE DRIFTLIGHT EMPRESS');
+    expect(COMMON_POWERS.coral).toEqual(['blue', 'pink']);
+  });
+
+  it('gives the Penguin a swim speed of 4 and the Mermaid 5', () => {
+    expect(charById('penguin').waterSpeed).toBe(4);
+    expect(speedPx(charById('penguin').waterSpeed ?? 0)).toBe(330);
+    expect(charById('mermaid').waterSpeed).toBe(5);
+  });
+
+  it('makes the Empress queue eight moves, with two pulses, two stings and one summon', () => {
+    expect(EMPRESS_QUEUE).toHaveLength(8);
+    expect(EMPRESS_QUEUE.filter((m) => m === 'pulse')).toHaveLength(2);
+    expect(EMPRESS_QUEUE.filter((m) => m === 'sting')).toHaveLength(2);
+    expect(EMPRESS_QUEUE.filter((m) => m === 'summon')).toHaveLength(1);
+  });
+
+  it('sends 8 shock orbs, or 12 below half health', () => {
+    expect(pulseOrbCount(false)).toBe(8);
+    expect(pulseOrbCount(true)).toBe(12);
   });
 });

@@ -42,7 +42,13 @@ export type EnemyKind =
   | 'windsprite'
   | 'gargoyle'
   | 'statue'
-  | 'stormimp';
+  | 'stormimp'
+  | 'crab'
+  | 'shark'
+  | 'boxjelly'
+  | 'eel'
+  | 'urchin'
+  | 'seaweed';
 
 /** A stretch where wind gusts push the player, usually toward a gap. */
 export interface Wind {
@@ -58,10 +64,10 @@ export interface LevelDef {
   length: number;
   segs: Seg[]; // solid ground, top at GROUND_Y
   cracks: number[]; // x of single crumbly ice tiles (top at GROUND_Y)
-  pits: Pit[]; // lava (desert) or freezing water (tundra)
+  pits: Pit[]; // lava (desert), freezing water (tundra), sky gaps (cloud) or trenches (coral)
   lakes: Lake[]; // swimmable water basins
   plats: Plat[];
-  winds: Wind[];
+  winds: Wind[]; // wind gusts (cloud) or undertow (coral)
   statics: { kind: EnemyKind; x: number }[]; // cacti, seals, snowmen placed in the level
   pickups: Pickup[];
   checkpointX: number;
@@ -193,11 +199,41 @@ const SPAWNS: Partial<Record<MapId, SpawnTable>> = {
       ['stormimp', 2],
     ],
   ],
+  // Coral Reef (docs/spec/game-design.md, Levels). Box jellyfish and eels join on levels 4 and 5.
+  coral: [
+    [
+      ['crab', 4],
+      ['shark', 1],
+    ],
+    [
+      ['crab', 3],
+      ['shark', 2],
+    ],
+    [
+      ['crab', 3],
+      ['shark', 3],
+    ],
+    [
+      ['crab', 3],
+      ['shark', 3],
+      ['boxjelly', 2],
+      ['eel', 1],
+    ],
+    [
+      ['crab', 3],
+      ['shark', 3],
+      ['boxjelly', 3],
+      ['eel', 2],
+    ],
+  ],
 };
+
+/** Layout seed base for each map. The reef has its own so it doesn't mirror the Tundra or Cloud Palace. */
+const SEED_BASE: Partial<Record<MapId, number>> = { desert: 1000, coral: 4000 };
 
 /** The seed a level is built from, so a bug report can name an exact layout. */
 export function levelSeed(map: MapId, level: number): number {
-  return (map === 'desert' ? 1000 : 2000) + level * 37;
+  return (SEED_BASE[map] ?? 2000) + level * 37;
 }
 
 export function buildLevel(map: MapId, level: number): LevelDef {
@@ -252,6 +288,12 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     addN('cracks', 1 + level);
     addN('deco', 2 + level);
     addN('deco2', level);
+  } else if (map === 'coral') {
+    // Trench counts don't include the trench that ends each undertow stretch.
+    addN('pit', [1, 2, 2, 3, 3][level - 1]);
+    addN('wind', [0, 1, 2, 2, 3][level - 1]);
+    addN('deco', [1, 2, 2, 3, 3][level - 1]); // seaweed
+    addN('deco2', [2, 2, 3, 3, 4][level - 1]); // urchins
   } else {
     addN('wind', Math.ceil((level + 1) / 2));
     addN('pit', Math.max(1, level - 1));
@@ -262,7 +304,7 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     const j = Math.floor(r() * (i + 1));
     [features[i], features[j]] = [features[j], features[i]];
   }
-  if (map === 'cloud') {
+  if (map === 'cloud' || map === 'coral') {
     // Interleave feature types (wind, gap, thin cloud, statue, wind, ...) so every type appears even if space runs out
     const byType = new Map<Feature, Feature[]>();
     features.forEach((f) => byType.set(f, [...(byType.get(f) ?? []), f]));
@@ -314,14 +356,7 @@ export function buildLevel(map: MapId, level: number): LevelDef {
       for (let i = 0; i < w; i++) def.cracks.push((t + i) * T);
       segStart = t + w;
     } else {
-      const kind: EnemyKind =
-        map === 'desert'
-          ? 'cactus'
-          : map === 'cloud'
-            ? 'statue'
-            : f === 'deco'
-              ? 'seal'
-              : 'snowman';
+      const kind = staticKind(map, f === 'deco');
       def.statics.push({ kind, x: (t + 2) * T + T / 2 });
       if (r() < 0.6) {
         const high = r() < 0.4;
@@ -332,7 +367,8 @@ export function buildLevel(map: MapId, level: number): LevelDef {
         });
       }
     }
-    t += w + (map === 'cloud' ? 3 + Math.floor(r() * 2) : 3 + Math.floor(r() * 3));
+    t +=
+      w + (map === 'cloud' || map === 'coral' ? 3 + Math.floor(r() * 2) : 3 + Math.floor(r() * 3));
   }
   closeSeg(tiles);
   // Make sure there are high platforms for the placed gold/rainbow power-ups
@@ -359,6 +395,20 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     kind: commons[(level + 1) % commons.length],
   });
   return def;
+}
+
+/** The placed obstacle for a map's first (`primary`) or second decoration slot. */
+function staticKind(map: MapId, primary: boolean): EnemyKind {
+  switch (map) {
+    case 'desert':
+      return 'cactus';
+    case 'cloud':
+      return 'statue';
+    case 'coral':
+      return primary ? 'seaweed' : 'urchin';
+    default:
+      return primary ? 'seal' : 'snowman';
+  }
 }
 
 function buildBossArena(map: MapId): LevelDef {

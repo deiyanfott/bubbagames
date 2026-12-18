@@ -2,13 +2,17 @@
 
 **Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra and Cloud Palace, on
 keyboard and touch (PR #8).
-**This phase: touch controls**, merged in PR #8. The real-device check is still open (TODO below).
-**Next:** Coral Reef, Forest Grove and Candyland, one at a time.
+**On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
+panel (ADR 0010, PR #18).
+**This phase: Coral Reef (world 4)** on `feat/coral-reef`: built, reviewed (CONCERNS), review
+fixes in docs/reviews/2026-12-18-coral-reef-fixes.md. Designed in docs/spec/game-design.md
+(Coral Reef section) and ADR 0009. It goes live when the PR merges.
+**Next:** per-world backgrounds (texture memory, below), then Forest Grove and Candyland, one at
+a time.
 
 ## Open questions (user)
 
-- Coral Reef, Forest Grove and Candyland: enemies, hazards, bosses and power-up effects are not
-  designed yet (docs/spec/game-design.md). Coral Reef is underwater and every hero swims.
+- Forest Grove and Candyland: enemies, hazards, bosses and power-up effects are not designed yet.
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
   block force pushes and deletions). `e2e` is the gate job from ADR 0011.
@@ -17,10 +21,44 @@ keyboard and touch (PR #8).
 
 ## TODO
 
-- [ ] In progress on `feat/diagnostics-log`: the in-memory diagnostics log with the on-screen
-      panel on the live site behind `?diag=1` (ADR 0010, option 1, docs/spec/privacy.md
-      Diagnostics). Then the iPad run: reproduce the touch bug with the panel on and send a
-      screenshot. The CLAUDE.md rule 6 change the user approved is already on this branch.
+### Coral Reef (feat/coral-reef)
+
+- [x] Coral Reef: constants, level generation, art, enemies, obstacles, underwater movement,
+      the Driftlight Empress (`BossKind` `'empress'`), hangman words, README rows (add-map
+      checklist).
+- [x] Penguin `waterSpeed` 4 in `src/constants.ts`, and the README hero notes say the Penguin is
+      fast in water (reef and Desert lakes).
+- [x] Reef log points from ADR 0010.
+- [x] Move the three Victory journeys from the Cloud Palace boss to the Coral Reef boss, and
+      add a journey for Storm King to Coral Reef level 1.
+- [x] Review fixes R1 to R9 in docs/reviews/2026-12-18-coral-reef-fixes.md.
+- [x] R10 (user): the per-world texture figure from 6 MB to 12 MB in `.claude/rules/phaser.md`
+      and `.claude/agents/perf-reviewer.md`.
+- [x] Trademark search for "Driftlight Empress" and "Driftlight" before the merge (the user's
+      decision, 2026-12-18): web search and IP Australia quick search done, the user kept the
+      name. Results in the Coral Reef Names section of docs/spec/game-design.md.
+- [ ] Real-device playtest of swimming on iPad and phone, after the merge: tap per stroke, swim
+      speeds (ADR 0009 x0.7), undertow (Santa can't swim against a surge, ADR 0009), box
+      jellyfish reaching the hero's height on hard, and the Empress's pull.
+
+### Before Forest Grove
+
+- [ ] Texture memory: about 50 MB with four worlds (about 12.4 MB a world: 6.2 MB GPU texture
+      plus 6.2 MB source canvas, perf review 2026-12-18). Fine for the reef. First task before
+      Forest Grove: draw only the current world's three backgrounds and remove the other worlds'
+      textures on a world change. This also takes the reef's extra boot draws (perf #2) off boot.
+
+### Deferred from the Coral Reef review (docs/reviews/2026-12-18-coral-reef-fixes.md)
+
+- [ ] A `BossMove` string union and all four bosses' move queues in one place (code #11).
+- [ ] Pure helpers and tests for the urchin cycle and the crab's turn at a trench, and journeys
+      for seaweed with and without pink (tests #9).
+- [ ] Constant texture key arrays in the shared `anim2` helper in `src/game/enemies.ts` (perf #4).
+- [ ] Reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
+- [ ] Send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
+
+### Earlier
+
 - [ ] Upgrade to TypeScript 7 as soon as typescript-eslint supports it. The weekly
       `typescript-7-watch` workflow opens an issue when that happens (ADR 0006).
 - [ ] Check touch controls on a real iPhone (Safari, upright and sideways) and a real Android
@@ -51,8 +89,7 @@ keyboard and touch (PR #8).
       work. Going to the iPad home screen and back fixes it. Not reproduced in Chromium (12
       stress rounds with the Penguin on an iPad-sized screen). Next step agreed: touch logs, to
       show whether the browser, Phaser or the touch controls lost the touch. The user chose the
-      on-screen panel on the live site with `?diag=1` (ADR 0010, option 1), being built on
-      `feat/diagnostics-log`. Open question: does it happen with only two fingers down?
+      on-screen panel on the live site with `?diag=1` (ADR 0010, option 1), merged in PR #18. Open question: does it happen with only two fingers down?
 - [ ] Touches that start in the letterbox bars are ignored. On an iPad the 16:9 game leaves empty
       bars above and below it, right next to the joystick, ATTACK, SPECIAL and the menu button.
       A touch starting there reaches Phaser as `POINTER_DOWN_OUTSIDE`, which `TouchControls`
@@ -130,4 +167,8 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       work (`src/scenes/PuzzleScene.ts`).
 - [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code places
       it on levels 3 and 5.
+- [ ] Spec: `game-design.md` says a wrong puzzle answer "costs one segment per mistake". The
+      code takes the total (`HIT` per mistake, never below 1 hp) when the puzzle is solved, while
+      "-1 HIT" shows straight away (`src/scenes/GameScene.ts`, `src/scenes/PuzzleScene.ts`).
+      Found by the Coral Reef spec sync (2026-12-18).
 - [ ] Once the items above are done, run spec sync on `main` once to confirm a clean baseline.

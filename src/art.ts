@@ -789,6 +789,356 @@ export function generateArt(scene: Phaser.Scene) {
   drawTiles(scene);
   drawBackgrounds(scene);
   cloudArt(scene);
+  coralArt(scene);
+}
+
+// ---------- Coral Reef (world 4) ----------
+const CRAB: Rows = [
+  '.rr........rr.',
+  'rrrr......rrrr',
+  'rr.r.rrrr.r.rr',
+  '...rrrrrrrr...',
+  '..rrwkrrwkrr..',
+  '..rrrrrrrrrr..',
+  '...rRRRRRRr...',
+  '..r.r.rr.r.r..',
+  '.r..r....r..r.',
+];
+const SHARK: Rows = [
+  '..........ee..........',
+  '.........eEe..........',
+  '........eEEe..........',
+  '.E.....eeeEEeeee......',
+  'EEE..eeeeeeeeeeeee....',
+  '.EEEeeeeeeeeeeeeekee..',
+  '..EEeeeeeeeeeeeeeeeeee',
+  '...Eeiiiiiiiiiiiiiii..',
+  '.....eiiiwiwiwiwii....',
+  '......EE...EE.........',
+];
+// Tail flick: the tail kicks up and the jaw opens (the warning before a charge).
+const SHARK_FLICK: Rows = [
+  '..........ee..........',
+  'E........eEe..........',
+  'EE......eEEe..........',
+  '.EE....eeeEEeeee......',
+  '..EE.eeeeeeeeeeeee....',
+  '..EEEeeeeeeeeeeeekee..',
+  '...Eeeeeeeeeeeeeeeeeee',
+  '....eiwiwiwiwiwiii....',
+  '.....eEEEEEEEEEEE.....',
+  '......EE...EE.........',
+];
+const BOXJELLY_OPEN: Rows = [
+  '..cccccccc..',
+  '.cwwccccccc.',
+  'cwcccccccccc',
+  'cccccccccccc',
+  'cbbbbbbbbbbc',
+  '.cccccccccc.',
+  '..b.b..b.b..',
+  '..b.b..b.b..',
+  '.b..b..b..b.',
+  '..b.b..b.b..',
+  '..b....b....',
+];
+const BOXJELLY_SHUT: Rows = [
+  '............',
+  '...cccccc...',
+  '..cwwccccc..',
+  '..cccccccc..',
+  '..cbbbbbbc..',
+  '...cccccc...',
+  '...b.bb.b...',
+  '...b.bb.b...',
+  '...b.bb.b...',
+  '....b..b....',
+  '....b..b....',
+  '.....bb.....',
+];
+const EEL: Rows = [
+  '......................',
+  '...tt...........tt....',
+  'ttTTtt.ttTTtt.ttTTTTt.',
+  '.tTTTTttTTTTttTTTTkwTT',
+  '..tttTTTtttTTTTTTTTTTT',
+  '......ttt....tttTTTt..',
+];
+const EMPRESS: Rows = [
+  '..........Y...........',
+  '.....Y...YwY...Y......',
+  '......Y.YYYYY.Y.......',
+  '.......YYwyYYY........',
+  '........cccccc........',
+  '.......cwwcccccc......',
+  '......cwwccccccbc.....',
+  '.....cwcccccccccbc....',
+  '....ccccccccccccbbc...',
+  '....cccckcccckccbbc...',
+  '....cccccccccccccbc...',
+  '....cbccccccccccbbc...',
+  '.....cbbbccccbbbbc....',
+  '....PPPPPPPPPPPPPPP...',
+  '...P.P.P.P.P.P.P.P.P..',
+  '..Y.c.b.c.b.c.b.c.b...',
+  '....c.b..c.b.c.b.c....',
+  '...c..b..c..b.c.b.c.Y.',
+  '...c.b...c..b..c.b.c..',
+  '..Y.c.b..c.b...c.b.c..',
+  '....c.b...c.b..c..b...',
+  '...c..bb..c..b..c.b.Y.',
+  '...b..b...b..b..b..b..',
+  '..b...b..b....b..b....',
+];
+
+/** Sways a tall stalk: each row moves sideways along a sine wave, so frames can differ by phase. */
+function seaweedFrame(c: CanvasRenderingContext2D, aw: number, ah: number, phase: number) {
+  for (let y = 0; y < ah; y++) {
+    const sway = Math.round(Math.sin(y / 7 + phase) * (1 + (1 - y / ah) * 2));
+    const x = Math.floor(aw / 2) - 1 + sway;
+    dot(c, PAL.G, x - 1, y, 1, 1);
+    dot(c, PAL.g, x, y, 2, 1);
+    dot(c, PAL.G, x + 2, y, 1, 1);
+    // Leaves jut out every few rows, alternating sides.
+    if (y % 9 === 4 && y < ah - 8) {
+      const side = (y / 9) % 2 < 1 ? -1 : 1;
+      dot(c, PAL.g, x + (side < 0 ? -3 : 3), y - 1, 2, 1);
+      dot(c, PAL.G, x + (side < 0 ? -4 : 4), y - 2, 1, 1);
+    }
+  }
+}
+
+/** Draws a sea urchin: a dark purple body with spikes of the given length around it. */
+function urchinFrame(c: CanvasRenderingContext2D, spike: number) {
+  const cx = 7,
+    cy = 8;
+  const dirs: [number, number][] = [
+    [0, -1],
+    [1, -1],
+    [1, 0],
+    [-1, -1],
+    [-1, 0],
+    [1, 1],
+    [-1, 1],
+  ];
+  for (const [dx, dy] of dirs)
+    for (let i = 3; i <= 3 + spike; i++)
+      dot(c, i > 3 + spike - 1 ? PAL.w : PAL.v, cx + dx * i, cy + dy * i);
+  circle(c, cx, cy, 4, PAL.v);
+  circle(c, cx, cy, 3, PAL.P);
+  dot(c, PAL.p, cx - 1, cy - 2, 2, 1);
+  dot(c, PAL.k, cx - 2, cy, 1, 1);
+  dot(c, PAL.k, cx + 1, cy, 1, 1);
+}
+
+function coralArt(scene: Phaser.Scene) {
+  const frames = (key: string, a: Rows, b: Rows, scale = PX) => {
+    add(scene, `${key}_0`, canvasFrom(a, scale));
+    add(scene, `${key}_1`, canvasFrom(b, scale));
+  };
+  add(scene, 'crab_0', canvasFrom(CRAB));
+  add(scene, 'crab_1', canvasFrom(CRAB, PX, walk(2)));
+  frames('shark', SHARK, SHARK_FLICK);
+  frames('boxjelly', BOXJELLY_OPEN, BOXJELLY_SHUT);
+  add(scene, 'eel_0', canvasFrom(EEL));
+  // Glowing frame: the body turns yellow-white and sparks appear above it.
+  add(
+    scene,
+    'eel_1',
+    canvasFrom(EEL, PX, (r) => [
+      '.w..y....w....y..w...',
+      ...r.slice(1).map((row) => row.replace(/T/g, 'y').replace(/t/g, 'Y')),
+    ]),
+  );
+  add(
+    scene,
+    'urchin_0',
+    pixelCanvas(14, 14, (c) => {
+      urchinFrame(c, 1);
+    }),
+  );
+  add(
+    scene,
+    'urchin_1',
+    pixelCanvas(14, 14, (c) => {
+      urchinFrame(c, 3);
+    }),
+  );
+  for (const [i, phase] of [0, Math.PI].entries())
+    add(
+      scene,
+      `seaweed_${i}`,
+      pixelCanvas(12, 63, (c) => {
+        seaweedFrame(c, 12, 63, phase);
+      }),
+    );
+  add(scene, 'empress_0', canvasFrom(EMPRESS, PX * 2));
+  // Second frame: the tentacles sway one way then the other, and the bell dims a shade.
+  add(
+    scene,
+    'empress_1',
+    canvasFrom(EMPRESS, PX * 2, (r) =>
+      r.map((row, i) =>
+        i >= 14 ? (i % 2 ? '.' + row.slice(0, -1) : row.slice(1) + '.') : row.replace(/w/g, 'c'),
+      ),
+    ),
+  );
+  add(
+    scene,
+    'shock',
+    pixelCanvas(9, 9, (c) => {
+      circle(c, 4, 4, 4, PAL.b);
+      circle(c, 4, 4, 3, PAL.c);
+      circle(c, 4, 4, 1, PAL.w);
+      dot(c, PAL.Y, 4, 0, 1, 1);
+      dot(c, PAL.Y, 0, 4, 1, 1);
+      dot(c, PAL.Y, 8, 4, 1, 1);
+      dot(c, PAL.Y, 4, 8, 1, 1);
+    }),
+  );
+
+  // Tiles
+  const SAND = '#d9b98a',
+    SAND_LIGHT = '#ead2a6',
+    SAND_DARK = '#b8935f';
+  add(
+    scene,
+    'reef_top',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, SAND, [SAND_LIGHT, SAND_DARK], 11);
+      dot(c, SAND_LIGHT, 0, 0, 16, 2);
+      // Little coral bits sit in the sand along the top.
+      dot(c, PAL.p, 2, 1, 2, 3);
+      dot(c, PAL.P, 2, 3, 2, 1);
+      dot(c, PAL.o, 9, 1, 1, 4);
+      dot(c, PAL.y, 10, 2, 2, 1);
+      dot(c, PAL.P, 13, 1, 2, 2);
+      dot(c, SAND_DARK, 0, 12, 16, 4);
+    }),
+  );
+  add(
+    scene,
+    'reef_fill',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, SAND_DARK, ['#9a784a', SAND], 13);
+    }),
+  );
+  add(
+    scene,
+    'trench',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, PAL.B, 0, 0, 16, 16);
+      dot(c, PAL.z, 0, 8, 16, 8);
+      // Anemones line the bottom: stalks with pink and yellow tentacle tips.
+      for (let x = 1; x < 16; x += 5) {
+        dot(c, PAL.P, x, 4, 2, 12);
+        dot(c, PAL.p, x - 1, 2, 1, 3);
+        dot(c, PAL.p, x + 2, 2, 1, 3);
+        dot(c, PAL.Y, x, 1, 2, 2);
+      }
+    }),
+  );
+  add(
+    scene,
+    'plat_coral',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, PAL.p, 1, 0, 14, 5);
+      dot(c, PAL.p, 0, 1, 16, 3);
+      dot(c, PAL.w, 2, 0, 4, 1);
+      dot(c, PAL.P, 1, 4, 14, 2);
+      dot(c, PAL.v, 0, 6, 16, 2);
+      dot(c, PAL.o, 8, 1, 1, 3);
+      dot(c, PAL.y, 12, 2, 2, 1);
+    }),
+  );
+
+  // Backgrounds: lighter water near the surface, getting darker toward the floor.
+  const aw = W / PX,
+    ah = H / PX;
+  const TAU = Math.PI * 2;
+  add(
+    scene,
+    'bg_coral_sky',
+    pixelCanvas(aw, ah, (c) => {
+      const cols = ['#1a8fc4', '#1580b8', '#116aa0', '#0e5a8a', '#0b4a78', '#093d6b'];
+      cols.forEach((col, i) => {
+        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
+      });
+      // Slanting light rays from the surface.
+      for (let i = 0; i < 6; i++) {
+        const x0 = i * 56 + 10;
+        for (let y = 0; y < ah * 0.8; y++)
+          dot(c, 'rgba(255,255,255,0.07)', x0 + Math.round(y * 0.35), y, 9 + (i % 3) * 3, 1);
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_coral_far',
+    pixelCanvas(aw, ah, (c) => {
+      // Soft, repeating hills with coral towers and an arch, in dim blue.
+      for (let x = 0; x < aw; x++) {
+        const h =
+          36 + Math.round(Math.sin((x / aw) * TAU * 2) * 10 + Math.sin((x / aw) * TAU * 5) * 4);
+        dot(c, '#0b4f80', x, ah - h, 1, h);
+      }
+      const tower = (x: number, w: number, h: number) => {
+        dot(c, '#0f5f94', x, ah - h, w, h);
+        dot(c, '#1470a8', x, ah - h, w, 2);
+        dot(c, '#0f5f94', x - 2, ah - h + 8, 2, 8);
+        dot(c, '#0f5f94', x + w, ah - h + 14, 2, 8);
+      };
+      tower(24, 12, 80);
+      tower(70, 18, 100);
+      tower(120, 10, 70);
+      tower(190, 14, 90);
+      tower(236, 20, 110);
+      tower(290, 10, 64);
+      for (let a = 0; a <= 180; a += 2) {
+        const rad = (a * Math.PI) / 180;
+        dot(
+          c,
+          '#0f5f94',
+          Math.round(160 + Math.cos(rad) * 26),
+          Math.round(ah - 40 - Math.sin(rad) * 30),
+          4,
+          4,
+        );
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_coral_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x++) {
+        const h = 22 + Math.round(Math.sin((x / aw) * TAU * 3) * 7);
+        dot(c, '#0a6a86', x, ah - h, 1, h);
+      }
+      const kelp = (x: number, h: number) => {
+        for (let y = 0; y < h; y++) {
+          const sway = Math.round(Math.sin(y / 9 + x) * 3);
+          dot(c, '#1d8a5a', x + sway, ah - 18 - y, 3, 1);
+          if (y % 12 === 6) dot(c, '#27a86d', x + sway + 3, ah - 18 - y, 3, 2);
+        }
+      };
+      kelp(30, 90);
+      kelp(48, 60);
+      kelp(150, 100);
+      kelp(260, 80);
+      const branch = (x: number, col: string) => {
+        dot(c, col, x, ah - 40, 3, 24);
+        dot(c, col, x - 5, ah - 34, 3, 14);
+        dot(c, col, x + 5, ah - 38, 3, 18);
+        dot(c, col, x - 5, ah - 36, 6, 2);
+        dot(c, col, x + 2, ah - 38, 6, 2);
+      };
+      branch(90, '#d65d7b');
+      branch(110, '#e6894a');
+      branch(205, '#c24f93');
+      branch(300, '#e6894a');
+    }),
+  );
 }
 
 function cv(w: number, h: number) {
@@ -1060,6 +1410,7 @@ function drawShapes(scene: Phaser.Scene) {
   door('exit_desert', PAL.U, PAL.y);
   door('exit_tundra', PAL.i, PAL.c);
   door('exit_cloud', PAL.y, PAL.p);
+  door('exit_coral', PAL.E, PAL.t);
   add(
     scene,
     'ship',

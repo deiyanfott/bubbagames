@@ -126,6 +126,13 @@ export const sfx = {
   boom: () => {
     tone(90, 0.35, 'sawtooth', 0.09, 40);
   },
+  zap: () => {
+    // A rising buzz, then a low crackle, for the eel's lurk and the Empress's pulse.
+    tone(180, 0.12, 'sawtooth', 0.05, 900);
+    setTimeout(() => {
+      tone(1200, 0.08, 'square', 0.03, 300);
+    }, 90);
+  },
   toggleMute: () => (muted = !muted),
   isMuted: () => muted,
 };

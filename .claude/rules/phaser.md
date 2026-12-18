@@ -50,7 +50,7 @@ Lessons from bugs we have already fixed. Check new code against them.
 
 - Nothing that allocates per frame in `update()` loops when it can be built once (see `STAR` in the
   touch controls). Keep enemies on screen within the level's `maxAlive`.
-- Every texture is drawn at boot. Each map adds about 6 MB of texture memory, mostly its three
+- Every texture is drawn at boot. Each map adds about 12 MB of texture memory, mostly its three
   background layers. Check `perf-reviewer` findings before adding large textures.
 
 ## Devices

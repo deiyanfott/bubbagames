@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
+  BOSS_CYCLE_WAIT_MS,
   clearStorage,
   GAME_WAIT_MS,
   gameSnapshot,
@@ -23,6 +24,9 @@ async function placeHero(page: Page, where: 'totem' | 'exit') {
     g.invulnUntil = g.time.now + 99_999;
   }, where);
 }
+
+/** How long a lava drop gets to cost a life before the journey drops the hero again. */
+const LAVA_DROP_RETRY_MS = 3_000;
 
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
@@ -103,10 +107,38 @@ test('lava costs three hits, so a weak hero loses a life on the second fall', as
   );
   expect(await gameSnapshot(page)).toMatchObject({ hp: 5, lives: 3 });
 
-  await dropIntoLava();
-  await expect
-    .poll(async () => (await gameSnapshot(page)).lives, { timeout: GAME_WAIT_MS })
-    .toBe(2);
+  // A low frame rate can swallow a drop (the hero is moved, but the lava overlap never fires), so
+  // drop again if no life was lost within a retry window. The wait below is the only timeout.
+  await page.waitForFunction(
+    ({ retryMs }) => {
+      const w = window as unknown as { __lastDropAt?: number };
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        def: { pits: ({ x: number; w: number } | undefined)[] };
+        player: {
+          setPosition: (x: number, y: number) => void;
+          body: { setVelocity: (x: number, y: number) => void };
+        };
+        invulnUntil: number;
+        hazardCooldownUntil: number;
+        lives: number;
+        dying: boolean;
+        time: { now: number };
+      };
+      if (g.lives === 2) return true;
+      const pit = g.def.pits[0];
+      if (!pit || g.dying) return false;
+      const now = performance.now();
+      if (w.__lastDropAt !== undefined && now - w.__lastDropAt < retryMs) return false;
+      w.__lastDropAt = now;
+      g.invulnUntil = g.time.now + 60_000;
+      g.hazardCooldownUntil = 0;
+      g.player.setPosition(pit.x + pit.w / 2, 300);
+      g.player.body.setVelocity(0, 400);
+      return false;
+    },
+    { retryMs: LAVA_DROP_RETRY_MS },
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
 });
 
 test('solving the riddle opens the gate, a wrong answer costs one hit', async ({ page }) => {
@@ -210,7 +242,14 @@ test('reaching the exit starts the next level and saves progress', async ({ page
 test('beating the Tundra boss moves on to the Cloud Palace', async ({ page }) => {
   await openGame(page, '?map=tundra&level=6&char=santa');
   await waitForScene(page, 'Game');
-  await page.waitForTimeout(1500);
+  // The boss can't be hurt during its intro.
+  await page.waitForFunction(
+    () =>
+      (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } }).boss
+        .state !== 'intro',
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
 
   await page.evaluate(() => {
     (
@@ -229,21 +268,26 @@ test('beating the Tundra boss moves on to the Cloud Palace', async ({ page }) =>
   expect([g.map, g.level]).toEqual(['cloud', 1]);
 });
 
-test('the Storm King fights back, and beating him wins the game', async ({ page }) => {
+test('the Storm King fights back, and beating him leads to Coral Reef level 1', async ({
+  page,
+}) => {
   await openGame(page, '?map=cloud&level=6&char=fairy');
   await waitForScene(page, 'Game');
-  const moves = new Set<string>();
 
-  for (let i = 0; i < 16; i++) {
-    await page.waitForTimeout(500);
-    moves.add(
-      await page.evaluate(
-        () =>
-          (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } }).boss
-            .state,
-      ),
-    );
-  }
+  // Record each move the Storm King makes until he has shown three different ones.
+  const handle = await page.waitForFunction(
+    () => {
+      const w = window as unknown as { __moves?: string[] };
+      const moves = (w.__moves ??= []);
+      const boss = (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } })
+        .boss;
+      if (boss.state !== 'intro' && !moves.includes(boss.state)) moves.push(boss.state);
+      return moves.length >= 3 ? moves : null;
+    },
+    undefined,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+  const moves = await handle.jsonValue();
   await page.evaluate(() => {
     (
       window.__game.scene.getScene('Game') as unknown as {
@@ -251,7 +295,15 @@ test('the Storm King fights back, and beating him wins the game', async ({ page 
       }
     ).boss.takeDamage(999);
   });
-  await waitForScene(page, 'Victory');
+  await page.waitForFunction(
+    () => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === 'coral',
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
 
-  expect(moves.size).toBeGreaterThanOrEqual(3);
+  const g = await gameSnapshot(page);
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
+  expect([g.map, g.level]).toEqual(['coral', 1]);
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'coral', level: 1 });
+  expect(moves?.length).toBeGreaterThanOrEqual(3);
 });

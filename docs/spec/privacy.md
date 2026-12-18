@@ -52,8 +52,9 @@ An entry is a time in whole milliseconds since the page loaded, a level, a categ
 fixed message written in code, and at most 8 values (numbers, true or false, or short strings cut
 to 60 characters). The values may only be:
 
-- game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, boss kind, move and
-  hp, puzzle kind and result, power-up, level seed (levels 1 to 5) and obstacle counts
+- game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, enemy kind, boss
+  kind, move and hp, puzzle kind and result, power-up, level seed (levels 1 to 5), obstacle
+  counts, and the index or tile position of an obstacle or zone (for example an undertow zone)
 - hero positions and velocities in game coordinates
 - counts of browser and Phaser touch and pointer events, `touches.length` and
   `changedTouches.length`, the pointer type, and whether the target was the canvas, the body or

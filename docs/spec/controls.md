@@ -22,6 +22,10 @@ a key that another action uses swaps the two.
 Menus use the arrows or WASD to move, Enter or Space to confirm and Esc to go back. Puzzles take
 1 to 4 (or arrows and Enter) and, for hangman, the letters A to Z.
 
+Swimming: in Desert lakes and everywhere in the Coral Reef, each press of Jump is one swim
+stroke upward. Holding it does nothing more. On touch, each tap on the open screen is one stroke
+(see the Coral Reef section of docs/spec/game-design.md and ADR 0009).
+
 RESET PROGRESS on the title screen opens a YES/NO prompt with NO selected, on keyboard and touch.
 Only YES erases the save. On the keyboard, LEFT or RIGHT moves to YES and Enter confirms. Esc
 keeps the save.

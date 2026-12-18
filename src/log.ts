@@ -23,7 +23,8 @@ export type LogCategory =
   | 'error'
   | 'level'
   | 'boss'
-  | 'reef';
+  | 'reef'
+  | 'swim';
 
 /** A value an entry may hold. Nothing nested, so an entry can't carry an object by accident. */
 export type LogValue = number | boolean | string;
