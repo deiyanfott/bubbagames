@@ -229,7 +229,9 @@ test('beating the Tundra boss moves on to the Cloud Palace', async ({ page }) =>
   expect([g.map, g.level]).toEqual(['cloud', 1]);
 });
 
-test('the Storm King fights back, and beating him wins the game', async ({ page }) => {
+test('the Storm King fights back, and beating him leads to Coral Reef level 1', async ({
+  page,
+}) => {
   await openGame(page, '?map=cloud&level=6&char=fairy');
   await waitForScene(page, 'Game');
   const moves = new Set<string>();
@@ -251,7 +253,13 @@ test('the Storm King fights back, and beating him wins the game', async ({ page 
       }
     ).boss.takeDamage(999);
   });
-  await waitForScene(page, 'Victory');
+  await page.waitForFunction(
+    () => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === 'coral',
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
 
+  const g = await gameSnapshot(page);
+  expect([g.map, g.level]).toEqual(['coral', 1]);
   expect(moves.size).toBeGreaterThanOrEqual(3);
 });
