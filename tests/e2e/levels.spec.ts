@@ -25,6 +25,9 @@ async function placeHero(page: Page, where: 'totem' | 'exit') {
   }, where);
 }
 
+/** How long a lava drop gets to cost a life before the journey drops the hero again. */
+const LAVA_DROP_RETRY_MS = 3_000;
+
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
 });
@@ -104,10 +107,38 @@ test('lava costs three hits, so a weak hero loses a life on the second fall', as
   );
   expect(await gameSnapshot(page)).toMatchObject({ hp: 5, lives: 3 });
 
-  await dropIntoLava();
-  await expect
-    .poll(async () => (await gameSnapshot(page)).lives, { timeout: GAME_WAIT_MS })
-    .toBe(2);
+  // A low frame rate can swallow a drop (the hero is moved, but the lava overlap never fires), so
+  // drop again if no life was lost within a retry window. The wait below is the only timeout.
+  await page.waitForFunction(
+    ({ retryMs }) => {
+      const w = window as unknown as { __lastDropAt?: number };
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        def: { pits: ({ x: number; w: number } | undefined)[] };
+        player: {
+          setPosition: (x: number, y: number) => void;
+          body: { setVelocity: (x: number, y: number) => void };
+        };
+        invulnUntil: number;
+        hazardCooldownUntil: number;
+        lives: number;
+        dying: boolean;
+        time: { now: number };
+      };
+      if (g.lives === 2) return true;
+      const pit = g.def.pits[0];
+      if (!pit || g.dying) return false;
+      const now = performance.now();
+      if (w.__lastDropAt !== undefined && now - w.__lastDropAt < retryMs) return false;
+      w.__lastDropAt = now;
+      g.invulnUntil = g.time.now + 60_000;
+      g.hazardCooldownUntil = 0;
+      g.player.setPosition(pit.x + pit.w / 2, 300);
+      g.player.body.setVelocity(0, 400);
+      return false;
+    },
+    { retryMs: LAVA_DROP_RETRY_MS },
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
 });
 
 test('solving the riddle opens the gate, a wrong answer costs one hit', async ({ page }) => {

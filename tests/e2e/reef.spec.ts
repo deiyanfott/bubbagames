@@ -57,6 +57,9 @@ interface ReefScene {
   spawnEnemy: (kind: string, x: number, y: number) => void;
 }
 
+/** How far the pull must move the hero toward the Empress to count as a drift. */
+const PULL_DRIFT_PX = 15;
+
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
 });
@@ -548,44 +551,42 @@ test('the Empress pull drifts the hero toward her from both sides', async ({ pag
   await startReef(page, 6, 'fairy');
   await quiet(page);
 
-  // Set-up shortcut: within one pull, put the hero left of her, then right of her. Her x is read
-  // each time, because she drifts toward the hero before the pull.
+  // Set-up shortcut: put the hero left of her on one pull and right of her on the next, and keep
+  // what has been seen across pulls. A pull is short, so at a low frame rate one side can use most
+  // of it. A pull that ends early is not a failure: the same side is tried again on the next pull,
+  // and the wait below is the only timeout. Her x is read each time, because she drifts toward the
+  // hero before the pull.
   const handle = await page.waitForFunction(
-    () => {
+    ({ driftPx }) => {
       const w = window as unknown as {
-        __pull?: { phase: number; from: number; fromRight: number };
+        __pull?: { active: boolean; side: number; from: number; left: boolean; right: boolean };
       };
       const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
       const boss = g.boss;
-      if (!boss) return null;
-      const put = (x: number) => {
-        g.player.setPosition(x, boss.y);
+      if (!boss) return false;
+      const seen = (w.__pull ??= { active: false, side: 0, from: 0, left: false, right: false });
+      if (boss.state !== 'pull') {
+        seen.active = false;
+        return seen.left && seen.right;
+      }
+      if (!seen.active) {
+        seen.active = true;
+        seen.side = seen.left ? 1 : -1;
+        seen.from = seen.side < 0 ? Math.max(boss.x - 80, 24) : boss.x + 80;
+        g.player.setPosition(seen.from, boss.y);
         g.player.body.velocity.x = 0;
         g.player.body.velocity.y = 0;
-      };
-      const pull = w.__pull;
-      if (!pull) {
-        if (boss.state !== 'pull') return null;
-        const from = Math.max(boss.x - 80, 24);
-        w.__pull = { phase: 1, from, fromRight: 0 };
-        put(from);
-        return null;
+        return false;
       }
-      if (boss.state !== 'pull') return { leftSide: pull.phase > 1, rightSide: false };
-      if (pull.phase === 1 && g.player.x > pull.from + 15) {
-        pull.phase = 2;
-        pull.fromRight = boss.x + 80;
-        put(pull.fromRight);
-      } else if (pull.phase === 2 && g.player.x < pull.fromRight - 15) {
-        return { leftSide: true, rightSide: true };
-      }
-      return null;
+      if (seen.side < 0 && g.player.x > seen.from + driftPx) seen.left = true;
+      if (seen.side > 0 && g.player.x < seen.from - driftPx) seen.right = true;
+      return seen.left && seen.right;
     },
-    undefined,
+    { driftPx: PULL_DRIFT_PX },
     { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
   );
 
-  expect(await handle.jsonValue()).toEqual({ leftSide: true, rightSide: true });
+  expect(await handle.jsonValue()).toBe(true);
 });
 
 test('swimming high above the totem still opens its puzzle', async ({ page }) => {
