@@ -290,7 +290,10 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
   expect(refused).toEqual({ reason: 'undertow' });
   expect(savedInside).toBe(0);
 
-  // A surge pushes the idle hero along the stretch, toward the trench.
+  // A surge pushes the idle hero along the stretch, toward the trench. The wait above can run long
+  // on a slow machine, so the surge may already have pushed the hero into the trench and sent it
+  // back to the floor before the stretch. Put it at the start of the stretch again, then measure.
+  await placeHero(page, wind.x + T, GROUND_Y - 40);
   const start = await page.evaluate(
     () => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.x,
   );
@@ -421,28 +424,32 @@ test('the Driftlight Empress follows her moves in order, summons eels, and beati
   await startReef(page, 6, 'fairy');
   await quiet(page);
 
-  // Record every move until the first summon adds eels.
+  // The game logs each move as it starts, so the list is complete even when the page was slow to
+  // reach this point and her first drift was over before the test looked. Watching her state from
+  // here would miss it (CI ran at about 15 frames a second and started after the drift had ended).
+  // Wait until the first summon adds eels.
   await page.waitForFunction(
     () => {
-      const w = window as unknown as {
-        __seen?: { moves: string[]; eels: number };
-      };
+      const w = window as unknown as { __maxEels?: number };
       const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
-      const seen = (w.__seen ??= { moves: [], eels: 0 });
-      const state = g.boss?.state ?? '';
-      if (state && seen.moves.at(-1) !== state) seen.moves.push(state);
-      seen.eels = Math.max(
-        seen.eels,
+      w.__maxEels = Math.max(
+        w.__maxEels ?? 0,
         g.enemies.getChildren().filter((e) => e.kind === 'eel').length,
       );
-      return seen.moves.includes('summon') && seen.eels >= 2;
+      return (
+        w.__maxEels >= 2 &&
+        window.__log.entries().some((e) => e.cat === 'boss' && e.data?.move === 'summon')
+      );
     },
     undefined,
     { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
   );
-  const seen = await page.evaluate(
-    () => (window as unknown as { __seen: { moves: string[]; eels: number } }).__seen,
-  );
+  const seen = await page.evaluate(() => ({
+    moves: window.__log
+      .entries()
+      .filter((e) => e.cat === 'boss' && e.msg === 'move' && e.data?.kind === 'empress')
+      .map((e) => String(e.data?.move)),
+  }));
   await page.evaluate(() => {
     (window.__game.scene.getScene('Game') as unknown as ReefScene).boss?.takeDamage(999);
   });
