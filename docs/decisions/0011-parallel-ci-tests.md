@@ -3,7 +3,9 @@
 Status: accepted (2026-12-17). The user decided the direction: "it's better to run the browser
 tests (and other tests that qualify) as parallel." This ADR settles how. The user accepted three
 shards and their extra CI minutes on 2026-12-17. Amended the same day to shard by test
-(`fullyParallel: true`) after the file-based split came out at 40, 29 and 21 tests.
+(`fullyParallel: true`) after the file-based split came out at 40, 29 and 21 tests. Amended
+2026-12-19 by the user's decision to skip the journeys when a change touches no code (see the
+amendment at the end).
 
 ## Context
 
@@ -225,3 +227,56 @@ Green run: 10.5 minutes wall time. Each shard ran 30 tests, taking 5.8, 7.2 and 
 tests (6.6 to 10.2 minutes a shard job with set-up). Failure check passed: one shard failed, the
 other two finished, the gate failed and the merged `playwright-report` was uploaded. The temporary
 failing journey was removed. Review triage: `docs/reviews/2026-12-17-parallel-ci-tests.md`.
+
+## Amendment 2026-12-19: skip the journeys when no code changed
+
+Decided by the user on 2026-12-19: the journeys must not run on CI when a change touches only
+docs, Markdown or Claude config.
+
+### Context
+
+Each run of the three shards costs about 35 billed runner minutes. A docs-only change gets nothing
+from them, since no journey reads a doc. PR #20 (docs only) still had to wait on three shards of
+10 to 13 minutes each before it could merge.
+
+### Options
+
+| Option                                                             | For                                                                     | Against                                                                                                                                   |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. `paths-ignore` on the workflow trigger                          | One block of YAML                                                       | Skips the whole workflow, so `check` and `pr-title` don't run either and the docs lose the dash check. A skipped workflow reports nothing |
+| 2. A third-party path filter action (such as `dorny/paths-filter`) | Well known, little shell to write                                       | A third-party action in CI, which this repo avoids. Another pin for Dependabot to track                                                   |
+| 3. A `changes` job that lists the changed files with git (chosen)  | Only GitHub's own `actions/checkout` and plain git. Fails safe in shell | A short script to maintain. Needs full history for the merge base                                                                         |
+
+### Decision
+
+A new `changes` job checks out with full history (`fetch-depth: 0`) and lists the changed files:
+
+- Pull request: the files changed between the merge base of the PR's base and head, and the head.
+- Push to `main`: the files changed between the push's before and after SHAs.
+
+It sets the output `code=false` only when every changed file is under `docs/`, under `.claude/`,
+a `*.md` file anywhere, or `LICENSE`. Any other file gives `code=true`, including `.github/`,
+`src/`, `tests/`, `public/`, config files and `pnpm-lock.yaml`. It also gives `code=true` whenever
+the list can't be worked out (a zero or missing before SHA, the first push of a branch, any git
+error), so a doubt always runs the journeys.
+
+`e2e-shard` gets `needs: changes` and runs only `if: needs.changes.outputs.code == 'true'`.
+
+The `e2e` gate still always runs, so the check name stays stable. It passes when the shards
+succeeded, or when they were skipped because `code == 'false'`. If `changes` itself failed, the
+shards are skipped without `code=false`, and the gate fails. A skip is never mistaken for a pass.
+
+`check` and `pr-title` still run on every change. Together they take about a minute, and `check`
+covers what a docs or Claude config change can break: the hook tests for `.claude/hooks`, Prettier
+on Markdown and the em and en dash check.
+
+### Consequences
+
+- A docs-only PR is ready in about a minute and saves about 35 runner minutes a push.
+- A change to `.claude/hooks` skips the journeys. The hook tests in `check` cover those scripts,
+  and the game never loads them.
+- A change to `.github/workflows` always runs the journeys, so a broken workflow shows on its PR.
+- The earlier consequence about a cancelled run still holds: a gate skipped by a cancelled run
+  counts as passing in GitHub. The new skip path is inside the gate, so it adds no gap.
+- A new folder that holds no code (for example design notes outside `docs/`) runs the journeys
+  until it is added to the list. Add it here and in `ci.yml` together.

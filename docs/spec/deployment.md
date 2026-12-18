@@ -38,18 +38,25 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 Actions are pinned to commit SHAs and Dependabot keeps them current. A newer push to the same
 branch cancels the older run.
 
-| Job                  | Runs                                                                                                                        | Limit  |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, `pnpm audit`, the em and en dash check | 15 min |
-| `e2e-shard` (1 to 3) | One third of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report       | 20 min |
-| `e2e`                | Gate. Fails unless every shard passed. When one failed, merges the blob reports into one HTML `playwright-report`           | 5 min  |
-| `pr-title`           | The Conventional Commits title check (pull requests, not Dependabot's)                                                      | 2 min  |
+| Job                  | Runs                                                                                                                                                            | Limit  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/` or `LICENSE`                                                         | 5 min  |
+| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, `pnpm audit`, the em and en dash check                                     | 15 min |
+| `e2e-shard` (1 to 3) | One third of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report                                           | 20 min |
+| `e2e`                | Gate. Fails unless every shard passed, or they were skipped because no code changed. When one failed, merges the blob reports into one HTML `playwright-report` | 5 min  |
+| `pr-title`           | The Conventional Commits title check (pull requests, not Dependabot's)                                                                                          | 2 min  |
 
 The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
 test rather than by file, so each gets 30 tests, and every journey must stand alone. On the PR #19
 run the shards took 5.8 to 9.5 minutes of tests and the whole run 10.5 minutes. Revisit the shard
 count when the slowest shard goes over about 12 minutes of tests or the run over 15 minutes.
+
+The shards run only when a change touches code (ADR 0011, amendment 2026-12-19). `changes` sets
+`code=false` when every changed file is under `docs/` or `.claude/`, a `*.md` file or `LICENSE`.
+Anything else, or a file list it can't work out, gives `code=true`. The `e2e` gate always runs and
+passes when the shards passed or were skipped for `code=false`. `check` and `pr-title` run on every
+change.
 
 `check` stays one job, because the shards are the longest jobs and splitting `check` would add
 set-up minutes without shortening a run. Unit tests run once, so the coverage thresholds are
