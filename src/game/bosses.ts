@@ -1,10 +1,21 @@
-// The two final bosses: the Lava Monster (desert) and the Evil Pirate Queen (tundra).
+// The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King and the Driftlight Empress.
 import Phaser from 'phaser';
-import { GROUND_Y, T, W } from '../constants';
+import { BOSS_PULL_PUSH, EMPRESS_QUEUE, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
+import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
 
-export type BossKind = 'lavaboss' | 'queen' | 'stormking';
+export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress';
+
+/** Bosses that float with no gravity. */
+const isFloater = (k: BossKind) => k === 'stormking' || k === 'empress';
+
+const PULSE_WARN_MS = 700;
+const PULSE_END_MS = 1600;
+const ORB_SPEED = 240;
+const STING_END_MS = 2800;
+const PULL_MS = 1800;
+const EEL_EDGE_X = 40;
 
 export class Boss extends Phaser.Physics.Arcade.Sprite {
   hp: number;
@@ -24,7 +35,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   private queue: string[] = [];
 
   constructor(scene: GameScene, kind: BossKind, hp: number) {
-    super(scene, W - 170, kind === 'stormking' ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
+    super(scene, W - 170, isFloater(kind) ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
     this.bossKind = kind;
     this.game2 = scene;
     this.hp = hp;
@@ -38,6 +49,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     } else if (kind === 'queen') {
       b.setSize(80, 118);
       b.setOffset(28, 20);
+    } else if (kind === 'empress') {
+      b.setSize(100, 130);
+      b.setOffset(16, 8);
+      b.setAllowGravity(false);
     } else {
       b.setSize(100, 120);
       b.setOffset(22, 12);
@@ -71,11 +86,13 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   private next(t: number) {
     if (!this.queue.length) {
       this.queue =
-        this.bossKind === 'lavaboss'
-          ? ['throw', 'walk', 'erupt', 'walk', 'summon', 'throw', 'erupt']
-          : this.bossKind === 'queen'
-            ? ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon']
-            : ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'];
+        this.bossKind === 'empress'
+          ? [...EMPRESS_QUEUE]
+          : this.bossKind === 'lavaboss'
+            ? ['throw', 'walk', 'erupt', 'walk', 'summon', 'throw', 'erupt']
+            : this.bossKind === 'queen'
+              ? ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon']
+              : ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'];
     }
     const move = this.queue.shift();
     // The queue is refilled just above, so there is always a next move.
@@ -110,6 +127,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
 
     if (this.bossKind === 'stormking') {
       this.updateKing(t, age, toward, ms);
+      return;
+    }
+    if (this.bossKind === 'empress') {
+      this.updateEmpress(t, age, toward, ms);
       return;
     }
 
@@ -353,6 +374,98 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         }
         if (age > 900) this.next(t);
         break;
+    }
+    this.x = Phaser.Math.Clamp(this.x, 100, W - 100);
+  }
+
+  /**
+   * The Driftlight Empress floats like the Storm King. Every hero can swim up to her, so no move
+   * depends on a swoop to be reachable.
+   */
+  private updateEmpress(t: number, age: number, toward: number, ms: number) {
+    const g = this.game2;
+    const p = g.player;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const hoverY = GROUND_Y - 190;
+    b.setVelocity(0, 0);
+    if (this.state !== 'sting')
+      this.y = Phaser.Math.Linear(this.y, hoverY + Math.sin(t / 500) * 10, 0.08);
+    this.setFlipX(toward < 0);
+    // The warning glow is only a tint, so it is cleared whenever she isn't warning.
+    if (this.state !== 'pulse' || age >= PULSE_WARN_MS) this.clearTint();
+    switch (this.state) {
+      case 'intro':
+        if (age > 1600) this.next(t);
+        break;
+      case 'drift': {
+        const tx = Phaser.Math.Clamp(p.x, 140, W - 140);
+        b.setVelocityX(Phaser.Math.Clamp((tx - this.x) * 2, -140 * ms, 140 * ms));
+        if (age > 1500) this.next(t);
+        break;
+      }
+      case 'pulse': {
+        if (age < PULSE_WARN_MS) this.setTint(Math.floor(t / 80) % 2 ? 0xffffff : 0x9ff6ff);
+        else if (this.step === 0) {
+          this.step = 1;
+          g.sfxZap();
+          const n = pulseOrbCount(this.rage);
+          for (let i = 0; i < n; i++) {
+            const ang = (i / n) * Math.PI * 2;
+            // Shock orbs are flagged elemental so blue resists them, as it does Cloud Palace bolts.
+            g.enemyShot(
+              'shock',
+              this.x,
+              this.y,
+              Math.cos(ang) * ORB_SPEED * ms,
+              Math.sin(ang) * ORB_SPEED * ms,
+              false,
+              1,
+              true,
+            );
+          }
+          if (log.on('debug')) log.debug('boss', 'pulse', { orbs: n });
+        }
+        if (age > PULSE_END_MS) this.next(t);
+        break;
+      }
+      case 'sting': {
+        // Sinks to the hero's level, drifts toward them with her tentacles trailing, then rises.
+        const low = GROUND_Y - 80;
+        if (age < 450) this.y = Phaser.Math.Linear(hoverY, low, age / 450);
+        else if (age < 2300) {
+          this.y = low;
+          b.setVelocityX(toward * 80 * ms);
+        } else this.y = Phaser.Math.Linear(low, hoverY, Math.min(1, (age - 2300) / 450));
+        if (age > STING_END_MS) this.next(t);
+        break;
+      }
+      case 'pull': {
+        if (this.step === 0) {
+          this.step = 1;
+          // The current points at her and is worked out every frame, so a hero who passes under
+          // her is drawn back.
+          g.bossPull(this, PULL_MS, BOSS_PULL_PUSH);
+        }
+        if (age > 2000) this.next(t);
+        break;
+      }
+      case 'summon': {
+        if (this.step === 0) {
+          this.step = 1;
+          if (g.enemies.countActive() < 4) {
+            const y = swimLaneY(p.y);
+            const left = g.spawnEnemy('eel', EEL_EDGE_X, y);
+            left.dir = 1;
+            const right = g.spawnEnemy('eel', W - EEL_EDGE_X, y);
+            right.dir = -1;
+            log.info('boss', 'summon', { kind: 'eel', count: 2, y: Math.round(y) });
+          } else if (log.on('debug')) {
+            log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
+          }
+        }
+        if (age > 900) this.next(t);
+        break;
+      }
     }
     this.x = Phaser.Math.Clamp(this.x, 100, W - 100);
   }

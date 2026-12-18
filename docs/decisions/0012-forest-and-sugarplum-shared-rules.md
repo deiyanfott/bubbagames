@@ -13,7 +13,7 @@ file's name still says forest.
 
 The user's lists bring in things no world has yet, or not in this form: statue-like boulders and
 candy canes, branches and gumballs falling from the sky, fire ants, and bosses that call two kinds
-of helper "in turns". The two worlds also take texture memory to about 36 MB. Neither world needs
+of helper "in turns". The two worlds would also take texture memory from about 50 MB to about 75 MB. Neither world needs
 a new movement rule: both are ordinary land levels.
 
 ## Decisions
@@ -74,13 +74,15 @@ like every boss today. The queue order alone makes them alternate.
 
 Before the Mossvine Wilds build, in its own PR (`perf/world-backgrounds`): the three background
 layers (`bg_<map>_sky`, `_far`, `_near`) are drawn when a world's level starts and the previous
-world's are removed. Every other texture stays drawn at boot. With six worlds at about 6 MB each,
-mostly backgrounds, this keeps texture memory near today's level instead of about 36 MB.
+world's are removed. Every other texture stays drawn at boot. Each world costs about 12.4 MB,
+mostly its backgrounds (6.2 MB of GPU texture plus 6.2 MB of source canvas, perf review
+2026-12-18), so the game holds about 50 MB with four worlds. Drawing only the current world's
+backgrounds keeps memory near the four-world level instead of about 75 MB with six.
 
 | Option                                    | For                                   | Against                                                                                                                  |
 | ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Current world's backgrounds only (chosen) | Memory stays flat as worlds are added | A short pause (drawing three layers) when a new world starts. Needs care so the title and select screens don't need them |
-| Keep drawing everything at boot           | No change                             | About 36 MB of textures. Older phones and iPads may drop the WebGL context                                               |
+| Keep drawing everything at boot           | No change                             | About 75 MB of textures. Older phones and iPads may drop the WebGL context                                               |
 | Draw backgrounds at lower resolution      | Halves their memory                   | `PX` is 3, so a half-size layer can't scale back onto the same pixel grid and looks blurred                              |
 
 ### 6. Small rules
@@ -89,8 +91,8 @@ mostly backgrounds, this keeps texture memory near today's level instead of abou
   level x 37 (the Coral Reef is 4000 + level x 37).
 - The `MapId` stays `'candy'`. Only `MAP_NAMES` and `MAP_TITLES` change to Sugarplum Peaks. The id
   is never shown to players.
-- The boss bar colour becomes a per-map lookup in `src/constants.ts` (`BOSS_BAR_COLORS`), instead
-  of the desert-or-not test in `GameScene.ts`, if the reef build hasn't done it already.
+- The boss bar colour goes in each world's theme (`bossBar` in `THEMES`, `src/scenes/GameScene.ts`),
+  the per-map lookup the reef build added.
 - The diagnostics log gains the categories `forest` and `candy` (ADR 0010).
 
 ## Consequences
@@ -108,7 +110,7 @@ mostly backgrounds, this keeps texture memory near today's level instead of abou
 ## Build brief
 
 Branch names and order: `perf/world-backgrounds` from `main`, then `feat/mossvine-wilds` from `main`
-after the Coral Reef PR is merged, then `feat/sugarplum-peaks` from `main` after Mossvine Wilds is
+after B1 is merged (the Coral Reef PR merged on 2026-12-19), then `feat/sugarplum-peaks` from `main` after Mossvine Wilds is
 merged. Each runs `/review` and `/spec-sync` before merging. Use the `add-map` skill for the
 checklist.
 

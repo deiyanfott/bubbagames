@@ -197,7 +197,7 @@ test('GAME OVER: ENTER tries again from level 1 and ESC goes to the title', asyn
 });
 
 test('VICTORY: ENTER goes back to the title', async ({ page }) => {
-  await openGame(page, '?map=cloud&level=6&char=fairy');
+  await openGame(page, '?map=coral&level=6&char=fairy');
   await waitForScene(page, 'Game');
   // Set-up shortcut: beating the last map's boss is what leads to VICTORY.
   await page.evaluate(() => {

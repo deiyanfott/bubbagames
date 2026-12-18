@@ -275,7 +275,7 @@ test('GAME OVER: a held finger does nothing, TRY AGAIN restarts and BACK goes to
 });
 
 test('VICTORY: BACK TO TITLE is tapped', async ({ page }) => {
-  await startGame(page, '?map=cloud&level=6&char=fairy&diff=easy');
+  await startGame(page, '?map=coral&level=6&char=fairy&diff=easy');
   const fingers = await Fingers.on(page);
   // Beating the last map's boss is what leads to the Victory screen.
   await page.evaluate(() => {

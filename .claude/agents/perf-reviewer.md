@@ -11,7 +11,7 @@ You review code for performance and cost. You never change files.
 Look for: allocations or array copies inside `update()` that could be built once, work repeated
 every frame that only changes on an event, objects or tweens never destroyed (leaks across levels
 and restarts), groups that grow without a cap, large textures drawn at boot (each map is about
-6 MB, mostly backgrounds), extra startup work in `generateArt`, bundle growth from new
+12 MB, mostly backgrounds), extra startup work in `generateArt`, bundle growth from new
 dependencies, touch or input handlers that redraw more than needed, and anything that would push
 Cloudflare Workers Builds near its free limits (3,000 build minutes a month).
 

@@ -54,14 +54,14 @@ segments (4 hp) or fewer, which keeps the old warning point of about 30% of the 
 Each world has five normal levels, then a boss arena (level 6). Levels get longer, enemies come
 faster and more are allowed on screen as the level number goes up.
 
-| Order | World           | Status      | Enemies                                                                                                            | Obstacles                                | Boss                       |
-| ----- | --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | -------------------------- |
-| 1     | Desert          | Released    | Scorpion, vulture, whirlwind, sandworm, imp                                                                        | Lava pits, lakes, cacti                  | The Lava Monster           |
-| 2     | Tundra          | Released    | Bear, snowman, icicle, yeti, deckhand                                                                              | Pits, cracked ice, seals                 | The Evil Pirate Queen      |
-| 3     | Cloud Palace    | Released    | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, wind, statues                  | The Storm King             |
-| 4     | Coral Reef      | In progress | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins | The Driftlight Empress     |
-| 5     | Mossvine Wilds  | Designed    | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                        | The Baboon King            |
-| 6     | Sugarplum Peaks | Designed    | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues         | The Gingerbread Nutcracker |
+| Order | World           | Status   | Enemies                                                                                                            | Obstacles                                | Boss                       |
+| ----- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | -------------------------- |
+| 1     | Desert          | Released | Scorpion, vulture, whirlwind, sandworm, imp                                                                        | Lava pits, lakes, cacti                  | The Lava Monster           |
+| 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Pits, cracked ice, seals                 | The Evil Pirate Queen      |
+| 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, wind, statues                  | The Storm King             |
+| 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins | The Driftlight Empress     |
+| 5     | Mossvine Wilds  | Designed | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                        | The Baboon King            |
+| 6     | Sugarplum Peaks | Designed | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues         | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
 
@@ -109,8 +109,8 @@ not based on any real person.
 Placement: a starter common power-up on level 1, gold on levels 2 and 4, rainbow on levels 3 and
 5, a common power-up just after each checkpoint, and rare drops from enemies. Common power-ups by
 world: Desert blue, Tundra pink, Cloud Palace pink and blue, Coral Reef blue and pink (blue first,
-so the boss arena places blue). The Coral Reef effects are under Coral Reef, Power-ups. Forest
-Grove and Sugarplum Peaks also use blue and pink, blue first. Their effects are under each
+so the boss arena places blue). The Coral Reef effects are under Coral Reef, Power-ups. Mossvine
+Wilds and Sugarplum Peaks also use blue and pink, blue first. Their effects are under each
 world's Power-ups section.
 
 ## Puzzles
@@ -136,12 +136,13 @@ screen resumes from the start of the saved level. See docs/spec/privacy.md for e
 
 ## Coral Reef (world 4)
 
-Status: in progress on `feat/coral-reef`. Designed 2026-12-17 from the user's list of enemies,
-hazards and boss. The user answered the open proposals the same day (blue, the Penguin's swim
-speed, hazard damage and the boss name). The underwater approach is ADR 0009.
-
-The reef PR comes after the life bar PR (Health, lives and checkpoints) and builds on it. Nothing
-in this section is needed for the life bar change.
+Status: released 2026-12-19 (PR #21). Every merge to `main` deploys (docs/spec/deployment.md).
+The real-device swim playtest stays open after the merge in
+docs/STATUS.md. The trademark search for "Driftlight" was done before the merge (see Names).
+Designed 2026-12-17 from the user's list of enemies, hazards and boss. The user answered the open
+proposals the same day (blue, the Penguin's swim speed, hazard damage and the boss name). The
+underwater approach is ADR 0009. The reef builds on the 7-segment life bar (Health, lives and
+checkpoints), which merged first.
 
 The Coral Reef comes after the Cloud Palace in `MAP_ORDER`. Beating the Storm King now leads to
 Coral Reef level 1, and beating the Driftlight Empress leads to Victory until Mossvine Wilds is
@@ -174,10 +175,10 @@ Swim speeds that follow (`speedPx(stat)` is 150 + 45 x stat):
 
 | Hero    | Land speed | Reef swim speed           |
 | ------- | ---------- | ------------------------- |
-| Ant     | 285 px/s   | 200 px/s                  |
+| Ant     | 285 px/s   | 199.5 px/s (about 200)    |
 | Penguin | 240 px/s   | 330 px/s (`waterSpeed` 4) |
 | Fairy   | 330 px/s   | 231 px/s                  |
-| Elfvis  | 285 px/s   | 200 px/s                  |
+| Elfvis  | 285 px/s   | 199.5 px/s (about 200)    |
 | Santa   | 240 px/s   | 168 px/s                  |
 | Mermaid | 240 px/s   | 375 px/s (`waterSpeed` 5) |
 
@@ -187,16 +188,29 @@ input on either device.
 
 ### Enemies
 
-Spawned by the level's spawn table, like the other worlds. Speeds are multiplied by the
-difficulty's enemy speed and cooldowns are divided by it, as elsewhere. Swimming enemies are
-removed when they are more than 1100 px from the camera centre.
+Spawned by the level's spawn table, like the other worlds. Swimming enemies are removed when
+they are more than 1100 px from the camera centre.
 
-| Enemy         | Levels       | hp  | Contact      | Score | Behaviour                                                                                                                                                                                                                                                                                                        | Spawns                                                                                                |
-| ------------- | ------------ | --- | ------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Crab          | 1 to 5       | 3   | 1 hit        | 100   | Walks the sea floor (gravity, solid). Scuttles sideways: 1200 ms toward the hero at 110 px/s, then 500 ms back at 110 px/s, so it closes in slowly. Turns back instead of walking into a trench                                                                                                                  | Off-screen edge on solid floor, 65% ahead of the hero (the default ground spawn)                      |
-| Shark         | 1 to 5       | 5   | 1 hit        | 200   | No gravity. Cruises toward the hero at 80 px/s and keeps its lane. When the hero is level with it (within 40 px vertically) and within 420 px, it stops and flicks its tail for 350 ms (warning), then charges at 480 px/s for 1100 ms, then rests 800 ms. 2500 ms between charges. Dodge by swimming up or down | Off-screen edge, 65% ahead, at the hero's height ±60 px, kept between y 136 and `GROUND_Y` - 30       |
-| Box jellyfish | 4 and 5 only | 2   | 1 hit, sting | 150   | No gravity. Drifts toward the hero at 40 px/s. Every 1400 ms it pulses upward (vertical speed -120 px/s) and then sinks at 40 px/s, so it bobs near the hero's height. Blue resists its sting                                                                                                                    | 250 to 600 px ahead of the hero, at y 110, and sinks into view                                        |
-| Electric eel  | 4 and 5 only | 2   | 1 hit, zap   | 150   | Lurks at the screen edge for 700 ms, glowing and crackling (warning, can be hit), then darts straight across at 460 px/s at that height. Blue resists its zap. Also the Driftlight Empress's minion                                                                                                              | Just inside a screen edge (either side), at the hero's height, kept between y 136 and `GROUND_Y` - 30 |
+Difficulty and reef enemy timings (decided in the 2026-12-18 review triage, ADR 0009):
+
+- Speeds (every px/s figure below) are multiplied by the difficulty's enemy speed.
+- Cooldowns, rests and the time between actions are divided by it: the shark's rest and the gap
+  between charges, and the box jellyfish's beat.
+- Warnings keep their length on every difficulty, so a telegraph never gets shorter: the shark's
+  tail flick (350 ms) and the eel's lurk (700 ms).
+- Action lengths keep their length too: the crab's 1200 ms and 500 ms scuttles, the shark's
+  1100 ms charge and the jellyfish's 350 ms pulse. A faster enemy covers more ground in the same
+  time.
+- Sea urchins are obstacles, not enemies. Their cycle is the same on every difficulty.
+
+The constants in `src/game/enemies.ts` carry a comment that states this rule.
+
+| Enemy         | Levels       | hp  | Contact      | Score | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Spawns                                                                                                                                                        |
+| ------------- | ------------ | --- | ------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Crab          | 1 to 5       | 3   | 1 hit        | 100   | Walks the sea floor (gravity, solid). Scuttles sideways: 1200 ms toward the hero at 110 px/s, then 500 ms back at 110 px/s, so it closes in slowly. Turns back instead of walking into a trench                                                                                                                                                                                                                                                                                                                                                                                | Off-screen edge on solid floor, 65% ahead of the hero (the default ground spawn)                                                                              |
+| Shark         | 1 to 5       | 5   | 1 hit        | 200   | No gravity. Cruises toward the hero at 80 px/s and keeps its lane. When the hero is level with it (within 40 px vertically) and within 420 px, it stops and flicks its tail for 350 ms (warning), then charges at 480 px/s for 1100 ms, then rests 800 ms. 2500 ms between charges. Dodge by swimming up or down                                                                                                                                                                                                                                                               | Off-screen edge, 65% ahead, at the hero's height ±60 px, kept between y 136 and `GROUND_Y` - 30. It may spawn over a trench (no gravity, so it can't fall in) |
+| Box jellyfish | 4 and 5 only | 2   | 1 hit, sting | 150   | No gravity. Drifts toward the hero at 40 px/s. While its centre is above the hero's centre it sinks at 40 px/s and doesn't pulse. At the start of each 1400 ms beat, if its centre is level with or below the hero's, it pulses upward (vertical speed -120 px/s for 350 ms) and then holds its depth until it is above the hero again. So it sinks from its spawn to the hero's height on every difficulty, then bobs between the hero's height and about 50 px above it. Its top never goes above `SEA_SURFACE_Y` and it stays 60 px above the floor. Blue resists its sting | 250 to 600 px ahead of the hero, at y 110 (`JELLY_SPAWN_Y`), and sinks into view                                                                              |
+| Electric eel  | 4 and 5 only | 2   | 1 hit, zap   | 150   | Lurks at the screen edge for 700 ms, glowing and crackling (warning, can be hit), then darts straight across at 460 px/s at that height. Blue resists its zap. Also the Driftlight Empress's minion                                                                                                                                                                                                                                                                                                                                                                            | Just inside a screen edge (either side), at the hero's height, kept between y 136 and `GROUND_Y` - 30                                                         |
 
 ### Obstacles
 
@@ -246,16 +260,17 @@ between x 100 and `W` - 100. Every hero can swim up to her, so she doesn't rely 
 reachable. Touching her stings (1 hit). Her moves repeat in this order after a 1600 ms intro:
 drift, pulse, sting, pull, drift, summon, pulse, sting.
 
-| Move   | Rule                                                                                                                                                   |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Drift  | Follows the hero's x at up to 140 px/s for 1500 ms                                                                                                     |
-| Pulse  | Glows for 700 ms (warning), then sends a ring of 8 shock orbs at even angles, 240 px/s, no gravity, 1 hit each. Ends 1600 ms after it starts           |
-| Sting  | Sinks to `GROUND_Y` - 80 in 450 ms, drifts toward the hero at 80 px/s with her tentacles trailing until 2300 ms, rises back in 450 ms. Ends at 2800 ms |
-| Pull   | Draws water in: a boss current toward her at 260 px/s for 1800 ms (the Storm King's boss wind, pointed at her). Ends at 2000 ms                        |
-| Summon | Two electric eels lurk at the left and right edges at the hero's height, if fewer than 4 enemies are active. Ends at 900 ms                            |
+| Move   | Rule                                                                                                                                                                                                                                                                       |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drift  | Follows the hero's x at up to 140 px/s for 1500 ms                                                                                                                                                                                                                         |
+| Pulse  | Glows for 700 ms (warning), then sends a ring of 8 shock orbs at even angles, 240 px/s, no gravity, 1 hit each. Ends 1600 ms after it starts                                                                                                                               |
+| Sting  | Sinks to `GROUND_Y` - 80 in 450 ms, drifts toward the hero at 80 px/s with her tentacles trailing until 2300 ms, rises back in 450 ms. Ends at 2800 ms                                                                                                                     |
+| Pull   | Draws water in: a boss current toward her at 260 px/s for 1800 ms (the Storm King's boss wind, pointed at her). The direction follows her and the hero every frame, so a hero who passes under her is pulled back. Within 16 px of her x there is no push. Ends at 2000 ms |
+| Summon | Two electric eels lurk at the left and right edges at the hero's height, if fewer than 4 enemies are active. Ends at 900 ms                                                                                                                                                |
 
 Below half health she moves 1.3 times faster (as every boss does) and the pulse sends 12 orbs.
-Her boss bar is cyan (`0x2ce8f5`). Blue resists her stings and shock orbs.
+Her boss bar is cyan (`0x2ce8f5`). Blue resists her stings and shock orbs. Her body (hitbox) is
+100 by 130 px at offset (16, 8), centred on her 132 by 144 texture.
 
 ### Power-ups
 
@@ -293,7 +308,9 @@ All drawn in code in `src/art.ts`, at the same sizes as the Cloud Palace's textu
 
 Theme in `GameScene.ts`: top `reef_top`, fill `reef_fill`, pit `trench`, platform `plat_coral`,
 crack `crack_top` (unused, the reef has no cracked ice), sky `#0b3d6b`, boss `empress`.
-Undertow streaks are drawn with graphics, like wind. The eel minions are the level eel.
+Undertow streaks are drawn with graphics, like wind. The eel minions are the level eel. A
+full-screen water wash (a rectangle at alpha 0.2, depth 7) sits over the backgrounds and the
+level, under the HUD (depth 100) and banners (depth 110).
 
 The Empress's art is original: a tall glowing bell with a small crown of light, long trailing
 tentacles and soft drifting light motes around her (the "driftlight"). It must not borrow from
@@ -303,17 +320,21 @@ the Thorium mod's Queen Jellyfish, Ni no Kuni II's Jelly Queen or SpongeBob's Ki
 Sound reuses the existing effects, plus one new `zap` (Web Audio, made in code) for the eel's lurk
 and the Empress's pulse.
 
-Every texture is drawn at boot, and each world adds about 6 MB of texture memory, mostly its
-three backgrounds. The reef takes the game from about 18 MB to about 24 MB. That is fine on the
-iPad and current phones. Before Mossvine Wilds and Sugarplum Peaks take it to about 36 MB, the game
-draws only the current world's backgrounds (ADR 0012, its own PR before Mossvine Wilds).
+Every texture is drawn at boot. Each world adds about 12.4 MB of memory, mostly its three
+960 by 540 backgrounds: about 6.2 MB of GPU texture plus 6.2 MB for the source canvas, which
+`textures.addCanvas` keeps alive. With the reef the game holds about 50 MB (perf review,
+2026-12-18). That is fine on the iPad and current phones, so the reef ships without a change.
+Before Mossvine Wilds, which would take it to about 62 MB and Sugarplum Peaks to about 75 MB, the
+game draws only the current world's backgrounds and removes the others on a world change (ADR
+0012, task B1, its own PR before Mossvine Wilds).
 
 New hangman words for the shared list: CORAL, SHELL, CRAB, SHARK, TURTLE, STARFISH, SEAHORSE,
 OCTOPUS, BUBBLE. Each with a short hint written for children.
 
 ### Names
 
-Checked from general knowledge only, with no trademark database search (see docs/STATUS.md):
+The descriptive names were checked from general knowledge only. The boss name also had a web
+search and an IP Australia trademark search (2026-12-18), as its entry says:
 
 - Coral Reef, crab, shark, box jellyfish, electric eel, sea urchin, seaweed, trench and undertow
   are plain descriptive words for real places, animals and hazards. Many games use them as
@@ -323,12 +344,13 @@ Checked from general knowledge only, with no trademark database search (see docs
   was dropped after the coordinator's web check found close matches: "Queen Jellyfish" is an
   ocean boss in the Thorium mod for Terraria that also summons jellyfish, Ni no Kuni II has a
   "Jelly Queen", and the SpongeBob SquarePants games have "King Jellyfish". The user chose "The
-  Driftlight Empress" in their place. No game, film or toy with that name is known to us, and
-  "Driftlight" is a made-up word here. Her look and moves must not borrow from those three
-  characters. The coordinator's web search on 2026-12-18 found no game or product named
-  "Driftlight" or "Driftlight Empress". The nearest is Driftmoon, a 2013 RPG, which is a
-  different name. A search of IP Australia's trademark register is still needed before release
-  (docs/STATUS.md).
+  Driftlight Empress" in their place. Her look and moves must not borrow from those three
+  characters. A web search on 2026-12-18 found nothing for "Driftlight Empress". For
+  "Driftlight" alone it found a small free experimental browser game on itch.io and a US
+  trademark DRIFTLIGHT (reg. 3737541) for LED lights that mark fishing nets and lobster traps
+  (class 9), which is not games. A quick search of IP Australia's trademark register the same
+  day found no mark for DRIFTLIGHT or DRIFT LIGHT. The user decided on 2026-12-18 to keep the
+  name.
 
 ## Mossvine Wilds (world 5)
 
@@ -338,10 +360,10 @@ enemies and the blue power-up. Pink is decided by default (see Power-ups). Decis
 Sugarplum Peaks are in ADR 0012. The world was first called Forest Grove. The user renamed it on
 2026-12-18 because a Steam game has that title (see Names). The `MapId` stays `'forest'`.
 
-Mossvine Wilds is built in its own PR (`feat/mossvine-wilds`) after the Coral Reef PR is merged,
-and after the background memory change in ADR 0012. It comes after the Coral Reef in `MAP_ORDER`.
-Beating the Driftlight Empress then leads to Mossvine Wilds level 1, and beating the Baboon King
-leads to Victory until Sugarplum Peaks is built.
+Mossvine Wilds is built in its own PR (`feat/mossvine-wilds`) after the background memory change
+in ADR 0012 (task B1). The Coral Reef it follows merged on 2026-12-19. It comes after the Coral
+Reef in `MAP_ORDER`. Beating the Driftlight Empress then leads to Mossvine Wilds level 1, and
+beating the Baboon King leads to Victory until Sugarplum Peaks is built.
 Strong heroes: Ant and Elfvis. Weak heroes: Penguin and Santa. These are the existing lists.
 
 ### Terrain and movement
@@ -458,7 +480,7 @@ All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
 | `rock`, `quake`, `thornbolt`, `branchfall`         | His rock, the shockwave, the evil fairy's bolt, and a falling branch shot for his drum |
 
 Theme in `GameScene.ts`: top `forest_top`, fill `forest_fill`, pit `ravine`, platform
-`plat_forest`, crack `crack_top` (unused), sky `#7fbf9a`, boss `baboon`.
+`plat_forest`, crack `crack_top` (unused), sky `#7fbf9a`, boss `baboon`, boss bar `0x63c74d`.
 
 Sound reuses the existing effects, plus two new ones (Web Audio, made in code): `buzz` for the
 mosquito's warning and `bark` for the Baboon King's bark.
@@ -503,9 +525,10 @@ came) and summons skipped at the enemy cap.
 
 Nothing new. Dodging a falling branch is moving sideways (arrows or A and D, or the joystick).
 Walking against the Baboon King's bark is holding a direction (arrow or A and D, or the
-joystick), and his shockwaves are jumped with Jump or a tap. Fire ants come in low from the screen edges, right where the joystick and the ATTACK and
-SPECIAL buttons sit on touch, so their art needs a bright outline that reads through the
-translucent pads. The real-device check covers it.
+joystick), and his shockwaves are jumped with Jump or a tap. Fire ants come in low from the
+screen edges, right where the joystick and the ATTACK and SPECIAL buttons sit on touch, so their
+art needs a bright outline that reads through the translucent pads. The real-device check covers
+it.
 
 ### Names
 
@@ -669,7 +692,7 @@ All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
 | `creamblob`, `walnut`, `peppermint`             | Shots. The rain reuses `gumball_0`                                                                               |
 
 Theme in `GameScene.ts`: top `candy_top`, fill `candy_fill`, pit `syrup`, platform `plat_candy`,
-crack `crack_top` (unused), sky `#ffc8e6`, boss `nutcracker`.
+crack `crack_top` (unused), sky `#ffc8e6`, boss `nutcracker`, boss bar `0xf6757a`.
 
 Sound reuses the existing effects, plus one new `boing` (Web Audio, made in code) for gumball
 bounces and the marshmallow monster's hop.
@@ -724,10 +747,10 @@ summons skipped at the enemy cap.
 
 ### Controls on keyboard and touch
 
-Nothing new. Gumballs and branches are dodged by moving sideways, and the Nutcracker's run by jumping
-or standing on a shelf, on the keyboard and with the joystick and a tap. Gumball ground warnings
-near the screen corners can sit under the touch pads, so the warning must also show above the
-pads (a marker high enough to be seen). The real-device check covers it.
+Nothing new. Gumballs and branches are dodged by moving sideways, and the Nutcracker's run by
+jumping or standing on a shelf, on the keyboard and with the joystick and a tap. Gumball ground
+warnings near the screen corners can sit under the touch pads, so the warning must also show
+above the pads (a marker high enough to be seen). The real-device check covers it.
 
 ### Names
 
