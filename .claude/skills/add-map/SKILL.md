@@ -14,11 +14,12 @@ Scaffold the map `$ARGUMENTS`.
 3. Add, following how the Cloud Palace does it:
    - `src/constants.ts`: add the id to `MAP_ORDER` in the agreed position, plus names, titles,
      boss name, common power-ups and `POWER_DESC` entries, and the heroes' `strong` and `weak` lists.
-   - `src/art.ts`: tiles, exit, platform, enemy art as `<tex>_0` and `<tex>_1`, and the boss,
-     drawn at boot in `generateArt`. The three background layers (`bg_<id>_sky`, `_far`,
-     `_near`) go in a drawer of their own, added to `BACKGROUND_DRAWERS`. That way they're drawn
-     only while the world is in use (ADR 0013). Use `textures.create`, not `addCanvas`, and keep
-     to the budgets in ADR 0013. If the world has no drawer, `useWorldBackgrounds` throws.
+   - `src/art.ts`: a world draw in `WORLD_ART` with the map's tiles, exit, enemy art as
+     `<tex>_0` and `<tex>_1`, the boss and three background layers (`bg_<id>_sky`, `_far`,
+     `_near`). It is drawn only while the world is in use (ADR 0013). Use `textures.create`,
+     not `addCanvas`, and keep each world's own art under 300,000 px. Name each new enemy's
+     texture in `ENEMY_TEX` in `src/game/level.ts`, and its boss in `WORLD_BOSS` and
+     `BOSS_SUMMONS`.
    - `src/game/level.ts`: the spawn table for levels 1 to 5 and the map's features.
    - `src/game/enemies.ts` and `src/game/bosses.ts`: new enemy kinds and the boss move queue.
    - `src/scenes/GameScene.ts`: the theme entry.
