@@ -130,8 +130,13 @@ Per-world art and budgets (ADR 0013), part of this phase:
         `spike` are deleted (unread) and dropped from the ADR 0013 shared list.
   - [ ] After the merge: the architect updates ADR 0013 decision 6 and `codebase-overview`.
         The main session updates `.claude/rules/phaser.md` and the `add-map` skill.
-- [ ] W2 CI bundle size check against a checked-in budget, in its own PR `ci/bundle-size` merged
-      before the Mossvine Wilds PR asks for review, so the baseline is the four-world game.
+- [x] W2 CI bundle size check against a checked-in budget (`ci/bundle-size`). Phaser sits in
+      its own `phaser-*.js` file, loaded at startup (user decision 4 in ADR 0013). Budget 499 kB
+      total and 51 kB game code.
+  - [x] Review fixes C1 to C3 in docs/reviews/2026-12-20-ci-bundle-size-fixes.md (PR #31).
+  - [ ] `feat/mossvine-wilds` bumps the bundle budget with `pnpm check:bundle --write` and gives
+        the growth of both numbers in the PR. Up to 25 kB gzip of game code is accepted, more
+        goes back to the architect (ADR 0013 decision 6).
 - [ ] W3 measure the Mossvine Wilds draw time (over 100 ms raises the loading card). Measure on
       a real mid-range phone as well as desktop Chromium at 4x throttle: W1's slowest change,
       Tundra to Cloud Palace, takes 29 ms on desktop and perhaps 60 ms on a weak phone (perf #1
@@ -195,6 +200,11 @@ stays `'candy'`.
 - [ ] Cloudflare dashboard: change the Worker's build command from `npm run build` to
       `pnpm build` (docs/spec/deployment.md).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches).
+- [ ] Flaky journey: `tests/e2e/diag.spec.ts:272` on `phone-landscape` failed once with "browser
+      has been closed" on the dev server during the W2 review (2026-12-20), then passed 40 of 40
+      on rerun. If it fails again, find the cause before adding retries.
+- [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
+      or files in `public/` ever ship, add them to the check (perf #4 of the W2 review).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
 - [ ] In progress on `ci/parallel-tests` (PR #19): CI e2e headroom. Decided by the user (run the
       tests in parallel): three Playwright shards on separate runners, one worker each, split by
