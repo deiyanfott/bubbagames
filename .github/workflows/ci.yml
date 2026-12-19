@@ -95,8 +95,9 @@ jobs:
   # hold). fullyParallel lets Playwright split by test, so each shard gets about 30 of the 90.
   # Four would save about 2 to 3 minutes and cost another set-up. See
   # docs/decisions/0011-parallel-ci-tests.md.
+  # No `name:` here. GitHub's default already names each run "e2e-shard (1, 3)" and so on, and a
+  # custom name with matrix values shows unexpanded when the shards are skipped.
   e2e-shard:
-    name: e2e-shard (${{ matrix.shardIndex }}, ${{ matrix.shardTotal }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
