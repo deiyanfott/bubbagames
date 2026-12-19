@@ -29,7 +29,7 @@ reports drift.
 | `src/log.ts`                  | In-memory diagnostics log: levels, categories, counters (ADR 0010)     |
 | `src/diag.ts`                 | `?diag=1` panel, browser and Phaser input listeners, watchdogs         |
 | `src/save.ts`                 | Progress in localStorage, validated on load                            |
-| `src/art.ts`, `src/sfx.ts`    | All art (pixel maps drawn to canvas) and sound (Web Audio)             |
+| `src/art.ts`, `src/sfx.ts`    | All art (pixel maps, backgrounds per world) and sound (Web Audio)      |
 | `src/puzzles.ts`              | Puzzle banks                                                           |
 | `public/_headers`             | Security headers (CSP and others) applied by Cloudflare                |
 | `wrangler.jsonc`              | Cloudflare Worker settings (serves `dist`)                             |
@@ -42,8 +42,10 @@ reports drift.
 
 ## How a level runs
 
-Boot draws every texture once, then Title. Select starts Game with a map, level, hero and
-difficulty. Game builds the level from `buildLevel(map, level)`, then each frame reads input
+Boot draws the shared art (heroes, enemies, tiles, HUD) once, then Title. Each world's three
+background layers are drawn when the world starts and removed when it ends, through
+`useWorldBackgrounds` in `src/art.ts` (ADR 0013).
+The menus keep Desert and Tundra. Game builds the level from `buildLevel(map, level)`, then each frame reads input
 through `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates enemies and shots and spawns enemies. Pause,
 Puzzle and the gold power-up Select run as overlays on top of the paused Game and report back
 through `gameSceneOf`. Reaching the exit saves progress and starts the next level. Beating a boss
