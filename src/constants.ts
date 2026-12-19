@@ -241,16 +241,16 @@ export const MAP_NAMES: Record<MapId, string> = {
   tundra: 'TUNDRA',
   cloud: 'CLOUD PALACE',
   coral: 'CORAL REEF',
-  forest: 'FOREST GROVE',
-  candy: 'CANDYLAND',
+  forest: 'MOSSVINE WILDS',
+  candy: 'SUGARPLUM PEAKS',
 };
 export const MAP_TITLES: Record<MapId, string> = {
   desert: 'Desert',
   tundra: 'Tundra',
   cloud: 'Cloud Palace',
   coral: 'Coral Reef',
-  forest: 'Forest Grove',
-  candy: 'Candyland',
+  forest: 'Mossvine Wilds',
+  candy: 'Sugarplum Peaks',
 };
 export const BOSS_NAMES: Record<MapId, string> = {
   desert: 'THE LAVA MONSTER',
