@@ -76,69 +76,49 @@ test('a strong hero loses half a segment a hit', async ({ page }) => {
 test('lava costs three hits, so a weak hero loses a life on the second fall', async ({ page }) => {
   await openGame(page, '?map=desert&level=1&char=penguin');
   await waitForScene(page, 'Game');
-  // Drop the hero onto the first lava pit. Enemies can't hurt them, so only the lava counts.
-  const dropIntoLava = () =>
-    page.evaluate(() => {
-      const g = window.__game.scene.getScene('Game') as unknown as {
-        def: { pits: ({ x: number; w: number } | undefined)[] };
-        player: {
-          setPosition: (x: number, y: number) => void;
-          body: { setVelocity: (x: number, y: number) => void };
+  // Drops the hero onto the first lava pit, and again after every retry window until the goal is met.
+  // Enemies can't hurt the hero, so only the lava counts. A low frame rate can swallow a drop (the
+  // hero is moved, but the lava overlap never fires), so no single drop is trusted to land. The
+  // wait is the only timeout.
+  const dropUntil = (goal: 'hit' | 'life') =>
+    page.waitForFunction(
+      ({ retryMs, wanted }) => {
+        const w = window as unknown as { __lastDropAt?: number };
+        const g = window.__game.scene.getScene('Game') as unknown as {
+          def: { pits: ({ x: number; w: number } | undefined)[] };
+          player: {
+            setPosition: (x: number, y: number) => void;
+            body: { setVelocity: (x: number, y: number) => void };
+          };
+          invulnUntil: number;
+          hazardCooldownUntil: number;
+          hp: number;
+          lives: number;
+          dying: boolean;
+          time: { now: number };
         };
-        invulnUntil: number;
-        hazardCooldownUntil: number;
-        time: { now: number };
-      };
-      const pit = g.def.pits[0];
-      if (!pit) throw new Error('Desert level 1 has no lava pit');
-      g.invulnUntil = g.time.now + 60_000;
-      g.hazardCooldownUntil = 0;
-      g.player.setPosition(pit.x + pit.w / 2, 300);
-      g.player.body.setVelocity(0, 400);
-    });
+        if (wanted === 'hit' ? g.hp < 14 : g.lives === 2) return true;
+        const pit = g.def.pits[0];
+        if (!pit || g.dying) return false;
+        const now = performance.now();
+        if (w.__lastDropAt !== undefined && now - w.__lastDropAt < retryMs) return false;
+        w.__lastDropAt = now;
+        g.invulnUntil = g.time.now + 60_000;
+        g.hazardCooldownUntil = 0;
+        g.player.setPosition(pit.x + pit.w / 2, 300);
+        g.player.body.setVelocity(0, 400);
+        return false;
+      },
+      { retryMs: LAVA_DROP_RETRY_MS, wanted: goal },
+      { timeout: GAME_WAIT_MS, polling: 'raf' },
+    );
 
-  await dropIntoLava();
   // Wait for the first lava hit, then check its exact cost: 3 hits of the Penguin's 3 hp on its
   // weak world. Polling for the value 5 itself could pass on a later, different hit.
-  await page.waitForFunction(
-    () => (window.__game.scene.getScene('Game') as unknown as { hp: number }).hp < 14,
-    undefined,
-    { timeout: GAME_WAIT_MS },
-  );
+  await dropUntil('hit');
   expect(await gameSnapshot(page)).toMatchObject({ hp: 5, lives: 3 });
 
-  // A low frame rate can swallow a drop (the hero is moved, but the lava overlap never fires), so
-  // drop again if no life was lost within a retry window. The wait below is the only timeout.
-  await page.waitForFunction(
-    ({ retryMs }) => {
-      const w = window as unknown as { __lastDropAt?: number };
-      const g = window.__game.scene.getScene('Game') as unknown as {
-        def: { pits: ({ x: number; w: number } | undefined)[] };
-        player: {
-          setPosition: (x: number, y: number) => void;
-          body: { setVelocity: (x: number, y: number) => void };
-        };
-        invulnUntil: number;
-        hazardCooldownUntil: number;
-        lives: number;
-        dying: boolean;
-        time: { now: number };
-      };
-      if (g.lives === 2) return true;
-      const pit = g.def.pits[0];
-      if (!pit || g.dying) return false;
-      const now = performance.now();
-      if (w.__lastDropAt !== undefined && now - w.__lastDropAt < retryMs) return false;
-      w.__lastDropAt = now;
-      g.invulnUntil = g.time.now + 60_000;
-      g.hazardCooldownUntil = 0;
-      g.player.setPosition(pit.x + pit.w / 2, 300);
-      g.player.body.setVelocity(0, 400);
-      return false;
-    },
-    { retryMs: LAVA_DROP_RETRY_MS },
-    { timeout: GAME_WAIT_MS, polling: 'raf' },
-  );
+  await dropUntil('life');
 });
 
 test('solving the riddle opens the gate, a wrong answer costs one hit', async ({ page }) => {
