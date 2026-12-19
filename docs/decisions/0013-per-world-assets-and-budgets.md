@@ -32,8 +32,9 @@ What the code does today, read on 2026-12-19:
   `create` runs. That makes `create` a safe place to remove the previous world's textures.
 - Sound is synthesised on demand with Web Audio oscillators (`src/sfx.ts`). No audio buffers are
   kept, so sound costs code size only.
-- The build is one JavaScript bundle. Phaser is most of it. Each world adds a few kB of gzip
-  (perf review).
+- The build was one JavaScript bundle when this ADR was written. Phaser is most of it. Each
+  world adds a few kB of gzip (perf review). Since W2, Phaser sits in its own `phaser-<hash>.js`
+  file and both files load at startup (decision 3).
 
 ## Decisions
 
@@ -74,7 +75,7 @@ canvas that `pixelCanvas` draws on in art pixels is zeroed once it has been scal
 world whose layers are only partly resident has its remaining layers removed (and zeroed)
 before the drawer redraws all three.
 
-### 3. One bundle for now, no per-world code splitting
+### 3. Everything loads at startup, no per-world code splitting
 
 | Option                                                     | For                                                                                     | Against                                                                                                                                                                                                                       |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,6 +89,18 @@ build, and Vite's preload helper adds `<link rel="modulepreload">` from script, 
 says "everything ships in the build". Chunks are part of the build, but loading one mid-game is a
 network request to our own origin. The user chose one bundle for now and is asked again before
 any splitting (user decision 1).
+
+Phaser vendor split (W2, user decision 4 of 2026-12-20). W2 must measure the game code outside
+Phaser. `vite.config.ts` therefore puts Phaser in its own `phaser-<hash>.js` file with a
+`codeSplitting` group. This is not lazy loading: the game has no `import()`, `index.html` loads
+both files at startup (Vite adds a `modulepreload` link for Phaser), and nothing is fetched
+mid-game. So none of the worries in the table above apply: play stays offline after load and no
+chunk can go stale. It also means a returning player downloads about 46 kB after a game-only
+deploy instead of about 453 kB, because the Phaser file keeps its hash until Phaser is upgraded.
+The other option was one file, with Phaser measured from rolldown's chunk metadata or a separate
+analysis build. It keeps one request but makes the check depend on build internals, and it gives
+up the caching gain. Per-world `import()` and any other lazy loading still need the user's
+agreement first.
 
 Revisit when either trigger fires (W2 reports both numbers on every build): the game code
 outside Phaser passes 200 KB gzip, or one world's code passes 30 KB gzip.
@@ -119,10 +132,19 @@ when the world starts and released when it ends, through the same lifecycle as t
 | Shared art                        | 640,154 px (every texture that is not a `bg_` layer). Set as 581,958 px at Cloud Palace level 1 plus 10%, and kept after B1e found a peak of 609,398 px (see below) | Journey: non-background pixels in a level and on the Title are at most the budget, and a level's total is at most the budget plus one world |
 | Boot draws                        | Shared art plus the menu worlds' backgrounds. Adding a world adds nothing (from W1)                                                                                 | Unit test: `generateArt` makes no per-world key                                                                                             |
 | World draw time                   | 100 ms at most on desktop Chromium with 4x CPU throttling                                                                                                           | Measured and written in each world's PR from the `world art` log entry. Not gated: CI runners are too noisy                                 |
-| Bundle size (from W2)             | Total gzip JavaScript in `dist` at most the size when W2 lands plus 10%. A world adds 25 KB gzip at most                                                            | CI step after `pnpm build`, with the budget in a checked-in file                                                                            |
+| Bundle size (from W2)             | Total gzip JavaScript in `dist`, and the game code outside Phaser, at most the size when W2 lands plus 10%. A world adds 25 KB gzip at most, through a budget bump  | CI step after `pnpm build`, with the budget in a checked-in file                                                                            |
 
 Pixel counts are deterministic, so they gate CI. Times are not, so they are measured and written
 down.
+
+The bundle budget (W2 landed at 499 kB total and 51 kB game code) is a regression gate, not a
+world allowance. Its 10% headroom is about 5 kB of game code, so a new world will normally pass
+it. That PR raises the budget with `pnpm check:bundle --write` and gives, in its description, the
+growth of both numbers. The reviewer accepts up to 25 KB gzip of game code per world. More than
+that comes back to the architect. So does a decision 3 trigger, and if that trigger means
+splitting, the user is asked. Mossvine Wilds (`feat/mossvine-wilds`) is the first PR expected to
+bump it. Other PRs that grow the bundle give a reason for the bump in the same way (fix list:
+docs/reviews/2026-12-20-ci-bundle-size-fixes.md).
 
 The shared art budget stays at 640,154 px after B1e. B1e measured 581,958 px at Cloud Palace
 level 1, as the test assumed, but boss levels hold more: the peak across all six heroes and both
@@ -150,11 +172,11 @@ sets a new budget from the largest level or menu figure plus 10%.
 
 ## Phases
 
-| Phase                             | Parts                                                                                                                                                                                         |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B1 now (`perf/world-backgrounds`) | Backgrounds per world with `MENU_WORLDS`, `textures.create`, freeing the canvas, boot and world draw timing in the log, the background budgets and their checks                               |
-| Mossvine Wilds                    | W1 all per-world art per world (its own PR `perf/world-art`, merged before `feat/mossvine-wilds`), W2 the bundle size check, W3 measure Mossvine's draw time                                  |
-| When a trigger fires              | Code splitting (decision 3 triggers, then the user is asked again), the world card (draw budget exceeded), per-world audio buffers (first pre-rendered sound), dropping canvases after upload |
+| Phase                             | Parts                                                                                                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1 now (`perf/world-backgrounds`) | Backgrounds per world with `MENU_WORLDS`, `textures.create`, freeing the canvas, boot and world draw timing in the log, the background budgets and their checks                                         |
+| Mossvine Wilds                    | W1 all per-world art per world (its own PR `perf/world-art`, merged before `feat/mossvine-wilds`), W2 the bundle size check, W3 measure Mossvine's draw time                                            |
+| When a trigger fires              | Per-world code splitting (decision 3 triggers, then the user is asked again), the world card (draw budget exceeded), per-world audio buffers (first pre-rendered sound), dropping canvases after upload |
 
 ## B1 build brief
 
@@ -214,7 +236,7 @@ on main and the branch at every level, and the shared art budget is covered in d
 | #   | Agent         | Task                                                                                                                                                                                                                                                                  | Files                                                                     | Test                                                                                                                             |
 | --- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | W1  | `game-dev`    | One draw function per world for all its art, a shared list for art two worlds use, and `useWorldArt(scene, maps)` in place of `useWorldBackgrounds`. The dev enemy texture check moves from boot to each world's draw. Mossvine Wilds gets its own entry in F2 and F3 | `src/art.ts`, `src/scenes/*.ts`, `src/game/enemies.ts` (texture key list) | Unit: each world's keys cover its spawn tables and boss, no key belongs to two worlds, per-world pixel budget. B1d journeys pass |
-| W2  | `test-writer` | CI bundle size check after `pnpm build`: gzip size of all JavaScript in `dist`, and of the game code outside Phaser, against a checked-in budget                                                                                                                      | `.github/workflows/`, `scripts/`, `package.json`                          | The CI step fails on a build over budget                                                                                         |
+| W2  | `test-writer` | CI bundle size check after `pnpm build`: gzip size of all JavaScript in `dist`, and of the game code outside Phaser, against a checked-in budget                                                                                                                      | `.github/workflows/`, `scripts/`, `package.json`, `vite.config.ts`        | The CI step fails on a build over budget                                                                                         |
 | W3  | `game-dev`    | Measure the Mossvine Wilds draw time as in B1e. Over 100 ms raises the world card (decision 4) with the architect                                                                                                                                                     | None                                                                      | Written figures in the PR                                                                                                        |
 
 ## W1 build brief
@@ -406,6 +428,12 @@ draw).
 2. Controls screen: the Desert sky (`bg_desert_sky`), as in B1b.
 3. World card, if it is ever built: the world name only (for example "MOSSVINE WILDS"), styled
    like the level banner. No "LOADING" text.
+
+## User decision (2026-12-20)
+
+4. Phaser vendor split: allowed. W2 puts Phaser in its own `phaser-*.js` file so the bundle
+   check can measure the game code alone. Both files load at startup and nothing is fetched
+   mid-game (decision 3). Lazy loading of any kind still needs the user's agreement first.
 
 ## Consequences
 

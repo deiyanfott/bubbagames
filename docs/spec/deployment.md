@@ -40,13 +40,13 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 Actions are pinned to commit SHAs and Dependabot keeps them current. A newer push to the same
 branch cancels the older run.
 
-| Job                  | Runs                                                                                                                                                            | Limit  |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/` or `LICENSE`                                                         | 5 min  |
-| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, `pnpm audit`, the em and en dash check                                     | 15 min |
-| `e2e-shard` (1 to 3) | One third of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report                                           | 20 min |
-| `e2e`                | Gate. Fails unless every shard passed, or they were skipped because no code changed. When one failed, merges the blob reports into one HTML `playwright-report` | 5 min  |
-| `pr-title`           | The Conventional Commits title check (pull requests, not Dependabot's)                                                                                          | 2 min  |
+| Job                  | Runs                                                                                                                                                                     | Limit  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/` or `LICENSE`                                                                  | 5 min  |
+| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), `pnpm audit`, the em and en dash check | 15 min |
+| `e2e-shard` (1 to 3) | One third of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report                                                    | 20 min |
+| `e2e`                | Gate. Fails unless every shard passed, or they were skipped because no code changed. When one failed, merges the blob reports into one HTML `playwright-report`          | 5 min  |
+| `pr-title`           | The Conventional Commits title check (pull requests, not Dependabot's)                                                                                                   | 2 min  |
 
 The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
@@ -72,3 +72,19 @@ same tests as CI shard 2.
 
 If branch protection is set up later, require `check`, `e2e` and `pr-title`. `e2e` is the gate, so
 its name doesn't change with the shard count.
+
+### Bundle size budget
+
+After the build, `pnpm check:bundle` gzips the JavaScript in `dist/assets` and compares two
+numbers with `scripts/bundle-budget.json`: all JavaScript, and the game code outside Phaser.
+`vite.config.ts` puts Phaser in its own `phaser-<hash>.js` chunk, and the script tells the two
+apart by that name. Both files load on the first page view, and nothing is fetched mid-game (ADR
+0013 decision 3, user decision of 2026-12-20). The budget is the size when the check landed plus
+10%, rounded up to the next kB (453.06 kB and 46.10 kB gzip, so 499 kB and 51 kB). The step
+prints both sizes on every run and fails when either is over.
+
+The budget is a regression gate, not a world allowance. A PR that adds a world raises it on
+purpose with `pnpm check:bundle --write` and writes the growth of each number in its description.
+The reviewer accepts up to 25 kB gzip of game code per world. More than that goes back to the
+architect, as does either code splitting trigger in ADR 0013 decision 3. `scripts/README.md`
+gives the steps.

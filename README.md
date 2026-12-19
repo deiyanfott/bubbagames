@@ -86,6 +86,7 @@ pnpm format          # Prettier
 pnpm test            # unit tests (Vitest)
 pnpm test:coverage   # unit tests with coverage thresholds
 pnpm test:e2e        # Playwright journeys and production header checks
+pnpm check:bundle    # gzip size of dist against scripts/bundle-budget.json (after build)
 pnpm test:hooks      # tests for the Claude Code guardrail hooks
 ```
 
