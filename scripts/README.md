@@ -1,0 +1,18 @@
+# Scripts
+
+## check-bundle-size.mjs
+
+Run `pnpm build` then `pnpm check:bundle`. The script gzips every `.js` file in `dist/assets` (level 9)
+and prints two numbers: all JavaScript, and the game code outside Phaser. Phaser is the chunk named
+`phaser-<hash>.js`, set by `codeSplitting` in `vite.config.ts`. The step fails when either number
+passes its limit in `bundle-budget.json` (bytes). CI runs it after the build (ADR 0013, W2).
+
+The budget is the size when W2 landed plus 10%, rounded up to the next kB. To change it on purpose,
+run `pnpm build && pnpm check:bundle --write`, review the diff and give the reason in the PR.
+
+The budget is a regression gate, not an allowance for new worlds. A new world raises it with
+`--write` and gives the growth of both numbers in its PR. Up to 25 kB gzip of game code per world
+is accepted. More than that goes back to the architect (ADR 0013, decision 6).
+
+`--assets=<dir>` and `--budget=<file>` point the check at other files. The tests use them. CI and
+`pnpm check:bundle` pass neither.

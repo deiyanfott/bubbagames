@@ -21,8 +21,8 @@ failures, fixed in D11 of the PR #18 review by sharing `SCENE_WAIT_MS` (30 s) an
 repo runners, from GitHub's runner docs, not re-checked today) and CI minutes are billed per job.
 
 The `check` job (15 minute limit) runs format check, lint, typecheck, unit tests with coverage,
-hook tests, the build, `pnpm audit` and the dash check in sequence on one runner. It is a few
-minutes long, far shorter than the journeys.
+hook tests, the build, the bundle size check (ADR 0013, W2), `pnpm audit` and the dash check in
+sequence on one runner. It is a few minutes long, far shorter than the journeys.
 
 Playwright starts every `webServer` in the config whatever projects run: the Vite dev server on
 `DEV_PORT` and the production build served by `tests/e2e/serve-dist.mjs` on `PROD_PORT`.

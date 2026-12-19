@@ -37,6 +37,7 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm test:hooks
       - run: pnpm build
+      - run: pnpm check:bundle
       - run: pnpm audit --audit-level=high
       - name: No em or en dashes outside fixtures
         run: |

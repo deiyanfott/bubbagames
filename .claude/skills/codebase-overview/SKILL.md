@@ -34,6 +34,7 @@ reports drift.
 | `public/_headers`             | Security headers (CSP and others) applied by Cloudflare                |
 | `wrangler.jsonc`              | Cloudflare Worker settings (serves `dist`)                             |
 | `tests/e2e/`                  | Playwright journeys and the production header checks                   |
+| `scripts/`                    | CI bundle size check and its budget (Phaser in its own chunk)          |
 | `docs/spec/`                  | Source of truth: game design, controls, privacy, deployment            |
 | `docs/decisions/`             | ADRs. Read before changing a decided approach                          |
 | `docs/STATUS.md`              | Current phase, open questions, TODOs                                   |
