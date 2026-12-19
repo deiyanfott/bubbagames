@@ -4,17 +4,15 @@
 Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
-**This phase: W1 on `perf/world-art`**: draw all of a world's art (sprites, tiles, exit, hazards
-and backgrounds) only while the world is in use, through `useWorldArt` (ADR 0013, W1 build brief,
-tasks W1a to W1d). B1 (backgrounds only) merged as #27.
-**Next:** Mossvine Wilds (world 5), then Sugarplum Peaks (world 6), designed in PR #20
-(docs/spec/game-design.md, ADR 0012) and built one at a time.
+**This phase: Mossvine Wilds (world 5) on `feat/mossvine-wilds`**, following the Mossvine Wilds
+build plan in ADR 0012 (steps 1 to 10). W2 goes first in its own PR, `ci/bundle-size`. W1 merged
+as #29.
+**Next:** Sugarplum Peaks (world 6), designed in PR #20 (docs/spec/game-design.md, ADR 0012).
 
 ## Open questions (user)
 
-- Pink in Mossvine Wilds: decided by default (not asked separately) to pass through boulders,
-  the pattern of every other world. The user can change it before the build. (Sugarplum Peaks
-  pink was confirmed on 2026-12-19.)
+- Mossvine Wilds names: keep or change "Mossvine Wilds" and "The Baboon King" after the web and
+  IP Australia search (results in game-design.md, Names).
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
   block force pushes and deletions). `e2e` is the gate job from ADR 0011.
@@ -75,10 +73,20 @@ tasks W1a to W1d). B1 (backgrounds only) merged as #27.
       drop races the game or a real lava fall sometimes doesn't register at a low frame rate.
       PR #26 addresses it. Watch for lava not hurting during the device playtest.
 
-### Mossvine Wilds (world 5, `feat/mossvine-wilds` after B1)
+### Mossvine Wilds (world 5, `feat/mossvine-wilds`, this phase)
 
 Design: docs/spec/game-design.md (Mossvine Wilds) and ADR 0012 (build brief tasks F1 to F14),
-plus W1 to W3 from ADR 0013. The `MapId` and log category stay `'forest'`.
+plus W1 to W3 from ADR 0013. Order and owners: the Mossvine Wilds build plan in ADR 0012. The
+`MapId` and log category stay `'forest'`.
+
+Decided by the user on 2026-12-20: pink passes through boulders, the nine hangman hints are
+approved, and the merge waits for CI and review only, like Coral Reef (F6 and the phone W3 stay
+open after the merge).
+
+- [ ] Spec sync drift, in step 5 (F1): `COMMON_POWERS.forest` to `['blue', 'pink']`,
+      `BOSS_NAMES.forest` to `'THE BABOON KING'` (now `'TBD'`). In step 6 (F4): the README Desert
+      hazards to "Lava pits, lakes, cacti". Done in docs: the "renamed in task F1" note. The Ant's
+      blurb already says "the forest".
 
 - [ ] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn
       tables, features (ravines, boulders, flytraps), seed 5000 + level x 37. Add the forest
@@ -95,13 +103,15 @@ plus W1 to W3 from ADR 0013. The `MapId` and log category stay `'forest'`.
 - [ ] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Mossvine Wilds level 1,
       a touch run, pink ending inside a boulder.
 - [ ] F6 real-device check (fire ants under the touch pads, branch warnings, walking against the
-      bark on touch).
-- [ ] IP Australia register search for "Mossvine Wilds", "Mossvine", "Baboon King" and "The
-      Baboon King" before release. The web search (2026-12-18) found no game or product with
+      bark on touch). Does not block the merge (user, 2026-12-20).
+- [ ] Web and IP Australia register search for "Mossvine Wilds", "Mossvine", "Baboon King" and
+      "The Baboon King" before the merge (the merge is the release), as for Driftlight (approved
+      by the user 2026-12-20). Results go in game-design.md (Names), then the user decides
+      whether to keep the names. The first web search (2026-12-18) found no game or product with
       these names. Never shorten the boss to "Baboon" on screen (a live US mark for game
       software).
-- [ ] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts`, done in F1. The docs,
-      README and the `game-rules` skill are renamed.
+- [x] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts` (already in the code), the
+      docs, README and the `game-rules` skill.
 
 Per-world art and budgets (ADR 0013), part of this phase:
 
@@ -120,7 +130,8 @@ Per-world art and budgets (ADR 0013), part of this phase:
         `spike` are deleted (unread) and dropped from the ADR 0013 shared list.
   - [ ] After the merge: the architect updates ADR 0013 decision 6 and `codebase-overview`.
         The main session updates `.claude/rules/phaser.md` and the `add-map` skill.
-- [ ] W2 CI bundle size check against a checked-in budget.
+- [ ] W2 CI bundle size check against a checked-in budget, in its own PR `ci/bundle-size` merged
+      before the Mossvine Wilds PR asks for review, so the baseline is the four-world game.
 - [ ] W3 measure the Mossvine Wilds draw time (over 100 ms raises the loading card). Measure on
       a real mid-range phone as well as desktop Chromium at 4x throttle: W1's slowest change,
       Tundra to Cloud Palace, takes 29 ms on desktop and perhaps 60 ms on a weak phone (perf #1

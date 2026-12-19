@@ -457,8 +457,8 @@ health he moves 1.3 times faster, as every boss does. His boss bar is leaf green
 
 ### Power-ups
 
-Blue decided by the user on 2026-12-18. Pink follows every other world and was not asked
-separately, so it is decided by default and the user can still change it (docs/STATUS.md).
+Blue decided by the user on 2026-12-18. Pink follows every other world and was confirmed by the
+user on 2026-12-20.
 
 - Pink: pass through boulders.
 - Blue: resist falling things. No damage from falling branches, the Baboon King's rocks or the
@@ -510,7 +510,8 @@ The art must be original:
 - Chimpanzees wear nothing (no cap or shirt like Diddy Kong).
 
 New hangman words for the shared list, each with a short hint written for children: ACORN,
-BRANCH, MUSHROOM, SQUIRREL, MONKEY, BANANA, BEETLE, PINECONE, FERN. Proposed hints: "An oak
+BRANCH, MUSHROOM, SQUIRREL, MONKEY, BANANA, BEETLE, PINECONE, FERN. Hints, approved by the user
+on 2026-12-20: "An oak
 tree's seed", "The arm of a tree", "It grows on the forest floor and has a cap", "A tree climber
 with a fluffy tail", "It swings through the trees", "A long yellow fruit", "A bug with a hard
 shiny shell", "A woody cone from a pine tree", "A green plant with feathery leaves".
@@ -541,8 +542,10 @@ it.
 
 ### Names
 
-The coordinator ran a web search on 2026-12-18. Nobody has searched IP Australia's trademark
-register yet, and that search stays open before release (docs/STATUS.md).
+The coordinator ran a web search on 2026-12-18. On 2026-12-20 the user approved a web and IP
+Australia trademark search for "Mossvine Wilds", "Mossvine", "Baboon King" and "The Baboon King"
+before the merge, as for Driftlight. Its results go here, and the user then decides whether to
+keep the names (docs/STATUS.md).
 
 - Mossvine Wilds (the world, chosen by the user 2026-12-18). The web search found no game or
   product named Mossvine. Similar but different names exist: Mossvale (an RPG on Steam), Mossmire
@@ -565,8 +568,8 @@ register yet, and that search stays open before release (docs/STATUS.md).
   are plain words for real plants, animals and hazards.
 
 The `MapId` stays `'forest'` and the log category stays `forest`. They are internal and never
-shown to players. `MAP_NAMES.forest` (`'MOSSVINE WILDS'`) and `MAP_TITLES.forest`
-(`'Mossvine Wilds'`) in `src/constants.ts` are renamed in task F1.
+shown to players. Players see `MAP_NAMES.forest` (`'MOSSVINE WILDS'`) and `MAP_TITLES.forest`
+(`'Mossvine Wilds'`) in `src/constants.ts`.
 
 ## Sugarplum Peaks (world 6)
 
