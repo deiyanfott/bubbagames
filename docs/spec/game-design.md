@@ -322,13 +322,20 @@ the Thorium mod's Queen Jellyfish, Ni no Kuni II's Jelly Queen or SpongeBob's Ki
 Sound reuses the existing effects, plus one new `zap` (Web Audio, made in code) for the eel's lurk
 and the Empress's pulse.
 
-Every texture is drawn at boot. Each world adds about 12.4 MB of memory, mostly its three
-960 by 540 backgrounds: about 6.2 MB of GPU texture plus 6.2 MB for the source canvas, which
-`textures.addCanvas` keeps alive. With the reef the game holds about 50 MB (perf review,
-2026-12-18). That is fine on the iPad and current phones, so the reef ships without a change.
-Before Mossvine Wilds, which would take it to about 62 MB and Sugarplum Peaks to about 75 MB, the
-game draws only the current world's backgrounds and removes the others on a world change (ADR
-0012, task B1, its own PR before Mossvine Wilds).
+Shared art (heroes, power-ups, HUD, tiles and the sprites not yet moved per world) is drawn at
+boot. Each world's three 960 by 540 background layers, about 6.2 MB of GPU texture plus 6.2 MB
+of source canvas, are drawn when the world starts and removed when it ends (ADR 0012 decision 5,
+ADR 0013). A level holds only its own world's three layers. The Title, the new-game Select, the
+Controls screen and Victory hold the Desert and Tundra layers, which they show. Game Over shows
+the world the hero was in. The Controls screen uses the Desert sky (the user's decision on
+2026-12-19). Textures are registered with `textures.create`, which keeps no extra copy of the
+pixels, and a removed layer's canvas is zeroed so the browser frees it straight away. Before
+this, every world's backgrounds stayed in memory, about 50 MB with four worlds. Measured in B1
+(ADR 0013, B1 results): a level holds 1,555,200 background px instead of 6,220,800, about
+2.13M px of textures in all instead of about 6.8M. Boot plus the Title's art takes 61 ms instead
+of 347 ms with 4x CPU throttling, and a world's backgrounds draw in 4 to 19 ms. In the Mossvine
+Wilds phase (W1), all of a world's art follows the same rule, so each new world adds a fixed,
+small cost (ADR 0013).
 
 New hangman words for the shared list: CORAL, SHELL, CRAB, SHARK, TURTLE, STARFISH, SEAHORSE,
 OCTOPUS, BUBBLE. Each with a short hint written for children.

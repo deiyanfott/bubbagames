@@ -50,8 +50,11 @@ Lessons from bugs we have already fixed. Check new code against them.
 
 - Nothing that allocates per frame in `update()` loops when it can be built once (see `STAR` in the
   touch controls). Keep enemies on screen within the level's `maxAlive`.
-- Every texture is drawn at boot. Each map adds about 12 MB of texture memory, mostly its three
-  background layers. Check `perf-reviewer` findings before adding large textures.
+- Shared art is drawn at boot. Each world's three background layers are drawn when the world
+  starts and removed when it ends, through `useWorldBackgrounds` in `src/art.ts` (ADR 0013). A
+  new map needs a background drawer there. Add textures with `textures.create`, not
+  `addCanvas`, which keeps an extra copy of the pixels. Keep within the per-world budgets in
+  ADR 0013, and check `perf-reviewer` findings before adding large textures.
 
 ## Devices
 

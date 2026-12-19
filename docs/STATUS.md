@@ -4,11 +4,12 @@
 Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
-**This phase: world 5 design (PR #20)** on `docs/forest-sugarplum-design`: Mossvine Wilds
-(world 5, renamed from "Forest Grove", a Steam game's title) and Sugarplum Peaks (world 6,
-renamed from "Candyland", a Hasbro trademark), designed together in docs/spec/game-design.md
-and ADR 0012, built one at a time, each in its own PR.
-**Next:** B1, the per-world backgrounds (texture memory, below, ADR 0012), then Mossvine Wilds.
+**This phase: B1 on `perf/world-backgrounds`**: draw only the current world's backgrounds
+(ADR 0012 decision 5, tasks B1a to B1e in ADR 0013). ADR 0013 (accepted 2026-12-19) also plans
+how later worlds stay at a fixed cost in boot time and memory. Review fixes in
+docs/reviews/2026-12-19-perf-world-backgrounds-fixes.md.
+**Next:** Mossvine Wilds (world 5), then Sugarplum Peaks (world 6), designed in PR #20
+(docs/spec/game-design.md, ADR 0012) and built one at a time.
 
 ## Open questions (user)
 
@@ -46,22 +47,47 @@ and ADR 0012, built one at a time, each in its own PR.
 
 ### Before Mossvine Wilds
 
-- [ ] B1 (ADR 0012, `perf/world-backgrounds`): texture memory is about 50 MB with four worlds
-      (about 12.4 MB a world: 6.2 MB GPU texture plus 6.2 MB source canvas, perf review
-      2026-12-18). Draw only the current world's three backgrounds and remove the other worlds'
-      textures on a world change. This also takes the reef's extra boot draws (perf #2) off boot.
+- [ ] B1 (ADR 0012 decision 5, build brief in ADR 0013, `perf/world-backgrounds`): texture
+      memory is about 50 MB with four worlds (perf review 2026-12-18), possibly about 75 MB
+      because `textures.addCanvas` also keeps an `ImageData` copy (ADR 0013 context, B1e
+      measures it). Draw only the current world's three backgrounds, keep Desert and Tundra for
+      the menus, register textures with `textures.create`, and free removed canvases. This also
+      takes the reef's extra boot draws (perf #2) off boot.
+  - [x] B1a `game-dev`: `src/art.ts` lifecycle (`useWorldBackgrounds`, `MENU_WORLDS`,
+        per-map drawers, `textures.create`), boot and world art timing in the log.
+  - [x] B1b `game-dev`: scenes call it (Game, Title, new-game Select, Controls, Victory, Game
+        Over). Never the gold switch Select.
+  - [x] B1c `test-writer`: `src/art.test.ts` with a fake canvas.
+  - [x] B1d `test-writer`: `tests/e2e/world-art.spec.ts` and checks in existing journeys (keys,
+        no missing textures, pixel budget). Review gaps P1 to P4 fixed.
+  - [x] B1e `game-dev`: figures in ADR 0013 (B1 results) and the PR description. Boot plus the
+        Title's art 347 to 61 ms (boot step alone 347 to 51), level background px 6,220,800 to
+        1,555,200, level totals about 6.8M to 2.13M px, world draws 4 to 19 ms, the Title after
+        a reef level 6 ms, `ImageData` objects 148 to 12. The shared art budget stays 640,154
+        px (ADR 0013 decision 6).
+  - [x] Review fixes P1 to P8 in docs/reviews/2026-12-19-perf-world-backgrounds-fixes.md.
+  - [x] `.claude/rules/phaser.md` updated in this PR (Performance section).
+  - [x] docs/spec/game-design.md (texture paragraph) and docs/spec/privacy.md (art timing in
+        the log) updated in the review triage.
+  - [ ] After the merge: the architect updates the `codebase-overview` skill. The main session
+        updates the `add-map` skill (a new map needs a background drawer in `src/art.ts`). The
+        architect can't edit it.
 - [ ] Flaky lava journey: `tests/e2e/levels.spec.ts` 'lava costs three hits...' sometimes times
       out on CI's slow runner (about 15 fps). On 2026-12-19 the first lava fall never cost hp
       (line 103) and the retry passed. That part of the test matches main, so either the test's
       drop races the game or a real lava fall sometimes doesn't register at a low frame rate.
-      Investigate before the next world. Watch for lava not hurting during the device playtest.
+      PR #26 addresses it. Watch for lava not hurting during the device playtest.
 
 ### Mossvine Wilds (world 5, `feat/mossvine-wilds` after B1)
 
-Design: docs/spec/game-design.md (Mossvine Wilds) and ADR 0012 (build brief tasks F1 to F6). The
-`MapId` and log category stay `'forest'`.
+Design: docs/spec/game-design.md (Mossvine Wilds) and ADR 0012 (build brief tasks F1 to F14),
+plus W1 to W3 from ADR 0013. The `MapId` and log category stay `'forest'`.
 
-- [ ] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn tables, features (ravines, boulders, flytraps), seed 5000 + level x 37.
+- [ ] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn
+      tables, features (ravines, boulders, flytraps), seed 5000 + level x 37. Add the forest
+      background drawer in `src/art.ts` in the same change that adds `forest` to `MAP_ORDER`,
+      or a stored forest save throws on CONTINUE. Keep the B1c test that every map in
+      `MAP_ORDER` has a drawer (security note, 2026-12-19 review).
 - [ ] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
       and evil fairy (levels 4 and 5).
 - [ ] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
@@ -75,8 +101,34 @@ Design: docs/spec/game-design.md (Mossvine Wilds) and ADR 0012 (build brief task
       Baboon King" before release. The web search (2026-12-18) found no game or product with
       these names. Never shorten the boss to "Baboon" on screen (a live US mark for game
       software).
-- [ ] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts`, done in F1. The docs, README
-      and the `game-rules` skill are renamed.
+- [ ] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts`, done in F1. The docs,
+      README and the `game-rules` skill are renamed.
+
+Per-world art and budgets (ADR 0013), part of this phase:
+
+- [ ] W1 all per-world art drawn per world, in its own PR `perf/world-art` merged before
+      `feat/mossvine-wilds`. `useWorldArt` takes typed `MapId`s only. If a caller ever passes a
+      value from storage or the URL, validate it first or leave it out of the error message
+      (privacy #2 of the 2026-12-19 review).
+- [ ] W2 CI bundle size check against a checked-in budget.
+- [ ] W3 measure the Mossvine Wilds draw time (over 100 ms raises the loading card).
+
+Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
+
+- [ ] F7 Shift as a second attack key and M as a second special key (the empty second slots in
+      `DEFAULT_BINDINGS`, `src/controls.ts`). Update `docs/spec/controls.md`, the README
+      controls table and the controls unit test. Players with saved bindings keep their own
+      slots. Tapping Shift quickly can open Windows Sticky Keys.
+- [ ] F8 move the special cooldowns from `applyCharacterCooldown` in `src/scenes/GameScene.ts`
+      to `src/constants.ts` (code-style rule, found by the PR #20 spec sync).
+- [ ] F9 a `BossMove` string union and every boss's move queue in one place (Coral Reef review
+      code #11). Before F3.
+- [ ] F10 pure helpers and tests for the urchin cycle and the crab's turn at a trench (tests #9).
+- [ ] F11 journeys for seaweed with and without pink (tests #9).
+- [ ] F12 constant texture key arrays in the shared `anim2` helper in `src/game/enemies.ts`
+      (perf #4).
+- [ ] F13 reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
+- [ ] F14 send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
 
 ### Sugarplum Peaks (world 6, `feat/sugarplum-peaks` after Mossvine Wilds)
 
@@ -101,24 +153,6 @@ stays `'candy'`.
       (King holds CANDY for video games).
 - [ ] Rename "Candyland" in `src/constants.ts` (`MAP_NAMES`, `MAP_TITLES`), done in S1. The docs,
       README and the `game-rules` skill are renamed.
-
-### Second attack and special keys (own PR, or with Mossvine Wilds or Sugarplum Peaks)
-
-- [ ] Keyboard: add Shift as a second attack key and M as a second special key (the empty second
-      slots in `DEFAULT_BINDINGS`, `src/controls.ts`). Update `docs/spec/controls.md`, the README
-      controls table and the controls unit test. Its own PR, `feat(controls): ...`, or folded
-      into the Mossvine Wilds or Sugarplum Peaks build (the user's decision, 2026-12-19). Players
-      with saved bindings keep their own slots. Tapping Shift quickly can open Windows Sticky
-      Keys.
-
-### Deferred from the Coral Reef review (docs/reviews/2026-12-18-coral-reef-fixes.md)
-
-- [ ] A `BossMove` string union and all four bosses' move queues in one place (code #11).
-- [ ] Pure helpers and tests for the urchin cycle and the crab's turn at a trench, and journeys
-      for seaweed with and without pink (tests #9).
-- [ ] Constant texture key arrays in the shared `anim2` helper in `src/game/enemies.ts` (perf #4).
-- [ ] Reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
-- [ ] Send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
 
 ### Earlier
 
@@ -234,6 +268,4 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       code takes the total (`HIT` per mistake, never below 1 hp) when the puzzle is solved, while
       "-1 HIT" shows straight away (`src/scenes/GameScene.ts`, `src/scenes/PuzzleScene.ts`).
       Found by the Coral Reef spec sync (2026-12-18).
-- [ ] Cleanup: the special cooldowns are hard-coded in `src/scenes/GameScene.ts:581-588`. Move
-      them to `src/constants.ts` (code-style rule). Found by the PR #20 spec sync (2026-12-19).
 - [ ] Once the items above are done, run spec sync on `main` once to confirm a clean baseline.
