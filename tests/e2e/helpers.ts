@@ -1,6 +1,6 @@
 // Shared helpers for the gameplay journeys. They read game state through window.__game, which
 // only the dev server exposes (see src/main.ts).
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { GameScene } from '../../src/scenes/GameScene';
 
@@ -396,3 +396,130 @@ export async function puzzleState(
  * timeout.
  */
 export const BOSS_CYCLE_WAIT_MS = 40_000;
+
+/** Keys of the background textures (`bg_<map>_<layer>`) that are in memory, sorted. */
+export async function backgroundKeys(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    window.__game.textures
+      .getTextureKeys()
+      .filter((k) => k.startsWith('bg_'))
+      .sort(),
+  );
+}
+
+/** The three background keys of a map, sorted the way `backgroundKeys` returns them. */
+export function worldKeys(...maps: string[]): string[] {
+  return maps.flatMap((m) => ['far', 'near', 'sky'].map((layer) => `bg_${m}_${layer}`)).sort();
+}
+
+/**
+ * Problems with the textures that objects in the active scenes show, including objects inside
+ * Containers (the hero cards on the Select scene). It reports two cases: an object showing
+ * Phaser's missing-texture placeholder (black and green, key `__MISSING`), and an object whose
+ * texture key is no longer in the texture manager, which is a background freed while still shown.
+ * Each entry names the scene key, the object type and the texture key. An empty list is the pass.
+ */
+export async function missingTextures(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    interface Shown {
+      type: string;
+      texture?: { key: string };
+      list?: Shown[];
+    }
+    const found: string[] = [];
+    const check = (sceneKey: string, objects: Shown[]) => {
+      for (const o of objects) {
+        const key = o.texture?.key;
+        if (key !== undefined && (key === '__MISSING' || !window.__game.textures.exists(key))) {
+          found.push(`${sceneKey} ${o.type} ${key}`);
+        }
+        if (o.type === 'Container' && o.list) check(sceneKey, o.list);
+      }
+    };
+    for (const scene of window.__game.scene.getScenes(true)) {
+      check(scene.scene.key, scene.children.list);
+    }
+    return found;
+  });
+}
+
+/** What the `world art` log entries recorded: the maps kept and how many layers were drawn. */
+export interface WorldArtEntry {
+  maps: string;
+  drawn: number;
+  removed: number;
+}
+
+/** The `world art` entries in the diagnostics log, oldest first. */
+export async function worldArtLog(page: Page): Promise<WorldArtEntry[]> {
+  return page.evaluate(() =>
+    (
+      window as unknown as {
+        __log: { entries: () => { msg: string; data?: Record<string, unknown> }[] };
+      }
+    ).__log
+      .entries()
+      .filter((e) => e.msg === 'world art')
+      .map((e) => ({
+        maps: String(e.data?.maps),
+        drawn: Number(e.data?.drawn),
+        removed: Number(e.data?.removed),
+      })),
+  );
+}
+
+/** Pixels held by the textures the game made, split into backgrounds and everything else. */
+export async function texturePixels(page: Page): Promise<{ backgrounds: number; shared: number }> {
+  return page.evaluate(() => {
+    let backgrounds = 0;
+    let shared = 0;
+    for (const key of window.__game.textures.getTextureKeys()) {
+      // Phaser's own three placeholder textures are not game art.
+      if (key.startsWith('__')) continue;
+      const source = window.__game.textures.get(key).getSourceImage();
+      const pixels = source.width * source.height;
+      if (key.startsWith('bg_')) backgrounds += pixels;
+      else shared += pixels;
+    }
+    return { backgrounds, shared };
+  });
+}
+
+/** Pixels in the three 960 by 540 layers of one world (B1a measurement). */
+export const WORLD_BACKGROUND_PIXELS = 1_555_200;
+
+/** Asserts the world art on screen: exactly these backgrounds and no missing textures. */
+export async function expectArt(page: Page, keys: string[]) {
+  expect(await backgroundKeys(page)).toEqual(keys);
+  expect(await missingTextures(page)).toEqual([]);
+}
+
+/**
+ * Defeats the boss of the current level: waits out its intro (it can't be hurt then), then deals
+ * lethal damage. A set-up shortcut that skips the fight.
+ */
+export async function defeatBoss(page: Page) {
+  await page.waitForFunction(
+    () =>
+      (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } }).boss
+        .state !== 'intro',
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
+  await page.evaluate(() => {
+    (
+      window.__game.scene.getScene('Game') as unknown as {
+        boss: { takeDamage: (n: number) => void };
+      }
+    ).boss.takeDamage(999);
+  });
+}
+
+/** Waits until the Game scene is on the given map. */
+export async function waitForMap(page: Page, map: string) {
+  await page.waitForFunction(
+    (m) => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === m,
+    map,
+    { timeout: GAME_WAIT_MS },
+  );
+}

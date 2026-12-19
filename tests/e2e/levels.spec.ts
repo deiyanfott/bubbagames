@@ -3,12 +3,17 @@ import type { Page } from '@playwright/test';
 import {
   BOSS_CYCLE_WAIT_MS,
   clearStorage,
+  defeatBoss,
+  expectArt,
   GAME_WAIT_MS,
   gameSnapshot,
   holdUntil,
   openGame,
   press,
+  waitForMap,
   waitForScene,
+  worldArtLog,
+  worldKeys,
 } from './helpers';
 
 /** Moves the hero just before a point and makes them safe from enemies for the test. */
@@ -242,30 +247,28 @@ test('reaching the exit starts the next level and saves progress', async ({ page
 test('beating the Tundra boss moves on to the Cloud Palace', async ({ page }) => {
   await openGame(page, '?map=tundra&level=6&char=santa');
   await waitForScene(page, 'Game');
-  // The boss can't be hurt during its intro.
-  await page.waitForFunction(
-    () =>
-      (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } }).boss
-        .state !== 'intro',
-    undefined,
-    { timeout: GAME_WAIT_MS },
-  );
+  await expectArt(page, worldKeys('tundra'));
 
-  await page.evaluate(() => {
-    (
-      window.__game.scene.getScene('Game') as unknown as {
-        boss: { takeDamage: (n: number) => void };
-      }
-    ).boss.takeDamage(999);
-  });
-  await page.waitForFunction(
-    () => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === 'cloud',
-    undefined,
-    { timeout: GAME_WAIT_MS },
-  );
+  await defeatBoss(page);
+  await waitForMap(page, 'cloud');
 
   const g = await gameSnapshot(page);
   expect([g.map, g.level]).toEqual(['cloud', 1]);
+  await expectArt(page, worldKeys('cloud'));
+});
+
+test('beating the Desert boss moves on to the Tundra and swaps the menu world art', async ({
+  page,
+}) => {
+  await openGame(page, '?map=desert&level=6&char=ant');
+  await waitForScene(page, 'Game');
+  await expectArt(page, worldKeys('desert'));
+
+  await defeatBoss(page);
+  await waitForMap(page, 'tundra');
+
+  await expectArt(page, worldKeys('tundra'));
+  expect((await worldArtLog(page)).at(-1)).toEqual({ maps: 'tundra', drawn: 3, removed: 3 });
 });
 
 test('the Storm King fights back, and beating him leads to Coral Reef level 1', async ({
@@ -273,6 +276,7 @@ test('the Storm King fights back, and beating him leads to Coral Reef level 1', 
 }) => {
   await openGame(page, '?map=cloud&level=6&char=fairy');
   await waitForScene(page, 'Game');
+  await expectArt(page, worldKeys('cloud'));
 
   // Record each move the Storm King makes until he has shown three different ones.
   const handle = await page.waitForFunction(
@@ -288,19 +292,10 @@ test('the Storm King fights back, and beating him leads to Coral Reef level 1', 
     { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
   );
   const moves = await handle.jsonValue();
-  await page.evaluate(() => {
-    (
-      window.__game.scene.getScene('Game') as unknown as {
-        boss: { takeDamage: (n: number) => void };
-      }
-    ).boss.takeDamage(999);
-  });
-  await page.waitForFunction(
-    () => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === 'coral',
-    undefined,
-    { timeout: GAME_WAIT_MS },
-  );
+  await defeatBoss(page);
+  await waitForMap(page, 'coral');
 
+  await expectArt(page, worldKeys('coral'));
   const g = await gameSnapshot(page);
   const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
   expect([g.map, g.level]).toEqual(['coral', 1]);

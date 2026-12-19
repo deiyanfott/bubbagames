@@ -52,6 +52,7 @@ import type { BossKind } from '../game/bosses';
 import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
+import { useWorldBackgrounds } from '../art';
 import { log } from '../log';
 import { sfx } from '../sfx';
 import { specialProgress, touchOnly } from '../touch';
@@ -426,6 +427,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- building
   private buildBackground() {
+    useWorldBackgrounds(this, [this.map]);
     const pre = `bg_${this.map}`;
     for (const [key, depth] of [
       [`${pre}_sky`, -10],

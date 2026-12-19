@@ -1,6 +1,9 @@
-// All game art is generated at boot from hand-written pixel maps, so the game ships with no image files.
+// All game art is generated in code from hand-written pixel maps, so the game ships with no image
+// files. Shared art is drawn at boot. Each world's backgrounds are drawn when the world starts,
+// through `useWorldBackgrounds` (ADR 0013).
 import type Phaser from 'phaser';
-import { PX, W, H } from './constants';
+import { PX, W, H, type MapId } from './constants';
+import { log } from './log';
 
 const PAL: Record<string, string> = {
   k: '#1a1a2e',
@@ -63,7 +66,12 @@ function canvasFrom(rows: Rows, scale = PX, transform?: (r: Rows) => Rows): HTML
 
 function add(scene: Phaser.Scene, key: string, c: HTMLCanvasElement) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
-  scene.textures.addCanvas(key, c);
+  // `create` keeps the canvas as the source. `addCanvas` in Phaser 4.3 also copies its pixels
+  // with getImageData, which doubles the memory of every texture.
+  const texture = scene.textures.create(key, c, c.width, c.height);
+  if (!texture) throw new Error(`Could not create the texture "${key}"`);
+  // A plain Texture has no frame until one is added. CanvasTexture adds this one itself.
+  texture.add('__BASE', 0, 0, 0, c.width, c.height);
 }
 
 /** Second walk frame: shift the bottom `legs` rows sideways so the feet shuffle. */
@@ -671,77 +679,6 @@ function cloudArt(scene: Phaser.Scene) {
       dot(c, PAL.Y, 0, 6, 16, 1);
     }),
   );
-
-  const aw = W / PX,
-    ah = H / PX;
-  add(
-    scene,
-    'bg_cloud_sky',
-    pixelCanvas(aw, ah, (c) => {
-      const cols = ['#5ba8f0', '#76b9f3', '#94c9f5', '#b4d8f7', '#d7dcf5', '#f3d6ea'];
-      cols.forEach((col, i) => {
-        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
-      });
-      const bow = ['#e43b44', '#f77622', '#feae34', '#63c74d', '#0099db', '#68386c'];
-      bow.forEach((col, i) => {
-        const r = 120 - i * 4;
-        for (let a = 0; a <= 180; a += 0.4) {
-          const rad = (a * Math.PI) / 180;
-          dot(
-            c,
-            col,
-            Math.round(230 + Math.cos(rad) * r),
-            Math.round(170 - Math.sin(rad) * r),
-            2,
-            2,
-          );
-        }
-      });
-      circle(c, 60, 30, 10, '#fff7b0');
-    }),
-  );
-  add(
-    scene,
-    'bg_cloud_far',
-    pixelCanvas(aw, ah, (c) => {
-      const tower = (x: number, w: number, h: number) => {
-        dot(c, '#d9d2f5', x, ah - h, w, h);
-        dot(c, '#bfb4ea', x + w - 3, ah - h, 3, h);
-        for (let y = ah - h + 8; y < ah - 10; y += 14)
-          dot(c, '#7f74c4', x + Math.floor(w / 2) - 1, y, 3, 5);
-        for (let i = 0; i < Math.ceil(w / 2) + 2; i++)
-          dot(
-            c,
-            '#feae34',
-            x + Math.floor(w / 2) - i,
-            ah - h - i * 0 - Math.ceil(w / 2) - 2 + i,
-            i * 2 + 1,
-            1,
-          );
-        dot(c, '#fee761', x + Math.floor(w / 2), ah - h - Math.ceil(w / 2) - 8, 1, 6);
-      };
-      tower(40, 16, 90);
-      tower(70, 22, 120);
-      tower(110, 14, 80);
-      tower(200, 20, 110);
-      tower(240, 30, 140);
-      tower(285, 14, 85);
-      dot(c, '#d9d2f5', 60, ah - 60, 60, 60);
-      dot(c, '#d9d2f5', 190, ah - 70, 90, 70);
-    }),
-  );
-  add(
-    scene,
-    'bg_cloud_near',
-    pixelCanvas(aw, ah, (c) => {
-      for (let i = 0; i < 9; i++) {
-        const x = i * 40 + 10;
-        circle(c, x, ah - 18, 22, '#ffffff');
-        circle(c, x + 18, ah - 10, 18, '#f1eeff');
-      }
-      dot(c, '#f1eeff', 0, ah - 12, aw, 12);
-    }),
-  );
 }
 
 export function generateArt(scene: Phaser.Scene) {
@@ -787,7 +724,6 @@ export function generateArt(scene: Phaser.Scene) {
 
   drawShapes(scene);
   drawTiles(scene);
-  drawBackgrounds(scene);
   cloudArt(scene);
   coralArt(scene);
 }
@@ -1051,94 +987,6 @@ function coralArt(scene: Phaser.Scene) {
       dot(c, PAL.y, 12, 2, 2, 1);
     }),
   );
-
-  // Backgrounds: lighter water near the surface, getting darker toward the floor.
-  const aw = W / PX,
-    ah = H / PX;
-  const TAU = Math.PI * 2;
-  add(
-    scene,
-    'bg_coral_sky',
-    pixelCanvas(aw, ah, (c) => {
-      const cols = ['#1a8fc4', '#1580b8', '#116aa0', '#0e5a8a', '#0b4a78', '#093d6b'];
-      cols.forEach((col, i) => {
-        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
-      });
-      // Slanting light rays from the surface.
-      for (let i = 0; i < 6; i++) {
-        const x0 = i * 56 + 10;
-        for (let y = 0; y < ah * 0.8; y++)
-          dot(c, 'rgba(255,255,255,0.07)', x0 + Math.round(y * 0.35), y, 9 + (i % 3) * 3, 1);
-      }
-    }),
-  );
-  add(
-    scene,
-    'bg_coral_far',
-    pixelCanvas(aw, ah, (c) => {
-      // Soft, repeating hills with coral towers and an arch, in dim blue.
-      for (let x = 0; x < aw; x++) {
-        const h =
-          36 + Math.round(Math.sin((x / aw) * TAU * 2) * 10 + Math.sin((x / aw) * TAU * 5) * 4);
-        dot(c, '#0b4f80', x, ah - h, 1, h);
-      }
-      const tower = (x: number, w: number, h: number) => {
-        dot(c, '#0f5f94', x, ah - h, w, h);
-        dot(c, '#1470a8', x, ah - h, w, 2);
-        dot(c, '#0f5f94', x - 2, ah - h + 8, 2, 8);
-        dot(c, '#0f5f94', x + w, ah - h + 14, 2, 8);
-      };
-      tower(24, 12, 80);
-      tower(70, 18, 100);
-      tower(120, 10, 70);
-      tower(190, 14, 90);
-      tower(236, 20, 110);
-      tower(290, 10, 64);
-      for (let a = 0; a <= 180; a += 2) {
-        const rad = (a * Math.PI) / 180;
-        dot(
-          c,
-          '#0f5f94',
-          Math.round(160 + Math.cos(rad) * 26),
-          Math.round(ah - 40 - Math.sin(rad) * 30),
-          4,
-          4,
-        );
-      }
-    }),
-  );
-  add(
-    scene,
-    'bg_coral_near',
-    pixelCanvas(aw, ah, (c) => {
-      for (let x = 0; x < aw; x++) {
-        const h = 22 + Math.round(Math.sin((x / aw) * TAU * 3) * 7);
-        dot(c, '#0a6a86', x, ah - h, 1, h);
-      }
-      const kelp = (x: number, h: number) => {
-        for (let y = 0; y < h; y++) {
-          const sway = Math.round(Math.sin(y / 9 + x) * 3);
-          dot(c, '#1d8a5a', x + sway, ah - 18 - y, 3, 1);
-          if (y % 12 === 6) dot(c, '#27a86d', x + sway + 3, ah - 18 - y, 3, 2);
-        }
-      };
-      kelp(30, 90);
-      kelp(48, 60);
-      kelp(150, 100);
-      kelp(260, 80);
-      const branch = (x: number, col: string) => {
-        dot(c, col, x, ah - 40, 3, 24);
-        dot(c, col, x - 5, ah - 34, 3, 14);
-        dot(c, col, x + 5, ah - 38, 3, 18);
-        dot(c, col, x - 5, ah - 36, 6, 2);
-        dot(c, col, x + 2, ah - 38, 6, 2);
-      };
-      branch(90, '#d65d7b');
-      branch(110, '#e6894a');
-      branch(205, '#c24f93');
-      branch(300, '#e6894a');
-    }),
-  );
 }
 
 function cv(w: number, h: number) {
@@ -1161,6 +1009,9 @@ function pixelCanvas(
   draw(small.ctx);
   const big = cv(aw * scale, ah * scale);
   big.ctx.drawImage(small.c, 0, 0, aw * scale, ah * scale);
+  // Safari keeps a canvas's backing store until its size is zeroed. See ADR 0013 decision 2.
+  small.c.width = 0;
+  small.c.height = 0;
   return big.c;
 }
 
@@ -1566,15 +1417,18 @@ function drawTiles(scene: Phaser.Scene) {
   );
 }
 
-function drawBackgrounds(scene: Phaser.Scene) {
-  const aw = W / PX,
-    ah = H / PX; // 320 x 180 art pixels
-  const bands = (c: CanvasRenderingContext2D, cols: string[], top: number, bottom: number) => {
-    const step = (bottom - top) / cols.length;
-    cols.forEach((col, i) => {
-      dot(c, col, 0, Math.floor(top + i * step), aw, Math.ceil(step) + 1);
-    });
-  };
+const aw = W / PX,
+  ah = H / PX; // 320 x 180 art pixels
+
+/** Fills the rows from `top` to `bottom` with horizontal bands of `cols`, top to bottom. */
+const bands = (c: CanvasRenderingContext2D, cols: string[], top: number, bottom: number) => {
+  const step = (bottom - top) / cols.length;
+  cols.forEach((col, i) => {
+    dot(c, col, 0, Math.floor(top + i * step), aw, Math.ceil(step) + 1);
+  });
+};
+
+function drawDesertBackground(scene: Phaser.Scene) {
   // Desert: sky
   add(
     scene,
@@ -1626,6 +1480,9 @@ function drawBackgrounds(scene: Phaser.Scene) {
       palm(250);
     }),
   );
+}
+
+function drawTundraBackground(scene: Phaser.Scene) {
   // Tundra
   add(
     scene,
@@ -1691,4 +1548,234 @@ function drawBackgrounds(scene: Phaser.Scene) {
       pine(280);
     }),
   );
+}
+
+function drawCloudBackground(scene: Phaser.Scene) {
+  const aw = W / PX,
+    ah = H / PX;
+  add(
+    scene,
+    'bg_cloud_sky',
+    pixelCanvas(aw, ah, (c) => {
+      const cols = ['#5ba8f0', '#76b9f3', '#94c9f5', '#b4d8f7', '#d7dcf5', '#f3d6ea'];
+      cols.forEach((col, i) => {
+        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
+      });
+      const bow = ['#e43b44', '#f77622', '#feae34', '#63c74d', '#0099db', '#68386c'];
+      bow.forEach((col, i) => {
+        const r = 120 - i * 4;
+        for (let a = 0; a <= 180; a += 0.4) {
+          const rad = (a * Math.PI) / 180;
+          dot(
+            c,
+            col,
+            Math.round(230 + Math.cos(rad) * r),
+            Math.round(170 - Math.sin(rad) * r),
+            2,
+            2,
+          );
+        }
+      });
+      circle(c, 60, 30, 10, '#fff7b0');
+    }),
+  );
+  add(
+    scene,
+    'bg_cloud_far',
+    pixelCanvas(aw, ah, (c) => {
+      const tower = (x: number, w: number, h: number) => {
+        dot(c, '#d9d2f5', x, ah - h, w, h);
+        dot(c, '#bfb4ea', x + w - 3, ah - h, 3, h);
+        for (let y = ah - h + 8; y < ah - 10; y += 14)
+          dot(c, '#7f74c4', x + Math.floor(w / 2) - 1, y, 3, 5);
+        for (let i = 0; i < Math.ceil(w / 2) + 2; i++)
+          dot(
+            c,
+            '#feae34',
+            x + Math.floor(w / 2) - i,
+            ah - h - i * 0 - Math.ceil(w / 2) - 2 + i,
+            i * 2 + 1,
+            1,
+          );
+        dot(c, '#fee761', x + Math.floor(w / 2), ah - h - Math.ceil(w / 2) - 8, 1, 6);
+      };
+      tower(40, 16, 90);
+      tower(70, 22, 120);
+      tower(110, 14, 80);
+      tower(200, 20, 110);
+      tower(240, 30, 140);
+      tower(285, 14, 85);
+      dot(c, '#d9d2f5', 60, ah - 60, 60, 60);
+      dot(c, '#d9d2f5', 190, ah - 70, 90, 70);
+    }),
+  );
+  add(
+    scene,
+    'bg_cloud_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let i = 0; i < 9; i++) {
+        const x = i * 40 + 10;
+        circle(c, x, ah - 18, 22, '#ffffff');
+        circle(c, x + 18, ah - 10, 18, '#f1eeff');
+      }
+      dot(c, '#f1eeff', 0, ah - 12, aw, 12);
+    }),
+  );
+}
+
+function drawCoralBackground(scene: Phaser.Scene) {
+  // Backgrounds: lighter water near the surface, getting darker toward the floor.
+  const aw = W / PX,
+    ah = H / PX;
+  const TAU = Math.PI * 2;
+  add(
+    scene,
+    'bg_coral_sky',
+    pixelCanvas(aw, ah, (c) => {
+      const cols = ['#1a8fc4', '#1580b8', '#116aa0', '#0e5a8a', '#0b4a78', '#093d6b'];
+      cols.forEach((col, i) => {
+        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
+      });
+      // Slanting light rays from the surface.
+      for (let i = 0; i < 6; i++) {
+        const x0 = i * 56 + 10;
+        for (let y = 0; y < ah * 0.8; y++)
+          dot(c, 'rgba(255,255,255,0.07)', x0 + Math.round(y * 0.35), y, 9 + (i % 3) * 3, 1);
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_coral_far',
+    pixelCanvas(aw, ah, (c) => {
+      // Soft, repeating hills with coral towers and an arch, in dim blue.
+      for (let x = 0; x < aw; x++) {
+        const h =
+          36 + Math.round(Math.sin((x / aw) * TAU * 2) * 10 + Math.sin((x / aw) * TAU * 5) * 4);
+        dot(c, '#0b4f80', x, ah - h, 1, h);
+      }
+      const tower = (x: number, w: number, h: number) => {
+        dot(c, '#0f5f94', x, ah - h, w, h);
+        dot(c, '#1470a8', x, ah - h, w, 2);
+        dot(c, '#0f5f94', x - 2, ah - h + 8, 2, 8);
+        dot(c, '#0f5f94', x + w, ah - h + 14, 2, 8);
+      };
+      tower(24, 12, 80);
+      tower(70, 18, 100);
+      tower(120, 10, 70);
+      tower(190, 14, 90);
+      tower(236, 20, 110);
+      tower(290, 10, 64);
+      for (let a = 0; a <= 180; a += 2) {
+        const rad = (a * Math.PI) / 180;
+        dot(
+          c,
+          '#0f5f94',
+          Math.round(160 + Math.cos(rad) * 26),
+          Math.round(ah - 40 - Math.sin(rad) * 30),
+          4,
+          4,
+        );
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_coral_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x++) {
+        const h = 22 + Math.round(Math.sin((x / aw) * TAU * 3) * 7);
+        dot(c, '#0a6a86', x, ah - h, 1, h);
+      }
+      const kelp = (x: number, h: number) => {
+        for (let y = 0; y < h; y++) {
+          const sway = Math.round(Math.sin(y / 9 + x) * 3);
+          dot(c, '#1d8a5a', x + sway, ah - 18 - y, 3, 1);
+          if (y % 12 === 6) dot(c, '#27a86d', x + sway + 3, ah - 18 - y, 3, 2);
+        }
+      };
+      kelp(30, 90);
+      kelp(48, 60);
+      kelp(150, 100);
+      kelp(260, 80);
+      const branch = (x: number, col: string) => {
+        dot(c, col, x, ah - 40, 3, 24);
+        dot(c, col, x - 5, ah - 34, 3, 14);
+        dot(c, col, x + 5, ah - 38, 3, 18);
+        dot(c, col, x - 5, ah - 36, 6, 2);
+        dot(c, col, x + 2, ah - 38, 6, 2);
+      };
+      branch(90, '#d65d7b');
+      branch(110, '#e6894a');
+      branch(205, '#c24f93');
+      branch(300, '#e6894a');
+    }),
+  );
+}
+
+const BACKGROUND_LAYERS = ['sky', 'far', 'near'] as const;
+
+/** One drawer per map that has a background. A map without one throws in `useWorldBackgrounds`. */
+const BACKGROUND_DRAWERS: Partial<Record<MapId, (scene: Phaser.Scene) => void>> = {
+  desert: drawDesertBackground,
+  tundra: drawTundraBackground,
+  cloud: drawCloudBackground,
+  coral: drawCoralBackground,
+};
+
+/** The two worlds the Title, menu and Controls screens show. */
+export const MENU_WORLDS: readonly MapId[] = ['desert', 'tundra'];
+
+/** The texture keys of a map's background layers, back to front. */
+export function backgroundKeys(map: MapId): string[] {
+  return BACKGROUND_LAYERS.map((layer) => `bg_${map}_${layer}`);
+}
+
+/**
+ * Frees a background texture and shrinks its canvas to 0 by 0. Safari keeps a canvas's backing
+ * store alive until its size is zeroed, even after the texture is gone (ADR 0013 decision 2).
+ */
+function removeBackground(scene: Phaser.Scene, key: string) {
+  const source = scene.textures.get(key).getSourceImage();
+  scene.textures.remove(key);
+  if (source instanceof HTMLCanvasElement) {
+    source.width = 0;
+    source.height = 0;
+  }
+}
+
+/**
+ * Makes `maps` the only worlds with backgrounds in memory. Backgrounds of any other map are
+ * removed, then any missing layer of `maps` is drawn. Call it before adding a background image.
+ */
+export function useWorldBackgrounds(scene: Phaser.Scene, maps: readonly MapId[]) {
+  const start = performance.now();
+  for (const map of maps) {
+    if (!BACKGROUND_DRAWERS[map]) throw new Error(`No background drawer for the map "${map}"`);
+  }
+  const keep = new Set(maps.flatMap(backgroundKeys));
+  let removed = 0;
+  for (const key of scene.textures.getTextureKeys()) {
+    if (!key.startsWith('bg_') || keep.has(key)) continue;
+    removeBackground(scene, key);
+    removed++;
+  }
+  let drawn = 0;
+  for (const map of maps) {
+    const existing = backgroundKeys(map).filter((k) => scene.textures.exists(k));
+    if (existing.length === BACKGROUND_LAYERS.length) continue;
+    // A drawer makes all three layers, so free any left from an earlier draw first.
+    for (const key of existing) {
+      removeBackground(scene, key);
+      removed++;
+    }
+    BACKGROUND_DRAWERS[map]?.(scene);
+    drawn += BACKGROUND_LAYERS.length;
+  }
+  log.info('scene', 'world art', {
+    maps: maps.join(','),
+    drawn,
+    removed,
+    ms: Math.round(performance.now() - start),
+  });
 }
