@@ -200,7 +200,7 @@ stays `'candy'`.
 Specs that say less than the code, or say it differently. The architect owns spec changes, and a
 builder owns the test and code items. One docs PR can cover the spec and README items.
 
-- [ ] Spec: `docs/spec/game-design.md` doesn't say that solving a puzzle always drops a
+- [x] Spec: `docs/spec/game-design.md` doesn't say that solving a puzzle always drops a
       power-up (common 70%, gold 20%, rainbow 10%, `src/scenes/GameScene.ts`). The README
       already says puzzles drop power-ups.
 - [ ] Spec: `game-design.md` gives the Fairy's special as hover only. The code and README also
@@ -210,18 +210,18 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       `src/game/health.ts`).
 - [ ] Spec: `game-design.md` placement covers levels 1 to 5 only. The boss arena also places a
       common power-up (`src/game/level.ts`).
-- [ ] Spec: `docs/spec/deployment.md` and `docs/spec/privacy.md` describe the CSP as "'self'
+- [x] Spec: `docs/spec/deployment.md` and `docs/spec/privacy.md` describe the CSP as "'self'
       only". `public/_headers` also allows `data:` and `blob:` for images and media (art and
       sound drawn in code) and sets `object-src`, `base-uri` and `form-action` to `'none'`.
 - [ ] Tests: `tests/e2e/production.spec.ts` doesn't check the COOP and CORP headers or
       `connect-src`, though `deployment.md` lists them.
-- [ ] README: "X quits to title while paused" misses that Backspace is used when X is bound to
+- [x] README: "X quits to title while paused" misses that Backspace is used when X is bound to
       pause or sound (`src/scenes/MenuScenes.ts`).
 - [ ] README: the maps table says 5 levels. The code has 6 per map, 5 plus the boss
       (`LEVELS_PER_MAP` in `src/constants.ts`).
 - [ ] Code comment: the `menuKeys` comment in `src/scenes/MenuScenes.ts` lists Enter, Space and
       J. Only Enter and Space confirm, as `controls.md` says.
-- [ ] Spec: `game-design.md` lists Cloud Palace obstacles as sky gaps, wind and statues. The
+- [x] Spec: `game-design.md` lists Cloud Palace obstacles as sky gaps, wind and statues. The
       code also places crumbling clouds (`src/game/level.ts`), which the README already calls
       vanishing clouds. (Found by the PR #15 spec sync, like the three items below.)
 - [ ] Spec: `controls.md` doesn't say the Y and N keys answer the gold power-up prompt
@@ -234,4 +234,6 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       code takes the total (`HIT` per mistake, never below 1 hp) when the puzzle is solved, while
       "-1 HIT" shows straight away (`src/scenes/GameScene.ts`, `src/scenes/PuzzleScene.ts`).
       Found by the Coral Reef spec sync (2026-12-18).
+- [ ] Cleanup: the special cooldowns are hard-coded in `src/scenes/GameScene.ts:581-588`. Move
+      them to `src/constants.ts` (code-style rule). Found by the PR #20 spec sync (2026-12-19).
 - [ ] Once the items above are done, run spec sync on `main` once to confirm a clean baseline.

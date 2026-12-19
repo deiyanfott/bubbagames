@@ -54,14 +54,14 @@ segments (4 hp) or fewer, which keeps the old warning point of about 30% of the 
 Each world has five normal levels, then a boss arena (level 6). Levels get longer, enemies come
 faster and more are allowed on screen as the level number goes up.
 
-| Order | World           | Status   | Enemies                                                                                                            | Obstacles                                | Boss                       |
-| ----- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | -------------------------- |
-| 1     | Desert          | Released | Scorpion, vulture, whirlwind, sandworm, imp                                                                        | Lava pits, lakes, cacti                  | The Lava Monster           |
-| 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Pits, cracked ice, seals                 | The Evil Pirate Queen      |
-| 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, wind, statues                  | The Storm King             |
-| 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins | The Driftlight Empress     |
-| 5     | Mossvine Wilds  | Designed | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                        | The Baboon King            |
-| 6     | Sugarplum Peaks | Designed | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues         | The Gingerbread Nutcracker |
+| Order | World           | Status   | Enemies                                                                                                            | Obstacles                                 | Boss                       |
+| ----- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | -------------------------- |
+| 1     | Desert          | Released | Scorpion, vulture, whirlwind, sandworm, imp                                                                        | Lava pits, lakes, cacti                   | The Lava Monster           |
+| 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Freezing water, cracking ice, seals       | The Evil Pirate Queen      |
+| 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
+| 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
+| 5     | Mossvine Wilds  | Designed | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
+| 6     | Sugarplum Peaks | Designed | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues          | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
 
@@ -107,7 +107,9 @@ not based on any real person.
 | Rainbow  | 30 s  | Invincible                                                                                                   |
 
 Placement: a starter common power-up on level 1, gold on levels 2 and 4, rainbow on levels 3 and
-5, a common power-up just after each checkpoint, and rare drops from enemies. Common power-ups by
+5, a common power-up just after each checkpoint, a reward for each solved puzzle, and rare drops
+from enemies. The puzzle reward drops beside the totem: one of the world's common power-ups 70%
+of the time, gold 20% and rainbow 10%. Common power-ups by
 world: Desert blue, Tundra pink, Cloud Palace pink and blue, Coral Reef blue and pink (blue first,
 so the boss arena places blue). The Coral Reef effects are under Coral Reef, Power-ups. Mossvine
 Wilds and Sugarplum Peaks also use blue and pink, blue first. Their effects are under each

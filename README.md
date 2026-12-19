@@ -44,15 +44,15 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 Defaults are below. Players can change any of them (two keys per action) on the **Controls** screen from the title menu. Their choice is saved in this browser only.
 
-| Action                     | Default keys                                             |
-| -------------------------- | -------------------------------------------------------- |
-| Move                       | Left/Right arrows or A / D                               |
-| Jump / swim                | Space or Up arrow                                        |
-| Attack (hold to repeat)    | Q                                                        |
-| Aim upward while attacking | Hold W                                                   |
-| Special move               | E                                                        |
-| Pause                      | P (Esc always pauses too; X quits to title while paused) |
-| Sound on/off               | N                                                        |
+| Action                     | Default keys                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Move                       | Left/Right arrows or A / D                                                                              |
+| Jump / swim                | Space or Up arrow                                                                                       |
+| Attack (hold to repeat)    | Q                                                                                                       |
+| Aim upward while attacking | Hold W                                                                                                  |
+| Special move               | E                                                                                                       |
+| Pause                      | P (Esc always pauses too. While paused, X quits to title, or Backspace if X is your pause or sound key) |
+| Sound on/off               | N                                                                                                       |
 
 ## Controls (touch screens)
 
@@ -125,7 +125,7 @@ To roll back a bad release: Worker -> **Deployments** -> three-dot menu on the l
 
 Security headers (Content Security Policy and others) are set in `public/_headers`. Vite copies it into `dist`, and Cloudflare applies it to every response.
 
-`.github/workflows/ci.yml` runs format, lint, type-check, unit tests with coverage, hook tests, the Playwright journeys, the build, `pnpm audit`, a dash check and a Conventional Commits PR title check on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions. `typescript-7-watch.yml` opens an issue when TypeScript 7 can be adopted (ADR 0006).
+`.github/workflows/ci.yml` runs format, lint, type-check, unit tests with coverage, hook tests, the Playwright journeys, the build, `pnpm audit`, a dash check and a Conventional Commits PR title check on every pull request and every push to `main`. The Playwright journeys are skipped when a change touches only docs, Markdown, `.claude/` or `LICENSE` (ADR 0011). Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions. `typescript-7-watch.yml` opens an issue when TypeScript 7 can be adopted (ADR 0006).
 
 ## License
 

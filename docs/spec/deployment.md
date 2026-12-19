@@ -22,8 +22,10 @@ Every merge to `main` builds and deploys. Roll back from the Worker's Deployment
 
 `public/_headers` is copied into `dist` and applied by Cloudflare to every response:
 
-- Content-Security-Policy: everything `'self'` only, no inline script or style, no framing,
-  `upgrade-insecure-requests`
+- Content-Security-Policy: `default-src`, `script-src`, `style-src`, `connect-src` and
+  `font-src` are `'self'`. `img-src` and `media-src` are `'self' data: blob:`, for the art and
+  sound made in code. `object-src`, `base-uri`, `form-action` and `frame-ancestors` are
+  `'none'`. No inline script or style, plus `upgrade-insecure-requests`
 - X-Content-Type-Options `nosniff`, X-Frame-Options `DENY`, Referrer-Policy `no-referrer`
 - Permissions-Policy turning off camera, microphone, geolocation, payment and USB
 - Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy `same-origin`
