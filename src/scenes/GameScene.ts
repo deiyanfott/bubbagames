@@ -36,6 +36,7 @@ import {
   LAKE_FLOOR,
   LAKE_SURFACE,
   PIT_SURFACE,
+  WORLD_BOSS,
   solidAt,
 } from '../game/level';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
@@ -48,11 +49,10 @@ import {
   swimLaneY,
   swimSpeed,
 } from '../game/swim';
-import type { BossKind } from '../game/bosses';
 import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
-import { useWorldBackgrounds } from '../art';
+import { useWorldArt } from '../art';
 import { log } from '../log';
 import { sfx } from '../sfx';
 import { specialProgress, touchOnly } from '../touch';
@@ -97,9 +97,9 @@ interface Theme {
   fill: string;
   pit: string;
   plat: string;
-  crack: string;
+  /** Texture of a crumbling tile. Only maps whose levels have cracks set it. */
+  crack?: string;
   sky: string;
-  boss: BossKind;
   /** Colour of the boss health bar. */
   bossBar: number;
 }
@@ -108,9 +108,7 @@ const DESERT_THEME: Theme = {
   fill: 'sand_fill',
   pit: 'lava',
   plat: 'plat_desert',
-  crack: 'crack_top',
   sky: '#41a6f6',
-  boss: 'lavaboss',
   bossBar: 0xf77622,
 };
 
@@ -123,7 +121,6 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     plat: 'plat_tundra',
     crack: 'crack_top',
     sky: '#14184a',
-    boss: 'queen',
     bossBar: 0xb55088,
   },
   cloud: {
@@ -133,7 +130,6 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     plat: 'plat_cloud',
     crack: 'cloud_thin',
     sky: '#76b9f3',
-    boss: 'stormking',
     bossBar: 0xb55088,
   },
   coral: {
@@ -141,10 +137,7 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     fill: 'reef_fill',
     pit: 'trench',
     plat: 'plat_coral',
-    // The reef has no cracked ice, so this is never drawn.
-    crack: 'crack_top',
     sky: '#0b3d6b',
-    boss: 'empress',
     bossBar: 0x2ce8f5,
   },
 };
@@ -322,6 +315,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    // First, so the terrain, player, enemies and boss below find their textures (ADR 0013).
+    useWorldArt(this, [this.map]);
     this.def = buildLevel(this.map, this.level);
     log.info('level', 'built', {
       map: this.map,
@@ -427,7 +422,6 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- building
   private buildBackground() {
-    useWorldBackgrounds(this, [this.map]);
     const pre = `bg_${this.map}`;
     for (const [key, depth] of [
       [`${pre}_sky`, -10],
@@ -504,9 +498,13 @@ export class GameScene extends Phaser.Scene {
       this.hazards.add(r);
     };
     for (const p of d.pits) addPit(p.x, p.w);
+    const crackTex = theme.crack;
+    if (d.cracks.length > 0 && !crackTex) {
+      throw new Error(`The ${this.map} theme has no crack texture`);
+    }
     for (const cx of d.cracks) {
       addPit(cx, T);
-      const img = this.add.image(cx, GROUND_Y, theme.crack).setOrigin(0);
+      const img = this.add.image(cx, GROUND_Y, crackTex ?? '').setOrigin(0);
       const rect = this.add.rectangle(cx + T / 2, GROUND_Y + T / 4, T, T / 2).setVisible(false);
       this.physics.add.existing(rect, true);
       this.solids.add(rect);
@@ -563,7 +561,9 @@ export class GameScene extends Phaser.Scene {
         .setDepth(2);
     } else {
       const hpTotal = Math.round(60 * this.diff.bossHp);
-      this.boss = new Boss(this, theme.boss, hpTotal);
+      const bossKind = WORLD_BOSS[this.map];
+      if (!bossKind) throw new Error(`The map "${this.map}" has no boss`);
+      this.boss = new Boss(this, bossKind, hpTotal);
     }
   }
 

@@ -3,12 +3,11 @@ import Phaser from 'phaser';
 import { GROUND_Y, H, JELLY_BEAT_MS, JELLY_DRIFT_SPEED, JELLY_PULSE_MS } from '../constants';
 import { jellyPulsesAtBeat, jellyVelocityY } from './swim';
 import type { EnemyKind } from './level';
-import { solidAt } from './level';
+import { ENEMY_TEX, isWind, solidAt } from './level';
 import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
 
 interface KindDef {
-  tex: string;
   hp: number;
   gravity: boolean;
   invulnerable?: boolean;
@@ -31,7 +30,6 @@ const URCHIN_WARN_MS = 400;
 
 const KINDS: Record<EnemyKind, KindDef> = {
   scorpion: {
-    tex: 'scorpion',
     hp: 3,
     gravity: true,
     solid: true,
@@ -40,7 +38,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   cactus: {
-    tex: 'cactus',
     hp: 1,
     gravity: true,
     solid: true,
@@ -50,16 +47,14 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   sandworm: {
-    tex: 'sandworm',
     hp: 4,
     gravity: false,
     body: [24, 44, 9, 0],
     score: 150,
     contact: 1,
   },
-  vulture: { tex: 'vulture', hp: 2, gravity: false, body: [36, 27, 3, 6], score: 120, contact: 1 },
+  vulture: { hp: 2, gravity: false, body: [36, 27, 3, 6], score: 120, contact: 1 },
   whirlwind: {
-    tex: 'whirlwind',
     hp: 1,
     gravity: false,
     invulnerable: true,
@@ -68,7 +63,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 0,
   },
   imp: {
-    tex: 'imp',
     hp: 2,
     gravity: true,
     solid: true,
@@ -77,7 +71,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   yeti: {
-    tex: 'yeti',
     hp: 9,
     gravity: true,
     solid: true,
@@ -86,7 +79,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   bear: {
-    tex: 'bear',
     hp: 5,
     gravity: true,
     solid: true,
@@ -95,7 +87,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   snowman: {
-    tex: 'snowman',
     hp: 3,
     gravity: true,
     solid: true,
@@ -104,7 +95,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   icicle: {
-    tex: 'icicle',
     hp: 1,
     gravity: false,
     invulnerable: true,
@@ -113,7 +103,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   seal: {
-    tex: 'seal',
     hp: 1,
     gravity: true,
     solid: true,
@@ -123,7 +112,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   deckhand: {
-    tex: 'deckhand',
     hp: 3,
     gravity: true,
     solid: true,
@@ -132,16 +120,14 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   thundercloud: {
-    tex: 'thundercloud',
     hp: 3,
     gravity: false,
     body: [54, 27, 3, 3],
     score: 150,
     contact: 1,
   },
-  harpy: { tex: 'harpy', hp: 2, gravity: false, body: [36, 30, 6, 6], score: 120, contact: 1 },
+  harpy: { hp: 2, gravity: false, body: [36, 30, 6, 6], score: 120, contact: 1 },
   windsprite: {
-    tex: 'windsprite',
     hp: 1,
     gravity: false,
     invulnerable: true,
@@ -150,7 +136,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 0,
   },
   gargoyle: {
-    tex: 'gargoyle',
     hp: 4,
     gravity: true,
     solid: true,
@@ -159,7 +144,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   statue: {
-    tex: 'statue',
     hp: 1,
     gravity: true,
     solid: true,
@@ -169,7 +153,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   stormimp: {
-    tex: 'stormimp',
     hp: 2,
     gravity: true,
     solid: true,
@@ -178,7 +161,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   crab: {
-    tex: 'crab',
     hp: 3,
     gravity: true,
     solid: true,
@@ -186,18 +168,16 @@ const KINDS: Record<EnemyKind, KindDef> = {
     score: 100,
     contact: 1,
   },
-  shark: { tex: 'shark', hp: 5, gravity: false, body: [60, 27, 3, 3], score: 200, contact: 1 },
+  shark: { hp: 5, gravity: false, body: [60, 27, 3, 3], score: 200, contact: 1 },
   boxjelly: {
-    tex: 'boxjelly',
     hp: 2,
     gravity: false,
     body: [30, 33, 3, 3],
     score: 150,
     contact: 1,
   },
-  eel: { tex: 'eel', hp: 2, gravity: false, body: [54, 15, 3, 3], score: 150, contact: 1 },
+  eel: { hp: 2, gravity: false, body: [54, 15, 3, 3], score: 150, contact: 1 },
   urchin: {
-    tex: 'urchin',
     hp: 1,
     gravity: true,
     solid: true,
@@ -207,7 +187,6 @@ const KINDS: Record<EnemyKind, KindDef> = {
     contact: 1,
   },
   seaweed: {
-    tex: 'seaweed',
     hp: 1,
     gravity: true,
     solid: true,
@@ -218,20 +197,12 @@ const KINDS: Record<EnemyKind, KindDef> = {
   },
 };
 
-/** Gusty enemies drawn with graphics instead of a sprite texture. */
-export const isWind = (k: string) => k === 'whirlwind' || k === 'windsprite';
 /** Obstacles that block the way and can only be passed with the pink power-up. */
 export const isBlocker = (k: string) => k === 'seal' || k === 'statue' || k === 'seaweed';
 /** Blockers that can't hurt: seaweed only stops the hero. */
 export const isHarmlessBlocker = (k: string) => k === 'seaweed';
 /** Reef enemies that swim with no gravity and are removed when far from the camera. */
 export const isSwimmer = (k: string) => k === 'shark' || k === 'boxjelly' || k === 'eel';
-
-/** Texture keys every enemy kind needs (frames _0 and _1). Used by a dev-only check at boot. */
-export const enemyTextureKeys = () =>
-  Object.entries(KINDS)
-    .filter(([k]) => !isWind(k))
-    .flatMap(([, d]) => [`${d.tex}_0`, `${d.tex}_1`]);
 
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   kind: EnemyKind;
@@ -250,7 +221,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   constructor(scene: GameScene, kind: EnemyKind, x: number, y: number) {
     const d = KINDS[kind];
-    super(scene, x, y, isWind(kind) ? 'poof' : `${d.tex}_0`);
+    super(scene, x, y, isWind(kind) ? 'poof' : `${ENEMY_TEX[kind]}_0`);
     this.kind = kind;
     this.def = d;
     this.game2 = scene;
@@ -314,7 +285,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   anim2(t: number, speed = 180) {
     if (isWind(this.kind)) return;
-    this.setTexture(`${this.def.tex}_${Math.floor(t / speed) % 2}`);
+    this.setTexture(`${ENEMY_TEX[this.kind]}_${Math.floor(t / speed) % 2}`);
   }
 
   update(t: number, _dtMs: number) {

@@ -408,7 +408,7 @@ export async function backgroundKeys(page: Page): Promise<string[]> {
 }
 
 /** The three background keys of a map, sorted the way `backgroundKeys` returns them. */
-export function worldKeys(...maps: string[]): string[] {
+export function bgKeys(...maps: string[]): string[] {
   return maps.flatMap((m) => ['far', 'near', 'sky'].map((layer) => `bg_${m}_${layer}`)).sort();
 }
 
@@ -450,38 +450,70 @@ export interface WorldArtEntry {
   removed: number;
 }
 
-/** The `world art` entries in the diagnostics log, oldest first. */
-export async function worldArtLog(page: Page): Promise<WorldArtEntry[]> {
+/** One entry of the dev diagnostics log, as the page holds it. */
+export interface LogEntry {
+  level: string;
+  msg: string;
+  data?: Record<string, unknown>;
+}
+
+/** Every entry in the dev diagnostics log (`window.__log`), oldest first. */
+export async function logEntries(page: Page): Promise<LogEntry[]> {
   return page.evaluate(() =>
-    (
-      window as unknown as {
-        __log: { entries: () => { msg: string; data?: Record<string, unknown> }[] };
-      }
-    ).__log
-      .entries()
-      .filter((e) => e.msg === 'world art')
-      .map((e) => ({
-        maps: String(e.data?.maps),
-        drawn: Number(e.data?.drawn),
-        removed: Number(e.data?.removed),
-      })),
+    (window as unknown as { __log: { entries: () => LogEntry[] } }).__log.entries(),
   );
 }
 
-/** Pixels held by the textures the game made, split into backgrounds and everything else. */
-export async function texturePixels(page: Page): Promise<{ backgrounds: number; shared: number }> {
+/** The `world art` entries in the diagnostics log, oldest first. Counts are textures of any kind. */
+export async function worldArtLog(page: Page): Promise<WorldArtEntry[]> {
+  return (await logEntries(page))
+    .filter((e) => e.msg === 'world art')
+    .map((e) => ({
+      maps: String(e.data?.maps),
+      drawn: Number(e.data?.drawn),
+      removed: Number(e.data?.removed),
+    }));
+}
+
+/** How many textures are marked as belonging to each of these worlds right now. */
+export async function worldTextureCount(page: Page, ...maps: string[]): Promise<number> {
+  return page.evaluate((wanted) => {
+    let count = 0;
+    for (const key of window.__game.textures.getTextureKeys()) {
+      const world: unknown = Reflect.get(window.__game.textures.get(key).customData, 'world');
+      if (typeof world === 'string' && wanted.includes(world)) count++;
+    }
+    return count;
+  }, maps);
+}
+
+/**
+ * Pixels held by the textures the game made. `backgrounds` is `bg_` keys, `world` is other keys
+ * marked with a world, `shared` is the rest except Phaser's `__` keys, and `worlds` is the sorted
+ * list of world marks present.
+ */
+export async function texturePixels(
+  page: Page,
+): Promise<{ backgrounds: number; world: number; shared: number; worlds: string[] }> {
   return page.evaluate(() => {
     let backgrounds = 0;
+    let world = 0;
     let shared = 0;
+    const worlds = new Set<string>();
     for (const key of window.__game.textures.getTextureKeys()) {
       // Phaser's own three placeholder textures are not game art.
       if (key.startsWith('__')) continue;
-      const source = window.__game.textures.get(key).getSourceImage();
+      const texture = window.__game.textures.get(key);
+      const source = texture.getSourceImage();
       const pixels = source.width * source.height;
+      const value: unknown = Reflect.get(texture.customData, 'world');
+      const mark = typeof value === 'string' ? value : undefined;
+      if (mark !== undefined) worlds.add(mark);
       if (key.startsWith('bg_')) backgrounds += pixels;
+      else if (mark !== undefined) world += pixels;
       else shared += pixels;
     }
-    return { backgrounds, shared };
+    return { backgrounds, world, shared, worlds: [...worlds].sort() };
   });
 }
 

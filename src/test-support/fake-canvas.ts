@@ -20,6 +20,8 @@ export interface FakeTexture {
   name: string;
   source: FakeCanvas;
   frames: Set<string>;
+  /** Where `src/art.ts` marks the owning world, as on Phaser's `Texture#customData`. */
+  customData: object;
   add: (frame: string) => void;
   getSourceImage: () => FakeCanvas;
 }
@@ -51,6 +53,7 @@ export class FakeTextureManager {
       name,
       source,
       frames,
+      customData: {},
       add: (frame) => frames.add(frame),
       getSourceImage: () => source,
     };

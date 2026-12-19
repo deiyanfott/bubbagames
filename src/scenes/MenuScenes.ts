@@ -12,8 +12,7 @@ import {
   W,
   charById,
 } from '../constants';
-import { MENU_WORLDS, generateArt, useWorldBackgrounds } from '../art';
-import { enemyTextureKeys } from '../game/enemies';
+import { MENU_WORLDS, generateArt, useWorldArt } from '../art';
 import { log } from '../log';
 import { clearProgress, loadProgress } from '../save';
 import { keyboardOf, keysLabel, loadBindings, moveLabel } from '../controls';
@@ -127,14 +126,6 @@ export class BootScene extends Phaser.Scene {
       ms: Math.round(performance.now() - start),
       textures: this.textures.getTextureKeys().length,
     });
-    if (import.meta.env.DEV) {
-      const missing = enemyTextureKeys().filter((k) => !this.textures.exists(k));
-      if (missing.length)
-        log.error('error', 'missing enemy textures', {
-          count: missing.length,
-          keys: missing.join(','),
-        });
-    }
     // Developer shortcut (dev server only, removed from production builds):
     // ?map=tundra&level=6&char=santa&diff=hard (level 6 is the boss)
     const params = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
@@ -174,7 +165,7 @@ export class TitleScene extends Phaser.Scene {
   create() {
     const save = loadProgress();
     this.difficulty = save?.difficulty ?? 'normal';
-    useWorldBackgrounds(this, MENU_WORLDS);
+    useWorldArt(this, MENU_WORLDS);
     backdrop(this, 'desert');
     // Right half of the title screen shows the tundra
     for (const k of ['sky', 'far', 'near'])
@@ -505,7 +496,7 @@ export class SelectScene extends Phaser.Scene {
     const sw = this.data2.mode === 'switch';
     if (sw) this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.93).setOrigin(0);
     else {
-      useWorldBackgrounds(this, MENU_WORLDS);
+      useWorldArt(this, MENU_WORLDS);
       backdrop(this, 'desert');
     }
     const track = <T extends Phaser.GameObjects.GameObject>(o: T) => {
@@ -864,7 +855,7 @@ export class GameOverScene extends Phaser.Scene {
   }
   create(data: { map: MapId; character: CharId; difficulty: Difficulty; score: number }) {
     this.info = data;
-    useWorldBackgrounds(this, [data.map]);
+    useWorldArt(this, [data.map]);
     backdrop(this, data.map);
     this.add
       .text(W / 2, 150, 'GAME OVER', style(64, '#e43b44', { strokeThickness: 10 }))
@@ -906,7 +897,7 @@ export class VictoryScene extends Phaser.Scene {
     if (this.pressed('ok')) this.scene.start('Title');
   }
   create(data: { character: CharId; score: number }) {
-    useWorldBackgrounds(this, MENU_WORLDS);
+    useWorldArt(this, MENU_WORLDS);
     backdrop(this, 'tundra');
     this.add
       .text(W / 2, 90, 'YOU WIN!', style(64, '#fee761', { strokeThickness: 10 }))

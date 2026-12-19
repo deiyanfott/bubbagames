@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { BOSS_PULL_PUSH, EMPRESS_QUEUE, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
+import { BOSS_SUMMONS } from './level';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
 
@@ -198,8 +199,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           if (this.step === 0) {
             this.step = 1;
             if (g.enemies.countActive() < 4) {
-              g.spawnEnemy('imp', 40, GROUND_Y - 40);
-              g.spawnEnemy('imp', W - 40, GROUND_Y - 40);
+              for (const kind of BOSS_SUMMONS.lavaboss) {
+                g.spawnEnemy(kind, 40, GROUND_Y - 40);
+                g.spawnEnemy(kind, W - 40, GROUND_Y - 40);
+              }
             } else if (log.on('debug')) {
               log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
             }
@@ -268,8 +271,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           if (this.step === 0) {
             this.step = 1;
             if (g.enemies.countActive() < 4) {
-              g.spawnEnemy('deckhand', 40, GROUND_Y - 50);
-              g.spawnEnemy('deckhand', W - 40, GROUND_Y - 50);
+              for (const kind of BOSS_SUMMONS.queen) {
+                g.spawnEnemy(kind, 40, GROUND_Y - 50);
+                g.spawnEnemy(kind, W - 40, GROUND_Y - 50);
+              }
             } else if (log.on('debug')) {
               log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
             }
@@ -366,8 +371,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         if (this.step === 0) {
           this.step = 1;
           if (g.enemies.countActive() < 4) {
-            g.spawnEnemy('stormimp', 40, GROUND_Y - 40);
-            g.spawnEnemy('stormimp', W - 40, GROUND_Y - 40);
+            for (const kind of BOSS_SUMMONS.stormking) {
+              g.spawnEnemy(kind, 40, GROUND_Y - 40);
+              g.spawnEnemy(kind, W - 40, GROUND_Y - 40);
+            }
           } else if (log.on('debug')) {
             log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
           }
@@ -454,11 +461,19 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           this.step = 1;
           if (g.enemies.countActive() < 4) {
             const y = swimLaneY(p.y);
-            const left = g.spawnEnemy('eel', EEL_EDGE_X, y);
-            left.dir = 1;
-            const right = g.spawnEnemy('eel', W - EEL_EDGE_X, y);
-            right.dir = -1;
-            log.info('boss', 'summon', { kind: 'eel', count: 2, y: Math.round(y) });
+            let count = 0;
+            for (const kind of BOSS_SUMMONS.empress) {
+              count += 2;
+              const left = g.spawnEnemy(kind, EEL_EDGE_X, y);
+              left.dir = 1;
+              const right = g.spawnEnemy(kind, W - EEL_EDGE_X, y);
+              right.dir = -1;
+            }
+            log.info('boss', 'summon', {
+              kind: BOSS_SUMMONS.empress.join(','),
+              count,
+              y: Math.round(y),
+            });
           } else if (log.on('debug')) {
             log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
           }
