@@ -51,6 +51,8 @@ interface ReefScene {
   nextSpawn: number;
   gateSolved: boolean;
   hp: number;
+  /** True from losing the last hit point until the respawn. */
+  dying: boolean;
   level: number;
   inWater: boolean;
   time: { now: number };
@@ -295,11 +297,23 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
   expect(savedInside).toBe(0);
 
   // A surge pushes the idle hero along the stretch, toward the trench. The wait above can run long
-  // on a slow machine, so the surge may already have pushed the hero into the trench and sent it
-  // back to the floor before the stretch. Put it at the start of the stretch again, then measure.
-  await placeHero(page, wind.x + T, GROUND_Y - 40);
+  // on a slow machine, and every surge in it carries the hero into the trench (the hazard ignores
+  // invulnerability), so the hero can run out of hit points and be dying or already respawned at
+  // the start of the level. Wait for that to finish, then put the hero at the start of the stretch
+  // and read where it stands in the same step, so nothing can move it between the two.
+  await page.waitForFunction(
+    () => !(window.__game.scene.getScene('Game') as unknown as ReefScene).dying,
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
   const start = await page.evaluate(
-    () => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.x,
+    ([x, y]) => {
+      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      g.player.setPosition(x, y);
+      g.player.body.velocity.y = 0;
+      return g.player.x;
+    },
+    [wind.x + T, GROUND_Y - 40],
   );
   await page.waitForFunction(
     ([x0, dir]) =>
