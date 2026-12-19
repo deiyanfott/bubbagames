@@ -36,9 +36,11 @@ Lessons from bugs we have already fixed. Check new code against them.
 
 - All art is drawn in code from pixel maps in `src/art.ts`. No image files.
 - Enemy textures must exist as `<tex>_0` and `<tex>_1` (two animation frames). A missing key shows
-  Phaser's black and green placeholder. The dev build checks this at boot.
-- New maps need: tiles, three background layers (`bg_<map>_sky`, `_far`, `_near`), an exit, a
-  theme in `GameScene.ts` and enemy art. Use the `add-map` skill.
+  Phaser's black and green placeholder. The dev build checks this after each world's draw
+  (`missingWorldTextures`).
+- New maps need a world draw in `WORLD_ART` with tiles, three background layers (`bg_<map>_sky`,
+  `_far`, `_near`), an exit and enemy art, plus a theme in `GameScene.ts`. Use the `add-map`
+  skill.
 
 ## Physics
 
@@ -50,9 +52,9 @@ Lessons from bugs we have already fixed. Check new code against them.
 
 - Nothing that allocates per frame in `update()` loops when it can be built once (see `STAR` in the
   touch controls). Keep enemies on screen within the level's `maxAlive`.
-- Shared art is drawn at boot. Each world's three background layers are drawn when the world
-  starts and removed when it ends, through `useWorldBackgrounds` in `src/art.ts` (ADR 0013). A
-  new map needs a background drawer there. Add textures with `textures.create`, not
+- Shared art is drawn at boot. Each world's own art (sprites, tiles, exit, backgrounds) is drawn
+  when the world starts and removed when it ends, through `useWorldArt` in `src/art.ts`
+  (ADR 0013). Add textures with `textures.create`, not
   `addCanvas`, which keeps an extra copy of the pixels. Keep within the per-world budgets in
   ADR 0013, and check `perf-reviewer` findings before adding large textures.
 

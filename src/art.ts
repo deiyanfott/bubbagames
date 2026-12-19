@@ -1,8 +1,10 @@
 // All game art is generated in code from hand-written pixel maps, so the game ships with no image
-// files. Shared art is drawn at boot. Each world's backgrounds are drawn when the world starts,
-// through `useWorldBackgrounds` (ADR 0013).
+// files. Shared art is drawn at boot. Each world's own art is drawn when the world starts,
+// through `useWorldArt` (ADR 0013).
 import type Phaser from 'phaser';
 import { PX, W, H, type MapId } from './constants';
+import { enemyTextureKeys } from './game/level';
+import { WORLD_BOSS, worldEnemyKinds } from './game/level';
 import { log } from './log';
 
 const PAL: Record<string, string> = {
@@ -65,11 +67,15 @@ function canvasFrom(rows: Rows, scale = PX, transform?: (r: Rows) => Rows): HTML
 }
 
 function add(scene: Phaser.Scene, key: string, c: HTMLCanvasElement) {
+  // A key has one owner. A world draw may not replace shared art (or another world's).
+  if (drawingWorld && scene.textures.exists(key) && worldOf(scene, key) !== drawingWorld)
+    throw new Error(`The ${drawingWorld} world art would replace the shared texture "${key}"`);
   if (scene.textures.exists(key)) scene.textures.remove(key);
   // `create` keeps the canvas as the source. `addCanvas` in Phaser 4.3 also copies its pixels
   // with getImageData, which doubles the memory of every texture.
   const texture = scene.textures.create(key, c, c.width, c.height);
   if (!texture) throw new Error(`Could not create the texture "${key}"`);
+  if (drawingWorld) Object.assign(texture.customData, { world: drawingWorld });
   // A plain Texture has no frame until one is added. CanvasTexture adds this one itself.
   texture.add('__BASE', 0, 0, 0, c.width, c.height);
 }
@@ -568,7 +574,8 @@ const KING: Rows = [
   '..iii..iii..iii...iii...',
 ];
 
-function cloudArt(scene: Phaser.Scene) {
+/** Everything the Cloud Palace levels and boss use that no other world or menu shows. */
+function cloudWorldArt(scene: Phaser.Scene) {
   add(scene, 'thundercloud_0', canvasFrom(THUNDERCLOUD));
   add(
     scene,
@@ -679,19 +686,34 @@ function cloudArt(scene: Phaser.Scene) {
       dot(c, PAL.Y, 0, 6, 16, 1);
     }),
   );
+  drawDoor(scene, 'exit_cloud', PAL.y, PAL.p);
+  drawCloudBackground(scene);
 }
 
-export function generateArt(scene: Phaser.Scene) {
-  for (const [id, rows] of Object.entries(HEROES)) {
-    add(scene, `${id}_0`, canvasFrom(rows));
-    add(scene, `${id}_1`, canvasFrom(rows, PX, walk(3)));
-    add(scene, `${id}_big`, canvasFrom(rows, PX * 3));
-  }
-  const two = (key: string, rows: Rows, legs = 2, scale = PX) => {
-    add(scene, `${key}_0`, canvasFrom(rows, scale));
-    add(scene, `${key}_1`, canvasFrom(rows, scale, walk(legs)));
-  };
-  two('scorpion', SCORPION);
+/** Draws a pair of animation frames: `<key>_0` as given and `<key>_1` with the feet shifted. */
+function twoFrames(scene: Phaser.Scene, key: string, rows: Rows, legs = 2, scale = PX) {
+  add(scene, `${key}_0`, canvasFrom(rows, scale));
+  add(scene, `${key}_1`, canvasFrom(rows, scale, walk(legs)));
+}
+
+/** An exit door in a world's colours. */
+function drawDoor(scene: Phaser.Scene, key: string, frame: string, glow: string) {
+  add(
+    scene,
+    key,
+    pixelCanvas(24, 36, (c) => {
+      dot(c, frame, 0, 4, 24, 32);
+      dot(c, frame, 4, 0, 16, 4);
+      dot(c, PAL.k, 4, 8, 16, 28);
+      for (let i = 0; i < 6; i++) dot(c, glow, 6 + i * 2, 10 + (i % 2) * 6, 2, 20 - (i % 2) * 6);
+      dot(c, PAL.w, 11, 14, 2, 14);
+    }),
+  );
+}
+
+/** Everything the Desert levels and boss use that no other world or menu shows. */
+function desertArt(scene: Phaser.Scene) {
+  twoFrames(scene, 'scorpion', SCORPION);
   add(scene, 'cactus_0', canvasFrom(CACTUS));
   add(scene, 'cactus_1', canvasFrom(CACTUS, PX, spiky));
   add(scene, 'sandworm_0', canvasFrom(SANDWORM));
@@ -704,9 +726,18 @@ export function generateArt(scene: Phaser.Scene) {
       r.map((row, i) => (i >= 4 && i <= 8 ? row.replace(/N/g, 'n') : row)),
     ),
   );
-  two('imp', IMP, 1);
-  two('yeti', YETI, 3);
-  two('bear', BEAR, 3);
+  twoFrames(scene, 'imp', IMP, 1);
+  twoFrames(scene, 'lavaboss', LAVA_BOSS, 3, PX * 2);
+  desertShapes(scene);
+  desertTiles(scene);
+  drawDoor(scene, 'exit_desert', PAL.U, PAL.y);
+  drawDesertBackground(scene);
+}
+
+/** Everything the Tundra levels and boss use that no other world or menu shows. */
+function tundraArt(scene: Phaser.Scene) {
+  twoFrames(scene, 'yeti', YETI, 3);
+  twoFrames(scene, 'bear', BEAR, 3);
   add(scene, 'snowman_0', canvasFrom(SNOWMAN));
   add(scene, 'snowman_1', canvasFrom(SNOWMAN));
   add(scene, 'seal_0', canvasFrom(SEAL));
@@ -715,17 +746,25 @@ export function generateArt(scene: Phaser.Scene) {
     'seal_1',
     canvasFrom(SEAL, PX, (r) => r.map((row, i) => (i === 7 ? row.replace('EEe', 'eEE') : row))),
   );
-  two('deckhand', DECKHAND);
-  two('lavaboss', LAVA_BOSS, 3, PX * 2);
-  two('queen', QUEEN, 2, PX * 2);
+  twoFrames(scene, 'deckhand', DECKHAND);
+  twoFrames(scene, 'queen', QUEEN, 2, PX * 2);
+  tundraShapes(scene);
+  tundraTiles(scene);
+  drawDoor(scene, 'exit_tundra', PAL.i, PAL.c);
+  drawTundraBackground(scene);
+}
+
+/** Draws the art every world and menu shares. Each world's own art comes from `useWorldArt`. */
+export function generateArt(scene: Phaser.Scene) {
+  for (const [id, rows] of Object.entries(HEROES)) {
+    add(scene, `${id}_0`, canvasFrom(rows));
+    add(scene, `${id}_1`, canvasFrom(rows, PX, walk(3)));
+    add(scene, `${id}_big`, canvasFrom(rows, PX * 3));
+  }
   add(scene, 'fish', canvasFrom(FISH));
   add(scene, 'gift', canvasFrom(GIFT));
   add(scene, 'totem', canvasFrom(TOTEM));
-
-  drawShapes(scene);
-  drawTiles(scene);
-  cloudArt(scene);
-  coralArt(scene);
+  sharedShapes(scene);
 }
 
 // ---------- Coral Reef (world 4) ----------
@@ -867,7 +906,8 @@ function urchinFrame(c: CanvasRenderingContext2D, spike: number) {
   dot(c, PAL.k, cx + 1, cy, 1, 1);
 }
 
-function coralArt(scene: Phaser.Scene) {
+/** Everything the Coral Reef levels and boss use that no other world or menu shows. */
+function coralWorldArt(scene: Phaser.Scene) {
   const frames = (key: string, a: Rows, b: Rows, scale = PX) => {
     add(scene, `${key}_0`, canvasFrom(a, scale));
     add(scene, `${key}_1`, canvasFrom(b, scale));
@@ -987,6 +1027,8 @@ function coralArt(scene: Phaser.Scene) {
       dot(c, PAL.y, 12, 2, 2, 1);
     }),
   );
+  drawDoor(scene, 'exit_coral', PAL.E, PAL.t);
+  drawCoralBackground(scene);
 }
 
 function cv(w: number, h: number) {
@@ -1026,8 +1068,8 @@ function circle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number
       if (x * x + y * y <= r * r + r * 0.6) dot(ctx, color, cx + x, cy + y);
 }
 
-function drawShapes(scene: Phaser.Scene) {
-  // Projectiles
+/** Desert projectiles. */
+function desertShapes(scene: Phaser.Scene) {
   add(
     scene,
     'poison',
@@ -1039,14 +1081,6 @@ function drawShapes(scene: Phaser.Scene) {
   );
   add(
     scene,
-    'spike',
-    pixelCanvas(6, 3, (c) => {
-      dot(c, PAL.w, 0, 1, 5, 1);
-      dot(c, PAL.i, 0, 0, 2, 3);
-    }),
-  );
-  add(
-    scene,
     'lavaball',
     pixelCanvas(8, 8, (c) => {
       circle(c, 4, 4, 3, PAL.r);
@@ -1054,6 +1088,10 @@ function drawShapes(scene: Phaser.Scene) {
       dot(c, PAL.Y, 3, 3, 2, 2);
     }),
   );
+}
+
+/** Tundra projectiles, the icicle and the pirate ship. */
+function tundraShapes(scene: Phaser.Scene) {
   add(
     scene,
     'snowball',
@@ -1087,6 +1125,38 @@ function drawShapes(scene: Phaser.Scene) {
       dot(c, PAL.Y, 1, 1, 2, 1);
     }),
   );
+  const icicle = pixelCanvas(6, 16, (c) => {
+    dot(c, PAL.k, 0, 0, 6, 1);
+    for (let y = 1; y < 16; y++) {
+      const w = Math.max(1, Math.round(6 - y * 0.36));
+      const x = Math.floor((6 - w) / 2);
+      dot(c, PAL.c, x, y, w, 1);
+      if (w > 2) dot(c, PAL.i, x + 1, y, w - 2, 1);
+      dot(c, PAL.w, x + (w > 2 ? 1 : 0), y, 1, 1);
+    }
+  });
+  add(scene, 'icicle_0', icicle);
+  add(scene, 'icicle_1', icicle);
+  add(
+    scene,
+    'ship',
+    pixelCanvas(80, 30, (c) => {
+      dot(c, PAL.N, 4, 18, 72, 8);
+      dot(c, PAL.n, 0, 14, 80, 5);
+      dot(c, PAL.N, 10, 26, 60, 3);
+      dot(c, PAL.k, 0, 14, 80, 1);
+      for (let x = 8; x < 76; x += 10) dot(c, PAL.k, x, 21, 3, 3);
+      dot(c, PAL.N, 38, 0, 2, 14);
+      dot(c, PAL.k, 28, 2, 22, 9);
+      dot(c, PAL.w, 37, 4, 4, 3);
+      dot(c, PAL.w, 36, 7, 2, 1);
+      dot(c, PAL.w, 41, 7, 2, 1);
+    }),
+  );
+}
+
+/** Shots, orbs, flags, effects and the puzzle gate that more than one world or a menu shows. */
+function sharedShapes(scene: Phaser.Scene) {
   add(
     scene,
     'sparkle',
@@ -1161,8 +1231,6 @@ function drawShapes(scene: Phaser.Scene) {
       dot(c, 'rgba(0,0,0,0.45)', 0, 1, 16, 2);
     }),
   );
-
-  // Power-up orbs
   const orb = (key: string, a: string, b: string) => {
     add(
       scene,
@@ -1190,21 +1258,6 @@ function drawShapes(scene: Phaser.Scene) {
       dot(c, PAL.w, 3, 3, 2, 2);
     }),
   );
-
-  // Icicle (6x16), checkpoint flags, exit door, heart, puzzle gate
-  // Falling icicle (enemy texture keys are <name>_0 / <name>_1)
-  const icicle = pixelCanvas(6, 16, (c) => {
-    dot(c, PAL.k, 0, 0, 6, 1);
-    for (let y = 1; y < 16; y++) {
-      const w = Math.max(1, Math.round(6 - y * 0.36));
-      const x = Math.floor((6 - w) / 2);
-      dot(c, PAL.c, x, y, w, 1);
-      if (w > 2) dot(c, PAL.i, x + 1, y, w - 2, 1);
-      dot(c, PAL.w, x + (w > 2 ? 1 : 0), y, 1, 1);
-    }
-  });
-  add(scene, 'icicle_0', icicle);
-  add(scene, 'icicle_1', icicle);
   const flag = (key: string, col: string) => {
     add(
       scene,
@@ -1221,18 +1274,6 @@ function drawShapes(scene: Phaser.Scene) {
   flag('flag_on', PAL.g);
   add(
     scene,
-    'heart',
-    pixelCanvas(7, 6, (c) => {
-      const rows = ['.rr.rr.', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'];
-      rows.forEach((r, y) => {
-        r.split('').forEach((ch, x) => {
-          if (ch !== '.') dot(c, PAL[ch], x, y);
-        });
-      });
-    }),
-  );
-  add(
-    scene,
     'gate',
     pixelCanvas(16, 48, (c) => {
       dot(c, PAL.E, 0, 0, 16, 48);
@@ -1245,62 +1286,10 @@ function drawShapes(scene: Phaser.Scene) {
       dot(c, PAL.k, 15, 0, 1, 48);
     }),
   );
-  const door = (key: string, frame: string, glow: string) => {
-    add(
-      scene,
-      key,
-      pixelCanvas(24, 36, (c) => {
-        dot(c, frame, 0, 4, 24, 32);
-        dot(c, frame, 4, 0, 16, 4);
-        dot(c, PAL.k, 4, 8, 16, 28);
-        for (let i = 0; i < 6; i++) dot(c, glow, 6 + i * 2, 10 + (i % 2) * 6, 2, 20 - (i % 2) * 6);
-        dot(c, PAL.w, 11, 14, 2, 14);
-      }),
-    );
-  };
-  door('exit_desert', PAL.U, PAL.y);
-  door('exit_tundra', PAL.i, PAL.c);
-  door('exit_cloud', PAL.y, PAL.p);
-  door('exit_coral', PAL.E, PAL.t);
-  add(
-    scene,
-    'ship',
-    pixelCanvas(80, 30, (c) => {
-      dot(c, PAL.N, 4, 18, 72, 8);
-      dot(c, PAL.n, 0, 14, 80, 5);
-      dot(c, PAL.N, 10, 26, 60, 3);
-      dot(c, PAL.k, 0, 14, 80, 1);
-      for (let x = 8; x < 76; x += 10) dot(c, PAL.k, x, 21, 3, 3);
-      dot(c, PAL.N, 38, 0, 2, 14);
-      dot(c, PAL.k, 28, 2, 22, 9);
-      dot(c, PAL.w, 37, 4, 4, 3);
-      dot(c, PAL.w, 36, 7, 2, 1);
-      dot(c, PAL.w, 41, 7, 2, 1);
-    }),
-  );
 }
 
-function noiseFill(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  base: string,
-  specks: string[],
-  seed: number,
-) {
-  dot(ctx, base, 0, 0, w, h);
-  let s = seed;
-  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  for (let i = 0; i < (w * h) / 22; i++)
-    dot(
-      ctx,
-      specks[Math.floor(rnd() * specks.length)],
-      Math.floor(rnd() * w),
-      Math.floor(rnd() * h),
-    );
-}
-
-function drawTiles(scene: Phaser.Scene) {
+/** Desert tiles. */
+function desertTiles(scene: Phaser.Scene) {
   add(
     scene,
     'sand_top',
@@ -1318,6 +1307,46 @@ function drawTiles(scene: Phaser.Scene) {
       noiseFill(c, 16, 16, PAL.U, [PAL.n, PAL.u, PAL.N], 3);
     }),
   );
+  add(
+    scene,
+    'plat_desert',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, PAL.N, 0, 0, 16, 8);
+      dot(c, PAL.n, 0, 0, 16, 2);
+      dot(c, PAL.k, 0, 7, 16, 1);
+      dot(c, PAL.k, 7, 2, 1, 5);
+    }),
+  );
+  add(
+    scene,
+    'lava',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, PAL.r, 0, 0, 16, 16);
+      for (let x = 0; x < 16; x++) {
+        const y = 1 + Math.round(Math.sin(x / 2.5) * 1.2);
+        dot(c, PAL.y, x, y, 1, 2);
+        dot(c, PAL.o, x, y + 2, 1, 3);
+      }
+      dot(c, PAL.o, 3, 9, 3, 2);
+      dot(c, PAL.o, 10, 12, 4, 2);
+      dot(c, PAL.R, 6, 14, 3, 2);
+    }),
+  );
+  add(
+    scene,
+    'water',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, 'rgba(0,153,219,0.55)', 0, 0, 16, 16);
+      for (let x = 0; x < 16; x++)
+        dot(c, 'rgba(255,255,255,0.8)', x, Math.round(1 + Math.sin(x / 2) * 1));
+      dot(c, 'rgba(44,232,245,0.5)', 3, 7, 4, 1);
+      dot(c, 'rgba(44,232,245,0.5)', 10, 11, 3, 1);
+    }),
+  );
+}
+
+/** Tundra tiles. */
+function tundraTiles(scene: Phaser.Scene) {
   add(
     scene,
     'ice_top',
@@ -1362,48 +1391,12 @@ function drawTiles(scene: Phaser.Scene) {
   );
   add(
     scene,
-    'plat_desert',
-    pixelCanvas(16, 8, (c) => {
-      dot(c, PAL.N, 0, 0, 16, 8);
-      dot(c, PAL.n, 0, 0, 16, 2);
-      dot(c, PAL.k, 0, 7, 16, 1);
-      dot(c, PAL.k, 7, 2, 1, 5);
-    }),
-  );
-  add(
-    scene,
     'plat_tundra',
     pixelCanvas(16, 8, (c) => {
       dot(c, PAL.b, 0, 0, 16, 8);
       dot(c, PAL.w, 0, 0, 16, 2);
       dot(c, PAL.c, 0, 2, 16, 1);
       dot(c, PAL.B, 0, 7, 16, 1);
-    }),
-  );
-  add(
-    scene,
-    'lava',
-    pixelCanvas(16, 16, (c) => {
-      dot(c, PAL.r, 0, 0, 16, 16);
-      for (let x = 0; x < 16; x++) {
-        const y = 1 + Math.round(Math.sin(x / 2.5) * 1.2);
-        dot(c, PAL.y, x, y, 1, 2);
-        dot(c, PAL.o, x, y + 2, 1, 3);
-      }
-      dot(c, PAL.o, 3, 9, 3, 2);
-      dot(c, PAL.o, 10, 12, 4, 2);
-      dot(c, PAL.R, 6, 14, 3, 2);
-    }),
-  );
-  add(
-    scene,
-    'water',
-    pixelCanvas(16, 16, (c) => {
-      dot(c, 'rgba(0,153,219,0.55)', 0, 0, 16, 16);
-      for (let x = 0; x < 16; x++)
-        dot(c, 'rgba(255,255,255,0.8)', x, Math.round(1 + Math.sin(x / 2) * 1));
-      dot(c, 'rgba(44,232,245,0.5)', 3, 7, 4, 1);
-      dot(c, 'rgba(44,232,245,0.5)', 10, 11, 3, 1);
     }),
   );
   add(
@@ -1415,6 +1408,26 @@ function drawTiles(scene: Phaser.Scene) {
       for (let x = 0; x < 16; x++) dot(c, PAL.c, x, Math.round(1 + Math.sin(x / 2) * 1));
     }),
   );
+}
+
+function noiseFill(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  base: string,
+  specks: string[],
+  seed: number,
+) {
+  dot(ctx, base, 0, 0, w, h);
+  let s = seed;
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < (w * h) / 22; i++)
+    dot(
+      ctx,
+      specks[Math.floor(rnd() * specks.length)],
+      Math.floor(rnd() * w),
+      Math.floor(rnd() * h),
+    );
 }
 
 const aw = W / PX,
@@ -1715,12 +1728,15 @@ function drawCoralBackground(scene: Phaser.Scene) {
 
 const BACKGROUND_LAYERS = ['sky', 'far', 'near'] as const;
 
-/** One drawer per map that has a background. A map without one throws in `useWorldBackgrounds`. */
-const BACKGROUND_DRAWERS: Partial<Record<MapId, (scene: Phaser.Scene) => void>> = {
-  desert: drawDesertBackground,
-  tundra: drawTundraBackground,
-  cloud: drawCloudBackground,
-  coral: drawCoralBackground,
+/**
+ * One draw per world, for every texture only that world's levels or boss use (ADR 0013). A map
+ * without one throws in `useWorldArt`. Art that two worlds or a menu show belongs in `generateArt`.
+ */
+const WORLD_ART: Partial<Record<MapId, (scene: Phaser.Scene) => void>> = {
+  desert: desertArt,
+  tundra: tundraArt,
+  cloud: cloudWorldArt,
+  coral: coralWorldArt,
 };
 
 /** The two worlds the Title, menu and Controls screens show. */
@@ -1731,11 +1747,31 @@ export function backgroundKeys(map: MapId): string[] {
   return BACKGROUND_LAYERS.map((layer) => `bg_${map}_${layer}`);
 }
 
+/** The world that owns the textures `add` is making, or undefined while drawing shared art. */
+let drawingWorld: MapId | undefined;
+
+/** How many textures each world made when it was first drawn. Draws are deterministic. */
+const WORLD_TEXTURE_COUNT: Partial<Record<MapId, number>> = {};
+
+/** The world a texture was marked with, or undefined for shared art. */
+function worldOf(scene: Phaser.Scene, key: string): string | undefined {
+  const world: unknown = Reflect.get(scene.textures.get(key).customData, 'world');
+  return typeof world === 'string' ? world : undefined;
+}
+
+/** The resident texture keys that belong to a world, sorted. */
+export function worldKeys(scene: Phaser.Scene, map: MapId): string[] {
+  return scene.textures
+    .getTextureKeys()
+    .filter((key) => worldOf(scene, key) === map)
+    .sort();
+}
+
 /**
- * Frees a background texture and shrinks its canvas to 0 by 0. Safari keeps a canvas's backing
- * store alive until its size is zeroed, even after the texture is gone (ADR 0013 decision 2).
+ * Frees a texture and shrinks its canvas to 0 by 0. Safari keeps a canvas's backing store alive
+ * until its size is zeroed, even after the texture is gone (ADR 0013 decision 2).
  */
-function removeBackground(scene: Phaser.Scene, key: string) {
+function removeTexture(scene: Phaser.Scene, key: string) {
   const source = scene.textures.get(key).getSourceImage();
   scene.textures.remove(key);
   if (source instanceof HTMLCanvasElement) {
@@ -1744,33 +1780,65 @@ function removeBackground(scene: Phaser.Scene, key: string) {
   }
 }
 
+/** The enemy and boss texture keys a map's levels and boss need that are not resident. */
+export function missingWorldTextures(scene: Phaser.Scene, map: MapId): string[] {
+  const boss = WORLD_BOSS[map];
+  const keys = [
+    ...enemyTextureKeys(worldEnemyKinds(map)),
+    ...(boss ? [`${boss}_0`, `${boss}_1`] : []),
+  ];
+  return keys.filter((key) => !scene.textures.exists(key));
+}
+
+/** Draws one world in full, marking every texture it makes as that world's. */
+function drawWorld(scene: Phaser.Scene, map: MapId, draw: (scene: Phaser.Scene) => void) {
+  drawingWorld = map;
+  try {
+    draw(scene);
+  } finally {
+    drawingWorld = undefined;
+  }
+  WORLD_TEXTURE_COUNT[map] ??= worldKeys(scene, map).length;
+  if (!import.meta.env.DEV) return;
+  const missing = missingWorldTextures(scene, map);
+  if (missing.length)
+    log.error('error', 'missing enemy textures', {
+      map,
+      count: missing.length,
+      keys: missing.join(','),
+    });
+}
+
 /**
- * Makes `maps` the only worlds with backgrounds in memory. Backgrounds of any other map are
- * removed, then any missing layer of `maps` is drawn. Call it before adding a background image.
+ * Makes `maps` the only worlds with art in memory. Every texture of any other world is removed,
+ * then each world in `maps` that is not fully resident is drawn in full. Call it before adding an
+ * image of a world's art.
  */
-export function useWorldBackgrounds(scene: Phaser.Scene, maps: readonly MapId[]) {
+export function useWorldArt(scene: Phaser.Scene, maps: readonly MapId[]) {
   const start = performance.now();
   for (const map of maps) {
-    if (!BACKGROUND_DRAWERS[map]) throw new Error(`No background drawer for the map "${map}"`);
+    if (!WORLD_ART[map]) throw new Error(`No world art for the map "${map}"`);
   }
-  const keep = new Set(maps.flatMap(backgroundKeys));
   let removed = 0;
   for (const key of scene.textures.getTextureKeys()) {
-    if (!key.startsWith('bg_') || keep.has(key)) continue;
-    removeBackground(scene, key);
+    const world = worldOf(scene, key);
+    if (world === undefined || maps.some((map) => map === world)) continue;
+    removeTexture(scene, key);
     removed++;
   }
   let drawn = 0;
-  for (const map of maps) {
-    const existing = backgroundKeys(map).filter((k) => scene.textures.exists(k));
-    if (existing.length === BACKGROUND_LAYERS.length) continue;
-    // A drawer makes all three layers, so free any left from an earlier draw first.
+  for (const map of new Set(maps)) {
+    const draw = WORLD_ART[map];
+    if (!draw) continue;
+    const existing = worldKeys(scene, map);
+    if (existing.length === WORLD_TEXTURE_COUNT[map]) continue;
+    // A draw makes the whole world, so free any keys left from an earlier draw first.
     for (const key of existing) {
-      removeBackground(scene, key);
+      removeTexture(scene, key);
       removed++;
     }
-    BACKGROUND_DRAWERS[map]?.(scene);
-    drawn += BACKGROUND_LAYERS.length;
+    drawWorld(scene, map, draw);
+    drawn += worldKeys(scene, map).length;
   }
   log.info('scene', 'world art', {
     maps: maps.join(','),

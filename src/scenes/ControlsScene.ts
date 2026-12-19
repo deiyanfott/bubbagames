@@ -1,6 +1,6 @@
 // Lets players choose their own keys for every game action.
 import Phaser from 'phaser';
-import { MENU_WORLDS, useWorldBackgrounds } from '../art';
+import { MENU_WORLDS, useWorldArt } from '../art';
 import { H, W } from '../constants';
 import type { Bindings } from '../controls';
 import {
@@ -44,7 +44,7 @@ export class ControlsScene extends Phaser.Scene {
     this.cells = [];
     this.labels = [];
     this.extra = [];
-    useWorldBackgrounds(this, MENU_WORLDS);
+    useWorldArt(this, MENU_WORLDS);
     this.add.image(0, 0, 'bg_desert_sky').setOrigin(0);
     this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.78).setOrigin(0);
     this.add.text(W / 2, 40, 'CONTROLS', style(34, '#fee761')).setOrigin(0.5);

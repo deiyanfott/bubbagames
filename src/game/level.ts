@@ -1,5 +1,6 @@
 // Builds the layout of each level from a fixed seed, so every level is the same each time it is played.
 import type { MapId, PowerId } from '../constants';
+import type { BossKind } from './bosses';
 import { BOSS_LEVEL, COMMON_POWERS, GROUND_Y, H, T, W } from '../constants';
 
 export interface Seg {
@@ -409,6 +410,79 @@ function staticKind(map: MapId, primary: boolean): EnemyKind {
     default:
       return primary ? 'seal' : 'snowman';
   }
+}
+
+/** The boss each built map ends with. A map not built yet has none. */
+export const WORLD_BOSS: Readonly<Partial<Record<MapId, BossKind>>> = {
+  desert: 'lavaboss',
+  tundra: 'queen',
+  cloud: 'stormking',
+  coral: 'empress',
+};
+
+/** The enemy kinds each boss summons, so the art of a world covers them. */
+export const BOSS_SUMMONS: Readonly<Record<BossKind, readonly EnemyKind[]>> = {
+  lavaboss: ['imp'],
+  queen: ['deckhand'],
+  stormking: ['stormimp'],
+  empress: ['eel'],
+};
+
+/**
+ * The texture name of each enemy kind. A sprite uses `<name>_0` and `<name>_1` as its two
+ * frames. Wind kinds are drawn with graphics, so their name has no texture behind it.
+ */
+export const ENEMY_TEX: Readonly<Record<EnemyKind, string>> = {
+  scorpion: 'scorpion',
+  cactus: 'cactus',
+  sandworm: 'sandworm',
+  vulture: 'vulture',
+  whirlwind: 'whirlwind',
+  imp: 'imp',
+  yeti: 'yeti',
+  bear: 'bear',
+  snowman: 'snowman',
+  icicle: 'icicle',
+  seal: 'seal',
+  deckhand: 'deckhand',
+  thundercloud: 'thundercloud',
+  harpy: 'harpy',
+  windsprite: 'windsprite',
+  gargoyle: 'gargoyle',
+  statue: 'statue',
+  stormimp: 'stormimp',
+  crab: 'crab',
+  shark: 'shark',
+  boxjelly: 'boxjelly',
+  eel: 'eel',
+  urchin: 'urchin',
+  seaweed: 'seaweed',
+};
+
+/** Gusty enemies drawn with graphics instead of a sprite texture. */
+export const isWind = (k: string) => k === 'whirlwind' || k === 'windsprite';
+
+/**
+ * The texture keys (frames _0 and _1) that `kinds` need. Wind kinds are drawn with graphics, so
+ * they have none. Used by the dev-only check after each world's art is drawn.
+ */
+export const enemyTextureKeys = (kinds: readonly EnemyKind[]) =>
+  kinds.filter((k) => !isWind(k)).flatMap((k) => [`${ENEMY_TEX[k]}_0`, `${ENEMY_TEX[k]}_1`]);
+
+/**
+ * Every enemy kind a map's levels and boss can put on screen: its five spawn tables, both placed
+ * obstacle slots and the boss's summons. Art for these belongs to the map's world draw.
+ */
+export function worldEnemyKinds(map: MapId): EnemyKind[] {
+  const kinds = new Set<EnemyKind>();
+  for (const table of SPAWNS[map] ?? DESERT_SPAWNS) {
+    for (const [kind] of table) kinds.add(kind);
+  }
+  kinds.add(staticKind(map, true));
+  kinds.add(staticKind(map, false));
+  const boss = WORLD_BOSS[map];
+  for (const kind of boss ? BOSS_SUMMONS[boss] : []) kinds.add(kind);
+  return [...kinds];
 }
 
 function buildBossArena(map: MapId): LevelDef {

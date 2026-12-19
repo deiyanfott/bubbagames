@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_LEVEL, COMMON_POWERS, GROUND_Y, MAP_ORDER, NORMAL_LEVELS, T, W } from '../constants';
 import type { MapId } from '../constants';
-import { buildLevel, levelSeed, solidAt } from './level';
+import { BOSS_SUMMONS, WORLD_BOSS, buildLevel, levelSeed, solidAt, worldEnemyKinds } from './level';
 import type { LevelDef } from './level';
 
 const NORMAL = Array.from({ length: NORMAL_LEVELS }, (_, i) => i + 1);
@@ -286,5 +286,53 @@ describe('solidAt', () => {
     const def = buildLevel('desert', 1);
 
     expect(solidAt(def, def.length + 10)).toBe(false);
+  });
+});
+
+describe('worldEnemyKinds', () => {
+  it.each(MAP_ORDER)(
+    'equals the spawn table kinds, both placed obstacles and boss summons of %s',
+    (map) => {
+      const boss = WORLD_BOSS[map];
+      if (!boss) throw new Error(`${map} has no boss`);
+      const expected = new Set<string>(BOSS_SUMMONS[boss]);
+      for (const level of [...NORMAL, BOSS_LEVEL]) {
+        const def = buildLevel(map, level);
+        for (const [kind] of def.spawnTable) expected.add(kind);
+        for (const s of def.statics) expected.add(s.kind);
+      }
+
+      const kinds = worldEnemyKinds(map);
+
+      expect(new Set(kinds)).toEqual(expected);
+      expect(new Set(kinds).size).toBe(kinds.length);
+    },
+  );
+
+  it('no enemy kind is used by two worlds', () => {
+    const owner = new Map<string, MapId>();
+    for (const map of MAP_ORDER) {
+      for (const kind of worldEnemyKinds(map)) {
+        expect(owner.get(kind), `${kind} in ${map}`).toBeUndefined();
+        owner.set(kind, map);
+      }
+    }
+  });
+
+  it('falls back to the Desert tables and no boss summons for a map that is not built', () => {
+    const unbuilt: MapId = 'forest';
+
+    expect(WORLD_BOSS[unbuilt]).toBeUndefined();
+    const kinds = worldEnemyKinds(unbuilt);
+    expect(kinds).toContain('scorpion');
+    expect(kinds).toEqual(expect.arrayContaining(['seal', 'snowman']));
+  });
+});
+
+describe('cracked ice', () => {
+  it.each(
+    MAP_ORDER.flatMap((map) => [...NORMAL, BOSS_LEVEL].map((l): [MapId, number] => [map, l])),
+  )('only %s level %i may have cracks when it is on tundra or cloud', (map, level) => {
+    if (buildLevel(map, level).cracks.length > 0) expect(['tundra', 'cloud']).toContain(map);
   });
 });

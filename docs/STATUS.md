@@ -4,10 +4,9 @@
 Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
-**This phase: B1 on `perf/world-backgrounds`**: draw only the current world's backgrounds
-(ADR 0012 decision 5, tasks B1a to B1e in ADR 0013). ADR 0013 (accepted 2026-12-19) also plans
-how later worlds stay at a fixed cost in boot time and memory. Review fixes in
-docs/reviews/2026-12-19-perf-world-backgrounds-fixes.md.
+**This phase: W1 on `perf/world-art`**: draw all of a world's art (sprites, tiles, exit, hazards
+and backgrounds) only while the world is in use, through `useWorldArt` (ADR 0013, W1 build brief,
+tasks W1a to W1d). B1 (backgrounds only) merged as #27.
 **Next:** Mossvine Wilds (world 5), then Sugarplum Peaks (world 6), designed in PR #20
 (docs/spec/game-design.md, ADR 0012) and built one at a time.
 
@@ -69,9 +68,7 @@ docs/reviews/2026-12-19-perf-world-backgrounds-fixes.md.
   - [x] `.claude/rules/phaser.md` updated in this PR (Performance section).
   - [x] docs/spec/game-design.md (texture paragraph) and docs/spec/privacy.md (art timing in
         the log) updated in the review triage.
-  - [ ] After the merge: the architect updates the `codebase-overview` skill. The main session
-        updates the `add-map` skill (a new map needs a background drawer in `src/art.ts`). The
-        architect can't edit it.
+  - [x] After the merge: the `codebase-overview` and `add-map` skills updated (#28).
 - [ ] Flaky lava journey: `tests/e2e/levels.spec.ts` 'lava costs three hits...' sometimes times
       out on CI's slow runner (about 15 fps). On 2026-12-19 the first lava fall never cost hp
       (line 103) and the retry passed. That part of the test matches main, so either the test's
@@ -91,7 +88,9 @@ plus W1 to W3 from ADR 0013. The `MapId` and log category stay `'forest'`.
 - [ ] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
       and evil fairy (levels 4 and 5).
 - [ ] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
-      fairies summons in turns.
+      fairies summons in turns. Each summon move spawns 2 of one kind, never the whole
+      `BOSS_SUMMONS` list (ADR 0013, F3 slot). Add journeys for the Lava Monster, Queen and
+      Storm King summons with F5 (tests #8 of the W1 review).
 - [ ] F4 hangman words, `buzz` and `bark` sounds, `forest` log points, README rows.
 - [ ] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Mossvine Wilds level 1,
       a touch run, pink ending inside a boulder.
@@ -107,11 +106,25 @@ plus W1 to W3 from ADR 0013. The `MapId` and log category stay `'forest'`.
 Per-world art and budgets (ADR 0013), part of this phase:
 
 - [ ] W1 all per-world art drawn per world, in its own PR `perf/world-art` merged before
-      `feat/mossvine-wilds`. `useWorldArt` takes typed `MapId`s only. If a caller ever passes a
-      value from storage or the URL, validate it first or leave it out of the error message
-      (privacy #2 of the 2026-12-19 review).
+      `feat/mossvine-wilds` (in progress, W1 build brief in ADR 0013). `useWorldArt` takes typed
+      `MapId`s only. If a caller ever passes a value from storage or the URL, validate it first
+      or leave it out of the error message (privacy #2 of the 2026-12-19 review).
+  - [x] W1a `game-dev`: world draws with an ownership mark, `useWorldArt`, `worldKeys`,
+        `missingWorldTextures` (dev check at the world draw), `WORLD_BOSS`, `BOSS_SUMMONS`,
+        `worldEnemyKinds`, scenes renamed, GameScene calls it first in `create()`.
+  - [x] W1b `test-writer`: unit tests in `src/art.test.ts` and `src/game/level.test.ts`.
+  - [x] W1c `test-writer`: journeys, `texturePixels` split into backgrounds, world and shared.
+  - [x] W1d `game-dev`: `SHARED_ART_PIXELS` 283,258 (peak 257,507 plus 10%). Figures go in the
+        PR description.
+  - [ ] Review fixes A1 to A6 in docs/reviews/2026-12-19-perf-world-art-fixes.md. `heart` and
+        `spike` are deleted (unread) and dropped from the ADR 0013 shared list.
+  - [ ] After the merge: the architect updates ADR 0013 decision 6 and `codebase-overview`.
+        The main session updates `.claude/rules/phaser.md` and the `add-map` skill.
 - [ ] W2 CI bundle size check against a checked-in budget.
-- [ ] W3 measure the Mossvine Wilds draw time (over 100 ms raises the loading card).
+- [ ] W3 measure the Mossvine Wilds draw time (over 100 ms raises the loading card). Measure on
+      a real mid-range phone as well as desktop Chromium at 4x throttle: W1's slowest change,
+      Tundra to Cloud Palace, takes 29 ms on desktop and perhaps 60 ms on a weak phone (perf #1
+      of the 2026-12-19 W1 review).
 
 Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 

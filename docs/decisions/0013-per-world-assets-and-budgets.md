@@ -41,8 +41,9 @@ What the code does today, read on 2026-12-19:
 
 Per-world art means everything only one world uses: its three backgrounds, tiles, platforms,
 obstacles, enemies, boss and boss effects. Shared art stays drawn at boot for the whole session:
-heroes (`<id>_0`, `_1`, `_big`), power-up orbs, HUD art (heart), flags, gate, exit, shared
-projectiles and effects, and anything two or more worlds use.
+heroes (`<id>_0`, `_1`, `_big`), power-up orbs, flags, gate, totem, shared
+projectiles and effects, and anything two or more worlds use. Exit doors are per world
+(`exit_<map>`, one world each), as the W1 build brief settles.
 
 | Option                                             | For                                                                                     | Against                                                                                                                      |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -215,6 +216,188 @@ on main and the branch at every level, and the shared art budget is covered in d
 | W1  | `game-dev`    | One draw function per world for all its art, a shared list for art two worlds use, and `useWorldArt(scene, maps)` in place of `useWorldBackgrounds`. The dev enemy texture check moves from boot to each world's draw. Mossvine Wilds gets its own entry in F2 and F3 | `src/art.ts`, `src/scenes/*.ts`, `src/game/enemies.ts` (texture key list) | Unit: each world's keys cover its spawn tables and boss, no key belongs to two worlds, per-world pixel budget. B1d journeys pass |
 | W2  | `test-writer` | CI bundle size check after `pnpm build`: gzip size of all JavaScript in `dist`, and of the game code outside Phaser, against a checked-in budget                                                                                                                      | `.github/workflows/`, `scripts/`, `package.json`                          | The CI step fails on a build over budget                                                                                         |
 | W3  | `game-dev`    | Measure the Mossvine Wilds draw time as in B1e. Over 100 ms raises the world card (decision 4) with the architect                                                                                                                                                     | None                                                                      | Written figures in the PR                                                                                                        |
+
+## W1 build brief
+
+Branch `perf/world-art` from `main` at `a03e7cc` (B1 merged as #27). Merged before
+`feat/mossvine-wilds`. No gameplay change: every world looks and plays as before.
+
+### Ownership rule
+
+A texture belongs to a world when exactly one world's levels or boss use it and no menu or
+overlay shows it. Everything else is shared and drawn at boot by `generateArt`. A texture that a
+second world starts to use moves to shared in the same change. Menus and overlays may show only
+shared art and the art of `MENU_WORLDS`.
+
+Ownership as read from the code on 2026-12-19 (enemy keys mean both `_0` and `_1`):
+
+| Owner  | Textures                                                                                                                                                                                                                                                                                      |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desert | scorpion, cactus, sandworm, vulture, imp, lavaboss, `poison`, `lavaball`, `sand_top`, `sand_fill`, `plat_desert`, `lava`, `water`, `exit_desert`, `bg_desert_*`                                                                                                                               |
+| Tundra | yeti, bear, snowman, seal, deckhand, icicle, queen, `snowball`, `boulder`, `bullet`, `cannonball`, `ship`, `ice_top`, `ice_fill`, `crack_top`, `plat_tundra`, `icewater`, `exit_tundra`, `bg_tundra_*`                                                                                        |
+| Cloud  | thundercloud, harpy, gargoyle, `gargoyle_stone`, statue, stormimp, stormking, `bolt`, `hail`, `cloud_top`, `cloud_fill`, `cloud_thin`, `skygap`, `plat_cloud`, `exit_cloud`, `bg_cloud_*`                                                                                                     |
+| Coral  | crab, shark, boxjelly, eel, urchin, seaweed, empress, `shock`, `reef_top`, `reef_fill`, `trench`, `plat_coral`, `exit_coral`, `bg_coral_*`                                                                                                                                                    |
+| Shared | heroes (`<id>_0`, `_1`, `_big`), `pw_pink`, `pw_blue`, `pw_gold`, `pw_rainbow`, `flag_off`, `flag_on`, `gate`, `totem`, `shadow` (ground warnings in three worlds), `poof` (wind enemies and bursts), `boom`, and the hero shots `fish`, `gift`, `sparkle`, `bubble`, `wave`, `bite`, `tidal` |
+
+Edge cases found:
+
+- No enemy is used by two worlds today. Each boss summons a kind from its own world (imp, deckhand,
+  stormimp, eel). The imp and stormimp are separate textures.
+- `crack_top` is named in the Desert and Coral themes in `GameScene.ts` but only Tundra has cracks.
+  Make `Theme.crack` optional, set it for Tundra only, and throw an `Error` if a level has cracks
+  and its theme has none.
+- `sand_top` is also the Desert lake floor, and `water` is only used by Desert lakes. Both stay
+  Desert.
+- `spike` has no reader in `src/`, and `heart` none outside `art.ts`. If a full search confirms
+  a texture is unread, delete it (no dead code) and say so in the PR. W1 confirmed both unread
+  and deleted them, so neither is shared art any more.
+- Menus show no enemy or boss art. The Title and new-game Select show `<id>_0` and `_big`, Victory
+  shows `_big`, and the gold switch overlay shows `pw_gold`, `<id>_0` and `_big`. All shared. The
+  gold switch Select still never calls the lifecycle, because the paused Game shows its world.
+- Unbuilt maps fall back to Desert data: `themeFor`, `SPAWNS[map] ?? DESERT_SPAWNS` and the
+  `staticKind` default (seal and snowman). After W1 a fallback would show missing textures, but
+  `useWorldArt` throws first for a map with no drawer. W1 leaves the fallbacks alone. F1 adds
+  forest entries to all three.
+
+### API
+
+- `WORLD_ART: Partial<Record<MapId, (scene: Phaser.Scene) => void>>` in `src/art.ts` replaces
+  `BACKGROUND_DRAWERS`. Each world's function draws all its rows above, backgrounds included.
+  `cloudArt` and `coralArt` become the Cloud and Coral draws. The Desert and Tundra parts of
+  `generateArt`, `drawShapes` and `drawTiles` move into new Desert and Tundra draws.
+- `add()` marks ownership: while a world draw runs, `useWorldArt` sets a module variable with the
+  world, and `add()` writes it to `texture.customData.world` (Phaser 4 `Texture#customData`).
+  Shared textures have no `world`. If a world draw adds a key that exists as a shared texture,
+  `add()` throws an `Error` naming the key, so one key never has two owners.
+- `useWorldArt(scene, maps)` replaces `useWorldBackgrounds` at every call site with the same
+  arguments. It removes every texture whose `customData.world` is not in `maps` (source canvas,
+  `textures.remove`, canvas size to 0, as decision 2), then draws each world in `maps` that is not
+  fully resident. A world is fully resident when its marked key count equals the count recorded
+  at its first draw (deterministic). A partly resident world has its remaining keys removed, then
+  is drawn again in full. A map with no entry throws an `Error` naming it. The `world art` log
+  keeps its fields, but `drawn` and `removed` now count textures of every kind.
+- The whole world is the unit, on menus too: `MENU_WORLDS` keep all their art, not only
+  backgrounds. That costs at most 600,000 px on the menus and keeps Title to Desert level 1 free of
+  draws, as B1 measured.
+- GameScene calls `useWorldArt(this, [this.map])` as the first line of `create()`, before terrain,
+  player, enemies or boss, instead of in `buildBackground`.
+- `backgroundKeys(map)` stays (the background budget checks use it). New:
+  `worldKeys(scene, map): string[]` lists the resident keys marked with that world, sorted. B1's
+  e2e helper `worldKeys(...maps)` builds background keys only, so rename it `bgKeys`.
+- Game data owns which enemies a world uses, so the art never lists them. In `src/game/level.ts`:
+  `WORLD_BOSS: Readonly<Partial<Record<MapId, BossKind>>>` (GameScene's `Theme.boss` goes),
+  `BOSS_SUMMONS: Readonly<Record<BossKind, readonly EnemyKind[]>>` (the summon code in
+  `src/game/bosses.ts` reads it), and `worldEnemyKinds(map)`: every kind in the map's five spawn
+  tables, both `staticKind` slots and its boss's summons. `BossKind` is a type-only import.
+- `enemyTextureKeys(kinds)` takes the kinds and returns their `_0` and `_1` keys, skipping wind
+  kinds. After the W1 review it lives in `src/game/level.ts` with `isWind` and
+  `ENEMY_TEX: Readonly<Record<EnemyKind, string>>` (each kind's texture name), and `KINDS` in
+  `src/game/enemies.ts` reads its texture from `ENEMY_TEX`. That keeps `src/art.ts` free of the
+  Phaser runtime: it imports Phaser types only, and its unit test needs no `phaser` mock. The
+  first build put the function in `enemies.ts`, which loads the `Enemy` sprite class and Phaser.
+  A new `src/game/enemy-art.ts` module was the other option. It was not chosen because
+  `level.ts` already owns `EnemyKind` and `worldEnemyKinds`, and one more module adds an import
+  for no separation the code needs. Fix list: docs/reviews/2026-12-19-perf-world-art-fixes.md.
+- The dev enemy texture check leaves `BootScene`. `missingWorldTextures(scene, map)` in `src/art.ts`
+  returns the keys of `enemyTextureKeys(worldEnemyKinds(map))` plus the boss's `_0` and `_1` that
+  are not resident. Under `import.meta.env.DEV`, `useWorldArt` calls it after each world it draws
+  and logs `error` `missing enemy textures` with the map, count and keys, as Boot does today.
+  `useWorldArt` still takes typed `MapId`s only.
+
+### Budgets
+
+The per-world budget is 300,000 px of art besides the three backgrounds. The unit test measures
+it with the fake texture manager: run `generateArt`, then `useWorldArt(scene, [map])`, and sum
+`width x height` of each source canvas at `create` for keys marked with `map` that don't start
+with `bg_`. It runs for every map in `MAP_ORDER`. The budget lives in the test as
+`WORLD_ART_PIXELS = 300_000`, citing this decision.
+
+`SHARED_ART_PIXELS` (640,154 today) is reset after W1. W1d measures shared art (no world mark,
+not `__`) on the Title after a level and at every boss level with every hero on easy and hard,
+takes the largest figure, adds 10% and rounds up. That figure replaces the constant in
+`tests/e2e/world-art.spec.ts` and the Shared art row in decision 6. Expect roughly 250,000 to
+350,000 px, since the heroes are most of it.
+
+`texturePixels(page)` in `tests/e2e/helpers.ts` returns `{ backgrounds, world, shared, worlds }`:
+`backgrounds` is `bg_` keys, `world` is other keys with a `customData.world`, `shared` is the
+rest except Phaser's `__` keys, and `worlds` is the sorted list of world marks present. In a level
+`worlds` is exactly `[map]`, `world` is at most 300,000 and the total at most
+`SHARED_ART_PIXELS + 1,555,200 + 300,000`. On the Title `worlds` is `['desert', 'tundra']` and
+`world` at most 600,000.
+
+### Tasks
+
+| #   | Agent         | Task                                                                                                                                                                                                                                                                                                                                                        | Files                                                                                                                           | Test                                            |
+| --- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| W1a | `game-dev`    | Everything under API above: world draws, ownership mark, the shared key guard, `useWorldArt`, `worldKeys`, `missingWorldTextures` and the dev check, `WORLD_BOSS`, `BOSS_SUMMONS`, `worldEnemyKinds`, `enemyTextureKeys(kinds)`, optional `Theme.crack`, the GameScene call at the top of `create()`, Boot without the enemy check, every call site renamed | `src/art.ts`, `src/game/level.ts`, `src/game/bosses.ts`, `src/game/enemies.ts`, `src/scenes/*.ts`                               | W1b, W1c                                        |
+| W1b | `test-writer` | Unit tests listed under Acceptance checks                                                                                                                                                                                                                                                                                                                   | `src/art.test.ts`, `src/test-support/fake-canvas.ts` (fake textures gain `customData`), `src/game/level.test.ts`                | The tests                                       |
+| W1c | `test-writer` | Journey changes listed under Acceptance checks                                                                                                                                                                                                                                                                                                              | `tests/e2e/helpers.ts`, `tests/e2e/world-art.spec.ts`, `tests/e2e/touch-world-art.spec.ts`, other specs that use the B1 helpers | The journeys, every shard                       |
+| W1d | `game-dev`    | Measure as B1e on `main` and the branch: boot art ms, each world's draw ms, shared and world pixels on the Title, in a level and at each boss. Set `SHARED_ART_PIXELS` as under Budgets. Figures in the PR description                                                                                                                                      | `tests/e2e/world-art.spec.ts` (the constant only)                                                                               | Written figures. The architect copies them here |
+
+### Acceptance checks
+
+Unit, in `src/art.test.ts` unless named:
+
+- `generateArt draws no texture that a world owns`: no key from any world's draw, and none of
+  the enemy and boss frames that `missingWorldTextures` checks for any map.
+- `every world draws the enemy and boss textures its levels and boss use`: for each map in
+  `MAP_ORDER`, `missingWorldTextures` is empty after `useWorldArt(scene, [map])`.
+- `no texture key belongs to two worlds or to a world and the shared art`: the key sets of
+  `generateArt` and each world's draw are disjoint.
+- `each world draws at most 300,000 px besides its backgrounds`.
+- `a world draw that adds a shared key throws`.
+- `switching worlds removes every texture of the old worlds and zeroes their canvases`, `a second
+call with the same worlds draws nothing`, `a world with one texture removed is drawn again in
+full` and `a map with no world art throws` (`'forest'`): the B1c tests, widened from `bg_` keys
+  to all world keys.
+- `src/game/level.test.ts`: `worldEnemyKinds lists every spawn table kind, placed obstacle and
+boss summon of the map`, and `no enemy kind is used by two worlds` (if one ever is, its art
+  moves to shared and this test changes with it).
+
+Journeys, in `tests/e2e/world-art.spec.ts` unless named:
+
+- Every B1d journey passes with the renamed helpers. `world art` log checks assert `drawn` and
+  `removed` as zero or above zero, not exact counts, which the unit tests own.
+- `a level holds one world's art and stays inside the texture pixel budget` and `the Title holds
+the menu worlds' art and no more`: the `texturePixels` checks under Budgets.
+- New: `every world's level 3 and boss arena show no missing textures and log no missing enemy
+textures`, a dev URL per map in `MAP_ORDER` at level 3 (cracks, lakes and both obstacle slots)
+  and level 6. Boss shots stay covered by the boss to next world journeys.
+- The gold switch journey on a reef level also checks that `texturePixels(page).worlds` is still
+  `['coral']` after the overlay closes.
+- `tests/e2e/touch-world-art.spec.ts`: the touch run checks `worlds` is `['coral']`.
+
+### Slots Mossvine Wilds needs from W1
+
+W1 builds none of this. It only shapes the API so F1 to F3 add data, not structure.
+
+- `WORLD_ART.forest` arrives in F1 with backgrounds, tiles, exit and the boulder obstacle. F2 adds
+  the enemies and F3 the boss to the same draw. All three land in the one `feat/mossvine-wilds`
+  PR, because the W1b tests fail while a forest spawn table names a kind with no art.
+- `BOSS_SUMMONS` holds a list because the Baboon King summons two kinds (chimpanzee and evil
+  fairy, F3). The list says which kinds a boss can summon, so `worldEnemyKinds` and the art
+  checks see them. It is not what one summon move spawns. Today each boss's summon loops over its
+  list and spawns 2 per kind, which is right only while every list has one kind. A two-kind
+  loop would put 4 on screen on top of up to 3 already active, past the "fewer than 4 active"
+  rule in docs/spec/game-design.md. The spec gives the Baboon King two separate moves (Chimps
+  and Fairies), each spawning 2 of one kind. So F3 gives each summon move its kind
+  (`BOSS_SUMMONS.baboon[0]` for Chimps, `[1]` for Fairies), keeps the same cap check, and adds a
+  unit test that one summon move adds at most 2 enemies. W1 leaves the cap alone (no gameplay
+  change).
+- The evil fairy's texture must not be `fairy`: `fairy_0` and `fairy_1` are the hero, shared.
+  The shared key guard throws if F2 tries.
+- The tundra yeti's shot is already `boulder`. If F2 names the boulder obstacle `boulder`, its
+  frames are `boulder_0` and `boulder_1`, which is legal but easy to confuse. A distinct name is
+  clearer. If the Baboon King's toss reuses the `boulder` shot, it moves to shared.
+- The falling branch can use `groundWarning` (`shadow`, shared).
+- F1 adds forest entries to `THEMES`, `WORLD_BOSS`, `SPAWNS` and `staticKind`, because each
+  falls back to Desert or Tundra data otherwise.
+- W3 reads Mossvine's draw time from the `world art` log, now covering all its art.
+
+After W1 merges, the architect updates the `codebase-overview` skill and decision 6 (Shared art
+and Other per-world art rows), and the main session updates `.claude/rules/phaser.md` (enemy
+texture check at the world draw, `useWorldArt`) and the `add-map` skill (a new map needs a world
+draw).
 
 ## User decisions (2026-12-19)
 
