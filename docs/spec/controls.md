@@ -15,7 +15,8 @@ change is saved in their browser only (see docs/spec/privacy.md).
 | Pause                      | P                          |
 | Sound on/off               | N                          |
 
-Fixed keys that can't be rebound: Esc (always back or pause), Tab, F5, F11 and F12. Every action
+Fixed keys that can't be rebound: Esc (always back or pause), Tab, F5, F11 and F12. In the pause
+menu, X quits to the title, or Backspace when X is bound to Pause or Sound on/off. Every action
 keeps at least one key: a change that would leave an action with no key is refused, and assigning
 a key that another action uses swaps the two.
 

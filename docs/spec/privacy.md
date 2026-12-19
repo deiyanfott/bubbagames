@@ -22,8 +22,10 @@ removes the progress key once the player confirms.
 ## Network
 
 The game makes no network requests after the page loads. The Content Security Policy in
-`public/_headers` enforces this (`connect-src 'self'`, and every other source `'self'` only), and
-the production journeys check the policy is sent.
+`public/_headers` enforces this. `connect-src` and every other fetch source are `'self'`, except
+that `img-src` and `media-src` also allow `data:` and `blob:` for the art and sound made in code
+(these never reach the network). `object-src`, `base-uri`, `form-action` and `frame-ancestors`
+are `'none'`. The production journeys check the policy is sent.
 
 ## Device information
 
