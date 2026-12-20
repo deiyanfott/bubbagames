@@ -1,13 +1,15 @@
 name: PR title
 
-# Runs when a PR is opened, edited, pushed to or reopened. CI itself (ci.yml) ignores edits, so a
-# description change never starts the journeys. See docs/decisions/0011-parallel-ci-tests.md.
+# PR edits (title, description, base) come here, not to CI, so editing a description never starts
+# or cancels the journeys. See docs/decisions/0011-parallel-ci-tests.md, amendment 2026-12-21.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
   contents: read
+  # The base-change guard reads CI's runs for this commit.
+  actions: read
 
 # A newer edit cancels an older title check, because the newer run checks the current title.
 # This group is separate from CI's, so it can never cancel a CI run.
@@ -16,6 +18,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One job with two steps (user decision 2026-12-21). The id stays `pr-title` so a ruleset can
+  # require it by that name.
   pr-title:
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -35,22 +39,31 @@ jobs:
           pattern='^(feat|fix|docs|refactor|perf|test|build|ci|chore|style|revert)(\([a-z0-9-]+\))?!?: [a-z0-9].*[^.]$'
           if [[ ! "$TITLE" =~ $pattern ]] || [ ${#TITLE} -gt 100 ]; then
             echo "PR title must look like 'feat(levels): add Coral Reef map' (lower case, no full stop, 100 characters max)."
-            echo "Got: $TITLE"
+            printf 'Got: %q\n' "$TITLE"
             exit 1
           fi
 
-      # CI doesn't run on edits, so after a retarget its results are for the old base. This fails
-      # until CI runs again. Closing and reopening the PR (or pushing) does that, and the newer,
-      # passing run of this job then replaces the red one. It runs for every PR, including
-      # Dependabot's, and after a failed title step.
-      - name: CI has run against the current base branch
-        if: always()
+      # CI doesn't listen to `edited`, so after a retarget the newest CI run for this commit is
+      # for the old base. On an edit this step checks that run's base (from CI's run-name), so a
+      # later edit can't clear the failure. Other events start CI themselves, so they pass. It
+      # runs for Dependabot too and after a failed title step.
+      - name: CI has run against the current base
+        if: ${{ !cancelled() }}
         env:
           ACTION: ${{ github.event.action }}
-          BASE_CHANGED: ${{ github.event.changes.base != null }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          if [ "$ACTION" = "edited" ] && [ "$BASE_CHANGED" = "true" ]; then
-            echo "The base branch changed, so the CI results are for the old base."
-            echo "Close and reopen this PR (or push a commit) to run CI against the new base."
+          if [ "$ACTION" != "edited" ]; then
+            exit 0
+          fi
+          # Newest first. An API error stops the step (bash -e), so the guard fails closed.
+          last=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=1" \
+            --jq '.workflow_runs[0].display_title // ""')
+          if [ "$last" != "CI, base $BASE_REF" ]; then
+            echo "CI hasn't run against the current base ($BASE_REF) for this commit."
+            echo "Close and reopen this PR (or push a commit) to rerun CI."
             exit 1
           fi

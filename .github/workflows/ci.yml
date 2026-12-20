@@ -1,7 +1,14 @@
 name: CI
 
+# Records the base each run started against. pr-title.yml reads it to tell whether CI has run
+# since a PR's base changed. Pushes to main show `CI, base main`.
+run-name: 'CI, base ${{ github.base_ref || github.ref_name }}'
+
 # Checks every pull request so a broken change can't reach main. Deployment itself is done by
 # Cloudflare Workers Builds (see wrangler.jsonc and docs/spec/deployment.md).
+#
+# PR edits go to pr-title.yml, not here, so a description edit never starts or cancels the
+# journeys. Don't add `edited` back (ADR 0011, amendment 2026-12-21).
 on:
   pull_request:
     types: [opened, synchronize, reopened]
