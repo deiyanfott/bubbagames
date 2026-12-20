@@ -969,9 +969,26 @@ export class GameScene extends Phaser.Scene {
     return s;
   }
 
-  /** Live enemies, as a copy so callers can destroy enemies while looping. */
+  private readonly enemyScratch: Enemy[] = [];
+  private readonly enemyShotScratch: Shot[] = [];
+
+  /**
+   * Live enemies, as a copy so callers can destroy enemies while looping. The copy is one reused
+   * array, so it is only valid until the next call. Callers use it straight away and never keep it.
+   */
   private enemyList(): Enemy[] {
-    return this.enemies.getChildren().filter((e): e is Enemy => e instanceof Enemy);
+    const out = this.enemyScratch;
+    out.length = 0;
+    for (const e of this.enemies.getChildren()) if (e instanceof Enemy) out.push(e);
+    return out;
+  }
+
+  /** The enemy shots as a reused copy, so shots can be destroyed while looping. */
+  private enemyShotList(): Shot[] {
+    const out = this.enemyShotScratch;
+    out.length = 0;
+    for (const s of this.enemyShots.getChildren()) if (isShot(s)) out.push(s);
+    return out;
   }
 
   onEnemyKilled(e: Enemy) {
@@ -1561,20 +1578,16 @@ export class GameScene extends Phaser.Scene {
     this.enemyList().forEach((e) => {
       if (e.active) e.update(t, dtMs);
     });
-    this.enemyShots
-      .getChildren()
-      .slice()
-      .filter(isShot)
-      .forEach((s) => {
-        if (s.y > H + 60 || t > s.expireAt) s.destroy();
-        else if (
-          s.texture.key === 'bullet' ||
-          s.texture.key === 'cannonball' ||
-          s.texture.key === 'bolt'
-        )
-          return;
-        else s.angle += dt * 360;
-      });
+    for (const s of this.enemyShotList()) {
+      if (s.y > H + 60 || t > s.expireAt) s.destroy();
+      else if (
+        s.texture.key === 'bullet' ||
+        s.texture.key === 'cannonball' ||
+        s.texture.key === 'bolt'
+      )
+        continue;
+      else s.angle += dt * 360;
+    }
     if (this.boss?.active) this.boss.update(t);
 
     if (!this.dying && !this.levelDone) {
