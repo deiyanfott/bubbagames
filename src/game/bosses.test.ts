@@ -117,6 +117,16 @@ describe('summonPair', () => {
     expect(spawned[0]?.x).toBeLessThan(spawned[1]?.x ?? 0);
   });
 
+  it('returns the left helper first, so the Empress can point each eel inward', () => {
+    // Boss.update gives the first eel dir 1 (swim right) and the second dir -1 (swim left).
+    const { host } = fakeHost(0);
+
+    const [first, second] = summonPair(host, 'empress', 'eel', 300);
+
+    expect(first.x).toBeLessThan(480);
+    expect(second.x).toBeGreaterThan(480);
+  });
+
   it('spawns nothing when 4 or more enemies are active', () => {
     const { host, spawned } = fakeHost(4);
     expect(summonPair(host, 'lavaboss', 'imp', 300)).toEqual([]);

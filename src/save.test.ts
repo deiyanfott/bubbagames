@@ -75,6 +75,17 @@ describe('loadProgress with edited or corrupted storage', () => {
     expect(load(JSON.stringify({ ...valid, level: 6 }))?.level).toBe(6);
   });
 
+  it('returns a Mossvine Wilds boss save unchanged', () => {
+    const forestBoss: Progress = {
+      map: 'forest',
+      level: 6,
+      character: 'elfvis',
+      difficulty: 'normal',
+    };
+
+    expect(load(JSON.stringify(forestBoss))).toEqual(forestBoss);
+  });
+
   it('returns a Coral Reef boss save unchanged', () => {
     const reefBoss: Progress = {
       map: 'coral',

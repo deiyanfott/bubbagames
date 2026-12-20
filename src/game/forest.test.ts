@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../constants';
 import {
   BARK_WALL_NEAR_PX,
-  FIRE_ANT_SPACING_PX,
   FLYTRAP_REST_MS,
   FLYTRAP_SNAP_MS,
   FLYTRAP_WARN_MS,
@@ -85,10 +84,6 @@ describe('fire ant groups', () => {
   it('adds none when the cap is already full', () => {
     expect(fireAntGroupSize(5, 8, 8)).toBe(0);
     expect(fireAntGroupSize(3, 9, 8)).toBe(0);
-  });
-
-  it('spaces ants 30 px apart', () => {
-    expect(FIRE_ANT_SPACING_PX).toBe(30);
   });
 });
 

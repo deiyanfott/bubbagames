@@ -388,8 +388,13 @@ describe('Mossvine Wilds levels', () => {
   });
 
   it('never spawns flytraps, boulders or evil fairies as a Desert fallback', () => {
-    for (const level of NORMAL)
-      expect(forest(level).spawnTable.map(([k]) => k)).not.toContain('scorpion');
+    for (const level of NORMAL) {
+      const kinds = forest(level).spawnTable.map(([k]) => k);
+      expect(kinds, `level ${level}`).not.toContain('scorpion');
+      expect(kinds, `level ${level}`).not.toContain('flytrap');
+      expect(kinds, `level ${level}`).not.toContain('boulder');
+      if (level <= 3) expect(kinds, `level ${level}`).not.toContain('evilfairy');
+    }
   });
 
   it('has the same length, spawn rate and enemy cap as the other worlds', () => {
@@ -427,13 +432,64 @@ describe('Mossvine Wilds levels', () => {
     },
   );
 
-  it('gets exactly the spec counts on levels 1 to 3, which have room', () => {
-    for (const level of [1, 2, 3]) {
+  it('gets exactly the spec counts on every level with the seeded layout', () => {
+    for (const level of NORMAL) {
       const w = wanted[level - 1];
       expect(forest(level).pits, `ravines ${level}`).toHaveLength(w.ravines);
       expect(count(level, 'boulder'), `boulders ${level}`).toBe(w.boulders);
       expect(count(level, 'flytrap'), `flytraps ${level}`).toBe(w.flytraps);
     }
+  });
+
+  it('never has fewer ravines, boulders or flytraps than the level before', () => {
+    for (const level of NORMAL.slice(1)) {
+      expect(forest(level).pits.length, `ravines ${level}`).toBeGreaterThanOrEqual(
+        forest(level - 1).pits.length,
+      );
+      expect(count(level, 'boulder'), `boulders ${level}`).toBeGreaterThanOrEqual(
+        count(level - 1, 'boulder'),
+      );
+      expect(count(level, 'flytrap'), `flytraps ${level}`).toBeGreaterThanOrEqual(
+        count(level - 1, 'flytrap'),
+      );
+    }
+  });
+
+  /** The spec's spawn weights (docs/spec/game-design.md, Mossvine Wilds levels). */
+  const specSpawns: [string, number][][] = [
+    [
+      ['fireant', 3],
+      ['mosquito', 1],
+      ['branch', 2],
+    ],
+    [
+      ['fireant', 3],
+      ['mosquito', 2],
+      ['branch', 2],
+    ],
+    [
+      ['fireant', 3],
+      ['mosquito', 3],
+      ['branch', 3],
+    ],
+    [
+      ['fireant', 3],
+      ['mosquito', 3],
+      ['branch', 3],
+      ['chimp', 2],
+      ['evilfairy', 1],
+    ],
+    [
+      ['fireant', 3],
+      ['mosquito', 3],
+      ['branch', 4],
+      ['chimp', 2],
+      ['evilfairy', 2],
+    ],
+  ];
+
+  it.each(NORMAL)('level %i spawns the kinds and weights in the spec table', (level) => {
+    expect(forest(level).spawnTable).toEqual(specSpawns[level - 1]);
   });
 
   it('opens the boss arena with blue on the top shelf', () => {
