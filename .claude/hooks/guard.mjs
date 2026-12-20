@@ -99,7 +99,7 @@ function mentionsContainerTool(cmd) {
 // them is not a command. Command substitutions inside double quotes still run, so those are kept
 // and checked.
 const MESSAGE_ARG =
-  /(\s(?:-m|--message|-t|--title|-b|--body|--notes)(?:\s+|=))("(?:[^"\\]|\\.)*"|'[^']*')/g;
+  /(\s(?:-[a-zA-Z]*m|--message|-t|--title|-b|--body|--notes)(?:\s+|=))("(?:[^"\\]|\\.)*"|'[^']*')/g;
 
 function withoutMessages(cmd) {
   return cmd.replace(MESSAGE_ARG, (_, flag, text) => {

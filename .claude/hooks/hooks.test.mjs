@@ -76,6 +76,7 @@ const blocked = [
   ],
   ['docker in backticks inside a commit message', bash('git commit -m "x `docker info`"')],
   ['docker chained after a commit', bash('git commit -m "x" && docker run --privileged y')],
+  ['docker chained after a -qm commit', bash('git commit -qm "x" && docker info')],
 ];
 
 const allowed = [
@@ -114,6 +115,10 @@ const allowed = [
     bash("gh pr create --title 'docker' --body 'run docker ps first'"),
   ],
   ['an escaped quote inside a commit message', bash('git commit -m "a \\" ; docker info"')],
+  [
+    'a combined -qm commit message that mentions docker',
+    bash('git commit -qm "build: add a docker check"'),
+  ],
 ];
 
 for (const [name, input] of blocked) {
