@@ -173,6 +173,8 @@ stays `'candy'`.
 
 - [ ] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
       (caramel pits, candy cane statues, cream shooters), seed 6000 + level x 37.
+- [ ] Spec sync (2026-12-20): `COMMON_POWERS.candy` is `['pink', 'blue']` but the spec says
+      `['blue', 'pink']` (pink on level 1, blue in the arena). Fix it with S1.
 - [ ] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy
       cane statue, evil elf and gingerbread mini (levels 4 and 5).
 - [ ] S3 the Gingerbread Nutcracker (`BossKind` `'nutcracker'`): run, crack, hop, rain, minis
@@ -236,6 +238,10 @@ stays `'candy'`.
       defeated mid-move (code #9).
 - [ ] Plain loops instead of per-frame closures in `antHeading`, `crabHeading` and
       `branchLanded` (perf #2, #3).
+- [ ] Physics runs in slow motion on slow devices: Arcade physics takes one 1/60 s step per drawn
+      frame while timers run in real time (found by PR #32 CI, 2026-12-20). The Baboon King's
+      pound was fixed on its own in PR #32. A global fix (physics stepped by real elapsed time)
+      changes how every world plays on slow devices, so architect plans it with an ADR first.
 
 ### On hold: iPad touch controls stop working (user, 2026-12-17)
 
