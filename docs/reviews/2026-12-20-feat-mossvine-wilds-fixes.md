@@ -22,6 +22,9 @@ test-writer does M3, M5 and M6 at any time and M4 after M1. No coverage threshol
    reached the network apart from `pnpm audit`. Its brief says to ask the user before running
    security tools outside a container. Do you accept this run as it was, and should future
    pen-tester runs on the host ask first, or run in a container only? Not decided here.
+   **Answer (user, 2026-12-20):** no. pen-tester runs only in a container or the Claude Code
+   sandbox, never on the host. Headless Chrome does not start in the sandbox on macOS, so a
+   container is needed for the next run.
 
 ## FIX NOW
 
