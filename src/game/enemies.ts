@@ -4,6 +4,7 @@ import { GROUND_Y, H, JELLY_BEAT_MS, JELLY_DRIFT_SPEED, JELLY_PULSE_MS } from '.
 import { jellyPulsesAtBeat, jellyVelocityY } from './swim';
 import type { EnemyKind } from './level';
 import { ENEMY_TEX, isWind, solidAt } from './level';
+import { URCHIN_IN_MS, URCHIN_OUT_MS, crabHeading, urchinCycle } from './reef';
 import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
 
@@ -23,10 +24,6 @@ interface KindDef {
 /** Urchin hitbox with spikes in, then out (1.5 times wider and taller, same bottom edge). */
 const URCHIN_BODY_IN: [number, number, number, number] = [30, 30, 6, 12];
 const URCHIN_BODY_OUT: [number, number, number, number] = [45, 45, -2, -3];
-/** Urchin cycle (spec, Obstacles): spikes in for 2400 ms, the last 400 ms wobbling, then out for 1400 ms. */
-const URCHIN_IN_MS = 2400;
-const URCHIN_OUT_MS = 1400;
-const URCHIN_WARN_MS = 400;
 
 const KINDS: Record<EnemyKind, KindDef> = {
   scorpion: {
@@ -576,10 +573,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const b = this.body as Phaser.Physics.Arcade.Body;
     const ms = this.game2.diff.enemySpeed;
     const toward = Math.sign(dx) || 1;
-    const forward = (t - this.stateAt) % (CRAB_FORWARD_MS + CRAB_BACK_MS) < CRAB_FORWARD_MS;
-    let heading = forward ? toward : -toward;
     // Look a little ahead of the claws. A trench there means the floor is about to end.
-    if (!solidAt(this.game2.def, this.x + heading * CRAB_LOOKAHEAD_PX)) heading = -heading;
+    const heading = crabHeading(t, this.stateAt, toward, (h) =>
+      solidAt(this.game2.def, this.x + h * CRAB_LOOKAHEAD_PX),
+    );
     b.setVelocityX(heading * CRAB_SPEED * ms);
     this.dir = toward;
     this.anim2(t, 200);
@@ -667,15 +664,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
    */
   private updateUrchin(t: number) {
     const b = this.body as Phaser.Physics.Arcade.Body;
-    const at = (t + this.data2.phase) % (URCHIN_IN_MS + URCHIN_OUT_MS);
-    const out = at >= URCHIN_IN_MS;
+    const { out, warn } = urchinCycle(t, this.data2.phase);
     if (out !== (this.state === 'spiky')) {
       const box = out ? URCHIN_BODY_OUT : URCHIN_BODY_IN;
       b.setSize(box[0], box[1]).setOffset(box[2], box[3]);
       this.setState2(out ? 'spiky' : 'idle', t);
     }
     // A short wobble warns that the spikes are about to come out.
-    const warn = !out && at >= URCHIN_IN_MS - URCHIN_WARN_MS;
     this.angle = warn ? Math.sin(t / 30) * 6 : 0;
     this.setTexture(out ? 'urchin_1' : 'urchin_0');
     b.setVelocityX(0);
@@ -698,8 +693,6 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
  * (lurk, tail flick, charge, pulse, crab legs, urchin cycle) never change.
  */
 /** Crab scuttle (spec, Enemies): toward the hero, then back, at one speed. */
-const CRAB_FORWARD_MS = 1200;
-const CRAB_BACK_MS = 500;
 const CRAB_SPEED = 110;
 const CRAB_LOOKAHEAD_PX = 30;
 /** Shark (spec, Enemies). */
