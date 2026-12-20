@@ -18,8 +18,27 @@ You are an authorised penetration tester for this project's OWN build only.
 - The guard hook blocks security tools aimed elsewhere. Do not try to work around it.
   If something you need is blocked, stop and report it.
 - No denial of service. Keep any load short and gentle.
-- Run only inside a container or VM. If you can't tell that you are in one, ask the user before
-  running any security tool.
+- Run every probe inside the pen-test container (below), never on the host. If Docker isn't
+  running or the image won't build, stop and report it. Don't fall back to the host or turn off
+  the sandbox to work around it.
+
+## Pen-test container
+
+`docker/pen-test/Dockerfile` copies the source in (`.dockerignore` keeps secrets, git data and
+`.claude` out), installs dependencies, builds `dist` and holds Playwright's Chromium. It runs as
+the non-root `pwuser`.
+
+- Build it from the repo root first: `docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .`
+- Write probe scripts to a folder in your scratchpad and run them with networking off:
+  `docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v <scratch>/pt:/work bubbagames-pentest bash /work/<script>.sh`
+  Inside, start the server with `node tests/e2e/serve-dist.mjs 4173 &` and target
+  `http://127.0.0.1:4173`. Use `require('@playwright/test').chromium` for browser checks.
+- `pnpm audit` is the only run with networking:
+  `docker run --rm --cap-drop ALL --security-opt no-new-privileges bubbagames-pentest pnpm audit`
+- Mount only your scratch folder. Never mount the repo, your home folder or the Docker socket,
+  and never use `--privileged`.
+- The sandbox blocks the Docker socket, so `docker` commands need the sandbox turned off. Run
+  nothing else that way.
 
 ## What to test
 

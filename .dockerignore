@@ -1,0 +1,17 @@
+# Keep secrets, git data, local tooling and host build output out of the pen-test image
+# (docker/pen-test/Dockerfile). Mac node_modules hold macOS binaries, so the image installs its own.
+.git
+.github
+.claude
+.pnpm-store
+node_modules
+dist
+coverage
+test-results
+playwright-report
+HANDOVER.md
+.env
+.env.*
+**/*.pem
+**/*.key
+**/*.p8
