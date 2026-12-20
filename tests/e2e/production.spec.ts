@@ -5,11 +5,8 @@ import type { Page } from '@playwright/test';
 
 // The production build, served with the public/_headers rules Cloudflare applies.
 
-test('sends the security headers', async ({ request }) => {
-  const res = await request.get('/');
-  const h = res.headers();
-
-  expect(res.status()).toBe(200);
+/** The security headers every response carries, 404s included. Both tests below check them. */
+function expectSecurityHeaders(h: Record<string, string>) {
   expect(h['content-security-policy']).toContain("default-src 'self'");
   expect(h['content-security-policy']).toContain("script-src 'self'");
   expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
@@ -18,6 +15,20 @@ test('sends the security headers', async ({ request }) => {
   expect(h['referrer-policy']).toBe('no-referrer');
   expect(h['permissions-policy']).toContain('camera=()');
   expect(h['strict-transport-security']).toContain('max-age=31536000');
+}
+
+test('sends the security headers', async ({ request }) => {
+  const res = await request.get('/');
+
+  expect(res.status()).toBe(200);
+  expectSecurityHeaders(res.headers());
+});
+
+test('sends the security headers on a missing path too', async ({ request }) => {
+  const res = await request.get('/no-such-page');
+
+  expect(res.status()).toBe(404);
+  expectSecurityHeaders(res.headers());
 });
 
 test('caches hashed assets for a year', async ({ page, request }) => {

@@ -36,6 +36,9 @@ const PAL: Record<string, string> = {
   T: '#11806a',
   m: '#3a4466',
   z: '#262b44',
+  l: '#8a7a3c',
+  L: '#5c5028',
+  h: '#b0a05a',
 };
 
 type Rows = string[];
@@ -1031,6 +1034,400 @@ function coralWorldArt(scene: Phaser.Scene) {
   drawCoralBackground(scene);
 }
 
+// ---------- Mossvine Wilds (world 5) ----------
+
+const FLYTRAP_CLOSED: Rows = [
+  '.....GGGG.....',
+  '...GGggggGG...',
+  '..GggRggRggG..',
+  '..GgRggRgggG..',
+  '..GggggggggG..',
+  '...GGggggGG...',
+  '.....GGGG.....',
+  '......GG......',
+  '..G...GG...G..',
+  '..GG..GG..GG..',
+  '...GGgGGgGG...',
+  '....GGGGGG....',
+  '...GGggggGG...',
+  '..GGGGGGGGGG..',
+];
+const FLYTRAP_OPEN: Rows = [
+  '..GGGGGGGGG...',
+  '.GgggggggggG..',
+  '.GgRRRRRRRRgG.',
+  '..GwRwRwRwRG..',
+  '...GRRRRRRG...',
+  '....GRrrRG....',
+  '...GwRwRwRG...',
+  '..GgRRRRRRgG..',
+  '..GgggggggggG.',
+  '...GGGGGGGGG..',
+  '......GG......',
+  '..G...GG...G..',
+  '...GGgGGgGG...',
+  '..GGGGGGGGGG..',
+];
+const FIREANT: Rows = [
+  '.........k..k.',
+  '..........kk..',
+  '...oRR..oRRRR.',
+  '..oRRRRooRRkRk',
+  '..RRrRRRRRRRRR',
+  '...RRR..RRRRk.',
+  '..k.k.k.k.k...',
+  '.k..k..k..k...',
+  '.k.....k...k..',
+  '..............',
+];
+const MOSQUITO_UP: Rows = [
+  '...iw...wi..',
+  '..iiw...wii.',
+  '...iwEEEwi..',
+  '....EEEEEE..',
+  '.EEEEErEEEkk',
+  '..EEEEEEEE.k',
+  '...k.k.k.k..',
+  '..k..k..k.k.',
+];
+const MOSQUITO_GLOW: Rows = [
+  '............',
+  '....EEEEE...',
+  '...iEEEEEi..',
+  '..iiEEEEEii.',
+  '.EEErrrrEEkk',
+  '..EErrrrEE.k',
+  '...k.k.k.k..',
+  '..k..k..k.k.',
+];
+const CHIMP: Rows = [
+  '................',
+  '.......NNNN.....',
+  '......NNNNNN....',
+  '.....NNssssNN...',
+  '....NssksskssN..',
+  '...nNssssssssN..',
+  '...nNssSSSSssN..',
+  '....NNssSSssNN..',
+  '.....NNNNNNNN...',
+  '...NNNnnnnnnNN..',
+  '..NNnnNNNNnnNN..',
+  '..NN.NNNNNNN.NN.',
+  '..NN.NNNNNNN.NN.',
+  '..nn..NN..NN.nn.',
+  '..nn..NN..NN.nn.',
+  '.NNN.NNN..NNNNN.',
+];
+const EVILFAIRY_UP: Rows = [
+  'Pv..........vP',
+  'PPv...kk...vPP',
+  '.PPv.kggk.vPP.',
+  '..PPkgRgRkPP..',
+  '...PkgggggkP..',
+  '....kkgggkk...',
+  '....kvvvvvk...',
+  '...kvvPPvvvk..',
+  '...kvPPPPPvk..',
+  '..kvvPPPPPvvk.',
+  '..k.vvPPPvv.k.',
+  '.....vvvvvv...',
+  '.....g....g...',
+  '.....gg..gg...',
+];
+const EVILFAIRY_DOWN: Rows = [
+  '..............',
+  '......kk......',
+  '.....kggk.....',
+  '....kgRgRk....',
+  '....kgggggk...',
+  '....kkgggkk...',
+  '....kvvvvvk...',
+  'P..kvvPPvvvk.P',
+  'PPkvPPPPPvk.PP',
+  'PPPvvPPPPPvvPP',
+  '.PPPvvPPPvvPP.',
+  '..Pvvvvvvvv.P.',
+  '.....g....g...',
+  '.....gg..gg...',
+];
+
+/** Mirrors a left half into a full row, so the Baboon King is symmetrical. */
+const mirror = (halves: Rows): Rows =>
+  halves.map((half) => half + half.split('').reverse().join(''));
+const BABOON_HALVES: Rows = [
+  '....g..n..n.',
+  '...gGg.nnnnn',
+  '....Gnnnnnnn',
+  '.....lllllll',
+  '....llhhhhhh',
+  '...Lllhhhhhh',
+  '...Llhkkhhhh',
+  '...Lllhyyhhh',
+  '..LLLlhhzzzz',
+  '..LLLllhzzzz',
+  '.LLLLlllzzkz',
+  '.LLLLllLkkkk',
+  '.LLLLLLLzzzz',
+  '.LLLLllggggg',
+  'LLLLlGggggGg',
+  'LLlllGgGgggg',
+  'LlllllGggGgg',
+  'lLlllhGgggGg',
+  'lllhhlGgGggg',
+  'lhhlllllllll',
+  '.llllllLLLLL',
+  '..lllL.LLLLL',
+  '..lLLL.lLLLL',
+  '.kkkkk.kkkkk',
+];
+const BABOON: Rows = mirror(BABOON_HALVES);
+/** The bark frame: head back, mouth wide open with teeth. Rows 11 to 13 are the mouth. */
+const BABOON_BARK: Rows = mirror(
+  BABOON_HALVES.map((row, i) =>
+    i === 11 ? '.LLLLllLwwww' : i === 12 ? '.LLLLLLLrrrr' : i === 13 ? '.LLLLllLwwww' : row,
+  ),
+);
+
+/** A moss-topped boulder. The two frames differ by one glint, a shimmer in the moss. */
+function boulderFrame(c: CanvasRenderingContext2D, glint: number) {
+  circle(c, 10, 10, 9, PAL.k);
+  circle(c, 10, 10, 8, PAL.E);
+  circle(c, 9, 9, 6, PAL.e);
+  dot(c, PAL.i, 6, 5, 3, 1);
+  dot(c, PAL.E, 12, 9, 1, 4);
+  dot(c, PAL.E, 11, 12, 3, 1);
+  dot(c, PAL.E, 5, 12, 1, 3);
+  // Moss on top and down one side.
+  dot(c, PAL.g, 5, 2, 10, 2);
+  dot(c, PAL.G, 6, 4, 4, 1);
+  dot(c, PAL.g, 14, 4, 2, 3);
+  dot(c, PAL.G, 3, 6, 2, 3);
+  dot(c, PAL.Y, glint ? 11 : 7, 2, 1, 1);
+}
+
+/** A branch 24 art pixels wide with leaves along it. Frame 1 has the leaves a pixel off. */
+function branchFrame(c: CanvasRenderingContext2D, shaken: number) {
+  dot(c, PAL.n, 0, 2, 24, 3);
+  dot(c, PAL.N, 0, 5, 24, 1);
+  dot(c, PAL.n, 1, 1, 21, 1);
+  dot(c, PAL.N, 7, 3, 1, 1);
+  dot(c, PAL.N, 16, 3, 2, 1);
+  for (const x of [2, 9, 17]) {
+    dot(c, shaken ? PAL.G : PAL.g, x, shaken ? 1 : 0, 4, 2);
+    dot(c, PAL.G, x + 1, 2, 2, 1);
+  }
+}
+
+function ravineTile(c: CanvasRenderingContext2D) {
+  dot(c, '#14281c', 0, 0, 16, 16);
+  dot(c, '#0c1a12', 0, 8, 16, 8);
+  // Bramble canes with thorns along the bed of the ravine.
+  for (let x = 0; x < 16; x += 4) {
+    dot(c, PAL.N, x, 5, 1, 11);
+    dot(c, PAL.n, x + 1, 7, 1, 9);
+    dot(c, PAL.r, x - 1, 4, 1, 2);
+    dot(c, PAL.r, x + 2, 6, 1, 2);
+    dot(c, PAL.p, x, 3, 1, 1);
+  }
+  dot(c, PAL.G, 0, 12, 16, 1);
+}
+
+/** Everything the Mossvine Wilds levels and boss use that no other world or menu shows. */
+function forestWorldArt(scene: Phaser.Scene) {
+  add(scene, 'flytrap_0', canvasFrom(FLYTRAP_CLOSED));
+  add(scene, 'flytrap_1', canvasFrom(FLYTRAP_OPEN));
+  for (const [i, shaken] of [0, 1].entries())
+    add(
+      scene,
+      `branch_${i}`,
+      pixelCanvas(24, 6, (c) => {
+        branchFrame(c, shaken);
+      }),
+    );
+  twoFrames(scene, 'fireant', FIREANT, 3);
+  add(scene, 'mosquito_0', canvasFrom(MOSQUITO_UP));
+  add(scene, 'mosquito_1', canvasFrom(MOSQUITO_GLOW));
+  for (const [i, glint] of [0, 1].entries())
+    add(
+      scene,
+      `boulder_${i}`,
+      pixelCanvas(20, 20, (c) => {
+        boulderFrame(c, glint);
+      }),
+    );
+  add(scene, 'chimp_0', canvasFrom(CHIMP));
+  // Crouched to leap: the body drops three rows and the legs fold away.
+  add(
+    scene,
+    'chimp_1',
+    canvasFrom(CHIMP, PX, (r) => ['', '', '', ...r.slice(0, 12), ...r.slice(15)]),
+  );
+  add(scene, 'evilfairy_0', canvasFrom(EVILFAIRY_UP));
+  add(scene, 'evilfairy_1', canvasFrom(EVILFAIRY_DOWN));
+  add(scene, 'baboon_0', canvasFrom(BABOON, PX * 2));
+  add(scene, 'baboon_1', canvasFrom(BABOON_BARK, PX * 2));
+
+  add(
+    scene,
+    'rock',
+    pixelCanvas(8, 8, (c) => {
+      circle(c, 4, 4, 3, PAL.E);
+      circle(c, 4, 4, 2, PAL.e);
+      dot(c, PAL.i, 2, 2, 2, 1);
+      dot(c, PAL.k, 5, 5, 1, 1);
+    }),
+  );
+  add(
+    scene,
+    'quake',
+    pixelCanvas(12, 12, (c) => {
+      [2, 4, 6, 8, 10, 12, 11, 9, 7, 5, 3, 1].forEach((h, x) => {
+        dot(c, PAL.U, x, 12 - h, 1, h);
+        dot(c, PAL.u, x, 12 - h, 1, Math.min(2, h));
+        dot(c, PAL.n, x, 10, 1, 2);
+      });
+    }),
+  );
+  add(
+    scene,
+    'thornbolt',
+    pixelCanvas(10, 5, (c) => {
+      dot(c, PAL.G, 0, 2, 8, 1);
+      dot(c, PAL.g, 1, 1, 5, 3);
+      dot(c, PAL.G, 2, 0, 1, 1);
+      dot(c, PAL.G, 2, 4, 1, 1);
+      dot(c, PAL.G, 4, 0, 1, 1);
+      dot(c, PAL.G, 4, 4, 1, 1);
+      dot(c, PAL.r, 8, 2, 2, 1);
+      dot(c, PAL.R, 9, 2, 1, 1);
+    }),
+  );
+  add(
+    scene,
+    'branchfall',
+    pixelCanvas(16, 6, (c) => {
+      dot(c, PAL.n, 1, 1, 14, 4);
+      dot(c, PAL.N, 1, 4, 14, 1);
+      dot(c, PAL.g, 0, 0, 3, 2);
+      dot(c, PAL.g, 13, 4, 3, 2);
+      dot(c, PAL.G, 7, 0, 3, 1);
+    }),
+  );
+
+  // Tiles
+  const SOIL = '#4a3426',
+    SOIL_DARK = '#3a281c',
+    SOIL_LIGHT = '#5c4332';
+  add(
+    scene,
+    'forest_top',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, SOIL, [SOIL_DARK, SOIL_LIGHT], 21);
+      dot(c, PAL.G, 0, 0, 16, 4);
+      dot(c, PAL.g, 0, 0, 16, 2);
+      for (let x = 0; x < 16; x += 3) dot(c, '#8fd36a', x, 0, 1, 1);
+      // Roots curl down from the grass.
+      dot(c, '#2e1f14', 2, 4, 1, 3);
+      dot(c, '#2e1f14', 3, 6, 3, 1);
+      dot(c, '#2e1f14', 10, 4, 1, 2);
+      dot(c, '#2e1f14', 11, 5, 3, 1);
+    }),
+  );
+  add(
+    scene,
+    'forest_fill',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, SOIL_DARK, [SOIL, '#2e1f14'], 23);
+    }),
+  );
+  add(scene, 'ravine', pixelCanvas(16, 16, ravineTile));
+  add(
+    scene,
+    'plat_forest',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, PAL.n, 0, 1, 16, 4);
+      dot(c, PAL.n, 1, 0, 14, 1);
+      dot(c, PAL.N, 0, 5, 16, 1);
+      dot(c, PAL.N, 5, 3, 2, 1);
+      dot(c, PAL.g, 1, 0, 3, 2);
+      dot(c, PAL.G, 9, 0, 3, 2);
+      dot(c, PAL.g, 12, 5, 3, 2);
+    }),
+  );
+  drawDoor(scene, 'exit_forest', PAL.n, PAL.Y);
+  drawForestBackground(scene);
+}
+
+function drawForestBackground(scene: Phaser.Scene) {
+  const aw = W / PX,
+    ah = H / PX;
+  add(
+    scene,
+    'bg_forest_sky',
+    pixelCanvas(aw, ah, (c) => {
+      const cols = ['#b4e3c0', '#a2d9b4', '#8fcea6', '#7fbf9a', '#6fb08c', '#60a17e'];
+      cols.forEach((col, i) => {
+        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
+      });
+      // Light shafts slanting down through the canopy.
+      for (let i = 0; i < 6; i++) {
+        const x0 = i * 55 + 12;
+        for (let y = 0; y < ah * 0.85; y++)
+          dot(c, 'rgba(255,255,220,0.10)', x0 + Math.round(y * 0.3), y, 8 + (i % 3) * 3, 1);
+      }
+      // Canopy leaves along the top, where the falling branches start.
+      for (let x = 0; x < aw; x++) {
+        const h = 12 + Math.round(Math.sin(x / 9) * 4 + Math.sin(x / 23) * 5);
+        dot(c, '#2f6b3a', x, 0, 1, h);
+        if ((x * 7) % 5 < 2) dot(c, '#3e8948', x, h - 2, 1, 3);
+        if ((x * 11) % 7 === 0) dot(c, '#245a31', x, h - 5, 2, 3);
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_forest_far',
+    pixelCanvas(aw, ah, (c) => {
+      // Distant trunks in a haze, with stubs of branches.
+      const xs = [14, 62, 101, 150, 196, 243, 288];
+      const ws = [8, 12, 7, 10, 9, 12, 8];
+      xs.forEach((x, i) => {
+        dot(c, '#5a9a6c', x, 0, ws[i], ah);
+        dot(c, '#4a8559', x + ws[i] - 2, 0, 2, ah);
+        dot(c, '#5a9a6c', x - 5, 40 + i * 9, 5, 3);
+        dot(c, '#5a9a6c', x + ws[i], 70 + i * 6, 6, 3);
+      });
+      dot(c, 'rgba(220,245,225,0.25)', 0, ah - 40, aw, 40);
+    }),
+  );
+  add(
+    scene,
+    'bg_forest_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x++) {
+        const h = 20 + Math.round(Math.sin((x / aw) * Math.PI * 2 * 3) * 6);
+        dot(c, '#2a5a34', x, ah - h, 1, h);
+      }
+      const fern = (x: number, h: number) => {
+        for (let i = -5; i <= 5; i++) {
+          const len = Math.round(h - Math.abs(i) * h * 0.12);
+          dot(c, i % 2 ? '#2f7a3a' : '#3e8948', x + i * 2, ah - 18 - len, 2, len);
+        }
+      };
+      fern(26, 30);
+      fern(74, 22);
+      fern(132, 34);
+      fern(188, 24);
+      fern(240, 32);
+      fern(298, 26);
+      // Two thick trunks at the edges of the view.
+      for (const x of [4, 312]) {
+        dot(c, '#3b2d22', x, 0, 8, ah);
+        dot(c, '#2a1f17', x + 6, 0, 2, ah);
+      }
+    }),
+  );
+}
 function cv(w: number, h: number) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -1737,6 +2134,7 @@ const WORLD_ART: Partial<Record<MapId, (scene: Phaser.Scene) => void>> = {
   tundra: tundraArt,
   cloud: cloudWorldArt,
   coral: coralWorldArt,
+  forest: forestWorldArt,
 };
 
 /** The two worlds the Title, menu and Controls screens show. */

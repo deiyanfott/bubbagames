@@ -81,6 +81,8 @@ describe('keyName and labels', () => {
     [KC.ONE, '1'],
     [KC.NUMPAD_SEVEN, '7'],
     [KC.PAGE_UP, 'PAGE UP'],
+    [KC.SHIFT, 'SHIFT'],
+    [KC.M, 'M'],
   ])('names key code %i as %s', (code, name) => {
     expect(keyName(code)).toBe(name);
   });
@@ -120,6 +122,20 @@ describe('loadBindings', () => {
     b.attack[0] = KC.F;
 
     expect(DEFAULT_BINDINGS.attack[0]).toBe(KC.Q);
+  });
+
+  it('defaults give attack a Shift slot and special an M slot', () => {
+    expect(DEFAULT_BINDINGS.attack).toEqual([KC.Q, KC.SHIFT]);
+    expect(DEFAULT_BINDINGS.special).toEqual([KC.E, KC.M]);
+  });
+
+  it('keeps a saved binding set own slots, with no default second key added', () => {
+    storage.setItem(STORE, JSON.stringify({ attack: [KC.Q, null], special: [KC.E, null] }));
+
+    const b = loadBindings();
+
+    expect(b.attack).toEqual([KC.Q, null]);
+    expect(b.special).toEqual([KC.E, null]);
   });
 
   it('loads saved bindings', () => {
@@ -200,9 +216,10 @@ describe('assignKey', () => {
 
   it('refuses a change that would leave another action with no key, and changes nothing', () => {
     const b = fresh();
+    b.attack[1] = null;
     const before = structuredClone(b);
 
-    expect(assignKey(b, 'attack', 1, KC.E)).toBe('E is the only key for "Special move"');
+    expect(assignKey(b, 'attack', 1, KC.P)).toBe('P is the only key for "Pause"');
     expect(b).toEqual(before);
   });
 
@@ -211,6 +228,42 @@ describe('assignKey', () => {
 
     expect(assignKey(b, 'attack', 0, code)).toMatch(/can't be used$/);
     expect(b.attack).toEqual(DEFAULT_BINDINGS.attack);
+  });
+});
+
+describe('assignKey with keys in the second slot', () => {
+  it('refuses to take the only key of an action held in its second slot', () => {
+    const b = fresh();
+    b.special = [null, KC.M];
+    b.attack[1] = null;
+    const before = structuredClone(b);
+
+    expect(assignKey(b, 'attack', 1, KC.M)).toBe('M is the only key for "Special move"');
+    expect(b).toEqual(before);
+  });
+
+  it('swaps the two slots of one action when a key moves to the other slot', () => {
+    const b = fresh();
+
+    expect(assignKey(b, 'attack', 0, KC.SHIFT)).toBeNull();
+    expect(b.attack).toEqual([KC.SHIFT, KC.Q]);
+  });
+});
+
+describe('Shift as the second attack key', () => {
+  it('swaps with the key that already holds it, so Up moves to attack', () => {
+    const b = fresh();
+
+    expect(assignKey(b, 'jump', 1, KC.SHIFT)).toBeNull();
+    expect(b.jump[1]).toBe(KC.SHIFT);
+    expect(b.attack[1]).toBe(KC.UP);
+  });
+
+  it('lets the player clear Shift, because Q stays on attack', () => {
+    const b = fresh();
+
+    expect(clearKey(b, 'attack', 1)).toBeNull();
+    expect(b.attack).toEqual([KC.Q, null]);
   });
 });
 
@@ -225,8 +278,8 @@ describe('clearKey', () => {
   it("refuses to clear an action's last key", () => {
     const b = fresh();
 
-    expect(clearKey(b, 'attack', 0)).toBe('Every action needs at least one key');
-    expect(b.attack).toEqual(DEFAULT_BINDINGS.attack);
+    expect(clearKey(b, 'pause', 0)).toBe('Every action needs at least one key');
+    expect(b.pause).toEqual(DEFAULT_BINDINGS.pause);
   });
 });
 

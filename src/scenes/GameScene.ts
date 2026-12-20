@@ -28,6 +28,7 @@ import {
   jumpPx,
   powerDesc,
   speedPx,
+  SPECIAL_COOLDOWN_MS,
 } from '../constants';
 import type { EnemyKind, LevelDef } from '../game/level';
 import {
@@ -49,6 +50,15 @@ import {
   swimLaneY,
   swimSpeed,
 } from '../game/swim';
+import {
+  barkAgainstWall,
+  boxesOverlap,
+  FIRE_ANT_SPACING_PX,
+  fireAntGroupBase,
+  fireAntGroupSize,
+  EVILFAIRY_SPAWN_Y,
+  MOSQUITO_SPAWN_Y,
+} from '../game/forest';
 import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
@@ -140,8 +150,32 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     sky: '#0b3d6b',
     bossBar: 0x2ce8f5,
   },
+  // No cracks in the forest, so no crack texture (the spec's `crack_top` is unused).
+  forest: {
+    top: 'forest_top',
+    fill: 'forest_fill',
+    pit: 'ravine',
+    plat: 'plat_forest',
+    sky: '#7fbf9a',
+    bossBar: 0x63c74d,
+  },
 };
+/** Enemy shots that keep their angle. Everything else tumbles as it flies. */
+const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
+  'bullet',
+  'cannonball',
+  'bolt',
+  'thornbolt',
+  'quake',
+  'branchfall',
+]);
+
 const themeFor = (m: MapId): Theme => THEMES[m] ?? DESERT_THEME;
+/** Falling leaves, the forest's warnings (art only). */
+const LEAF_FALL_PX = 90;
+const LEAF_FALL_MS = 700;
+const LEAF_SHOWER_COUNT = 14;
+const BARK_RING_COUNT = 3;
 const GUST_PERIOD = 3600;
 const GUST_ON = 1800;
 
@@ -235,6 +269,8 @@ export class GameScene extends Phaser.Scene {
   private surging = false;
   private wasInUndertow = false;
   private reefWarned = false;
+  private pinkWasOn = false;
+  private pinkWarned = false;
   private lastSaveLogAt = 0;
   private totemZone?: Phaser.GameObjects.Rectangle;
   private exitZone?: Phaser.GameObjects.Rectangle;
@@ -268,6 +304,8 @@ export class GameScene extends Phaser.Scene {
     this.hp = HP_MAX; // life bar refills at the start of every level
     this.cracks = [];
     this.powers = { pink: 0, blue: 0, rainbow: 0 };
+    this.pinkWasOn = false;
+    this.pinkWarned = false;
     this.checkpointReached = false;
     this.gateSolved = false;
     this.puzzleOpen = false;
@@ -580,15 +618,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private applyCharacterCooldown() {
-    const cd: Record<CharId, number> = {
-      ant: 4000,
-      penguin: 2500,
-      fairy: 3000,
-      elfvis: 5000,
-      santa: 3500,
-      mermaid: 8000,
-    };
-    this.specialCooldown = cd[this.charDef.id];
+    this.specialCooldown = SPECIAL_COOLDOWN_MS[this.charDef.id];
   }
 
   private buildColliders() {
@@ -790,6 +820,66 @@ export class GameScene extends Phaser.Scene {
     sfx.enemyHit();
   }
 
+  sfxBuzz() {
+    sfx.buzz();
+  }
+
+  sfxBark() {
+    sfx.bark();
+  }
+
+  /** Remembers the hero's dodging state as a flytrap starts to snap, for the log. */
+  flytrapSnapStart(e: Enemy) {
+    const t = this.time.now;
+    e.data2.hit = 0;
+    e.data2.burrow = Number(t < this.burrowUntil);
+    e.data2.dash = Number(t < this.dashUntil || t < this.slideUntil);
+    e.data2.invuln = Number(t < this.invulnUntil || this.has('rainbow'));
+  }
+
+  flytrapSnapEnd(e: Enemy) {
+    if (!log.on('debug')) return;
+    log.debug('forest', 'flytrap snap', {
+      hit: !!e.data2.hit,
+      burrowing: !!e.data2.burrow,
+      dashing: !!e.data2.dash,
+      invulnerable: !!e.data2.invuln,
+    });
+  }
+
+  /** The Baboon King's bark push, logged when it starts and when it ends. */
+  barkPush(phase: 'start' | 'end') {
+    if (!log.on('debug')) return;
+    log.debug('forest', `bark push ${phase}`, {
+      heroX: Math.round(this.player.x),
+      wall: barkAgainstWall(this.player.x, this.bossWindDir, this.def.length),
+    });
+  }
+
+  /**
+   * When pink ends, a hero still overlapping a blocker is stuck inside it. Warns once per life
+   * (spec, Log points). Shared with Sugarplum Peaks.
+   * It runs on every map and logs under `forest` on purpose, because the log channel is shared.
+   */
+  private checkPinkEnd() {
+    const on = this.has('pink');
+    const ended = this.pinkWasOn && !on;
+    this.pinkWasOn = on;
+    if (!ended || this.pinkWarned) return;
+    const hero = this.player.body as Body;
+    for (const e of this.enemyList()) {
+      if (!e.active || !isBlocker(e.kind) || !e.body) continue;
+      if (!boxesOverlap(hero, e.body)) continue;
+      this.pinkWarned = true;
+      log.warn('forest', 'hero inside blocker', {
+        kind: e.kind,
+        heroX: Math.round(this.player.x),
+        blockerX: Math.round(e.x),
+      });
+      return;
+    }
+  }
+
   burst(tex: string, x: number, y: number, scale = 1) {
     const s = this.add
       .image(x, y, tex)
@@ -812,6 +902,47 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(ms, () => {
       s.destroy();
     });
+  }
+
+  /** One leaf shaken loose from a canopy branch. Art only, it hurts nothing. */
+  leafDrop(x: number, y: number) {
+    const leaf = this.add.rectangle(x, y, 6, 4, 0x63c74d).setDepth(7);
+    this.tweens.add({
+      targets: leaf,
+      y: y + LEAF_FALL_PX,
+      x: x + (Math.random() - 0.5) * 40,
+      alpha: 0,
+      duration: LEAF_FALL_MS,
+      onComplete: () => {
+        leaf.destroy();
+      },
+    });
+  }
+
+  /** Leaves drift down across the view while the Baboon King drums (the warning). */
+  leafShower() {
+    const cam = this.cameras.main;
+    for (let i = 0; i < LEAF_SHOWER_COUNT; i++)
+      this.time.delayedCall(Math.random() * 500, () => {
+        this.leafDrop(cam.scrollX + Math.random() * W, 40 + Math.random() * 120);
+      });
+  }
+
+  /** Rings of sound that spread from the Baboon King's mouth when he barks. */
+  barkRings(x: number, y: number) {
+    for (let i = 0; i < BARK_RING_COUNT; i++) {
+      const ring = this.add.circle(x, y, 12).setStrokeStyle(3, 0xffffff).setDepth(7).setAlpha(0);
+      this.tweens.add({
+        targets: ring,
+        scale: 9,
+        alpha: { from: 0.8, to: 0 },
+        delay: i * 220,
+        duration: 700,
+        onComplete: () => {
+          ring.destroy();
+        },
+      });
+    }
   }
 
   lavaColumn(x: number) {
@@ -863,7 +994,8 @@ export class GameScene extends Phaser.Scene {
     const interval = (d.spawnEveryMs / this.diff.spawnRate) * (0.7 + Math.random() * 0.6);
     this.nextSpawn = t + interval;
     const alive = this.enemyList().filter((e) => e.active && !e.data2.static).length;
-    if (alive >= Math.round(d.maxAlive * this.diff.maxAlive)) return;
+    const cap = Math.round(d.maxAlive * this.diff.maxAlive);
+    if (alive >= cap) return;
     if (this.player.x > d.exitX - 500) return;
     const total = d.spawnTable.reduce((a, [, w]) => a + w, 0);
     let roll = Math.random() * total;
@@ -924,13 +1056,47 @@ export class GameScene extends Phaser.Scene {
         e.dir = right ? -1 : 1;
         break;
       }
-      case 'icicle':
-        this.spawnEnemy(
-          kind,
-          p.x + (p.body as Body).velocity.x * 0.45 + (Math.random() * 120 - 40),
-          30,
-        );
+      case 'fireant': {
+        // A line of ants from one off-screen edge, shrunk so the group still fits the cap.
+        const at = edge(Math.random() < 0.65);
+        if (!at) break;
+        const n = fireAntGroupSize(this.level, alive, cap);
+        let spawned = 0;
+        for (let i = 0; i < n; i++) {
+          const x = at.x - at.dir * i * FIRE_ANT_SPACING_PX;
+          if (!solidAt(d, x)) continue;
+          this.spawnEnemy(kind, x, GROUND_Y - 50).dir = at.dir;
+          spawned++;
+        }
+        if (log.on('debug'))
+          log.debug('forest', 'ant group', {
+            asked: fireAntGroupBase(this.level),
+            spawned,
+            active: alive,
+            cap,
+          });
         break;
+      }
+      case 'mosquito':
+      case 'evilfairy': {
+        // Flyers come in off either screen edge at their own height band (spec, Enemies).
+        const preferRight = Math.random() < 0.65;
+        const x = [preferRight, !preferRight]
+          .map((right) => (right ? cam.scrollX + W + 40 : cam.scrollX - 40))
+          .find((cx) => cx >= 60 && cx <= d.length - 60);
+        if (x === undefined) break;
+        const [low, high] = kind === 'mosquito' ? MOSQUITO_SPAWN_Y : EVILFAIRY_SPAWN_Y;
+        this.spawnEnemy(kind, x, low + Math.random() * (high - low));
+        break;
+      }
+      case 'branch':
+      case 'icicle': {
+        const x = p.x + (p.body as Body).velocity.x * 0.45 + (Math.random() * 120 - 40);
+        this.spawnEnemy(kind, x, 30);
+        if (kind === 'branch' && log.on('debug'))
+          log.debug('forest', 'branch spawned', { x: Math.round(x), solid: solidAt(d, x) });
+        break;
+      }
       case 'sandworm': {
         const x = p.x + this.facing * (60 + Math.random() * 120);
         if (solidAt(d, x)) this.spawnEnemy(kind, x, GROUND_Y + 60);
@@ -976,9 +1142,26 @@ export class GameScene extends Phaser.Scene {
     return s;
   }
 
-  /** Live enemies, as a copy so callers can destroy enemies while looping. */
+  private readonly enemyScratch: Enemy[] = [];
+  private readonly enemyShotScratch: Shot[] = [];
+
+  /**
+   * Live enemies, as a copy so callers can destroy enemies while looping. The copy is one reused
+   * array, so it is only valid until the next call. Callers use it straight away and never keep it.
+   */
   private enemyList(): Enemy[] {
-    return this.enemies.getChildren().filter((e): e is Enemy => e instanceof Enemy);
+    const out = this.enemyScratch;
+    out.length = 0;
+    for (const e of this.enemies.getChildren()) if (e instanceof Enemy) out.push(e);
+    return out;
+  }
+
+  /** The enemy shots as a reused copy, so shots can be destroyed while looping. */
+  private enemyShotList(): Shot[] {
+    const out = this.enemyShotScratch;
+    out.length = 0;
+    for (const s of this.enemyShots.getChildren()) if (isShot(s)) out.push(s);
+    return out;
   }
 
   onEnemyKilled(e: Enemy) {
@@ -1222,12 +1405,14 @@ export class GameScene extends Phaser.Scene {
     if (this.resistsContact(e)) {
       if (t - e.lastContactHit > 350) {
         e.lastContactHit = t;
-        log.info('reef', 'sting resisted', { kind: e.kind, level: this.level });
+        if (this.map === 'coral')
+          log.info('reef', 'sting resisted', { kind: e.kind, level: this.level });
       }
       return;
     }
     if (this.map === 'coral' && t >= this.invulnUntil && this.isReefSting(e))
       log.info('reef', 'sting hit', { kind: e.kind, level: this.level, hp: this.hp });
+    if (e instanceof Enemy && e.kind === 'flytrap' && t >= this.invulnUntil) e.data2.hit = 1;
     this.hurtPlayer(1, e.x, e.isBoss ? 'boss' : 'enemy');
   }
 
@@ -1237,10 +1422,14 @@ export class GameScene extends Phaser.Scene {
     return e.kind === 'boxjelly' || e.kind === 'eel';
   }
 
-  /** Blue resists the reef's stings and shocks on contact (spec, Power-ups). */
+  /**
+   * Blue resists the reef's stings and shocks, and the forest's falling branches, on contact
+   * (spec, Power-ups).
+   */
   private resistsContact(e: Foe) {
-    if (this.map !== 'coral' || !this.has('blue')) return false;
-    return this.isReefSting(e);
+    if (!this.has('blue')) return false;
+    if (this.map === 'forest') return e.kind === 'branch';
+    return this.map === 'coral' && this.isReefSting(e);
   }
 
   private enemyShotHits(s: Shot) {
@@ -1320,6 +1509,7 @@ export class GameScene extends Phaser.Scene {
     this.nextSpawn = this.time.now + 2500;
     this.dying = false;
     this.reefWarned = false;
+    this.pinkWarned = false;
     log.info('life', 'respawn', {
       at: this.def.boss || !this.checkpointReached ? 'start' : 'checkpoint',
       x: Math.round(x),
@@ -1474,7 +1664,8 @@ export class GameScene extends Phaser.Scene {
             ring.destroy();
           },
         });
-        const foes: Foe[] = this.enemyList();
+        // A copy, because a defeat in this loop refills the shared enemy array.
+        const foes: Foe[] = [...this.enemyList()];
         if (this.boss?.active) foes.push(this.boss);
         foes.forEach((e) => {
           if (e.active && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 230) {
@@ -1539,7 +1730,8 @@ export class GameScene extends Phaser.Scene {
     s.destroy();
     sfx.boom();
     this.burst('boom', x, y, 1.6);
-    const foes: Foe[] = this.enemyList();
+    // A copy, because a defeat in this loop refills the shared enemy array.
+    const foes: Foe[] = [...this.enemyList()];
     if (this.boss?.active) foes.push(this.boss);
     foes.forEach((e) => {
       if (e.active && Phaser.Math.Distance.Between(x, y, e.x, e.y) < 90) e.takeDamage(dmg);
@@ -1564,24 +1756,19 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    this.checkPinkEnd();
     this.updateShots(t);
     this.enemyList().forEach((e) => {
       if (e.active) e.update(t, dtMs);
     });
-    this.enemyShots
-      .getChildren()
-      .slice()
-      .filter(isShot)
-      .forEach((s) => {
-        if (s.y > H + 60 || t > s.expireAt) s.destroy();
-        else if (
-          s.texture.key === 'bullet' ||
-          s.texture.key === 'cannonball' ||
-          s.texture.key === 'bolt'
-        )
-          return;
-        else s.angle += dt * 360;
-      });
+    for (const s of this.enemyShotList()) {
+      if (s.y > H + 60 || t > s.expireAt) s.destroy();
+      else if (s.texture.key === 'quake' && (s.x < 0 || s.x > W)) {
+        // The Baboon King's shockwaves run to the walls and stop there.
+        s.destroy();
+      } else if (NON_SPINNING_SHOTS.has(s.texture.key)) continue;
+      else s.angle += dt * 360;
+    }
     if (this.boss?.active) this.boss.update(t);
 
     if (!this.dying && !this.levelDone) {

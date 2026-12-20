@@ -53,7 +53,7 @@ describe('loadProgress with edited or corrupted storage', () => {
     ['JSON null', 'null'],
     ['a number', '42'],
     ['an unknown map', JSON.stringify({ ...valid, map: 'moon' })],
-    ['a map not released yet', JSON.stringify({ ...valid, map: 'forest' })],
+    ['a map not released yet', JSON.stringify({ ...valid, map: 'candy' })],
     ['level 0', JSON.stringify({ ...valid, level: 0 })],
     ['a level past the boss', JSON.stringify({ ...valid, level: 7 })],
     ['a fractional level', JSON.stringify({ ...valid, level: 2.5 })],
@@ -73,6 +73,17 @@ describe('loadProgress with edited or corrupted storage', () => {
 
   it('accepts the boss level', () => {
     expect(load(JSON.stringify({ ...valid, level: 6 }))?.level).toBe(6);
+  });
+
+  it('returns a Mossvine Wilds boss save unchanged', () => {
+    const forestBoss: Progress = {
+      map: 'forest',
+      level: 6,
+      character: 'elfvis',
+      difficulty: 'normal',
+    };
+
+    expect(load(JSON.stringify(forestBoss))).toEqual(forestBoss);
   });
 
   it('returns a Coral Reef boss save unchanged', () => {

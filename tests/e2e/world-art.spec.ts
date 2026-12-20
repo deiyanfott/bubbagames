@@ -220,13 +220,13 @@ test('the Controls screen shows the menu worlds and the desert sky', async ({ pa
   expect(skies).toContain('bg_desert_sky');
 });
 
-test('VICTORY after the reef boss shows the menu worlds, and ENTER returns to the Title', async ({
+test('VICTORY after the Baboon King shows the menu worlds, and ENTER returns to the Title', async ({
   page,
 }) => {
-  await openGame(page, '?map=coral&level=6&char=fairy');
+  await openGame(page, '?map=forest&level=6&char=fairy');
   await waitForScene(page, 'Game');
-  const coralTextures = await worldTextureCount(page, 'coral');
-  expect(await worldArtLog(page)).toEqual([{ maps: 'coral', drawn: coralTextures, removed: 0 }]);
+  const forestTextures = await worldTextureCount(page, 'forest');
+  expect(await worldArtLog(page)).toEqual([{ maps: 'forest', drawn: forestTextures, removed: 0 }]);
   await page.evaluate(() => {
     const g = window.__game.scene.getScene('Game') as unknown as {
       boss?: object;
@@ -241,7 +241,7 @@ test('VICTORY after the reef boss shows the menu worlds, and ENTER returns to th
     {
       maps: 'desert,tundra',
       drawn: await worldTextureCount(page, 'desert', 'tundra'),
-      removed: coralTextures,
+      removed: forestTextures,
     },
   ]);
 

@@ -1,0 +1,227 @@
+import { describe, expect, it, vi } from 'vitest';
+
+// Phaser needs a browser. The boss module only extends a sprite class at load time.
+vi.mock('phaser', () => ({
+  default: { Physics: { Arcade: { Sprite: vi.fn() } } },
+}));
+
+const { BOSS_QUEUES, DRUM_FALL_LEAD_MS, baboonSummon, fallTimeMs, poundTimedOut, summonPair } =
+  await import('./bosses');
+type Host = Parameters<typeof summonPair>[0];
+
+function fakeHost(active: number) {
+  const spawned: { kind: string; x: number; y: number }[] = [];
+  const host = {
+    enemies: { countActive: () => active + spawned.length },
+    spawnEnemy: (kind: string, x: number, y: number) => {
+      const e = { kind, x, y };
+      spawned.push(e);
+      return e;
+    },
+  } as unknown as Host;
+  return { host, spawned };
+}
+
+describe('boss move queues', () => {
+  it('keeps the Lava Monster order', () => {
+    expect(BOSS_QUEUES.lavaboss).toEqual([
+      'throw',
+      'walk',
+      'erupt',
+      'walk',
+      'summon',
+      'throw',
+      'erupt',
+    ]);
+  });
+
+  it('keeps the Evil Pirate Queen order', () => {
+    expect(BOSS_QUEUES.queen).toEqual([
+      'dash',
+      'shoot',
+      'cannon',
+      'summon',
+      'jump',
+      'dash',
+      'shoot',
+      'cannon',
+    ]);
+  });
+
+  it('keeps the Storm King order', () => {
+    expect(BOSS_QUEUES.stormking).toEqual([
+      'drift',
+      'bolts',
+      'swoop',
+      'wind',
+      'hail',
+      'drift',
+      'summon',
+      'swoop',
+      'bolts',
+    ]);
+  });
+
+  it('keeps the Driftlight Empress order: two pulses, two stings, one summon', () => {
+    expect(BOSS_QUEUES.empress).toEqual([
+      'drift',
+      'pulse',
+      'sting',
+      'pull',
+      'drift',
+      'summon',
+      'pulse',
+      'sting',
+    ]);
+  });
+
+  it('keeps the Baboon King order: toss, bark, chimps, pound, drum, toss, bark, fairies, pound', () => {
+    expect(BOSS_QUEUES.baboon).toEqual([
+      'toss',
+      'bark',
+      'chimps',
+      'pound',
+      'drum',
+      'toss',
+      'bark',
+      'fairies',
+      'pound',
+    ]);
+  });
+
+  it('has one summon in each older queue and a Chimps and a Fairies move for the Baboon King', () => {
+    const summons = new Set(['summon', 'chimps', 'fairies']);
+    for (const [boss, q] of Object.entries(BOSS_QUEUES)) {
+      expect(
+        q.filter((m) => summons.has(m)),
+        boss,
+      ).toHaveLength(boss === 'baboon' ? 2 : 1);
+    }
+    expect(BOSS_QUEUES.baboon.filter((m) => m === 'chimps')).toHaveLength(1);
+    expect(BOSS_QUEUES.baboon.filter((m) => m === 'fairies')).toHaveLength(1);
+  });
+
+  it('alternates the helpers: Chimps comes before Fairies in the queue', () => {
+    expect(BOSS_QUEUES.baboon.indexOf('chimps')).toBeLessThan(
+      BOSS_QUEUES.baboon.indexOf('fairies'),
+    );
+  });
+});
+
+describe('summonPair', () => {
+  it('spawns two of one kind, one at each wall', () => {
+    const { host, spawned } = fakeHost(0);
+    const out = summonPair(host, 'queen', 'deckhand', 300);
+    expect(out).toHaveLength(2);
+    expect(spawned.map((e) => e.kind)).toEqual(['deckhand', 'deckhand']);
+    expect(spawned[0]?.x).toBeLessThan(spawned[1]?.x ?? 0);
+  });
+
+  it('returns the left helper first, so the Empress can point each eel inward', () => {
+    // Boss.update gives the first eel dir 1 (swim right) and the second dir -1 (swim left).
+    const { host } = fakeHost(0);
+
+    const [first, second] = summonPair(host, 'empress', 'eel', 300);
+
+    expect(first.x).toBeLessThan(480);
+    expect(second.x).toBeGreaterThan(480);
+  });
+
+  it('spawns nothing when 4 or more enemies are active', () => {
+    const { host, spawned } = fakeHost(4);
+    expect(summonPair(host, 'lavaboss', 'imp', 300)).toEqual([]);
+    expect(spawned).toHaveLength(0);
+  });
+
+  it('still spawns at 3 active', () => {
+    const { host, spawned } = fakeHost(3);
+    expect(summonPair(host, 'lavaboss', 'imp', 300)).toHaveLength(2);
+    expect(spawned).toHaveLength(2);
+  });
+
+  it('adds at most 2 enemies in one move even when BOSS_SUMMONS lists two kinds', () => {
+    // A future boss lists two helper kinds. One summon move still uses only the one it is given.
+    const kinds = ['eel', 'imp'] as const;
+    const { host, spawned } = fakeHost(0);
+    summonPair(host, 'empress', kinds[0], 300);
+    expect(spawned).toHaveLength(2);
+    expect(new Set(spawned.map((e) => e.kind))).toEqual(new Set(['eel']));
+  });
+});
+
+describe('baboonSummon', () => {
+  it('a Chimps move adds only chimpanzees, two of them, on the floor', () => {
+    const { host, spawned } = fakeHost(0);
+    const out = baboonSummon(host, 'chimps');
+    expect(out).toHaveLength(2);
+    expect(spawned.map((e) => e.kind)).toEqual(['chimp', 'chimp']);
+    expect(spawned[0]?.y).toBeGreaterThan(300);
+  });
+
+  it('a Fairies move adds only evil fairies, two of them, in the air', () => {
+    const { host, spawned } = fakeHost(0);
+    const out = baboonSummon(host, 'fairies');
+    expect(out).toHaveLength(2);
+    expect(spawned.map((e) => e.kind)).toEqual(['evilfairy', 'evilfairy']);
+    expect(spawned[0]?.y).toBeLessThan(300);
+  });
+
+  it('puts one helper at each wall', () => {
+    const { host, spawned } = fakeHost(0);
+    baboonSummon(host, 'chimps');
+    expect(spawned[0]?.x).toBe(40);
+    expect(spawned[1]?.x).toBe(920);
+  });
+
+  it('adds nothing when 4 enemies are active, for either move', () => {
+    for (const move of ['chimps', 'fairies'] as const) {
+      const { host, spawned } = fakeHost(4);
+      expect(baboonSummon(host, move)).toEqual([]);
+      expect(spawned).toHaveLength(0);
+    }
+  });
+});
+
+describe('drum branch timing', () => {
+  const FRAME_MS = 1000 / 60;
+  const SPEED = 380;
+  const GRAVITY = 1500;
+  const DROP_Y = -20;
+  const FLOOR_Y = 396;
+
+  /** Frames until a branch released at time 0 reaches the floor, as arcade physics steps it. */
+  function landingMs(): number {
+    let y = DROP_Y;
+    let vy = SPEED;
+    let ms = 0;
+    while (y < FLOOR_Y) {
+      vy += (GRAVITY * FRAME_MS) / 1000;
+      y += (vy * FRAME_MS) / 1000;
+      ms += FRAME_MS;
+    }
+    return ms;
+  }
+
+  it('works the fall time out from speed, gravity and drop height', () => {
+    expect(fallTimeMs(SPEED, GRAVITY, DROP_Y, FLOOR_Y)).toBeCloseTo(DRUM_FALL_LEAD_MS, 5);
+    expect(fallTimeMs(0, 1000, 0, 500)).toBeCloseTo(1000, 5);
+  });
+
+  it.each([
+    ['first branch', 800],
+    ['last branch at rage', 800 + 4 * 160],
+  ])('lands the %s within one frame of its warning end', (_name, warnMs) => {
+    const releasedAt = warnMs - DRUM_FALL_LEAD_MS;
+
+    const landedAt = releasedAt + landingMs();
+
+    expect(Math.abs(landedAt - warnMs)).toBeLessThanOrEqual(17);
+  });
+});
+
+describe('poundTimedOut', () => {
+  it('counts physics time, not the clock', () => {
+    expect(poundTimedOut(179)).toBe(false);
+    expect(poundTimedOut(181)).toBe(true);
+  });
+});
