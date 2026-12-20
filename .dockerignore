@@ -1,17 +1,21 @@
-# Keep secrets, git data, local tooling and host build output out of the pen-test image
-# (docker/pen-test/Dockerfile). Mac node_modules hold macOS binaries, so the image installs its own.
-.git
-.github
-.claude
-.pnpm-store
-node_modules
-dist
-coverage
-test-results
-playwright-report
-HANDOVER.md
-.env
-.env.*
+# Allow list: everything is excluded, then only what pnpm install, pnpm build and
+# tests/e2e/serve-dist.mjs need comes back in. The deny lines at the end win over the allow
+# lines, so no secret returns from inside an allowed folder.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!index.html
+!tsconfig.json
+!*.config.ts
+!src
+!public
+!tests
+**/.env
+**/.env.*
+**/.dev.vars*
+**/*.local
 **/*.pem
 **/*.key
 **/*.p8
+**/.DS_Store
