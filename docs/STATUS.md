@@ -13,7 +13,9 @@ build plan in ADR 0012 (steps 1 to 10). W1 merged as #29 and W2 as #31. Built an
 
 - Branch protection: the repo went public on 2026-12-21, so rulesets are now available on GitHub
   Free. Which ruleset to add is the user's decision. Proposed: squash only, require `check`, `e2e`
-  and `pr-title`, block force pushes and deletions. `e2e` is the gate job from ADR 0011.
+  and `pr-title`, block force pushes and deletions. `e2e` is the gate job from ADR 0011. With it,
+  a CODEOWNERS file that makes `.github/` need the owner's review, because a fork PR runs its own
+  copy of the workflows (docs/reviews/2026-12-21-ci-skip-ci-on-description-edits-fixes.md).
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
@@ -294,7 +296,8 @@ stays `'candy'`.
 - [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
       that trigger. Planned on `ci/skip-ci-on-description-edits`: `pr-title` moves to its own
       workflow as one job with a title step and a base-change guard step, and `CI` drops
-      `edited` (ADR 0011, amendment 2026-12-21).
+      `edited` (ADR 0011, amendment 2026-12-21). Review fixes S1 and S2 are open
+      (docs/reviews/2026-12-21-ci-skip-ci-on-description-edits-fixes.md).
 
 ### Deferred from the PR #33 review (docs/reviews/2026-12-20-build-pen-test-container-fixes.md)
 
