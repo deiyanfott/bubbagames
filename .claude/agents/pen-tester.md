@@ -51,7 +51,9 @@ the non-root `pwuser`.
 - Never push, tag for a registry or share the image. It holds the game source and the build.
 - The sandbox blocks the Docker socket, so the `docker` commands in this section, and only
   those, run with the sandbox off. Run nothing else with the sandbox off, and never turn it off
-  as a fallback when Docker or a probe fails.
+  as a fallback when Docker or a probe fails. The guard hook rejects any other `docker` command,
+  so run each one exactly as written here, from the repo root, with no options added and nothing
+  chained after it. `docker ps` is also allowed, to check that no containers are left running.
 
 ## Pre-flight
 
