@@ -65,6 +65,17 @@ const BARK_END_MS = 1900;
 const POUND_LEAP_LIFT = 760;
 const POUND_REST_MS = 600;
 const POUND_END_MS = 3000;
+/** Arcade physics advances one fixed step per drawn frame. */
+const PHYSICS_STEP_MS = 1000 / 60;
+
+/**
+ * True once the pound has run `limitMs` of physics time. Physics moves one fixed step per drawn
+ * frame, so on a slow device the leap takes longer on the clock. Counting frames keeps the limit
+ * in the same time as the leap, so the quakes still happen. It stays a safety limit only.
+ */
+export function poundTimedOut(frames: number, limitMs: number = POUND_END_MS): boolean {
+  return frames * PHYSICS_STEP_MS > limitMs;
+}
 const QUAKE_SPEED = 340;
 /** The shockwave is about 36 px tall (spec), so its centre sits half that above the floor. */
 const QUAKE_HALF_HEIGHT = 18;
@@ -154,6 +165,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   kind = 'boss';
   private queue: BossMove[] = [];
   private poundLandedAt = 0;
+  private poundFrames = 0;
 
   constructor(scene: GameScene, kind: BossKind, hp: number) {
     super(scene, W - 170, isFloater(kind) ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
@@ -218,6 +230,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.state = move;
     this.stateAt = t;
     this.step = 0;
+    this.poundFrames = 0;
     log.info('boss', 'move', {
       kind: this.bossKind,
       move,
@@ -473,6 +486,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         if (age > 900) this.next(t);
         break;
       case 'pound': {
+        this.poundFrames++;
         const onGround = b.blocked.down || b.touching.down;
         if (this.step === 0 && onGround) {
           this.step = 1;
@@ -493,7 +507,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
               false,
             ).setFlipX(dir < 0);
         }
-        if ((this.step === 2 && t - this.poundLandedAt > POUND_REST_MS) || age > POUND_END_MS) {
+        if (
+          (this.step === 2 && t - this.poundLandedAt > POUND_REST_MS) ||
+          poundTimedOut(this.poundFrames)
+        ) {
           b.setVelocityX(0);
           this.next(t);
         }

@@ -5,7 +5,7 @@ vi.mock('phaser', () => ({
   default: { Physics: { Arcade: { Sprite: vi.fn() } } },
 }));
 
-const { BOSS_QUEUES, DRUM_FALL_LEAD_MS, baboonSummon, fallTimeMs, summonPair } =
+const { BOSS_QUEUES, DRUM_FALL_LEAD_MS, baboonSummon, fallTimeMs, poundTimedOut, summonPair } =
   await import('./bosses');
 type Host = Parameters<typeof summonPair>[0];
 
@@ -216,5 +216,12 @@ describe('drum branch timing', () => {
     const landedAt = releasedAt + landingMs();
 
     expect(Math.abs(landedAt - warnMs)).toBeLessThanOrEqual(17);
+  });
+});
+
+describe('poundTimedOut', () => {
+  it('counts physics time, not the clock', () => {
+    expect(poundTimedOut(179)).toBe(false);
+    expect(poundTimedOut(181)).toBe(true);
   });
 });
