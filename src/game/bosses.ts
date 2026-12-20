@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { BOSS_PULL_PUSH, GRAVITY, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
 import { BOSS_SUMMONS, type EnemyKind } from './level';
+import { closeOpenMove } from './forest';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
 import type { Enemy } from './enemies';
@@ -74,8 +75,21 @@ const PHYSICS_STEP_MS = 1000 / 60;
  * in the same time as the leap, so the quakes still happen. It stays a safety limit only.
  */
 export function poundTimedOut(frames: number, limitMs: number = POUND_END_MS): boolean {
-  return frames * PHYSICS_STEP_MS > limitMs;
+  return stepsTimedOut(frames, limitMs);
 }
+
+/**
+ * True once `steps` physics steps add up to more than `limitMs`. Any move whose end depends on
+ * movement counts steps with this, so it runs the same length on a slow device.
+ */
+export function stepsTimedOut(steps: number, limitMs: number): boolean {
+  return steps * PHYSICS_STEP_MS > limitMs;
+}
+
+/** Both texture keys of every boss, built once so the per-frame animation allocates no strings. */
+const BOSS_FRAME_KEYS = Object.fromEntries(
+  Object.keys(BOSS_QUEUES).map((k) => [k, [`${k}_0`, `${k}_1`] as const]),
+) as Record<BossKind, readonly [string, string]>;
 const QUAKE_SPEED = 340;
 /** The shockwave is about 36 px tall (spec), so its centre sits half that above the floor. */
 const QUAKE_HALF_HEIGHT = 18;
@@ -210,6 +224,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       () => this.active && this.clearTint().setTintMode(Phaser.TintModes.MULTIPLY),
     );
     if (this.hp <= 0) {
+      // A bark cut short by the defeat still logs its end.
+      closeOpenMove(this.state === 'bark' && this.step === 1, () => {
+        this.game2.barkPush('end');
+      });
       this.game2.onBossDefeated(this);
       return true;
     }
@@ -247,9 +265,15 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
     // The Baboon King's frame 1 is the open-mouthed bark, so only the bark shows it.
-    const frame =
-      this.bossKind === 'baboon' ? Number(this.state === 'bark') : Math.floor(t / 300) % 2;
-    this.setTexture(`${this.bossKind}_${frame}`);
+    const frame: 0 | 1 =
+      this.bossKind === 'baboon'
+        ? this.state === 'bark'
+          ? 1
+          : 0
+        : Math.floor(t / 300) % 2
+          ? 1
+          : 0;
+    this.setTexture(BOSS_FRAME_KEYS[this.bossKind][frame]);
     if (this.hp <= 0) {
       b.setVelocity(0, 0);
       return;

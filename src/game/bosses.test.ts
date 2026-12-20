@@ -2,11 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 
 // Phaser needs a browser. The boss module only extends a sprite class at load time.
 vi.mock('phaser', () => ({
-  default: { Physics: { Arcade: { Sprite: vi.fn() } } },
+  default: { Physics: { Arcade: { Sprite: vi.fn() } }, TintModes: { FILL: 1, MULTIPLY: 0 } },
 }));
 
-const { BOSS_QUEUES, DRUM_FALL_LEAD_MS, baboonSummon, fallTimeMs, poundTimedOut, summonPair } =
-  await import('./bosses');
+const {
+  Boss,
+  BOSS_QUEUES,
+  DRUM_FALL_LEAD_MS,
+  baboonSummon,
+  fallTimeMs,
+  poundTimedOut,
+  stepsTimedOut,
+  summonPair,
+} = await import('./bosses');
 type Host = Parameters<typeof summonPair>[0];
 
 function fakeHost(active: number) {
@@ -223,5 +231,51 @@ describe('poundTimedOut', () => {
   it('counts physics time, not the clock', () => {
     expect(poundTimedOut(179)).toBe(false);
     expect(poundTimedOut(181)).toBe(true);
+  });
+});
+
+describe('stepsTimedOut', () => {
+  it('holds the pound limit at 179 and 181 steps for 3000 ms', () => {
+    expect(stepsTimedOut(179, 3000)).toBe(false);
+    expect(stepsTimedOut(181, 3000)).toBe(true);
+  });
+
+  it('uses the limit it is given', () => {
+    expect(stepsTimedOut(59, 1000)).toBe(false);
+    expect(stepsTimedOut(62, 1000)).toBe(true);
+  });
+});
+
+describe('a defeat mid-bark', () => {
+  it('logs bark push end once through the shared path', () => {
+    const barkPush = vi.fn();
+    const onBossDefeated = vi.fn();
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    Object.assign(boss, {
+      hp: 1,
+      state: 'bark',
+      step: 1,
+      game2: { barkPush, onBossDefeated },
+      setTint: () => ({ setTintMode: vi.fn() }),
+      scene: { time: { delayedCall: vi.fn() } },
+    });
+    expect(boss.takeDamage(5)).toBe(true);
+    expect(barkPush).toHaveBeenCalledExactlyOnceWith('end');
+    expect(onBossDefeated).toHaveBeenCalled();
+  });
+
+  it('logs nothing when the bark push has not started', () => {
+    const barkPush = vi.fn();
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    Object.assign(boss, {
+      hp: 1,
+      state: 'bark',
+      step: 0,
+      game2: { barkPush, onBossDefeated: vi.fn() },
+      setTint: () => ({ setTintMode: vi.fn() }),
+      scene: { time: { delayedCall: vi.fn() } },
+    });
+    boss.takeDamage(5);
+    expect(barkPush).not.toHaveBeenCalled();
   });
 });

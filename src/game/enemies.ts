@@ -15,6 +15,7 @@ import {
   FLYTRAP_REACH_PX,
   antHeading,
   branchLanded,
+  closeOpenMove,
   flytrapNext,
   flytrapSees,
   mosquitoPhase,
@@ -337,6 +338,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       () => this.active && this.clearTint().setTintMode(Phaser.TintModes.MULTIPLY),
     );
     if (this.hp <= 0) {
+      // A snap cut short by the kill still logs its end.
+      closeOpenMove(this.kind === 'flytrap' && this.state === 'snap', () => {
+        this.game2.flytrapSnapEnd(this);
+      });
       this.game2.onEnemyKilled(this);
       return true;
     }
