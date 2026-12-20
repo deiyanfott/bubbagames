@@ -1,7 +1,7 @@
 // The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King, the Driftlight Empress
 // and the Baboon King.
 import Phaser from 'phaser';
-import { BOSS_PULL_PUSH, GROUND_Y, T, W, pulseOrbCount } from '../constants';
+import { BOSS_PULL_PUSH, GRAVITY, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
 import { BOSS_SUMMONS, type EnemyKind } from './level';
 import { swimLaneY } from './swim';
@@ -72,9 +72,22 @@ const DRUM_SLAP_MS = 600;
 const DRUM_WARN_MS = 800;
 const DRUM_WARN_STEP_MS = 160;
 const DRUM_END_MS = 2000;
-/** A branch is released this long before its warning ends, so it lands as the warning does. */
-const DRUM_FALL_LEAD_MS = 450;
 const DRUM_FALL_SPEED = 380;
+/** Drum branches are released just above the top edge of the screen. */
+const DRUM_DROP_Y = -20;
+
+/**
+ * Time in ms for a branch dropped at `dropY` with downward speed `speed` to fall under `gravity`
+ * to `floorY`. This solves dropY + speed * t + gravity * t * t / 2 = floorY for t.
+ */
+export function fallTimeMs(speed: number, gravity: number, dropY: number, floorY: number): number {
+  const drop = floorY - dropY;
+  const t = (-speed + Math.sqrt(speed * speed + 2 * gravity * drop)) / gravity;
+  return t * 1000;
+}
+
+/** A branch is released this long before its warning ends, so it lands as the warning does. */
+export const DRUM_FALL_LEAD_MS = fallTimeMs(DRUM_FALL_SPEED, GRAVITY, DRUM_DROP_Y, GROUND_Y);
 /** Chimps arrive on the floor and evil fairies in the air (spec, Boss moves). */
 const CHIMP_SUMMON_Y = GROUND_Y - 40;
 const FAIRY_SUMMON_Y = GROUND_Y - 200;
@@ -501,7 +514,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
             g.time.delayedCall(
               warnMs - DRUM_FALL_LEAD_MS,
               () =>
-                this.active && g.enemyShot('branchfall', x, -20, 0, DRUM_FALL_SPEED, true, 1, true),
+                this.active &&
+                this.hp > 0 &&
+                g.enemyShot('branchfall', x, DRUM_DROP_Y, 0, DRUM_FALL_SPEED, true, 1, true),
             );
           });
         }

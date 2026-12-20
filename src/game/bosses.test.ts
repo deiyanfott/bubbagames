@@ -5,7 +5,8 @@ vi.mock('phaser', () => ({
   default: { Physics: { Arcade: { Sprite: vi.fn() } } },
 }));
 
-const { BOSS_QUEUES, baboonSummon, summonPair } = await import('./bosses');
+const { BOSS_QUEUES, DRUM_FALL_LEAD_MS, baboonSummon, fallTimeMs, summonPair } =
+  await import('./bosses');
 type Host = Parameters<typeof summonPair>[0];
 
 function fakeHost(active: number) {
@@ -168,5 +169,42 @@ describe('baboonSummon', () => {
       expect(baboonSummon(host, move)).toEqual([]);
       expect(spawned).toHaveLength(0);
     }
+  });
+});
+
+describe('drum branch timing', () => {
+  const FRAME_MS = 1000 / 60;
+  const SPEED = 380;
+  const GRAVITY = 1500;
+  const DROP_Y = -20;
+  const FLOOR_Y = 396;
+
+  /** Frames until a branch released at time 0 reaches the floor, as arcade physics steps it. */
+  function landingMs(): number {
+    let y = DROP_Y;
+    let vy = SPEED;
+    let ms = 0;
+    while (y < FLOOR_Y) {
+      vy += (GRAVITY * FRAME_MS) / 1000;
+      y += (vy * FRAME_MS) / 1000;
+      ms += FRAME_MS;
+    }
+    return ms;
+  }
+
+  it('works the fall time out from speed, gravity and drop height', () => {
+    expect(fallTimeMs(SPEED, GRAVITY, DROP_Y, FLOOR_Y)).toBeCloseTo(DRUM_FALL_LEAD_MS, 5);
+    expect(fallTimeMs(0, 1000, 0, 500)).toBeCloseTo(1000, 5);
+  });
+
+  it.each([
+    ['first branch', 800],
+    ['last branch at rage', 800 + 4 * 160],
+  ])('lands the %s within one frame of its warning end', (_name, warnMs) => {
+    const releasedAt = warnMs - DRUM_FALL_LEAD_MS;
+
+    const landedAt = releasedAt + landingMs();
+
+    expect(Math.abs(landedAt - warnMs)).toBeLessThanOrEqual(17);
   });
 });

@@ -56,6 +56,8 @@ import {
   FIRE_ANT_SPACING_PX,
   fireAntGroupBase,
   fireAntGroupSize,
+  EVILFAIRY_SPAWN_Y,
+  MOSQUITO_SPAWN_Y,
 } from '../game/forest';
 import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
@@ -857,6 +859,7 @@ export class GameScene extends Phaser.Scene {
   /**
    * When pink ends, a hero still overlapping a blocker is stuck inside it. Warns once per life
    * (spec, Log points). Shared with Sugarplum Peaks.
+   * It runs on every map and logs under `forest` on purpose, because the log channel is shared.
    */
   private checkPinkEnd() {
     const on = this.has('pink');
@@ -1082,7 +1085,7 @@ export class GameScene extends Phaser.Scene {
           .map((right) => (right ? cam.scrollX + W + 40 : cam.scrollX - 40))
           .find((cx) => cx >= 60 && cx <= d.length - 60);
         if (x === undefined) break;
-        const [low, high] = kind === 'mosquito' ? [140, 260] : [150, 230];
+        const [low, high] = kind === 'mosquito' ? MOSQUITO_SPAWN_Y : EVILFAIRY_SPAWN_Y;
         this.spawnEnemy(kind, x, low + Math.random() * (high - low));
         break;
       }
@@ -1661,7 +1664,8 @@ export class GameScene extends Phaser.Scene {
             ring.destroy();
           },
         });
-        const foes: Foe[] = this.enemyList();
+        // A copy, because a defeat in this loop refills the shared enemy array.
+        const foes: Foe[] = [...this.enemyList()];
         if (this.boss?.active) foes.push(this.boss);
         foes.forEach((e) => {
           if (e.active && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 230) {
@@ -1726,7 +1730,8 @@ export class GameScene extends Phaser.Scene {
     s.destroy();
     sfx.boom();
     this.burst('boom', x, y, 1.6);
-    const foes: Foe[] = this.enemyList();
+    // A copy, because a defeat in this loop refills the shared enemy array.
+    const foes: Foe[] = [...this.enemyList()];
     if (this.boss?.active) foes.push(this.boss);
     foes.forEach((e) => {
       if (e.active && Phaser.Math.Distance.Between(x, y, e.x, e.y) < 90) e.takeDamage(dmg);

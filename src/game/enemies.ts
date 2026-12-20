@@ -35,10 +35,13 @@ interface KindDef {
   /** Enemy belongs to the desert/heat side (for ant/penguin resistances). */
 }
 
-/** Both texture keys of every kind, built once so the per-frame animation allocates no strings. */
-const ENEMY_FRAME_KEYS = new Map<string, readonly string[]>(
+/**
+ * Both texture keys of every kind, built once so the per-frame animation allocates no strings.
+ * The cast is safe because the entries come from every key of `ENEMY_TEX`, a record over all kinds.
+ */
+const ENEMY_FRAME_KEYS = Object.fromEntries(
   Object.entries(ENEMY_TEX).map(([kind, tex]) => [kind, [`${tex}_0`, `${tex}_1`]]),
-);
+) as unknown as Record<EnemyKind, readonly [string, string]>;
 
 /** Urchin hitbox with spikes in, then out (1.5 times wider and taller, same bottom edge). */
 const URCHIN_BODY_IN: [number, number, number, number] = [30, 30, 6, 12];
@@ -253,7 +256,10 @@ export const isBlocker = (k: string) =>
 export const isHarmlessBlocker = (k: string) => k === 'seaweed';
 /** Reef enemies that swim with no gravity and are removed when far from the camera. */
 export const isSwimmer = (k: string) => k === 'shark' || k === 'boxjelly' || k === 'eel';
-/** Flying enemies are removed when far from the camera: swimmers and the forest's mosquito and fairy. */
+/**
+ * Enemies removed when far from the camera: swimmers and the forest's mosquito and evil fairy
+ * (spec, Enemies).
+ */
 const isFarRemoved = (k: string) => isSwimmer(k) || k === 'mosquito' || k === 'evilfairy';
 
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
@@ -339,7 +345,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   anim2(t: number, speed = 180) {
     if (isWind(this.kind)) return;
-    this.setFrame2(ENEMY_FRAME_KEYS.get(this.kind) ?? [], Math.floor(t / speed) % 2);
+    this.setFrame2(ENEMY_FRAME_KEYS[this.kind], Math.floor(t / speed) % 2);
   }
 
   update(t: number, _dtMs: number) {
@@ -641,7 +647,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /** Is this enemy within 1100 px of x? Flyers and swimmers beyond that are removed. */
   private near(x: number) {
-    return Math.abs(this.x - x) <= SWIMMER_KEEP_PX;
+    return Math.abs(this.x - x) <= FAR_REMOVE_PX;
   }
 
   /**
@@ -981,8 +987,8 @@ const EEL_LURK_MS = 700;
 const EEL_DART_SPEED = 460;
 const JELLY_FRAMES = ['boxjelly_0', 'boxjelly_1'] as const;
 const EEL_FRAMES = ['eel_0', 'eel_1'] as const;
-/** Swimmers farther than this from the camera centre are removed (spec, Enemies). */
-const SWIMMER_KEEP_PX = 1100;
+/** Far-removed enemies farther than this from the camera centre are removed (spec, Enemies). */
+const FAR_REMOVE_PX = 1100;
 
 /**
  * Mossvine Wilds timing rule (spec, Mossvine Wilds, Enemies): speeds are multiplied by the

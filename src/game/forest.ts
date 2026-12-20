@@ -11,6 +11,9 @@ import type { LevelDef } from './level';
 export const FLYTRAP_WARN_MS = 350;
 export const FLYTRAP_SNAP_MS = 250;
 export const FLYTRAP_REST_MS = 1400;
+/** Flyers enter off-screen at a height between these y values (spec, Enemies table). */
+export const MOSQUITO_SPAWN_Y: readonly [number, number] = [140, 260];
+export const EVILFAIRY_SPAWN_Y: readonly [number, number] = [150, 230];
 /** The hero is "near" within this many px across and this many px up or down. */
 export const FLYTRAP_RANGE_X_PX = 110;
 export const FLYTRAP_RANGE_Y_PX = 80;
@@ -23,9 +26,10 @@ export function flytrapSees(dx: number, dy: number): boolean {
 }
 
 /**
- * The flytrap's next state. `ageMs` is the time spent in `state` and `enemySpeed` is the
- * difficulty's multiplier. Any state other than the three timed ones waits for the hero, the rest is divided by the speed and the
- * warning and the snap are fixed.
+ * The flytrap's next state. `ageMs` is the time spent in `state`.
+ * `enemySpeed` is the difficulty's multiplier. It divides the `rest` time only.
+ * The warning and the snap last the same on every difficulty.
+ * Any other state waits for the hero to come near.
  */
 export function flytrapNext(
   state: string,
