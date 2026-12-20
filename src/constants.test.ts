@@ -7,6 +7,7 @@ import {
   LEVELS_PER_MAP,
   MAP_ORDER,
   NORMAL_LEVELS,
+  SPECIAL_COOLDOWN_MS,
   charById,
   jumpPx,
   powerDesc,
@@ -44,6 +45,12 @@ describe('heroes', () => {
 
   it('explains an unknown hero id instead of returning nothing', () => {
     expect(() => charById('dragon' as CharId)).toThrow('Unknown hero id: dragon');
+  });
+});
+
+describe('special cooldowns', () => {
+  it.each(CHARACTERS.map((c) => c.id))('%s has one positive cooldown', (id) => {
+    expect(SPECIAL_COOLDOWN_MS[id]).toBeGreaterThan(0);
   });
 });
 

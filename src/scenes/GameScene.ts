@@ -28,6 +28,7 @@ import {
   jumpPx,
   powerDesc,
   speedPx,
+  SPECIAL_COOLDOWN_MS,
 } from '../constants';
 import type { EnemyKind, LevelDef } from '../game/level';
 import {
@@ -580,15 +581,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private applyCharacterCooldown() {
-    const cd: Record<CharId, number> = {
-      ant: 4000,
-      penguin: 2500,
-      fairy: 3000,
-      elfvis: 5000,
-      santa: 3500,
-      mermaid: 8000,
-    };
-    this.specialCooldown = cd[this.charDef.id];
+    this.specialCooldown = SPECIAL_COOLDOWN_MS[this.charDef.id];
   }
 
   private buildColliders() {

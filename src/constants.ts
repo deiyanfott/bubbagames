@@ -185,6 +185,16 @@ export const CHARACTERS: CharDef[] = [
   },
 ];
 
+/** Milliseconds before each hero's special can be used again. */
+export const SPECIAL_COOLDOWN_MS: Readonly<Record<CharId, number>> = {
+  ant: 4000,
+  penguin: 2500,
+  fairy: 3000,
+  elfvis: 5000,
+  santa: 3500,
+  mermaid: 8000,
+};
+
 /** The hero with this id. Ids come from CharId, so a miss means the hero list is out of date. */
 export function charById(id: CharId): CharDef {
   const hero = CHARACTERS.find((c) => c.id === id);
