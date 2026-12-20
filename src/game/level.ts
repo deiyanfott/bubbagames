@@ -49,7 +49,14 @@ export type EnemyKind =
   | 'boxjelly'
   | 'eel'
   | 'urchin'
-  | 'seaweed';
+  | 'seaweed'
+  | 'flytrap'
+  | 'branch'
+  | 'fireant'
+  | 'mosquito'
+  | 'boulder'
+  | 'chimp'
+  | 'evilfairy';
 
 /** A stretch where wind gusts push the player, usually toward a gap. */
 export interface Wind {
@@ -227,10 +234,43 @@ const SPAWNS: Partial<Record<MapId, SpawnTable>> = {
       ['eel', 2],
     ],
   ],
+  // Mossvine Wilds (docs/spec/game-design.md, Levels). "fireant" is one entry that spawns a group.
+  // Flytraps are placed by the generator, not spawned. Chimpanzees and evil fairies join on 4 and 5.
+  forest: [
+    [
+      ['fireant', 3],
+      ['mosquito', 1],
+      ['branch', 2],
+    ],
+    [
+      ['fireant', 3],
+      ['mosquito', 2],
+      ['branch', 2],
+    ],
+    [
+      ['fireant', 3],
+      ['mosquito', 3],
+      ['branch', 3],
+    ],
+    [
+      ['fireant', 3],
+      ['mosquito', 3],
+      ['branch', 3],
+      ['chimp', 2],
+      ['evilfairy', 1],
+    ],
+    [
+      ['fireant', 3],
+      ['mosquito', 3],
+      ['branch', 4],
+      ['chimp', 2],
+      ['evilfairy', 2],
+    ],
+  ],
 };
 
-/** Layout seed base for each map. The reef has its own so it doesn't mirror the Tundra or Cloud Palace. */
-const SEED_BASE: Partial<Record<MapId, number>> = { desert: 1000, coral: 4000 };
+/** Layout seed base for each map. The reef and the forest have their own so they don't mirror the Tundra or Cloud Palace. */
+const SEED_BASE: Partial<Record<MapId, number>> = { desert: 1000, coral: 4000, forest: 5000 };
 
 /** The seed a level is built from, so a bug report can name an exact layout. */
 export function levelSeed(map: MapId, level: number): number {
@@ -295,6 +335,11 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     addN('wind', [0, 1, 2, 2, 3][level - 1]);
     addN('deco', [1, 2, 2, 3, 3][level - 1]); // seaweed
     addN('deco2', [2, 2, 3, 3, 4][level - 1]); // urchins
+  } else if (map === 'forest') {
+    // Ravines and boulders: ceil((level + 1) / 2). Flytraps: 1 + ceil(level / 2).
+    addN('pit', Math.ceil((level + 1) / 2));
+    addN('deco', Math.ceil((level + 1) / 2)); // boulders
+    addN('deco2', 1 + Math.ceil(level / 2)); // flytraps
   } else {
     addN('wind', Math.ceil((level + 1) / 2));
     addN('pit', Math.max(1, level - 1));
@@ -305,7 +350,7 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     const j = Math.floor(r() * (i + 1));
     [features[i], features[j]] = [features[j], features[i]];
   }
-  if (map === 'cloud' || map === 'coral') {
+  if (map === 'cloud' || map === 'coral' || map === 'forest') {
     // Interleave feature types (wind, gap, thin cloud, statue, wind, ...) so every type appears even if space runs out
     const byType = new Map<Feature, Feature[]>();
     features.forEach((f) => byType.set(f, [...(byType.get(f) ?? []), f]));
@@ -369,7 +414,10 @@ export function buildLevel(map: MapId, level: number): LevelDef {
       }
     }
     t +=
-      w + (map === 'cloud' || map === 'coral' ? 3 + Math.floor(r() * 2) : 3 + Math.floor(r() * 3));
+      w +
+      (map === 'cloud' || map === 'coral' || map === 'forest'
+        ? 3 + Math.floor(r() * 2)
+        : 3 + Math.floor(r() * 3));
   }
   closeSeg(tiles);
   // Make sure there are high platforms for the placed gold/rainbow power-ups
@@ -407,6 +455,8 @@ function staticKind(map: MapId, primary: boolean): EnemyKind {
       return 'statue';
     case 'coral':
       return primary ? 'seaweed' : 'urchin';
+    case 'forest':
+      return primary ? 'boulder' : 'flytrap';
     default:
       return primary ? 'seal' : 'snowman';
   }
@@ -418,6 +468,7 @@ export const WORLD_BOSS: Readonly<Partial<Record<MapId, BossKind>>> = {
   tundra: 'queen',
   cloud: 'stormking',
   coral: 'empress',
+  forest: 'baboon',
 };
 
 /** The enemy kinds each boss summons, so the art of a world covers them. */
@@ -426,6 +477,8 @@ export const BOSS_SUMMONS: Readonly<Record<BossKind, readonly EnemyKind[]>> = {
   queen: ['deckhand'],
   stormking: ['stormimp'],
   empress: ['eel'],
+  // Chimps summons the first kind and Fairies the second (docs/spec/game-design.md, Boss moves).
+  baboon: ['chimp', 'evilfairy'],
 };
 
 /**
@@ -457,6 +510,16 @@ export const ENEMY_TEX: Readonly<Record<EnemyKind, string>> = {
   eel: 'eel',
   urchin: 'urchin',
   seaweed: 'seaweed',
+  flytrap: 'flytrap',
+  branch: 'branch',
+  fireant: 'fireant',
+  mosquito: 'mosquito',
+  // The boulder obstacle's frames are boulder_0 and boulder_1. The Tundra yeti's shot is the
+  // different key `boulder`, so the two never share a texture.
+  boulder: 'boulder',
+  chimp: 'chimp',
+  // Not `fairy`: fairy_0 and fairy_1 are the hero.
+  evilfairy: 'evilfairy',
 };
 
 /** Gusty enemies drawn with graphics instead of a sprite texture. */

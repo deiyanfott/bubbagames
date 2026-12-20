@@ -247,6 +247,22 @@ describe('console output', () => {
   });
 });
 
+describe('the forest category', () => {
+  it('records forest entries with game coordinates', async () => {
+    const { log } = await loadLog();
+    log.setThreshold('debug');
+    log.clear();
+
+    log.warn('forest', 'hero inside blocker', { kind: 'boulder', heroX: 10, blockerX: 12 });
+    log.debug('forest', 'bark push start', { heroX: 5, wall: false });
+
+    expect(log.entries().map((e) => [e.cat, e.msg])).toEqual([
+      ['forest', 'hero inside blocker'],
+      ['forest', 'bark push start'],
+    ]);
+  });
+});
+
 describe('errorName', () => {
   it('gives an error its name and anything else its type', async () => {
     const { errorName } = await loadLog();

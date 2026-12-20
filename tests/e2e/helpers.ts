@@ -311,6 +311,24 @@ export async function waitFrames(page: Page, frames = 10) {
   );
 }
 
+/**
+ * Waits until the game has run for `ms` more milliseconds of its own clock and drawn at least
+ * `minFrames` frames. Use it when the rule under test works on time (a log written at most every
+ * 2 s, say), where a frame count covers a different span of game time at every frame rate.
+ */
+export async function waitGameMs(page: Page, ms: number, minFrames = 10) {
+  const start = await page.evaluate(() => ({
+    time: window.__game.loop.time,
+    frame: window.__game.loop.frame,
+  }));
+  await page.waitForFunction(
+    ([t, f, span, frames]) =>
+      window.__game.loop.time >= t + span && window.__game.loop.frame >= f + frames,
+    [start.time, start.frame, ms, minFrames] as const,
+    { timeout: GAME_WAIT_MS },
+  );
+}
+
 /** The Select scene's state the tests check: the highlighted hero, the step and the detail text. */
 export async function selectState(
   page: Page,

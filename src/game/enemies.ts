@@ -4,6 +4,21 @@ import { GROUND_Y, H, JELLY_BEAT_MS, JELLY_DRIFT_SPEED, JELLY_PULSE_MS } from '.
 import { jellyPulsesAtBeat, jellyVelocityY } from './swim';
 import type { EnemyKind } from './level';
 import { ENEMY_TEX, isWind, solidAt } from './level';
+import { URCHIN_IN_MS, URCHIN_OUT_MS, crabHeading, urchinCycle } from './reef';
+import {
+  BRANCH_SHAKE_MS,
+  CHIMP_CROUCH_MS,
+  CHIMP_LEAP_GAP_MS,
+  CHIMP_LEAP_RANGE_PX,
+  FAIRY_FLASH_MS,
+  FAIRY_GAP_MS,
+  FLYTRAP_REACH_PX,
+  antHeading,
+  branchLanded,
+  flytrapNext,
+  flytrapSees,
+  mosquitoPhase,
+} from './forest';
 import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
 
@@ -20,13 +35,20 @@ interface KindDef {
   /** Enemy belongs to the desert/heat side (for ant/penguin resistances). */
 }
 
+/**
+ * Both texture keys of every kind, built once so the per-frame animation allocates no strings.
+ * The cast is safe because the entries come from every key of `ENEMY_TEX`, a record over all kinds.
+ */
+const ENEMY_FRAME_KEYS = Object.fromEntries(
+  Object.entries(ENEMY_TEX).map(([kind, tex]) => [kind, [`${tex}_0`, `${tex}_1`]]),
+) as unknown as Record<EnemyKind, readonly [string, string]>;
+
 /** Urchin hitbox with spikes in, then out (1.5 times wider and taller, same bottom edge). */
 const URCHIN_BODY_IN: [number, number, number, number] = [30, 30, 6, 12];
 const URCHIN_BODY_OUT: [number, number, number, number] = [45, 45, -2, -3];
-/** Urchin cycle (spec, Obstacles): spikes in for 2400 ms, the last 400 ms wobbling, then out for 1400 ms. */
-const URCHIN_IN_MS = 2400;
-const URCHIN_OUT_MS = 1400;
-const URCHIN_WARN_MS = 400;
+
+/** Flytrap hitbox at rest: w, h, offX, offY. The snap widens it toward the hero. */
+const FLYTRAP_BODY: [number, number, number, number] = [30, 36, 6, 6];
 
 const KINDS: Record<EnemyKind, KindDef> = {
   scorpion: {
@@ -195,14 +217,50 @@ const KINDS: Record<EnemyKind, KindDef> = {
     score: 0,
     contact: 0,
   },
+  // Rooted: no gravity and never solid, so the hero walks past it. Pinned to the floor like a seal.
+  flytrap: { hp: 4, gravity: false, body: FLYTRAP_BODY, score: 150, contact: 1 },
+  // Wide and flat (spec), so the hero dodges sideways. It is not solid: it breaks on the floor.
+  branch: {
+    hp: 1,
+    gravity: false,
+    invulnerable: true,
+    body: [72, 18, 0, 0],
+    score: 0,
+    contact: 1,
+  },
+  // At least 27 px tall (the scorpion's height) so every attack that hits a scorpion hits an ant.
+  fireant: { hp: 1, gravity: true, solid: true, body: [36, 27, 3, 3], score: 40, contact: 1 },
+  mosquito: { hp: 1, gravity: false, body: [30, 21, 3, 3], score: 80, contact: 1 },
+  // A blocker built like the statue, about 60 by 60 px (spec), lower than any hero's jump.
+  boulder: {
+    hp: 1,
+    gravity: true,
+    solid: true,
+    invulnerable: true,
+    body: [60, 60, 0, 0],
+    score: 0,
+    contact: 1,
+  },
+  chimp: { hp: 4, gravity: true, solid: true, body: [36, 45, 6, 3], score: 150, contact: 1 },
+  evilfairy: { hp: 2, gravity: false, body: [24, 36, 6, 3], score: 150, contact: 1 },
 };
 
+/** The hitbox of a kind, as [w, h, offX, offY] in screen px. */
+export const enemyBody = (kind: EnemyKind): readonly [number, number, number, number] =>
+  KINDS[kind].body;
+
 /** Obstacles that block the way and can only be passed with the pink power-up. */
-export const isBlocker = (k: string) => k === 'seal' || k === 'statue' || k === 'seaweed';
+export const isBlocker = (k: string) =>
+  k === 'seal' || k === 'statue' || k === 'seaweed' || k === 'boulder';
 /** Blockers that can't hurt: seaweed only stops the hero. */
 export const isHarmlessBlocker = (k: string) => k === 'seaweed';
 /** Reef enemies that swim with no gravity and are removed when far from the camera. */
 export const isSwimmer = (k: string) => k === 'shark' || k === 'boxjelly' || k === 'eel';
+/**
+ * Enemies removed when far from the camera: swimmers and the forest's mosquito and evil fairy
+ * (spec, Enemies).
+ */
+const isFarRemoved = (k: string) => isSwimmer(k) || k === 'mosquito' || k === 'evilfairy';
 
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   kind: EnemyKind;
@@ -233,8 +291,9 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     b.setAllowGravity(d.gravity);
     b.setSize(d.body[0], d.body[1]);
     b.setOffset(d.body[2], d.body[3]);
-    // Seals and statues are walls: the player can't shove them along
-    if (isBlocker(kind)) {
+    // Seals, statues and boulders are walls: the player can't shove them along. A flytrap is
+    // rooted the same way but doesn't block.
+    if (isBlocker(kind) || kind === 'flytrap') {
       b.setImmovable(true);
       b.pushable = false;
       b.setAllowGravity(false);
@@ -262,6 +321,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.kind === 'cactus') return this.state === 'spiky';
     if (this.kind === 'sandworm') return this.state === 'up';
     if (this.kind === 'urchin') return this.state === 'spiky';
+    if (this.kind === 'flytrap') return this.state === 'snap';
     if (isWind(this.kind)) return false;
     if (this.kind === 'gargoyle') return this.state !== 'stone';
     return this.def.contact > 0;
@@ -285,7 +345,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   anim2(t: number, speed = 180) {
     if (isWind(this.kind)) return;
-    this.setTexture(`${ENEMY_TEX[this.kind]}_${Math.floor(t / speed) % 2}`);
+    this.setFrame2(ENEMY_FRAME_KEYS[this.kind], Math.floor(t / speed) % 2);
   }
 
   update(t: number, _dtMs: number) {
@@ -492,6 +552,28 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.setFlipX(dx > 0);
         break;
       }
+      case 'boulder':
+        b.setVelocityX(0);
+        this.anim2(t, 500);
+        break;
+      case 'flytrap':
+        this.updateFlytrap(t, dx, p.y - this.y, ms);
+        break;
+      case 'branch':
+        this.updateBranch(t);
+        break;
+      case 'fireant':
+        this.updateFireAnt(t, dx, ms);
+        break;
+      case 'mosquito':
+        this.updateMosquito(t, ms);
+        break;
+      case 'chimp':
+        this.updateChimp(t, dx, onGround, ms);
+        break;
+      case 'evilfairy':
+        this.updateEvilFairy(t, ms);
+        break;
       case 'thundercloud': {
         // Drifts above the player, flashes, then drops a lightning bolt
         if (!this.data2.off) this.data2.off = (Math.random() - 0.5) * 160 || 1;
@@ -559,13 +641,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       }
     }
     if (this.active && this.y > H + 120) this.destroy();
-    if (this.active && isSwimmer(this.kind) && !this.near(g.cameras.main.midPoint.x))
+    if (this.active && isFarRemoved(this.kind) && !this.near(g.cameras.main.midPoint.x))
       this.destroy();
   }
 
-  /** Is this enemy within 1100 px of x? Swimmers beyond that are removed. */
+  /** Is this enemy within 1100 px of x? Flyers and swimmers beyond that are removed. */
   private near(x: number) {
-    return Math.abs(this.x - x) <= SWIMMER_KEEP_PX;
+    return Math.abs(this.x - x) <= FAR_REMOVE_PX;
   }
 
   /**
@@ -576,10 +658,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const b = this.body as Phaser.Physics.Arcade.Body;
     const ms = this.game2.diff.enemySpeed;
     const toward = Math.sign(dx) || 1;
-    const forward = (t - this.stateAt) % (CRAB_FORWARD_MS + CRAB_BACK_MS) < CRAB_FORWARD_MS;
-    let heading = forward ? toward : -toward;
     // Look a little ahead of the claws. A trench there means the floor is about to end.
-    if (!solidAt(this.game2.def, this.x + heading * CRAB_LOOKAHEAD_PX)) heading = -heading;
+    const heading = crabHeading(t, this.stateAt, toward, (h) =>
+      solidAt(this.game2.def, this.x + h * CRAB_LOOKAHEAD_PX),
+    );
     b.setVelocityX(heading * CRAB_SPEED * ms);
     this.dir = toward;
     this.anim2(t, 200);
@@ -667,18 +749,209 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
    */
   private updateUrchin(t: number) {
     const b = this.body as Phaser.Physics.Arcade.Body;
-    const at = (t + this.data2.phase) % (URCHIN_IN_MS + URCHIN_OUT_MS);
-    const out = at >= URCHIN_IN_MS;
+    const { out, warn } = urchinCycle(t, this.data2.phase);
     if (out !== (this.state === 'spiky')) {
       const box = out ? URCHIN_BODY_OUT : URCHIN_BODY_IN;
       b.setSize(box[0], box[1]).setOffset(box[2], box[3]);
       this.setState2(out ? 'spiky' : 'idle', t);
     }
     // A short wobble warns that the spikes are about to come out.
-    const warn = !out && at >= URCHIN_IN_MS - URCHIN_WARN_MS;
     this.angle = warn ? Math.sin(t / 30) * 6 : 0;
     this.setTexture(out ? 'urchin_1' : 'urchin_0');
     b.setVelocityX(0);
+  }
+
+  /**
+   * Turns to face the hero. When the hero is near it opens wide (warning), snaps with a hitbox
+   * that reaches toward the hero, then rests closed. It only hurts while snapping (`harmful`).
+   */
+  private updateFlytrap(t: number, dx: number, dy: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const toward = Math.sign(dx) || 1;
+    b.setVelocity(0, 0);
+    const from = this.state;
+    const next = flytrapNext(from, t - this.stateAt, flytrapSees(dx, dy), ms);
+    if (next !== from) {
+      this.setState2(next, t);
+      if (next === 'snap') {
+        // Widen the box toward the hero. The offset is explicit, so a flipped sprite can't move it.
+        const [w, h, offX, offY] = FLYTRAP_BODY;
+        b.setSize(w + FLYTRAP_REACH_PX, h);
+        b.setOffset(toward > 0 ? offX : offX - FLYTRAP_REACH_PX, offY);
+        this.game2.flytrapSnapStart(this);
+        this.game2.sfxBite();
+      } else if (from === 'snap') {
+        this.game2.flytrapSnapEnd(this);
+        b.setSize(FLYTRAP_BODY[0], FLYTRAP_BODY[1]).setOffset(FLYTRAP_BODY[2], FLYTRAP_BODY[3]);
+      }
+    }
+    // A snap is faced the way it was set off, so the hero can't slip behind it mid-snap.
+    if (this.state !== 'snap') this.setFlipX(toward < 0);
+    this.setFrame2(FLYTRAP_FRAMES, this.state === 'warn' || this.state === 'snap' ? 1 : 0);
+  }
+
+  /**
+   * The icicle rule: shakes in the canopy for 700 ms while leaves drop, then falls and breaks on
+   * the first floor or platform it meets. Over a ravine it falls through.
+   */
+  private updateBranch(t: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    if (this.state === 'idle') {
+      this.x += Math.sin(t / 25) * 0.8;
+      b.setVelocity(0, 0);
+      this.setFrame2(BRANCH_FRAMES, Math.floor(t / 90) % 2);
+      if (!this.data2.leafAt || t >= this.data2.leafAt) {
+        this.data2.leafAt = t + BRANCH_LEAF_EVERY_MS;
+        this.game2.leafDrop(this.x + (Math.random() - 0.5) * 60, this.y + 10);
+      }
+      if (t - this.stateAt > BRANCH_SHAKE_MS) {
+        this.setState2('fall', t);
+        b.setAllowGravity(true);
+        this.setFrame2(BRANCH_FRAMES, 0);
+        this.data2.prevBottom = b.bottom;
+      }
+      return;
+    }
+    if (branchLanded(this.game2.def, this.x, this.data2.prevBottom, b.bottom)) {
+      this.game2.burst('poof', this.x, this.y + 10);
+      this.destroy();
+      return;
+    }
+    this.data2.prevBottom = b.bottom;
+  }
+
+  /** Runs at the hero and turns back instead of running into a ravine. */
+  private updateFireAnt(t: number, dx: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const def = this.game2.def;
+    this.dir = antHeading(Math.sign(dx) || 1, (h) =>
+      solidAt(def, this.x + h * FIRE_ANT_LOOKAHEAD_PX),
+    );
+    b.setVelocityX(this.dir * FIRE_ANT_SPEED * ms);
+    this.anim2(t, 120);
+    this.setFlipX(this.dir < 0);
+  }
+
+  /**
+   * Hovers beside and above the hero with a wobble, glows and whines (the warning), darts at
+   * where the hero was, then backs off. The phase comes from the clock, so frame rate doesn't
+   * change it.
+   */
+  private updateMosquito(t: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const p = this.game2.player;
+    if (!this.data2.start) this.data2.start = t;
+    const phase = mosquitoPhase(t - this.data2.start, ms);
+    if (phase !== this.state) {
+      if (this.state === 'warn') this.clearTint();
+      this.setState2(phase, t);
+      if (phase === 'warn') this.game2.sfxBuzz();
+      if (phase === 'dart') {
+        // Aimed once, when the glow ends, so a hero who moves away can dodge.
+        const ang = Phaser.Math.Angle.Between(this.x, this.y, p.x, p.y);
+        this.data2.dartX = Math.cos(ang);
+        this.data2.dartY = Math.sin(ang);
+      }
+    }
+    switch (phase) {
+      case 'hover': {
+        if (!this.data2.side) this.data2.side = Math.sign(this.x - p.x) || 1;
+        const tx = p.x + this.data2.side * MOSQUITO_STANDOFF_PX;
+        const ty = p.y - MOSQUITO_ABOVE_PX + Math.sin(t / 180) * MOSQUITO_WOBBLE_PX;
+        const cap = MOSQUITO_SPEED * ms;
+        b.setVelocity(
+          Phaser.Math.Clamp((tx - this.x) * 2, -cap, cap),
+          Phaser.Math.Clamp((ty - this.y) * 2, -cap, cap),
+        );
+        this.setFrame2(MOSQUITO_FRAMES, Math.floor(t / 70) % 2);
+        break;
+      }
+      case 'warn':
+        b.setVelocity(0, 0);
+        this.setFrame2(MOSQUITO_FRAMES, 1);
+        this.setTint(Math.floor(t / 60) % 2 ? 0xffffff : 0xff8080);
+        break;
+      case 'dart':
+        b.setVelocity(
+          this.data2.dartX * MOSQUITO_DART_SPEED * ms,
+          this.data2.dartY * MOSQUITO_DART_SPEED * ms,
+        );
+        this.setFrame2(MOSQUITO_FRAMES, 0);
+        break;
+      case 'back':
+        b.setVelocity(
+          -this.data2.dartX * MOSQUITO_BACKOFF_SPEED * ms,
+          -this.data2.dartY * MOSQUITO_BACKOFF_SPEED * ms,
+        );
+        this.setFrame2(MOSQUITO_FRAMES, Math.floor(t / 70) % 2);
+        break;
+    }
+    this.setFlipX((b.velocity.x || p.x - this.x) < 0);
+  }
+
+  /**
+   * Runs at the hero. Within 220 px on the ground it crouches for 300 ms (the warning), then leaps
+   * at the hero. The gap between leaps is a cooldown, so enemy speed divides it.
+   */
+  private updateChimp(t: number, dx: number, onGround: boolean, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const toward = Math.sign(dx) || 1;
+    if (this.state === 'crouch') {
+      b.setVelocityX(0);
+      this.setFrame2(CHIMP_FRAMES, 1);
+      if (t - this.stateAt >= CHIMP_CROUCH_MS) {
+        this.setState2('air', t);
+        b.setVelocity(this.dir * CHIMP_LEAP_SPEED * ms, -CHIMP_LEAP_LIFT);
+        this.nextAction = t + CHIMP_LEAP_GAP_MS / ms;
+      }
+    } else if (this.state === 'air') {
+      this.setFrame2(CHIMP_FRAMES, 1);
+      // The short wait stops the frame the leap starts on counting as a landing.
+      if (onGround && t - this.stateAt > CHIMP_AIR_MIN_MS) this.setState2('run', t);
+    } else {
+      this.dir = toward;
+      if (onGround) b.setVelocityX(this.dir * CHIMP_SPEED * ms);
+      this.setFrame2(CHIMP_FRAMES, Math.floor(t / 160) % 2 && onGround ? 1 : 0);
+      if (onGround && t > this.nextAction && Math.abs(dx) < CHIMP_LEAP_RANGE_PX)
+        this.setState2('crouch', t);
+    }
+    this.setFlipX(this.dir < 0);
+  }
+
+  /**
+   * Floats to a point about 220 px from the hero on her side, flashes for 400 ms (the warning),
+   * then fires one thorn bolt. Bolts are 2400 ms apart, divided by enemy speed.
+   */
+  private updateEvilFairy(t: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const p = this.game2.player;
+    if (!this.data2.side) this.data2.side = Math.sign(this.x - p.x) || 1;
+    const cap = FAIRY_DRIFT_SPEED * ms;
+    b.setVelocity(
+      Phaser.Math.Clamp((p.x + this.data2.side * FAIRY_STANDOFF_PX - this.x) * 2, -cap, cap),
+      Phaser.Math.Clamp((FAIRY_HEIGHT_Y - this.y) * 2, -cap, cap),
+    );
+    this.setFrame2(FAIRY_FRAMES, Math.floor(t / 120) % 2);
+    if (this.state === 'flash') {
+      this.setTint(Math.floor(t / 60) % 2 ? 0xffffff : 0xff6060);
+      if (t - this.stateAt >= FAIRY_FLASH_MS) {
+        this.clearTint();
+        this.setState2('idle', t);
+        this.nextAction = t + FAIRY_GAP_MS / ms;
+        const ang = Phaser.Math.Angle.Between(this.x, this.y, p.x, p.y);
+        this.game2.enemyShot(
+          'thornbolt',
+          this.x,
+          this.y,
+          Math.cos(ang) * FAIRY_BOLT_SPEED * ms,
+          Math.sin(ang) * FAIRY_BOLT_SPEED * ms,
+          false,
+        );
+      }
+    } else if (t > this.nextAction) {
+      this.setState2('flash', t);
+    }
+    this.setFlipX(p.x < this.x);
   }
 
   /** Sets a texture from a constant key list, only when the frame changes. */
@@ -698,8 +971,6 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
  * (lurk, tail flick, charge, pulse, crab legs, urchin cycle) never change.
  */
 /** Crab scuttle (spec, Enemies): toward the hero, then back, at one speed. */
-const CRAB_FORWARD_MS = 1200;
-const CRAB_BACK_MS = 500;
 const CRAB_SPEED = 110;
 const CRAB_LOOKAHEAD_PX = 30;
 /** Shark (spec, Enemies). */
@@ -716,8 +987,38 @@ const EEL_LURK_MS = 700;
 const EEL_DART_SPEED = 460;
 const JELLY_FRAMES = ['boxjelly_0', 'boxjelly_1'] as const;
 const EEL_FRAMES = ['eel_0', 'eel_1'] as const;
-/** Swimmers farther than this from the camera centre are removed (spec, Enemies). */
-const SWIMMER_KEEP_PX = 1100;
+/** Far-removed enemies farther than this from the camera centre are removed (spec, Enemies). */
+const FAR_REMOVE_PX = 1100;
+
+/**
+ * Mossvine Wilds timing rule (spec, Mossvine Wilds, Enemies): speeds are multiplied by the
+ * difficulty's enemy speed, cooldowns are divided by it, and warnings and action lengths
+ * (flytrap snap, mosquito glow and dart, crouch, flash) never change. The phase rules are in
+ * `forest.ts`.
+ */
+const FLYTRAP_FRAMES = ['flytrap_0', 'flytrap_1'] as const;
+const BRANCH_FRAMES = ['branch_0', 'branch_1'] as const;
+const MOSQUITO_FRAMES = ['mosquito_0', 'mosquito_1'] as const;
+const CHIMP_FRAMES = ['chimp_0', 'chimp_1'] as const;
+const FAIRY_FRAMES = ['evilfairy_0', 'evilfairy_1'] as const;
+/** A shaking branch drops a leaf this often (ms). */
+const BRANCH_LEAF_EVERY_MS = 140;
+const FIRE_ANT_SPEED = 160;
+const FIRE_ANT_LOOKAHEAD_PX = 24;
+const MOSQUITO_SPEED = 200;
+const MOSQUITO_STANDOFF_PX = 140;
+const MOSQUITO_ABOVE_PX = 60;
+const MOSQUITO_WOBBLE_PX = 20;
+const MOSQUITO_DART_SPEED = 360;
+const MOSQUITO_BACKOFF_SPEED = 140;
+const CHIMP_SPEED = 140;
+const CHIMP_LEAP_SPEED = 190;
+const CHIMP_LEAP_LIFT = 480;
+const CHIMP_AIR_MIN_MS = 120;
+const FAIRY_DRIFT_SPEED = 90;
+const FAIRY_STANDOFF_PX = 220;
+const FAIRY_HEIGHT_Y = GROUND_Y - 180;
+const FAIRY_BOLT_SPEED = 300;
 
 /** Half of gravity, used for lob calculations (vy = g*t/2 to land after t seconds). */
 const GRAV_HALF = 750;

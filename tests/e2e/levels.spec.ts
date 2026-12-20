@@ -288,3 +288,92 @@ test('the Storm King fights back, and beating him leads to Coral Reef level 1', 
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'coral', level: 1 });
   expect(moves?.length).toBeGreaterThanOrEqual(3);
 });
+
+test('the Driftlight Empress leads to Mossvine Wilds level 1 with only forest art', async ({
+  page,
+}) => {
+  await openGame(page, '?map=coral&level=6&char=fairy');
+  await waitForScene(page, 'Game');
+  await expectArt(page, bgKeys('coral'));
+  const coralTextures = await worldTextureCount(page, 'coral');
+
+  await defeatBoss(page);
+  await waitForMap(page, 'forest');
+
+  await expectArt(page, bgKeys('forest'));
+  const g = await gameSnapshot(page);
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
+  expect([g.map, g.level]).toEqual(['forest', 1]);
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'forest', level: 1 });
+  expect((await worldArtLog(page)).at(-1)).toEqual({
+    maps: 'forest',
+    drawn: await worldTextureCount(page, 'forest'),
+    removed: coralTextures,
+  });
+});
+
+// Boss summons (ADR 0012 F9). One summon move adds helpers of one kind, never more than 2.
+const SUMMON_JOURNEYS = [
+  { boss: 'lavaboss', name: 'the Lava Monster', map: 'desert', hero: 'ant', helper: 'imp' },
+  {
+    boss: 'queen',
+    name: 'the Evil Pirate Queen',
+    map: 'tundra',
+    hero: 'santa',
+    helper: 'deckhand',
+  },
+  { boss: 'stormking', name: 'the Storm King', map: 'cloud', hero: 'fairy', helper: 'stormimp' },
+] as const;
+
+for (const { boss, name, map, hero, helper } of SUMMON_JOURNEYS) {
+  test(`${name} logs a summon move and 1 to 2 ${helper} helpers appear`, async ({ page }) => {
+    await openGame(page, `?map=${map}&level=6&char=${hero}`);
+    await waitForScene(page, 'Game');
+    // Set-up shortcut: no ambient spawns to fill the "fewer than 4 active" limit, and a safe hero.
+    await page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        nextSpawn: number;
+        invulnUntil: number;
+        time: { now: number };
+      };
+      g.nextSpawn = Number.POSITIVE_INFINITY;
+      g.invulnUntil = g.time.now + 99_999;
+    });
+
+    // The game logs the summon as it happens, so a slow page can't miss it. Then wait until
+    // the helpers are in the scene, counting the most seen at once.
+    const handle = await page.waitForFunction(
+      ([who, kind]) => {
+        const entry = window.__log
+          .entries()
+          .find((e) => e.cat === 'boss' && e.msg === 'summon' && e.data?.boss === who);
+        if (!entry) return null;
+        const g = window.__game.scene.getScene('Game') as unknown as {
+          enemies: { getChildren: () => { kind: string; active: boolean }[] };
+        };
+        const alive = g.enemies.getChildren().filter((e) => e.kind === kind && e.active).length;
+        const w = window as unknown as { __maxHelpers?: number };
+        w.__maxHelpers = Math.max(w.__maxHelpers ?? 0, alive);
+        return w.__maxHelpers >= 1 ? { data: entry.data, most: w.__maxHelpers } : null;
+      },
+      [boss, helper] as const,
+      { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+    );
+    const seen = (await handle.jsonValue()) as {
+      data: { kind: string; count: number };
+      most: number;
+    };
+    const counts = await page.evaluate(
+      (who) =>
+        window.__log
+          .entries()
+          .filter((e) => e.cat === 'boss' && e.msg === 'summon' && e.data?.boss === who)
+          .map((e) => Number(e.data?.count)),
+      boss,
+    );
+
+    expect(seen.data.kind).toBe(helper);
+    expect(seen.most).toBeLessThanOrEqual(2);
+    expect(counts.every((n) => n >= 1 && n <= 2)).toBe(true);
+  });
+}

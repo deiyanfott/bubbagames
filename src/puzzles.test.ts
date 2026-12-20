@@ -42,4 +42,20 @@ describe('hangman words', () => {
     const words = HANGMAN_WORDS.map((w) => w.word);
     expect(new Set(words).size).toBe(words.length);
   });
+
+  it('includes the nine Mossvine Wilds words', () => {
+    const words = HANGMAN_WORDS.map((w) => w.word);
+    for (const w of [
+      'ACORN',
+      'BRANCH',
+      'MUSHROOM',
+      'SQUIRREL',
+      'MONKEY',
+      'BANANA',
+      'BEETLE',
+      'PINECONE',
+      'FERN',
+    ])
+      expect(words).toContain(w);
+  });
 });

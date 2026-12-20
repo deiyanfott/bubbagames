@@ -50,6 +50,31 @@ test('the hero moves and attacks with the default keys', async ({ page }) => {
   expect(moved).toBeGreaterThan(start + 100);
 });
 
+test('Shift attacks and M starts the special cooldown', async ({ page }) => {
+  await openGame(page, '?map=desert&level=1&char=fairy&diff=easy');
+  await waitForScene(page, 'Game');
+  interface Cooldowns {
+    playerShots: { getLength: () => number };
+    specialReadyAt: number;
+    time: { now: number };
+  }
+
+  await holdUntil(page, 'Shift', () => {
+    const g = window.__game.scene.getScene('Game') as unknown as Cooldowns;
+    return g.playerShots.getLength() > 0;
+  });
+  const before = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as Cooldowns;
+    return g.specialReadyAt <= g.time.now;
+  });
+  await holdUntil(page, 'm', () => {
+    const g = window.__game.scene.getScene('Game') as unknown as Cooldowns;
+    return g.specialReadyAt > g.time.now;
+  });
+
+  expect(before).toBe(true);
+});
+
 test('pause, resume and quit to the title', async ({ page }) => {
   await openGame(page, '?map=tundra&level=2&char=santa');
   await waitForScene(page, 'Game');
@@ -74,13 +99,14 @@ test('a rebound attack key is saved for the next visit', async ({ page }) => {
   await press(page, 'ArrowDown');
   await press(page, 'Enter');
   await waitForScene(page, 'Controls');
-  // Rows: move left, move right, jump, attack. Change the attack key to F.
+  // Rows: move left, move right, jump, attack. Change the first attack key to F. The second
+  // slot keeps its default, Shift (16).
   for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
   await press(page, 'Enter');
   await press(page, 'f');
 
   const saved = await page.evaluate(() => localStorage.getItem('bubbagames.controls.v1'));
-  expect(JSON.parse(saved ?? '{}')).toMatchObject({ attack: [70, null] });
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({ attack: [70, 16] });
 });
 
 test('a gold power-up offers a hero switch, and NO keeps the current hero', async ({ page }) => {
@@ -197,7 +223,7 @@ test('GAME OVER: ENTER tries again from level 1 and ESC goes to the title', asyn
 });
 
 test('VICTORY: ENTER goes back to the title', async ({ page }) => {
-  await openGame(page, '?map=coral&level=6&char=fairy');
+  await openGame(page, '?map=forest&level=6&char=fairy');
   await waitForScene(page, 'Game');
   // Set-up shortcut: beating the last map's boss is what leads to VICTORY.
   await page.evaluate(() => {

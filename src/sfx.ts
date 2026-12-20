@@ -133,6 +133,17 @@ export const sfx = {
       tone(1200, 0.08, 'square', 0.03, 300);
     }, 90);
   },
+  buzz: () => {
+    // A thin rising whine for the mosquito's warning.
+    tone(320, 0.3, 'sawtooth', 0.035, 620);
+  },
+  bark: () => {
+    // Two low barks for the Baboon King.
+    tone(170, 0.14, 'square', 0.08, 90);
+    setTimeout(() => {
+      tone(150, 0.2, 'square', 0.08, 70);
+    }, 150);
+  },
   toggleMute: () => (muted = !muted),
   isMuted: () => muted,
 };

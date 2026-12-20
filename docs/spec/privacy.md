@@ -19,6 +19,12 @@ out-of-range or tampered values fall back to the defaults. If the browser blocks
 still plays and keeps settings for the current visit only. Reset Progress on the title screen
 removes the progress key once the player confirms.
 
+The checks cover shape, not history. A player who writes a valid save by hand can start any
+released world or its boss, and a bindings entry that passes the checks can put one key on
+several actions. Both are accepted (review of `feat/mossvine-wilds`, 2026-12-20, pen #1 and #2):
+the data stays in the player's own browser, there is no score or account to protect, and Reset
+Progress or Controls reset puts things back.
+
 ## Network
 
 The game makes no network requests after the page loads. The Content Security Policy in
@@ -57,7 +63,8 @@ to 60 characters). The values may only be:
 - game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, enemy kind, boss
   kind, move and hp, puzzle kind and result, power-up, level seed (levels 1 to 5), obstacle
   counts, and the index or tile position of an obstacle or zone (for example an undertow zone)
-- hero positions and velocities in game coordinates
+- hero positions and velocities, and enemy, boss, summon and obstacle positions, in game
+  coordinates (rounded pixels in the 960 by 540 game, never screen or finger positions)
 - counts of browser and Phaser touch and pointer events, `touches.length` and
   `changedTouches.length`, the pointer type, and whether the target was the canvas, the body or
   something else

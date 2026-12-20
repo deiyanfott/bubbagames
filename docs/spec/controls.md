@@ -9,9 +9,9 @@ change is saved in their browser only (see docs/spec/privacy.md).
 | -------------------------- | -------------------------- |
 | Move                       | Left/Right arrows or A / D |
 | Jump / swim                | Space or Up arrow          |
-| Attack (hold to repeat)    | Q                          |
+| Attack (hold to repeat)    | Q or Shift                 |
 | Aim upward while attacking | Hold W                     |
-| Special move               | E                          |
+| Special move               | E or M                     |
 | Pause                      | P                          |
 | Sound on/off               | N                          |
 
@@ -19,6 +19,13 @@ Fixed keys that can't be rebound: Esc (always back or pause), Tab, F5, F11 and F
 menu, X quits to the title, or Backspace when X is bound to Pause or Sound on/off. Every action
 keeps at least one key: a change that would leave an action with no key is refused, and assigning
 a key that another action uses swaps the two.
+
+Shift (attack) and M (special) fill the empty second slots in `DEFAULT_BINDINGS` in
+`src/controls.ts` (ADR 0012, F7). Either Shift key counts. Players who already saved their own
+bindings keep them as saved, and they get the new defaults only after Reset to defaults on the
+Controls screen. On Windows, pressing Shift five times in a row can open the Sticky Keys prompt.
+Holding Shift to repeat attacks doesn't trigger it, and players who tap it rapidly can turn the
+shortcut off in Windows settings or rebind attack to another key.
 
 Menus use the arrows or WASD to move, Enter or Space to confirm and Esc to go back. Puzzles take
 1 to 4 (or arrows and Enter) and, for hangman, the letters A to Z.

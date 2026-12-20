@@ -1,12 +1,49 @@
-// The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King and the Driftlight Empress.
+// The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King, the Driftlight Empress
+// and the Baboon King.
 import Phaser from 'phaser';
-import { BOSS_PULL_PUSH, EMPRESS_QUEUE, GROUND_Y, T, W, pulseOrbCount } from '../constants';
+import { BOSS_PULL_PUSH, GRAVITY, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
-import { BOSS_SUMMONS } from './level';
+import { BOSS_SUMMONS, type EnemyKind } from './level';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
+import type { Enemy } from './enemies';
 
-export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress';
+export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress' | 'baboon';
+
+/** Every move any boss can be in. A typo in a queue is a type error. */
+export type BossMove =
+  | 'intro'
+  | 'throw'
+  | 'walk'
+  | 'erupt'
+  | 'summon'
+  | 'dash'
+  | 'shoot'
+  | 'cannon'
+  | 'jump'
+  | 'drift'
+  | 'bolts'
+  | 'swoop'
+  | 'wind'
+  | 'hail'
+  | 'pulse'
+  | 'sting'
+  | 'pull'
+  | 'toss'
+  | 'bark'
+  | 'chimps'
+  | 'pound'
+  | 'drum'
+  | 'fairies';
+
+/** Each boss's move order after its intro. The queue refills when it runs out. */
+export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
+  lavaboss: ['throw', 'walk', 'erupt', 'walk', 'summon', 'throw', 'erupt'],
+  queen: ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon'],
+  stormking: ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'],
+  empress: ['drift', 'pulse', 'sting', 'pull', 'drift', 'summon', 'pulse', 'sting'],
+  baboon: ['toss', 'bark', 'chimps', 'pound', 'drum', 'toss', 'bark', 'fairies', 'pound'],
+};
 
 /** Bosses that float with no gravity. */
 const isFloater = (k: BossKind) => k === 'stormking' || k === 'empress';
@@ -16,14 +53,107 @@ const PULSE_END_MS = 1600;
 const ORB_SPEED = 240;
 const STING_END_MS = 2800;
 const PULL_MS = 1800;
-const EEL_EDGE_X = 40;
+const SUMMON_EDGE_X = 40;
+const SUMMON_MAX_ACTIVE = 4;
+
+/** Baboon King (spec, Boss moves). Warnings and action lengths don't scale with speed. */
+const TOSS_GAP_MS = 420;
+const TOSS_END_MS = 600;
+const BARK_WARN_MS = 500;
+const BARK_WIND_MS = 1200;
+const BARK_END_MS = 1900;
+const POUND_LEAP_LIFT = 760;
+const POUND_REST_MS = 600;
+const POUND_END_MS = 3000;
+/** Arcade physics advances one fixed step per drawn frame. */
+const PHYSICS_STEP_MS = 1000 / 60;
+
+/**
+ * True once the pound has run `limitMs` of physics time. Physics moves one fixed step per drawn
+ * frame, so on a slow device the leap takes longer on the clock. Counting frames keeps the limit
+ * in the same time as the leap, so the quakes still happen. It stays a safety limit only.
+ */
+export function poundTimedOut(frames: number, limitMs: number = POUND_END_MS): boolean {
+  return frames * PHYSICS_STEP_MS > limitMs;
+}
+const QUAKE_SPEED = 340;
+/** The shockwave is about 36 px tall (spec), so its centre sits half that above the floor. */
+const QUAKE_HALF_HEIGHT = 18;
+const DRUM_SLAP_MS = 600;
+const DRUM_WARN_MS = 800;
+const DRUM_WARN_STEP_MS = 160;
+const DRUM_END_MS = 2000;
+const DRUM_FALL_SPEED = 380;
+/** Drum branches are released just above the top edge of the screen. */
+const DRUM_DROP_Y = -20;
+
+/**
+ * Time in ms for a branch dropped at `dropY` with downward speed `speed` to fall under `gravity`
+ * to `floorY`. This solves dropY + speed * t + gravity * t * t / 2 = floorY for t.
+ */
+export function fallTimeMs(speed: number, gravity: number, dropY: number, floorY: number): number {
+  const drop = floorY - dropY;
+  const t = (-speed + Math.sqrt(speed * speed + 2 * gravity * drop)) / gravity;
+  return t * 1000;
+}
+
+/** A branch is released this long before its warning ends, so it lands as the warning does. */
+export const DRUM_FALL_LEAD_MS = fallTimeMs(DRUM_FALL_SPEED, GRAVITY, DRUM_DROP_Y, GROUND_Y);
+/** Chimps arrive on the floor and evil fairies in the air (spec, Boss moves). */
+const CHIMP_SUMMON_Y = GROUND_Y - 40;
+const FAIRY_SUMMON_Y = GROUND_Y - 200;
+
+/** The parts of the scene a summon needs, so a unit test can stand in for it. */
+export interface SummonHost {
+  enemies: { countActive(): number };
+  spawnEnemy(kind: EnemyKind, x: number, y: number): Enemy;
+}
+
+/**
+ * One summon move: two helpers of one kind, one at each wall, but only while fewer than 4
+ * enemies are active. Returns what was spawned, so callers and the log read the real kind and
+ * count. A boss with two helper kinds calls this once per move, never once per kind.
+ */
+export function summonPair(host: SummonHost, boss: BossKind, kind: EnemyKind, y: number): Enemy[] {
+  const active = host.enemies.countActive();
+  if (active >= SUMMON_MAX_ACTIVE) {
+    if (log.on('debug')) log.debug('boss', 'summon skipped', { active });
+    return [];
+  }
+  const spawned = [
+    host.spawnEnemy(kind, SUMMON_EDGE_X, y),
+    host.spawnEnemy(kind, W - SUMMON_EDGE_X, y),
+  ];
+  log.info('boss', 'summon', {
+    boss,
+    kind: [...new Set(spawned.map((e) => e.kind))].join(','),
+    count: spawned.length,
+    y: Math.round(y),
+  });
+  return spawned;
+}
+
+/**
+ * The Baboon King's two summon moves. Chimps calls `summonPair` with the first kind in
+ * `BOSS_SUMMONS.baboon` and Fairies with the second, so one move never adds both kinds and
+ * never adds more than 2 enemies.
+ */
+export function baboonSummon(host: SummonHost, move: 'chimps' | 'fairies'): Enemy[] {
+  const chimps = move === 'chimps';
+  return summonPair(
+    host,
+    'baboon',
+    BOSS_SUMMONS.baboon[chimps ? 0 : 1],
+    chimps ? CHIMP_SUMMON_Y : FAIRY_SUMMON_Y,
+  );
+}
 
 export class Boss extends Phaser.Physics.Arcade.Sprite {
   hp: number;
   maxHp: number;
   game2: GameScene;
   bossKind: BossKind;
-  state = 'intro';
+  state: BossMove = 'intro';
   stateAt = 0;
   step = 0;
   dir = -1;
@@ -33,7 +163,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   harmful = true;
   invulnerable = false;
   kind = 'boss';
-  private queue: string[] = [];
+  private queue: BossMove[] = [];
+  private poundLandedAt = 0;
+  private poundFrames = 0;
 
   constructor(scene: GameScene, kind: BossKind, hp: number) {
     super(scene, W - 170, isFloater(kind) ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
@@ -50,6 +182,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     } else if (kind === 'queen') {
       b.setSize(80, 118);
       b.setOffset(28, 20);
+    } else if (kind === 'baboon') {
+      // Ground boss with gravity, like the queen. The box stops at his feet.
+      b.setSize(96, 120);
+      b.setOffset(24, 24);
     } else if (kind === 'empress') {
       b.setSize(100, 130);
       b.setOffset(16, 8);
@@ -86,14 +222,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
 
   private next(t: number) {
     if (!this.queue.length) {
-      this.queue =
-        this.bossKind === 'empress'
-          ? [...EMPRESS_QUEUE]
-          : this.bossKind === 'lavaboss'
-            ? ['throw', 'walk', 'erupt', 'walk', 'summon', 'throw', 'erupt']
-            : this.bossKind === 'queen'
-              ? ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon']
-              : ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'];
+      this.queue = [...BOSS_QUEUES[this.bossKind]];
     }
     const move = this.queue.shift();
     // The queue is refilled just above, so there is always a next move.
@@ -101,6 +230,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.state = move;
     this.stateAt = t;
     this.step = 0;
+    this.poundFrames = 0;
     log.info('boss', 'move', {
       kind: this.bossKind,
       move,
@@ -116,7 +246,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const ms = g.diff.enemySpeed * (this.rage ? 1.3 : 1);
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
-    this.setTexture(`${this.bossKind}_${Math.floor(t / 300) % 2}`);
+    // The Baboon King's frame 1 is the open-mouthed bark, so only the bark shows it.
+    const frame =
+      this.bossKind === 'baboon' ? Number(this.state === 'bark') : Math.floor(t / 300) % 2;
+    this.setTexture(`${this.bossKind}_${frame}`);
     if (this.hp <= 0) {
       b.setVelocity(0, 0);
       return;
@@ -132,6 +265,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     }
     if (this.bossKind === 'empress') {
       this.updateEmpress(t, age, toward, ms);
+      return;
+    }
+    if (this.bossKind === 'baboon') {
+      this.updateBaboon(t, age, toward, ms);
       return;
     }
 
@@ -198,14 +335,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           b.setVelocityX(0);
           if (this.step === 0) {
             this.step = 1;
-            if (g.enemies.countActive() < 4) {
-              for (const kind of BOSS_SUMMONS.lavaboss) {
-                g.spawnEnemy(kind, 40, GROUND_Y - 40);
-                g.spawnEnemy(kind, W - 40, GROUND_Y - 40);
-              }
-            } else if (log.on('debug')) {
-              log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
-            }
+            summonPair(g, 'lavaboss', BOSS_SUMMONS.lavaboss[0], GROUND_Y - 40);
           }
           if (age > 900) this.next(t);
           break;
@@ -270,14 +400,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           b.setVelocityX(0);
           if (this.step === 0) {
             this.step = 1;
-            if (g.enemies.countActive() < 4) {
-              for (const kind of BOSS_SUMMONS.queen) {
-                g.spawnEnemy(kind, 40, GROUND_Y - 50);
-                g.spawnEnemy(kind, W - 40, GROUND_Y - 50);
-              }
-            } else if (log.on('debug')) {
-              log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
-            }
+            summonPair(g, 'queen', BOSS_SUMMONS.queen[0], GROUND_Y - 50);
           }
           if (age > 900) this.next(t);
           break;
@@ -296,6 +419,126 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           break;
         }
       }
+    }
+    this.x = Phaser.Math.Clamp(this.x, T, W - T);
+  }
+
+  /**
+   * The Baboon King fights on the ground like the Evil Pirate Queen. His moves are in
+   * `BOSS_QUEUES.baboon`.
+   */
+  private updateBaboon(t: number, age: number, toward: number, ms: number) {
+    const g = this.game2;
+    const p = g.player;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    this.setFlipX(toward < 0);
+    switch (this.state) {
+      case 'intro':
+        b.setVelocityX(0);
+        if (age > 1600) this.next(t);
+        break;
+      case 'toss': {
+        // Rocks are lobbed like the Lava Monster's fireballs. Blue resists them (flagged elemental).
+        b.setVelocityX(0);
+        const shots = this.rage ? 5 : 3;
+        if (age > this.step * (TOSS_GAP_MS / ms) && this.step < shots) {
+          this.step++;
+          const dx = p.x - this.x;
+          const flight = Math.max(0.7, Math.abs(dx) / 420);
+          g.enemyShot(
+            'rock',
+            this.x,
+            this.y - 50,
+            dx / flight + (Math.random() - 0.5) * 120,
+            -750 * flight,
+            true,
+            1,
+            true,
+          );
+        }
+        if (age > shots * (TOSS_GAP_MS / ms) + TOSS_END_MS) this.next(t);
+        break;
+      }
+      case 'bark':
+        b.setVelocityX(0);
+        if (age < BARK_WARN_MS) this.setTint(Math.floor(t / 80) % 2 ? 0xffffff : 0xffc0c0);
+        else if (this.step === 0) {
+          this.step = 1;
+          this.clearTint();
+          // Pushes the hero away from him, toward the wall, for the length of the bark.
+          g.bossWind(toward, BARK_WIND_MS);
+          g.barkRings(this.x, this.y - 30);
+          g.sfxBark();
+          g.barkPush('start');
+        } else if (this.step === 1 && age > BARK_WARN_MS + BARK_WIND_MS) {
+          this.step = 2;
+          g.barkPush('end');
+        }
+        if (age > BARK_END_MS) this.next(t);
+        break;
+      case 'chimps':
+      case 'fairies':
+        b.setVelocityX(0);
+        if (this.step === 0) {
+          this.step = 1;
+          baboonSummon(g, this.state);
+        }
+        if (age > 900) this.next(t);
+        break;
+      case 'pound': {
+        this.poundFrames++;
+        const onGround = b.blocked.down || b.touching.down;
+        if (this.step === 0 && onGround) {
+          this.step = 1;
+          b.setVelocity((p.x - this.x) * 0.9, -POUND_LEAP_LIFT);
+        } else if (this.step === 1 && age > 300 && onGround) {
+          this.step = 2;
+          this.poundLandedAt = t;
+          b.setVelocityX(0);
+          g.cameras.main.shake(200, 0.006);
+          // Two dust shockwaves run along the floor, one each way, until the walls.
+          for (const dir of [-1, 1])
+            g.enemyShot(
+              'quake',
+              this.x + dir * 40,
+              GROUND_Y - QUAKE_HALF_HEIGHT - 2,
+              dir * QUAKE_SPEED * ms,
+              0,
+              false,
+            ).setFlipX(dir < 0);
+        }
+        if (
+          (this.step === 2 && t - this.poundLandedAt > POUND_REST_MS) ||
+          poundTimedOut(this.poundFrames)
+        ) {
+          b.setVelocityX(0);
+          this.next(t);
+        }
+        break;
+      }
+      case 'drum':
+        b.setVelocityX(0);
+        if (this.step === 0) {
+          this.step = 1;
+          g.cameras.main.shake(DRUM_SLAP_MS, 0.004);
+          g.leafShower();
+          const n = this.rage ? 5 : 3;
+          const xs: number[] = [p.x];
+          for (let i = 1; i < n; i++) xs.push(60 + Math.random() * (W - 120));
+          xs.forEach((x, i) => {
+            const warnMs = DRUM_WARN_MS + i * DRUM_WARN_STEP_MS;
+            g.groundWarning(x, warnMs);
+            g.time.delayedCall(
+              warnMs - DRUM_FALL_LEAD_MS,
+              () =>
+                this.active &&
+                this.hp > 0 &&
+                g.enemyShot('branchfall', x, DRUM_DROP_Y, 0, DRUM_FALL_SPEED, true, 1, true),
+            );
+          });
+        }
+        if (age > DRUM_END_MS) this.next(t);
+        break;
     }
     this.x = Phaser.Math.Clamp(this.x, T, W - T);
   }
@@ -370,14 +613,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       case 'summon':
         if (this.step === 0) {
           this.step = 1;
-          if (g.enemies.countActive() < 4) {
-            for (const kind of BOSS_SUMMONS.stormking) {
-              g.spawnEnemy(kind, 40, GROUND_Y - 40);
-              g.spawnEnemy(kind, W - 40, GROUND_Y - 40);
-            }
-          } else if (log.on('debug')) {
-            log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
-          }
+          summonPair(g, 'stormking', BOSS_SUMMONS.stormking[0], GROUND_Y - 40);
         }
         if (age > 900) this.next(t);
         break;
@@ -459,24 +695,11 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       case 'summon': {
         if (this.step === 0) {
           this.step = 1;
-          if (g.enemies.countActive() < 4) {
-            const y = swimLaneY(p.y);
-            let count = 0;
-            for (const kind of BOSS_SUMMONS.empress) {
-              count += 2;
-              const left = g.spawnEnemy(kind, EEL_EDGE_X, y);
-              left.dir = 1;
-              const right = g.spawnEnemy(kind, W - EEL_EDGE_X, y);
-              right.dir = -1;
-            }
-            log.info('boss', 'summon', {
-              kind: BOSS_SUMMONS.empress.join(','),
-              count,
-              y: Math.round(y),
-            });
-          } else if (log.on('debug')) {
-            log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
-          }
+          const eels = summonPair(g, 'empress', BOSS_SUMMONS.empress[0], swimLaneY(p.y));
+          // The eels swim in from the walls, so each faces the hero's side.
+          eels.forEach((eel, i) => {
+            eel.dir = i === 0 ? 1 : -1;
+          });
         }
         if (age > 900) this.next(t);
         break;

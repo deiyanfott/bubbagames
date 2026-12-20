@@ -231,6 +231,29 @@ pixel buffers sit outside the JS heap, so the JS heap barely moves (Title 7.3 MB
 on the branch). The pixel drop above comes from holding fewer backgrounds. Shared art is the same
 on main and the branch at every level, and the shared art budget is covered in decision 6.
 
+## W3 results (2026-12-20)
+
+Measured on `feat/mossvine-wilds` as in B1e: desktop Chrome at 1280 by 720 with 4x CPU
+throttling, Vite dev server. Where a range is known it is in brackets.
+
+| Measure                                           | Mossvine Wilds branch                    |
+| ------------------------------------------------- | ---------------------------------------- |
+| Coral boss to Mossvine level 1 (real Empress win) | 13 ms (12 to 15)                         |
+| Coral to Mossvine level 3                         | 17 ms                                    |
+| Coral to Mossvine level 6 (boss)                  | 13 ms                                    |
+| Slowest world change                              | Tundra to Cloud Palace, 31 ms            |
+| Boot art                                          | 18 ms, 36 textures                       |
+| Boot plus the Title's art                         | 49 ms                                    |
+| Forest world art (besides backgrounds)            | 86,202 px (29% of 300,000)               |
+| Shared art peak                                   | 261,038 px (Title after the forest boss) |
+| Game code outside Phaser, gzip                    | 51.43 kB (was 46.10 kB)                  |
+
+Every forest draw is far under the 100 ms budget, so no world card is needed. The forest added
+nothing to boot, because all its art is drawn by its world draw. The shared peak stays under
+`SHARED_ART_PIXELS` (283,258) with 7.8% headroom. W1's peak was 257,507 px. This PR raises the
+checked-in bundle budget to cover about 5.3 kB of game code growth, inside the 25 kB per world
+allowance.
+
 ## Mossvine Wilds phase tasks
 
 | #   | Agent         | Task                                                                                                                                                                                                                                                                  | Files                                                                     | Test                                                                                                                             |

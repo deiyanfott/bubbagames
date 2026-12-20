@@ -4,17 +4,13 @@
 Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
-**This phase: W1 on `perf/world-art`**: draw all of a world's art (sprites, tiles, exit, hazards
-and backgrounds) only while the world is in use, through `useWorldArt` (ADR 0013, W1 build brief,
-tasks W1a to W1d). B1 (backgrounds only) merged as #27.
-**Next:** Mossvine Wilds (world 5), then Sugarplum Peaks (world 6), designed in PR #20
-(docs/spec/game-design.md, ADR 0012) and built one at a time.
+**This phase: Mossvine Wilds (world 5) on `feat/mossvine-wilds`**, following the Mossvine Wilds
+build plan in ADR 0012 (steps 1 to 10). W1 merged as #29 and W2 as #31. Built and reviewed
+(docs/reviews/2026-12-20-feat-mossvine-wilds.md). Review fixes M1 to M6 are open.
+**Next:** Sugarplum Peaks (world 6), designed in PR #20 (docs/spec/game-design.md, ADR 0012).
 
 ## Open questions (user)
 
-- Pink in Mossvine Wilds: decided by default (not asked separately) to pass through boulders,
-  the pattern of every other world. The user can change it before the build. (Sugarplum Peaks
-  pink was confirmed on 2026-12-19.)
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
   block force pushes and deletions). `e2e` is the gate job from ADR 0011.
@@ -39,10 +35,16 @@ tasks W1a to W1d). B1 (backgrounds only) merged as #27.
 - [x] Trademark search for "Driftlight Empress" and "Driftlight" before the merge (the user's
       decision, 2026-12-18): web search and IP Australia quick search done, the user kept the
       name. Results in the Coral Reef Names section of docs/spec/game-design.md.
-- [ ] Real-device playtest of swimming on iPad and phone: tap per stroke, swim speeds (ADR 0009
+- [x] Real-device playtest of swimming on iPad and phone: tap per stroke, swim speeds (ADR 0009
       x0.7), undertow (Santa can't swim against a surge, ADR 0009), box jellyfish reaching the
       hero's height on hard, and the Empress's pull. Also watch for lava in the Desert not
-      costing hp (flaky lava journey, below).
+      costing hp (flaky lava journey, below). The user reported on 2026-12-20 that the reef
+      plays fine on a real device.
+- [ ] Bug report from the 2026-12-20 playtest: on a Coral Reef level, after a riddle answered
+      wrong and a death, the hero came back in Cloud Palace. A code read found no path that
+      changes the map on a respawn or a TRY AGAIN, and a wrong answer cannot take the last hp.
+      The likeliest cause is CONTINUE loading an older Cloud Palace save. Next time, ask whether
+      it was TRY AGAIN or CONTINUE, and play with `?diag=1` to see the map at each level start.
 
 ### Before Mossvine Wilds
 
@@ -75,33 +77,43 @@ tasks W1a to W1d). B1 (backgrounds only) merged as #27.
       drop races the game or a real lava fall sometimes doesn't register at a low frame rate.
       PR #26 addresses it. Watch for lava not hurting during the device playtest.
 
-### Mossvine Wilds (world 5, `feat/mossvine-wilds` after B1)
+### Mossvine Wilds (world 5, `feat/mossvine-wilds`, this phase)
 
 Design: docs/spec/game-design.md (Mossvine Wilds) and ADR 0012 (build brief tasks F1 to F14),
-plus W1 to W3 from ADR 0013. The `MapId` and log category stay `'forest'`.
+plus W1 to W3 from ADR 0013. Order and owners: the Mossvine Wilds build plan in ADR 0012. The
+`MapId` and log category stay `'forest'`.
 
-- [ ] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn
+Decided by the user on 2026-12-20: pink passes through boulders, the nine hangman hints are
+approved, and the merge waits for CI and review only, like Coral Reef (F6 and the phone W3 stay
+open after the merge).
+
+- [x] Spec sync drift: `COMMON_POWERS.forest` is `['blue', 'pink']`, `BOSS_NAMES.forest` is
+      `'THE BABOON KING'` and the README Desert hazards read "Lava pits, lakes, cacti".
+- [ ] Review fixes M1 to M6 in docs/reviews/2026-12-20-feat-mossvine-wilds-fixes.md.
+
+- [x] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn
       tables, features (ravines, boulders, flytraps), seed 5000 + level x 37. Add the forest
       background drawer in `src/art.ts` in the same change that adds `forest` to `MAP_ORDER`,
       or a stored forest save throws on CONTINUE. Keep the B1c test that every map in
       `MAP_ORDER` has a drawer (security note, 2026-12-19 review).
-- [ ] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
+- [x] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
       and evil fairy (levels 4 and 5).
-- [ ] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
+- [x] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
       fairies summons in turns. Each summon move spawns 2 of one kind, never the whole
       `BOSS_SUMMONS` list (ADR 0013, F3 slot). Add journeys for the Lava Monster, Queen and
       Storm King summons with F5 (tests #8 of the W1 review).
-- [ ] F4 hangman words, `buzz` and `bark` sounds, `forest` log points, README rows.
-- [ ] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Mossvine Wilds level 1,
+- [x] F4 hangman words, `buzz` and `bark` sounds, `forest` log points, README rows.
+- [x] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Mossvine Wilds level 1,
       a touch run, pink ending inside a boulder.
 - [ ] F6 real-device check (fire ants under the touch pads, branch warnings, walking against the
-      bark on touch).
-- [ ] IP Australia register search for "Mossvine Wilds", "Mossvine", "Baboon King" and "The
-      Baboon King" before release. The web search (2026-12-18) found no game or product with
-      these names. Never shorten the boss to "Baboon" on screen (a live US mark for game
-      software).
-- [ ] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts`, done in F1. The docs,
-      README and the `game-rules` skill are renamed.
+      bark on touch). Does not block the merge (user, 2026-12-20).
+- [x] Web and IP Australia register search for "Mossvine Wilds", "Mossvine", "Baboon King" and
+      "The Baboon King" before the merge (2026-12-20). No live mark or game with these names. The
+      user decided on 2026-12-20 to keep both names. Results in the Mossvine Wilds Names section
+      of docs/spec/game-design.md. Never shorten the boss to "Baboon" on screen (a live US mark
+      for game software).
+- [x] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts` (already in the code), the
+      docs, README and the `game-rules` skill.
 
 Per-world art and budgets (ADR 0013), part of this phase:
 
@@ -123,31 +135,36 @@ Per-world art and budgets (ADR 0013), part of this phase:
 - [x] W2 CI bundle size check against a checked-in budget (`ci/bundle-size`). Phaser sits in
       its own `phaser-*.js` file, loaded at startup (user decision 4 in ADR 0013). Budget 499 kB
       total and 51 kB game code.
-  - [ ] Review fixes C1 to C3 in docs/reviews/2026-12-20-ci-bundle-size-fixes.md.
-  - [ ] `feat/mossvine-wilds` bumps the bundle budget with `pnpm check:bundle --write` and gives
-        the growth of both numbers in the PR. Up to 25 kB gzip of game code is accepted, more
+  - [x] Review fixes C1 to C3 in docs/reviews/2026-12-20-ci-bundle-size-fixes.md (PR #31).
+  - [x] `feat/mossvine-wilds` bumps the bundle budget with `pnpm check:bundle --write` (da0d6a1:
+        505 kB total, 57 kB game) and gives the growth of both numbers in the PR. Up to 25 kB gzip of game code is accepted, more
         goes back to the architect (ADR 0013 decision 6).
 - [ ] W3 measure the Mossvine Wilds draw time (over 100 ms raises the loading card). Measure on
       a real mid-range phone as well as desktop Chromium at 4x throttle: W1's slowest change,
       Tundra to Cloud Palace, takes 29 ms on desktop and perhaps 60 ms on a weak phone (perf #1
       of the 2026-12-19 W1 review).
+  - [x] Desktop (2026-12-20): Coral boss to Mossvine level 1 takes 13 ms, the slowest change is
+        still Tundra to Cloud Palace at 31 ms, and the shared peak is 261,038 px. No world card
+        needed. Figures in ADR 0013 (W3 results).
+  - [ ] Real mid-range phone, in step 9 with F6. Does not block the merge.
 
 Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 
-- [ ] F7 Shift as a second attack key and M as a second special key (the empty second slots in
+- [x] F7 Shift as a second attack key and M as a second special key (the empty second slots in
       `DEFAULT_BINDINGS`, `src/controls.ts`). Update `docs/spec/controls.md`, the README
       controls table and the controls unit test. Players with saved bindings keep their own
-      slots. Tapping Shift quickly can open Windows Sticky Keys.
-- [ ] F8 move the special cooldowns from `applyCharacterCooldown` in `src/scenes/GameScene.ts`
+      slots. Tapping Shift quickly can open Windows Sticky Keys. Spec, code, README and unit
+      test done. A journey for Shift and M is review fix M5.
+- [x] F8 move the special cooldowns from `applyCharacterCooldown` in `src/scenes/GameScene.ts`
       to `src/constants.ts` (code-style rule, found by the PR #20 spec sync).
-- [ ] F9 a `BossMove` string union and every boss's move queue in one place (Coral Reef review
+- [x] F9 a `BossMove` string union and every boss's move queue in one place (Coral Reef review
       code #11). Before F3.
-- [ ] F10 pure helpers and tests for the urchin cycle and the crab's turn at a trench (tests #9).
-- [ ] F11 journeys for seaweed with and without pink (tests #9).
-- [ ] F12 constant texture key arrays in the shared `anim2` helper in `src/game/enemies.ts`
+- [x] F10 pure helpers and tests for the urchin cycle and the crab's turn at a trench (tests #9).
+- [x] F11 journeys for seaweed with and without pink (tests #9).
+- [x] F12 constant texture key arrays in the shared `anim2` helper in `src/game/enemies.ts`
       (perf #4).
-- [ ] F13 reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
-- [ ] F14 send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
+- [x] F13 reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
+- [x] F14 send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
 
 ### Sugarplum Peaks (world 6, `feat/sugarplum-peaks` after Mossvine Wilds)
 
@@ -156,6 +173,8 @@ stays `'candy'`.
 
 - [ ] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
       (caramel pits, candy cane statues, cream shooters), seed 6000 + level x 37.
+- [ ] Spec sync (2026-12-20): `COMMON_POWERS.candy` is `['pink', 'blue']` but the spec says
+      `['blue', 'pink']` (pink on level 1, blue in the arena). Fix it with S1.
 - [ ] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy
       cane statue, evil elf and gingerbread mini (levels 4 and 5).
 - [ ] S3 the Gingerbread Nutcracker (`BossKind` `'nutcracker'`): run, crack, hop, rain, minis
@@ -201,6 +220,28 @@ stays `'candy'`.
       test (`fullyParallel: true`, 30 tests a shard), with an `e2e` gate job that merges the blob
       reports on failure (ADR 0011, accepted). `check` stays one job. Acceptance check passed
       (10.5 minute run). Review fixes in docs/reviews/2026-12-17-parallel-ci-tests.md.
+
+### Deferred from the Mossvine Wilds review (docs/reviews/2026-12-20-feat-mossvine-wilds-fixes.md)
+
+- [ ] Forest hazard journeys, second batch: fire ants turn at a ravine, the mosquito dart hurts,
+      the chimp leap and the evil fairy bolt (tests #1).
+- [ ] Touch forest journey: the jump button clears a boulder or ravine and the attack button
+      defeats a fire ant (tests #6). With F6.
+- [ ] `tests/e2e/reef.spec.ts` seaweed journey: assert the hero's right edge is within a few px
+      of the seaweed body's left edge (tests #11).
+- [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers static
+      assets (no `not_found_handling` set), and record it in `docs/spec/deployment.md`. Docs
+      only, never a probe of the live site. If they don't apply, decide on `not_found_handling`
+      in its own PR (sec #1).
+- [ ] Build boss texture keys once, like the enemies' `setFrame2` (perf #1).
+- [ ] Log the flytrap snap end and the bark push end when the flytrap dies or the boss is
+      defeated mid-move (code #9).
+- [ ] Plain loops instead of per-frame closures in `antHeading`, `crabHeading` and
+      `branchLanded` (perf #2, #3).
+- [ ] Physics runs in slow motion on slow devices: Arcade physics takes one 1/60 s step per drawn
+      frame while timers run in real time (found by PR #32 CI, 2026-12-20). The Baboon King's
+      pound was fixed on its own in PR #32. A global fix (physics stepped by real elapsed time)
+      changes how every world plays on slow devices, so architect plans it with an ADR first.
 
 ### On hold: iPad touch controls stop working (user, 2026-12-17)
 

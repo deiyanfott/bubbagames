@@ -25,9 +25,9 @@ export const DEFAULT_BINDINGS: Bindings = {
   left: [K.LEFT, K.A],
   right: [K.RIGHT, K.D],
   jump: [K.SPACE, K.UP],
-  attack: [K.Q, null],
+  attack: [K.Q, K.SHIFT],
   aim: [K.W, null],
-  special: [K.E, null],
+  special: [K.E, K.M],
   pause: [K.P, null],
   mute: [K.N, null],
 };

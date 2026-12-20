@@ -6,14 +6,15 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 - **Maps, played in order:**
 
-  | Map          | Levels | Boss                   | Hazards                                                     |
-  | ------------ | ------ | ---------------------- | ----------------------------------------------------------- |
-  | Desert       | 5      | The Lava Monster       | Lava pools, oasis lakes, cacti                              |
-  | Tundra       | 5      | The Evil Pirate Queen  | Freezing water, cracking ice, seals                         |
-  | Cloud Palace | 5      | The Storm King         | Sky gaps, vanishing clouds, wind gusts, statues             |
-  | Coral Reef   | 5      | The Driftlight Empress | Trenches, undertow, seaweed, sea urchins, stings and shocks |
+  | Map            | Levels | Boss                   | Hazards                                                     |
+  | -------------- | ------ | ---------------------- | ----------------------------------------------------------- |
+  | Desert         | 5      | The Lava Monster       | Lava pits, lakes, cacti                                     |
+  | Tundra         | 5      | The Evil Pirate Queen  | Freezing water, cracking ice, seals                         |
+  | Cloud Palace   | 5      | The Storm King         | Sky gaps, vanishing clouds, wind gusts, statues             |
+  | Coral Reef     | 5      | The Driftlight Empress | Trenches, undertow, seaweed, sea urchins, stings and shocks |
+  | Mossvine Wilds | 5      | The Baboon King        | Ravines, boulders, falling branches, flytraps, fire ants    |
 
-  The Coral Reef is fully underwater: you swim all the way, one stroke per press of Jump (one tap on a touch screen). Mossvine Wilds and Sugarplum Peaks are planned next. Levels get longer, with more enemies and hazards, as you go.
+  The Coral Reef is fully underwater: you swim all the way, one stroke per press of Jump (one tap on a touch screen). Sugarplum Peaks is planned next. Levels get longer, with more enemies and hazards, as you go.
 
 - **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game. A gold power-up offers a switch (you can say no).
 
@@ -29,10 +30,10 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 - **Lives:** the life bar has 7 segments and you have 3 lives. A hit costs one segment, half a segment on a hero's strong map and one and a half on a weak one, so a life lasts 7, 14 or 5 hits. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
 - **Power-ups (10 s unless noted):**
 
-  | Power-up | Desert      | Tundra             | Cloud Palace         | Coral Reef               |
-  | -------- | ----------- | ------------------ | -------------------- | ------------------------ |
-  | Pink     | -           | Pass through seals | Pass through statues | Pass through seaweed     |
-  | Blue     | Resist lava | -                  | Resist lightning     | Resist stings and shocks |
+  | Power-up | Desert      | Tundra             | Cloud Palace         | Coral Reef               | Mossvine Wilds        |
+  | -------- | ----------- | ------------------ | -------------------- | ------------------------ | --------------------- |
+  | Pink     | -           | Pass through seals | Pass through statues | Pass through seaweed     | Pass through boulders |
+  | Blue     | Resist lava | -                  | Resist lightning     | Resist stings and shocks | Resist falling things |
 
   Gold offers a hero switch (levels 2 and 4 each hide one). Rainbow makes you invincible for 30 s (levels 3 and 5 each hide one). Enemies and puzzles can also drop power-ups.
 
@@ -48,9 +49,9 @@ Defaults are below. Players can change any of them (two keys per action) on the 
 | -------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Move                       | Left/Right arrows or A / D                                                                              |
 | Jump / swim                | Space or Up arrow                                                                                       |
-| Attack (hold to repeat)    | Q                                                                                                       |
+| Attack (hold to repeat)    | Q or Shift                                                                                              |
 | Aim upward while attacking | Hold W                                                                                                  |
-| Special move               | E                                                                                                       |
+| Special move               | E or M                                                                                                  |
 | Pause                      | P (Esc always pauses too. While paused, X quits to title, or Backspace if X is your pause or sound key) |
 | Sound on/off               | N                                                                                                       |
 

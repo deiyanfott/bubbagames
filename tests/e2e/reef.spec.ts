@@ -14,9 +14,14 @@ import {
   holdUntil,
   openGame,
   press,
+  waitForMap,
   waitForScene,
   waitFrames,
+  waitGameMs,
 } from './helpers';
+
+/** The game logs a saved respawn point at most this often, so this long without one means none. */
+const SAVE_LOG_WINDOW_MS = 2500;
 
 /** The private parts of the Game scene these journeys read or set. */
 interface ReefScene {
@@ -33,7 +38,7 @@ interface ReefScene {
     body: {
       top: number;
       velocity: { x: number; y: number };
-      blocked: { down: boolean };
+      blocked: { down: boolean; right: boolean };
     };
   };
   boss?: {
@@ -46,7 +51,7 @@ interface ReefScene {
   };
   enemies: { getChildren: () => { kind: string; y: number }[] };
   enemyShots: { getChildren: () => { texture: { key: string } }[] };
-  powers: { blue: number };
+  powers: { pink: number; blue: number };
   invulnUntil: number;
   nextSpawn: number;
   gateSolved: boolean;
@@ -283,7 +288,9 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
   const refused = await waitForLog(page, 'respawn point refused', {
     reason: 'undertow',
   });
-  await waitFrames(page, 150);
+  // The save is logged at most every 2 s of game time, so a time span (not a frame count) is what
+  // shows that none was saved. A frame count would take 4 times as long at 15 fps.
+  await waitGameMs(page, SAVE_LOG_WINDOW_MS);
   const savedInside = await page.evaluate(
     ([from, to]) =>
       window.__log.entries().filter((e) => {
@@ -436,7 +443,69 @@ for (const diff of ['normal', 'hard'] as const) {
   });
 }
 
-test('the Driftlight Empress follows her moves in order, summons eels, and beating her wins the game', async ({
+/**
+ * Spawns one seaweed 150 px ahead of the hero, and returns its x. Set-up shortcut: the level's
+ * own seaweed is somewhere along the way, and the test needs one at a known place.
+ */
+async function seaweedAhead(page: Page, pink: boolean): Promise<number> {
+  await quiet(page);
+  await page.waitForFunction(
+    () => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.body.blocked.down,
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
+  return page.evaluate((withPink) => {
+    const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+    if (withPink) g.powers.pink = g.time.now + 60_000;
+    const x = g.player.x + 150;
+    g.spawnEnemy('seaweed', x, g.player.y);
+    return x;
+  }, pink);
+}
+
+test('seaweed stops a hero without pink and does no damage', async ({ page }) => {
+  await startReef(page, 2);
+  const seaweedX = await seaweedAhead(page, false);
+  const hpBefore = (await gameSnapshot(page)).hp;
+
+  await page.keyboard.down('d');
+  try {
+    await page.waitForFunction(
+      () =>
+        (window.__game.scene.getScene('Game') as unknown as ReefScene).player.body.blocked.right,
+      undefined,
+      { timeout: GAME_WAIT_MS, polling: 100 },
+    );
+    await waitFrames(page, 30);
+  } finally {
+    await page.keyboard.up('d');
+  }
+
+  const g = await gameSnapshot(page);
+  expect(g.playerX).toBeLessThan(seaweedX);
+  expect(g.hp).toBe(hpBefore);
+});
+
+test('a hero with pink swims through seaweed', async ({ page }) => {
+  await startReef(page, 2);
+  const seaweedX = await seaweedAhead(page, true);
+
+  await page.evaluate((x) => {
+    (window as unknown as { __pastX: number }).__pastX = x + 60;
+  }, seaweedX);
+
+  await holdUntil(
+    page,
+    'd',
+    () =>
+      (window.__game.scene.getScene('Game') as unknown as ReefScene).player.x >
+      (window as unknown as { __pastX: number }).__pastX,
+  );
+
+  expect((await gameSnapshot(page)).playerX).toBeGreaterThan(seaweedX);
+});
+
+test('the Driftlight Empress follows her moves in order, summons eels, and beating her leads to Mossvine Wilds', async ({
   page,
 }) => {
   await startReef(page, 6, 'fairy');
@@ -471,7 +540,7 @@ test('the Driftlight Empress follows her moves in order, summons eels, and beati
   await page.evaluate(() => {
     (window.__game.scene.getScene('Game') as unknown as ReefScene).boss?.takeDamage(999);
   });
-  await waitForScene(page, 'Victory');
+  await waitForMap(page, 'forest');
 
   expect(seen.moves.filter((m) => m !== 'intro').slice(0, 6)).toEqual([
     'drift',
