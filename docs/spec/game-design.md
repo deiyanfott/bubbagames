@@ -60,7 +60,7 @@ faster and more are allowed on screen as the level number goes up.
 | 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Freezing water, cracking ice, seals       | The Evil Pirate Queen      |
 | 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
 | 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
-| 5     | Mossvine Wilds  | Designed | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
+| 5     | Mossvine Wilds  | Built    | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
 | 6     | Sugarplum Peaks | Designed | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues          | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
@@ -363,7 +363,8 @@ search and an IP Australia trademark search (2026-12-18), as its entry says:
 
 ## Mossvine Wilds (world 5)
 
-Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Not built. The
+Status: built on `feat/mossvine-wilds`, not yet merged. The trademark search was done before the
+merge (see Names). Designed 2026-12-18 from the user's list of enemies, hazards and boss. The
 user chose the boss (the Baboon King), his helpers (chimpanzees and evil fairies, in turns), the
 enemies and the blue power-up. Pink is decided by default (see Power-ups). Decisions shared with
 Sugarplum Peaks are in ADR 0012. The world was first called Forest Grove. The user renamed it on
@@ -542,14 +543,18 @@ it.
 
 ### Names
 
-The coordinator ran a web search on 2026-12-18. On 2026-12-20 the user approved a web and IP
-Australia trademark search for "Mossvine Wilds", "Mossvine", "Baboon King" and "The Baboon King"
-before the merge, as for Driftlight. Its results go here, and the user then decides whether to
-keep the names (docs/STATUS.md).
+The descriptive names were checked from general knowledge only. The world and boss names also
+had a web search (2026-12-18 and 2026-12-20) and an IP Australia trademark search (2026-12-20),
+as their entries say:
 
-- Mossvine Wilds (the world, chosen by the user 2026-12-18). The web search found no game or
-  product named Mossvine. Similar but different names exist: Mossvale (an RPG on Steam), Mossmire
-  and Mossroot.
+- Mossvine Wilds (the world, chosen by the user 2026-12-18). The web search on 2026-12-18 found
+  no game or product named Mossvine. Similar but different names exist: Mossvale (an RPG on
+  Steam), Mossmire and Mossroot. The web search on 2026-12-20 found a US mark MOSSVINE (serial
+  77433324, reg. 3520382) for plant goods (class 31), owned by Natural Pack, Inc., which is no
+  longer live and is not games. "Mossvine" is also a plant in Brandon Sanderson's Cosmere books.
+  It found no game or product named Mossvine or Mossvine Wilds. A quick search of IP Australia's
+  trademark register the same day found no mark for MOSSVINE or MOSSVINE WILDS. The user decided
+  on 2026-12-20 to keep the name.
 - Names rejected on 2026-12-18, for the record:
   - Forest Grove, the first name: a 2023 detective game on Steam (Miga Games, published by
     Blowfish Studios) has that title.
@@ -563,7 +568,11 @@ keep the names (docs/STATUS.md).
 - The Baboon King (chosen by the user 2026-12-18, in place of "The Monkey King", which many
   films, shows and games use for Sun Wukong). The web search found no game or product with that
   name. BABOON is a live US trademark for computer game software (Project Noah Publishers), so
-  the boss name is never shortened to "Baboon" anywhere players see it.
+  the boss name is never shortened to "Baboon" anywhere players see it. The web search on
+  2026-12-20 found no trademark for "Baboon King". The nearest use is a minor character called
+  "Baboon King" (Hero 071) in the Hero108 cartoon franchise. A quick search of IP Australia's
+  trademark register the same day found no mark for BABOON KING or THE BABOON KING. The user
+  decided on 2026-12-20 to keep the name.
 - Venus flytrap, falling branch, fire ant, mosquito, boulder, chimpanzee, evil fairy and ravine
   are plain words for real plants, animals and hazards.
 

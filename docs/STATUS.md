@@ -11,8 +11,6 @@ as #29.
 
 ## Open questions (user)
 
-- Mossvine Wilds names: keep or change "Mossvine Wilds" and "The Baboon King" after the web and
-  IP Australia search (results in game-design.md, Names).
 - Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
   public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
   block force pushes and deletions). `e2e` is the gate job from ADR 0011.
@@ -110,12 +108,11 @@ open after the merge).
       a touch run, pink ending inside a boulder.
 - [ ] F6 real-device check (fire ants under the touch pads, branch warnings, walking against the
       bark on touch). Does not block the merge (user, 2026-12-20).
-- [ ] Web and IP Australia register search for "Mossvine Wilds", "Mossvine", "Baboon King" and
-      "The Baboon King" before the merge (the merge is the release), as for Driftlight (approved
-      by the user 2026-12-20). Results go in game-design.md (Names), then the user decides
-      whether to keep the names. The first web search (2026-12-18) found no game or product with
-      these names. Never shorten the boss to "Baboon" on screen (a live US mark for game
-      software).
+- [x] Web and IP Australia register search for "Mossvine Wilds", "Mossvine", "Baboon King" and
+      "The Baboon King" before the merge (2026-12-20). No live mark or game with these names. The
+      user decided on 2026-12-20 to keep both names. Results in the Mossvine Wilds Names section
+      of docs/spec/game-design.md. Never shorten the boss to "Baboon" on screen (a live US mark
+      for game software).
 - [x] Rename "Forest Grove" to "Mossvine Wilds" in `src/constants.ts` (already in the code), the
       docs, README and the `game-rules` skill.
 
@@ -147,6 +144,10 @@ Per-world art and budgets (ADR 0013), part of this phase:
       a real mid-range phone as well as desktop Chromium at 4x throttle: W1's slowest change,
       Tundra to Cloud Palace, takes 29 ms on desktop and perhaps 60 ms on a weak phone (perf #1
       of the 2026-12-19 W1 review).
+  - [x] Desktop (2026-12-20): Coral boss to Mossvine level 1 takes 13 ms, the slowest change is
+        still Tundra to Cloud Palace at 31 ms, and the shared peak is 261,038 px. No world card
+        needed. Figures in ADR 0013 (W3 results).
+  - [ ] Real mid-range phone, in step 9 with F6. Does not block the merge.
 
 Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 
