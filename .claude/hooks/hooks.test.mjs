@@ -70,6 +70,12 @@ const blocked = [
   ['docker by full path', bash('/usr/local/bin/docker info')],
   ['a DOCKER_HOST override', bash('DOCKER_HOST=tcp://x docker info')],
   ['podman', bash('podman run x')],
+  [
+    'docker run inside a commit message substitution',
+    bash('git commit -m "$(docker run --privileged bubbagames-pentest)"'),
+  ],
+  ['docker in backticks inside a commit message', bash('git commit -m "x `docker info`"')],
+  ['docker chained after a commit', bash('git commit -m "x" && docker run --privileged y')],
 ];
 
 const allowed = [
@@ -98,6 +104,16 @@ const allowed = [
   ['git add of the Dockerfile', bash('git add docker/pen-test/Dockerfile')],
   ['reading .dockerignore', bash('cat .dockerignore')],
   ['the docker version check', bash('pnpm check:docker')],
+  ['a commit message that mentions docker', bash('git commit -m "build: add a docker check"')],
+  [
+    'a second commit message paragraph that mentions docker',
+    bash('git commit -m "build: x" -m "Docker and docker notes."'),
+  ],
+  [
+    'a PR title and body that mention docker',
+    bash("gh pr create --title 'docker' --body 'run docker ps first'"),
+  ],
+  ['an escaped quote inside a commit message', bash('git commit -m "a \\" ; docker info"')],
 ];
 
 for (const [name, input] of blocked) {

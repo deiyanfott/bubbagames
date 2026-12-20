@@ -95,6 +95,21 @@ function mentionsContainerTool(cmd) {
     );
 }
 
+// Commit messages, tag notes and PR or issue text are data, so a container tool named inside
+// them is not a command. Command substitutions inside double quotes still run, so those are kept
+// and checked.
+const MESSAGE_ARG =
+  /(\s(?:-m|--message|-t|--title|-b|--body|--notes)(?:\s+|=))("(?:[^"\\]|\\.)*"|'[^']*')/g;
+
+function withoutMessages(cmd) {
+  return cmd.replace(MESSAGE_ARG, (_, flag, text) => {
+    const runs = text.startsWith('"')
+      ? [...text.matchAll(/\$\([^)]*\)|`[^`]*`/g)].map((m) => m[0])
+      : [];
+    return `${flag}'' ${runs.join(' ')}`;
+  });
+}
+
 const DOCKER_PROBE_RUN =
   /^docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v (\/(?:private\/)?tmp\/claude-[0-9]+\/[A-Za-z0-9._/-]+\/pt):\/work bubbagames-pentest bash \/work\/[A-Za-z0-9_-]+\.sh$/;
 
@@ -142,7 +157,7 @@ if (tool === 'Bash') {
   if (SECRET_PATH.test(cmd))
     block('commands that touch .env files, keys or credentials are not allowed.');
 
-  if (mentionsContainerTool(cmd)) {
+  if (mentionsContainerTool(withoutMessages(cmd))) {
     const flat = cmd.trim().replace(/ +/g, ' ');
     const mount = flat.match(DOCKER_PROBE_RUN)?.[1];
     const ok =
