@@ -4,7 +4,7 @@ Branch `feat/mossvine-wilds` at 0c1030d against origin/main fc28d7d. Diff: 40 fi
 
 Tests: `pnpm test:coverage` 757 passed, no threshold failed (branches 98.76). `pnpm build && pnpm check:bundle` passes (458.39 kB of 505 kB, 51.43 kB of 57 kB). Full e2e 145 passed, 4 skipped (touch journeys that run in one orientation only), 0 failed. W3 figures in ADR 0013.
 
-The user asked for `pen-tester` as a release review during this review.
+The user asked for `pen-tester` as a release review during this review. It ran in the pen-test container after the fixes.
 
 | Lens         | Verdict  | Critical | High | Medium | Low        |
 | ------------ | -------- | -------- | ---- | ------ | ---------- |
@@ -13,7 +13,7 @@ The user asked for `pen-tester` as a release review during this review.
 | Performance  | PASS     | 0        | 0    | 0      | 5          |
 | Test quality | CONCERNS | 0        | 2    | 7      | 4          |
 | Privacy      | PASS     | 0        | 0    | 0      | 1          |
-| Pen test     | PASS     | 0        | 0    | 0      | 0 (3 info) |
+| Pen test     | PASS     | 0        | 0    | 0      | 0 (1 info) |
 
 **Overall: CONCERNS**
 
@@ -150,28 +150,35 @@ Put findings 1 and 2 first. Every forest hazard and Baboon move lives in coverag
 
 # Pen test
 
-### Verdict: PASS
+A first run on the macOS host was rejected by the user, who requires pen tests to run in a
+container or the sandbox. This section is the rerun in the `bubbagames-pentest` container
+(`docker/pen-test/Dockerfile`) at aa9fb19, after the fixes. Every probe ran with `--network none`,
+`--cap-drop ALL` and `no-new-privileges`, mounting only a scratch folder. `pnpm audit` was the only
+run with networking.
 
-I found nothing that blocks the release. The local production build of `feat/mossvine-wilds` (0c1030d) passed every check in the brief: headers, CSP, framing, dev-only code, storage and URL tampering, the diag panel and `pnpm audit`. It ran on the macOS host (not a container or VM), using only the repo's own tooling against 127.0.0.1.
+### Verdict: PASS
 
 ### Findings
 
-| #   | Severity | Target                        | Steps to reproduce                                                                                             | Evidence                                                                                                                          | Fix direction                                                                                                                                                                           |
-| --- | -------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Info     | `bubbagames.biomebound.v1`    | Set the save to `{"map":"forest","level":6,"character":"santa","difficulty":"hard"}` and press Enter on Title. | Play starts at the Baboon King.                                                                                                   | None needed. Saves are local and checked only for shape, by design (no backend). A hand-written save can unlock world 5 or its boss. Accept this or record it in privacy.md or the ADR. |
-| 2   | Info     | `bubbagames.controls.v1`      | Bind every action to Shift (16) or M (77), e.g. `pause:[77,77], mute:[77,77]`.                                 | `loadBindings` accepts duplicates across actions. One key then does several actions (M paused the game). No crash, no page error. | Optional: reject or clear duplicate codes in `loadBindings`, as the rebinding UI does. Usability, not security.                                                                         |
-| 3   | Info     | `public/_headers` `/assets/*` | `curl -D - http://127.0.0.1:PORT/assets/nope.js`                                                               | The 404 carries `Cache-Control: public, max-age=31536000, immutable`.                                                             | Low impact because asset names are hashed. Leave it, or accept it knowingly.                                                                                                            |
+| #   | Severity | Target                              | Steps to reproduce                                                      | Evidence                                                                                                                                                            | Fix direction                                                                          |
+| --- | -------- | ----------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 1   | Info     | `loadBindings` in `src/controls.ts` | Set `bubbagames.controls.v1` to `{"jump":[16,77]}`, then open Controls. | SHIFT shows on Jump and Attack, M on Jump and Special. With every action on SHIFT, P stops pausing but Esc still pauses. Needs edited storage, no crash, no unlock. | Optional: drop a key already used by an earlier action when loading, with a unit test. |
 
 ### What passed
 
-- **Headers on 200 and 404:** every header in `public/_headers` was sent on `/`, `/index.html`, the JS asset and the 404s (`/nope`, `/assets/nope.js`, `/_headers`, `.map` paths, `/.git/config`). Traversal (`%2e%2e`, `..%2f`, `/assets/..%2f..%2f` against `package.json`) returns 404.
-- **CSP and framing:** in Chrome the CSP blocked an inline `<script>`, a script from another origin, an inline `<style>` and an inline `onclick`. An iframe of the page was blocked by `frame-ancestors 'none'`.
-- **dist contents:** no `__game`, `__log`, `sourceMappingURL`, `.map` files, secrets, `innerHTML`, `eval`, `new Function`, `sendBeacon` or `WebSocket`. The one `fetch(` is Vite's same-origin modulepreload polyfill. The only `URLSearchParams` read is `get('diag')==='1'`. No console calls.
-- **URL parameters:** malformed `diag` values showed nothing. `?diag=1` shows a single `PRE` with no child elements. `map`, `level`, `char`, `diff`, `log` and `touch` did nothing. No off-server requests, no `window.__game` or `window.__log`, no CSP violation.
-- **Save tampering (21 cases with `map:'forest'`):** bad saves were rejected and the panel logged only the failed check, never the stored text. A `__proto__` difficulty fell back to normal. No page errors, and markup never reached the DOM.
-- **Bindings tampering (14 cases):** all loaded with no page error, with only reasons logged. In play in Mossvine Wilds, Shift, M, Q, E and P worked, and Pause and resume worked.
-- **Dependencies:** `pnpm audit` and `pnpm audit --prod` found no known vulnerabilities.
+- Headers: `/`, a 404 and a hashed asset send all 8 headers from `public/_headers`. Traversal paths and `/_headers` return 404.
+- CSP blocks inline script, inline handlers, inline style and requests to other origins. `eval`, `new Function` and string `setTimeout` are blocked (checked through CDP, because Playwright's `page.evaluate` skips the eval check).
+- Framing is blocked for cross-origin and same-origin parents.
+- `dist` holds no source maps, dev handles, dev URL shortcuts or secrets. `window.__game` and `window.__log` are absent at runtime.
+- Only `?diag=1` shows the panel. Other values, markup, `__proto__` parameters and the dev shortcuts do nothing. No external requests and no CSP violations.
+- Saves with `map: 'forest'` continue correctly at levels 1 and 6. Malformed, oversized and prototype-pollution saves are rejected by the named check or fall back safely, with no unlock.
+- Bindings: Shift and M work in the forest and at the boss. Malformed, reserved, oversized and prototype-key bindings fall back safely.
+- `pnpm audit`: no known vulnerabilities.
 
 ### Not tested
 
-Headers on the live site (out of scope), touch input, a full forest play-through, the dev server, and browsers other than installed Chrome.
+Real Cloudflare 404 headers (out of scope), touch-mode paths and browsers other than Chromium.
+
+### Notes for architect
+
+A quick `keyboard.press` within one frame is sometimes missed by `JustDown` in the menus. Probes and tests should use held presses.
