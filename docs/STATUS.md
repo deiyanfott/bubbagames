@@ -37,10 +37,16 @@ as #29.
 - [x] Trademark search for "Driftlight Empress" and "Driftlight" before the merge (the user's
       decision, 2026-12-18): web search and IP Australia quick search done, the user kept the
       name. Results in the Coral Reef Names section of docs/spec/game-design.md.
-- [ ] Real-device playtest of swimming on iPad and phone: tap per stroke, swim speeds (ADR 0009
+- [x] Real-device playtest of swimming on iPad and phone: tap per stroke, swim speeds (ADR 0009
       x0.7), undertow (Santa can't swim against a surge, ADR 0009), box jellyfish reaching the
       hero's height on hard, and the Empress's pull. Also watch for lava in the Desert not
-      costing hp (flaky lava journey, below).
+      costing hp (flaky lava journey, below). The user reported on 2026-12-20 that the reef
+      plays fine on a real device.
+- [ ] Bug report from the 2026-12-20 playtest: on a Coral Reef level, after a riddle answered
+      wrong and a death, the hero came back in Cloud Palace. A code read found no path that
+      changes the map on a respawn or a TRY AGAIN, and a wrong answer cannot take the last hp.
+      The likeliest cause is CONTINUE loading an older Cloud Palace save. Next time, ask whether
+      it was TRY AGAIN or CONTINUE, and play with `?diag=1` to see the map at each level start.
 
 ### Before Mossvine Wilds
 

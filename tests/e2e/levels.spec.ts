@@ -289,6 +289,29 @@ test('the Storm King fights back, and beating him leads to Coral Reef level 1', 
   expect(moves?.length).toBeGreaterThanOrEqual(3);
 });
 
+test('the Driftlight Empress leads to Mossvine Wilds level 1 with only forest art', async ({
+  page,
+}) => {
+  await openGame(page, '?map=coral&level=6&char=fairy');
+  await waitForScene(page, 'Game');
+  await expectArt(page, bgKeys('coral'));
+  const coralTextures = await worldTextureCount(page, 'coral');
+
+  await defeatBoss(page);
+  await waitForMap(page, 'forest');
+
+  await expectArt(page, bgKeys('forest'));
+  const g = await gameSnapshot(page);
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
+  expect([g.map, g.level]).toEqual(['forest', 1]);
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'forest', level: 1 });
+  expect((await worldArtLog(page)).at(-1)).toEqual({
+    maps: 'forest',
+    drawn: await worldTextureCount(page, 'forest'),
+    removed: coralTextures,
+  });
+});
+
 // Boss summons (ADR 0012 F9). One summon move adds helpers of one kind, never more than 2.
 const SUMMON_JOURNEYS = [
   { boss: 'lavaboss', name: 'the Lava Monster', map: 'desert', hero: 'ant', helper: 'imp' },
