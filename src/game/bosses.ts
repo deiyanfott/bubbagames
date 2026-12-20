@@ -1,12 +1,41 @@
 // The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King and the Driftlight Empress.
 import Phaser from 'phaser';
-import { BOSS_PULL_PUSH, EMPRESS_QUEUE, GROUND_Y, T, W, pulseOrbCount } from '../constants';
+import { BOSS_PULL_PUSH, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
-import { BOSS_SUMMONS } from './level';
+import { BOSS_SUMMONS, type EnemyKind } from './level';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
+import type { Enemy } from './enemies';
 
 export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress';
+
+/** Every move any boss can be in. A typo in a queue is a type error. */
+export type BossMove =
+  | 'intro'
+  | 'throw'
+  | 'walk'
+  | 'erupt'
+  | 'summon'
+  | 'dash'
+  | 'shoot'
+  | 'cannon'
+  | 'jump'
+  | 'drift'
+  | 'bolts'
+  | 'swoop'
+  | 'wind'
+  | 'hail'
+  | 'pulse'
+  | 'sting'
+  | 'pull';
+
+/** Each boss's move order after its intro. The queue refills when it runs out. */
+export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
+  lavaboss: ['throw', 'walk', 'erupt', 'walk', 'summon', 'throw', 'erupt'],
+  queen: ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon'],
+  stormking: ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'],
+  empress: ['drift', 'pulse', 'sting', 'pull', 'drift', 'summon', 'pulse', 'sting'],
+};
 
 /** Bosses that float with no gravity. */
 const isFloater = (k: BossKind) => k === 'stormking' || k === 'empress';
@@ -16,14 +45,45 @@ const PULSE_END_MS = 1600;
 const ORB_SPEED = 240;
 const STING_END_MS = 2800;
 const PULL_MS = 1800;
-const EEL_EDGE_X = 40;
+const SUMMON_EDGE_X = 40;
+const SUMMON_MAX_ACTIVE = 4;
+
+/** The parts of the scene a summon needs, so a unit test can stand in for it. */
+export interface SummonHost {
+  enemies: { countActive(): number };
+  spawnEnemy(kind: EnemyKind, x: number, y: number): Enemy;
+}
+
+/**
+ * One summon move: two helpers of one kind, one at each wall, but only while fewer than 4
+ * enemies are active. Returns what was spawned, so callers and the log read the real kind and
+ * count. A boss with two helper kinds calls this once per move, never once per kind.
+ */
+export function summonPair(host: SummonHost, boss: BossKind, kind: EnemyKind, y: number): Enemy[] {
+  const active = host.enemies.countActive();
+  if (active >= SUMMON_MAX_ACTIVE) {
+    if (log.on('debug')) log.debug('boss', 'summon skipped', { active });
+    return [];
+  }
+  const spawned = [
+    host.spawnEnemy(kind, SUMMON_EDGE_X, y),
+    host.spawnEnemy(kind, W - SUMMON_EDGE_X, y),
+  ];
+  log.info('boss', 'summon', {
+    boss,
+    kind: [...new Set(spawned.map((e) => e.kind))].join(','),
+    count: spawned.length,
+    y: Math.round(y),
+  });
+  return spawned;
+}
 
 export class Boss extends Phaser.Physics.Arcade.Sprite {
   hp: number;
   maxHp: number;
   game2: GameScene;
   bossKind: BossKind;
-  state = 'intro';
+  state: BossMove = 'intro';
   stateAt = 0;
   step = 0;
   dir = -1;
@@ -33,7 +93,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   harmful = true;
   invulnerable = false;
   kind = 'boss';
-  private queue: string[] = [];
+  private queue: BossMove[] = [];
 
   constructor(scene: GameScene, kind: BossKind, hp: number) {
     super(scene, W - 170, isFloater(kind) ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
@@ -86,14 +146,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
 
   private next(t: number) {
     if (!this.queue.length) {
-      this.queue =
-        this.bossKind === 'empress'
-          ? [...EMPRESS_QUEUE]
-          : this.bossKind === 'lavaboss'
-            ? ['throw', 'walk', 'erupt', 'walk', 'summon', 'throw', 'erupt']
-            : this.bossKind === 'queen'
-              ? ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon']
-              : ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'];
+      this.queue = [...BOSS_QUEUES[this.bossKind]];
     }
     const move = this.queue.shift();
     // The queue is refilled just above, so there is always a next move.
@@ -198,14 +251,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           b.setVelocityX(0);
           if (this.step === 0) {
             this.step = 1;
-            if (g.enemies.countActive() < 4) {
-              for (const kind of BOSS_SUMMONS.lavaboss) {
-                g.spawnEnemy(kind, 40, GROUND_Y - 40);
-                g.spawnEnemy(kind, W - 40, GROUND_Y - 40);
-              }
-            } else if (log.on('debug')) {
-              log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
-            }
+            summonPair(g, 'lavaboss', BOSS_SUMMONS.lavaboss[0], GROUND_Y - 40);
           }
           if (age > 900) this.next(t);
           break;
@@ -270,14 +316,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           b.setVelocityX(0);
           if (this.step === 0) {
             this.step = 1;
-            if (g.enemies.countActive() < 4) {
-              for (const kind of BOSS_SUMMONS.queen) {
-                g.spawnEnemy(kind, 40, GROUND_Y - 50);
-                g.spawnEnemy(kind, W - 40, GROUND_Y - 50);
-              }
-            } else if (log.on('debug')) {
-              log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
-            }
+            summonPair(g, 'queen', BOSS_SUMMONS.queen[0], GROUND_Y - 50);
           }
           if (age > 900) this.next(t);
           break;
@@ -370,14 +409,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       case 'summon':
         if (this.step === 0) {
           this.step = 1;
-          if (g.enemies.countActive() < 4) {
-            for (const kind of BOSS_SUMMONS.stormking) {
-              g.spawnEnemy(kind, 40, GROUND_Y - 40);
-              g.spawnEnemy(kind, W - 40, GROUND_Y - 40);
-            }
-          } else if (log.on('debug')) {
-            log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
-          }
+          summonPair(g, 'stormking', BOSS_SUMMONS.stormking[0], GROUND_Y - 40);
         }
         if (age > 900) this.next(t);
         break;
@@ -459,24 +491,11 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       case 'summon': {
         if (this.step === 0) {
           this.step = 1;
-          if (g.enemies.countActive() < 4) {
-            const y = swimLaneY(p.y);
-            let count = 0;
-            for (const kind of BOSS_SUMMONS.empress) {
-              count += 2;
-              const left = g.spawnEnemy(kind, EEL_EDGE_X, y);
-              left.dir = 1;
-              const right = g.spawnEnemy(kind, W - EEL_EDGE_X, y);
-              right.dir = -1;
-            }
-            log.info('boss', 'summon', {
-              kind: BOSS_SUMMONS.empress.join(','),
-              count,
-              y: Math.round(y),
-            });
-          } else if (log.on('debug')) {
-            log.debug('boss', 'summon skipped', { active: g.enemies.countActive() });
-          }
+          const eels = summonPair(g, 'empress', BOSS_SUMMONS.empress[0], swimLaneY(p.y));
+          // The eels swim in from the walls, so each faces the hero's side.
+          eels.forEach((eel, i) => {
+            eel.dir = i === 0 ? 1 : -1;
+          });
         }
         if (age > 900) this.next(t);
         break;

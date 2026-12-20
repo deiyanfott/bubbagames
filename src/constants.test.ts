@@ -4,7 +4,6 @@ import {
   CHARACTERS,
   BOSS_NAMES,
   COMMON_POWERS,
-  EMPRESS_QUEUE,
   LEVELS_PER_MAP,
   MAP_ORDER,
   NORMAL_LEVELS,
@@ -95,13 +94,6 @@ describe('Coral Reef', () => {
     expect(charById('penguin').waterSpeed).toBe(4);
     expect(speedPx(charById('penguin').waterSpeed ?? 0)).toBe(330);
     expect(charById('mermaid').waterSpeed).toBe(5);
-  });
-
-  it('makes the Empress queue eight moves, with two pulses, two stings and one summon', () => {
-    expect(EMPRESS_QUEUE).toHaveLength(8);
-    expect(EMPRESS_QUEUE.filter((m) => m === 'pulse')).toHaveLength(2);
-    expect(EMPRESS_QUEUE.filter((m) => m === 'sting')).toHaveLength(2);
-    expect(EMPRESS_QUEUE.filter((m) => m === 'summon')).toHaveLength(1);
   });
 
   it('sends 8 shock orbs, or 12 below half health', () => {

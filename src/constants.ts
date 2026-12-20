@@ -261,18 +261,6 @@ export const BOSS_NAMES: Record<MapId, string> = {
   candy: 'TBD',
 };
 
-/** The Driftlight Empress's move order after her intro (spec, Coral Reef, Boss). */
-export const EMPRESS_QUEUE: readonly string[] = [
-  'drift',
-  'pulse',
-  'sting',
-  'pull',
-  'drift',
-  'summon',
-  'pulse',
-  'sting',
-];
-
 /** Shock orbs in one pulse ring: 8, or 12 below half health. */
 export function pulseOrbCount(enraged: boolean): number {
   return enraged ? 12 : 8;
