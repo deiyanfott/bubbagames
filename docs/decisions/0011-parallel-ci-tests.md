@@ -290,8 +290,12 @@ Asked for by the user on 2026-12-21: "add a rule to skip e2e for description cha
 
 `ci.yml` listens to `pull_request` `edited` so `pr-title` re-checks a retitled PR. Every edit,
 including removing a footer from the description before merging, reruns `check`, `changes`, the
-three shards and the gate, about 35 runner minutes. The repo is private on GitHub Free, whose
-included Actions usage is now $12 USD a month, and the user has hit that cap.
+three shards and the gate, about 35 runner minutes. When this was raised the repo was private on
+GitHub Free, whose included Actions usage is $12 USD a month, and the user had hit that cap.
+
+The repo went public on 2026-12-21, so standard GitHub-hosted runners are now free and the cap no
+longer applies. The change is still worth making: every description edit would otherwise wait on
+and report a full CI run, which costs time, fills the checks list and can cancel a real run.
 
 GitHub can't filter `edited` by field at the trigger. Any `edited` event that reaches a workflow
 starts a run, and the filtering has to happen in job-level `if` conditions. Four things must still
@@ -310,7 +314,7 @@ hold:
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1. One file: gate every job but `pr-title` on `action != 'edited' \|\| changes.base`, edits in their own concurrency group                      | One file. A base change reruns CI by itself                                                                 | An edit still makes a CI run on the same commit, with `check`, `changes`, `e2e-shard` and `e2e` reported as skipped. GitHub shows the latest run of a workflow for a commit, and a skipped job counts as passing for a required check. So the edit run can hide a code run that is still going or has failed. A separate concurrency group stops the cancel but not this |
 | 2. `pr-title` in its own workflow that listens to `edited`, `edited` dropped from CI, a base change re-added to CI with job-level `if`          | Description and title edits never touch CI                                                                  | Re-adding `edited` to CI brings back option 1's skipped-run problem for every description edit                                                                                                                                                                                                                                                                           |
-| 3. `pr-title` in its own workflow, `edited` dropped from CI, and a `base-change` job there that fails after a retarget until CI reruns (chosen) | Edits never start a CI run, so nothing in CI can be cancelled or hidden. No new actions, no new permissions | A retarget needs one manual step (close and reopen the PR, or push) to rerun CI. One extra billed minute per PR event for the guard job                                                                                                                                                                                                                                  |
+| 3. `pr-title` in its own workflow, `edited` dropped from CI, and a base-change guard there that fails after a retarget until CI reruns (chosen) | Edits never start a CI run, so nothing in CI can be cancelled or hidden. No new actions, no new permissions | A retarget needs one manual step (close and reopen the PR, or push) to rerun CI                                                                                                                                                                                                                                                                                          |
 | 4. The title workflow starts CI itself after a retarget (`workflow_dispatch`)                                                                   | No manual step                                                                                              | Needs `actions: write`. A dispatched run has no pull request context, so `changes` can't find the PR's base and the checks don't attach to the PR as they do today                                                                                                                                                                                                       |
 
 ### Decision
@@ -319,13 +323,18 @@ Option 3. It is the only one where a description edit can't affect any CI result
 CI run starts. Retargets are rare (PR #20 is the only one planned), and the guard turns the manual
 step into a red check with the instruction in it, so it can't be forgotten.
 
+The user accepted the manual step on 2026-12-21: after a PR's base branch changes, the guard fails
+and the person closes and reopens the PR (or pushes) so CI reruns against the new base. The user
+also chose one job with two steps over two jobs, for one fewer entry in the checks list.
+
 - A new workflow, `.github/workflows/pr-title.yml` (`name: PR title`), listens to `pull_request`
-  types `[opened, edited, synchronize, reopened]`. It holds two jobs:
-  - `pr-title`, moved unchanged from `ci.yml` (same job id, condition, limit and script), so the
-    check name a future ruleset requires stays `pr-title`.
-  - `base-change`, which runs on every event of this workflow and fails only on an `edited` event
-    that changed the base. It always runs, so after the close and reopen its newer, passing result
-    replaces the red one under the same check name, whatever GitHub does with older runs.
+  types `[opened, edited, synchronize, reopened]`. It holds one job, `pr-title`, so the check
+  name a future ruleset requires stays `pr-title`. The job has two steps:
+  - The title check, moved from `ci.yml` with the same script and comments. The Dependabot
+    condition moves from the job to this step, so the step is skipped for Dependabot PRs.
+  - The base-change guard, which runs on every event and fails only on an `edited` event that
+    changed the base. It always runs, also for Dependabot PRs and after a failed title step, so
+    after the close and reopen a newer, passing `pr-title` replaces the red one.
 - `ci.yml` drops `edited`: `types: [opened, synchronize, reopened]`. Its concurrency group,
   the push trigger, `changes` and the gate stay as they are. Reopening a retargeted PR starts a
   `reopened` run, and `changes` reads `pull_request.base.sha`, which is then the new base.
@@ -337,16 +346,19 @@ step into a red check with the instruction in it, so it can't be forgotten.
 
 ### Consequences
 
-- A description or title edit bills two minutes (`pr-title` and `base-change`, each rounded up
-  to a minute) instead of about 35.
-- Every push and reopen of a PR also bills the `base-change` minute. `pr-title` already ran on
-  those events, so the rest is unchanged.
-- After retargeting a PR, `base-change` goes red with the instruction to close and reopen the PR.
-  Doing so reruns CI in full against the new base and turns `base-change` green. Clicking "Update
+- A description or title edit runs one short job (`pr-title`) instead of about 35 runner minutes
+  of CI. Runners are free now that the repo is public, so the gain is time and a quieter checks
+  list, not money.
+- Pushes and reopens run the same single `pr-title` job as before, now with the guard step in it.
+- Dependabot PRs now run `pr-title` with the title step skipped and the guard step run, where
+  before the whole job was skipped. Either way the check passes.
+- After retargeting a PR, `pr-title` goes red with the instruction to close and reopen the PR.
+  Doing so reruns CI in full against the new base and turns `pr-title` green. Clicking "Update
   branch" or pushing a commit also works.
+- When both steps fail on one event, the log shows both messages, because the guard step runs
+  after a failed title step.
 - The PR checks list shows two workflows, `CI` and `PR title`. A future ruleset requires `check`,
-  `e2e`, `pr-title` and, if wanted, `base-change`. Job names are the check names, so the move
-  doesn't change them.
+  `e2e` and `pr-title`. Job ids are the check names, so the move doesn't change them.
 - The cancelled-run gap in the STATUS list is unchanged by this amendment, but edits no longer
   cause cancellations, so it can now happen only through a newer push.
 
@@ -382,18 +394,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One job with two steps (user decision 2026-12-21). The id stays `pr-title` so a ruleset can
+  # require it by that name.
   pr-title:
-    # The job from ci.yml, moved unchanged with its comments.
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    # runs-on, timeout-minutes: 2 and the step exactly as in ci.yml today
-
-  # CI doesn't listen to `edited`, so a retargeted PR keeps the results for its old base. This
-  # job turns red until CI has rerun. Runs on every event so a later run turns it green.
-  base-change:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      # The step from ci.yml with its comments. The Dependabot comment and condition move from
+      # the job to this step. `github.event_name == 'pull_request'` is dropped, because this
+      # workflow has no other trigger.
+      - name: PR title follows Conventional Commits
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        # env and run exactly as in ci.yml today
+
+      # CI doesn't listen to `edited`, so a retargeted PR keeps the results for its old base.
+      # This step fails until CI has rerun. It runs on every event, for Dependabot too and after
+      # a failed title step, so a later run turns `pr-title` green.
       - name: CI has run against the current base
+        if: ${{ !cancelled() }}
         env:
           ACTION: ${{ github.event.action }}
           OLD_BASE: ${{ github.event.changes.base.ref.from }}
@@ -406,18 +424,22 @@ jobs:
 ```
 
 `github.event.changes.base.ref.from` is set only when the base changed, so its presence is the
-test. Values go through environment variables, as in the title check.
+test. Values go through environment variables, as in the title check. `!cancelled()` replaces
+the default `success()`, so the guard still runs after the title step fails.
 
 Acceptance check, written into the PR description with the run links:
 
 1. Push to the PR: `CI` runs `check`, `changes`, the shards (this PR changes `.github/`, so they
-   run) and `e2e`. `PR title` runs `pr-title` and `base-change`, both green.
+   run) and `e2e`. `PR title` runs one job, `pr-title`, green with both steps run.
 2. Description edit while that `CI` run is in progress: only `PR title` starts a run. The `CI`
    run carries on to the end, is not cancelled, and no new `CI` run appears.
-3. Title edit to a valid title: only `PR title` runs, both jobs green. Title edit to an invalid
-   one (for example a capital after the colon): `pr-title` fails, `CI` doesn't run. Change it back.
+3. Title edit to a valid title: only `PR title` runs, `pr-title` green. Title edit to an invalid
+   one (for example a capital after the colon): `pr-title` fails at the title step, the guard
+   step still runs and passes, and `CI` doesn't run. Change it back.
 4. Base change: retarget the PR to another branch and back, or test on a throwaway PR. `PR title`
-   runs and `base-change` fails with the message, `CI` doesn't start. Close and reopen: `CI` runs in
-   full and `base-change` is green in the PR checks list.
-5. After the merge, the push to `main` runs `CI` as before (`changes` with the push range) and
+   runs and `pr-title` fails at the guard step with the message, `CI` doesn't start. Close and
+   reopen: `CI` runs in full and `pr-title` is green in the PR checks list.
+5. The checks list has no `base-change` entry. On the next Dependabot PR, `pr-title` is green
+   with the title step shown as skipped and the guard step run.
+6. After the merge, the push to `main` runs `CI` as before (`changes` with the push range) and
    `PR title` doesn't run. A later docs-only PR still skips the shards with `e2e` green.

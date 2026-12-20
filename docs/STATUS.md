@@ -11,9 +11,9 @@ build plan in ADR 0012 (steps 1 to 10). W1 merged as #29 and W2 as #31. Built an
 
 ## Open questions (user)
 
-- Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
-  public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
-  block force pushes and deletions). `e2e` is the gate job from ADR 0011.
+- Branch protection: the repo went public on 2026-12-21, so rulesets are now available on GitHub
+  Free. Which ruleset to add is the user's decision. Proposed: squash only, require `check`, `e2e`
+  and `pr-title`, block force pushes and deletions. `e2e` is the gate job from ADR 0011.
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
@@ -293,7 +293,8 @@ stays `'candy'`.
       counts as passing in GitHub. Make the gate fail or rerun in that case (ADR 0011).
 - [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
       that trigger. Planned on `ci/skip-ci-on-description-edits`: `pr-title` moves to its own
-      workflow and `CI` drops `edited` (ADR 0011, amendment 2026-12-21).
+      workflow as one job with a title step and a base-change guard step, and `CI` drops
+      `edited` (ADR 0011, amendment 2026-12-21).
 
 ### Deferred from the PR #33 review (docs/reviews/2026-12-20-build-pen-test-container-fixes.md)
 
