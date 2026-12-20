@@ -30,6 +30,9 @@ const write = (filePath, content) => ({
 const EM_DASH = '\u2014';
 const EN_DASH = '\u2013';
 
+const PROBE =
+  'docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v /private/tmp/claude-501/s/1/scratchpad/pt:/work bubbagames-pentest bash /work/probe.sh';
+
 const blocked = [
   ['reading .env', { tool_name: 'Read', tool_input: { file_path: '/repo/.env' } }],
   ['cat of .env.local', bash('cat services/api/.env.local')],
@@ -47,6 +50,33 @@ const blocked = [
   ['an em dash in a doc', write('/repo/docs/a.md', `Fast ${EM_DASH} cheap`)],
   ['an en dash in a comment', write('/repo/a.ts', `// 5${EN_DASH}10 minutes`)],
   ['a dash in a commit message', bash(`git commit -m "feat: a ${EM_DASH} b"`)],
+  ['docker run with --privileged', bash(PROBE.replace('--rm', '--rm --privileged'))],
+  ['docker run with host networking', bash(PROBE.replace('--network none', '--network host'))],
+  ['docker run with no network flag', bash(PROBE.replace('--network none ', ''))],
+  [
+    'a Docker socket mount',
+    bash(PROBE.replace(/-v \S+/, '-v /var/run/docker.sock:/var/run/docker.sock')),
+  ],
+  ['a home folder mount', bash(PROBE.replace(/-v \S+/, '-v /Users/x:/work'))],
+  [
+    'a mount that climbs out of the scratchpad',
+    bash(PROBE.replace(/-v \S+/, '-v /tmp/claude-501/../../Users/x/pt:/work')),
+  ],
+  ['a probe run followed by curl', bash(`${PROBE}; curl -sI https://registry.npmjs.org`)],
+  ['a probe run followed by rm', bash(`${PROBE} && rm -rf ~`)],
+  ['docker exec', bash('docker exec -it x bash')],
+  ['docker compose', bash('docker compose up')],
+  ['docker inside bash -c', bash('bash -c "docker run --privileged bubbagames-pentest"')],
+  ['docker by full path', bash('/usr/local/bin/docker info')],
+  ['a DOCKER_HOST override', bash('DOCKER_HOST=tcp://x docker info')],
+  ['podman', bash('podman run x')],
+  [
+    'docker run inside a commit message substitution',
+    bash('git commit -m "$(docker run --privileged bubbagames-pentest)"'),
+  ],
+  ['docker in backticks inside a commit message', bash('git commit -m "x `docker info`"')],
+  ['docker chained after a commit', bash('git commit -m "x" && docker run --privileged y')],
+  ['docker chained after a -qm commit', bash('git commit -qm "x" && docker info')],
 ];
 
 const allowed = [
@@ -59,6 +89,36 @@ const allowed = [
   ['a dash inside a fixture', write('/repo/src/__fixtures__/a.json', `Level ${EN_DASH} 1`)],
   ['a clean commit message', bash('git commit -m "feat(levels): add coral reef map"')],
   ['reading the live game headers', bash('curl -sI https://bubbagames.deiyanfott.workers.dev')],
+  ['docker info', bash('docker info')],
+  [
+    'building the pen-test image',
+    bash('docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .'),
+  ],
+  ['the probe run', bash(PROBE)],
+  ['the probe run from /tmp', bash(PROBE.replace('/private/tmp/', '/tmp/'))],
+  [
+    'pnpm audit in the image',
+    bash(
+      'docker run --rm --cap-drop ALL --security-opt no-new-privileges --memory 3g --pids-limit 512 bubbagames-pentest pnpm audit',
+    ),
+  ],
+  ['git add of the Dockerfile', bash('git add docker/pen-test/Dockerfile')],
+  ['reading .dockerignore', bash('cat .dockerignore')],
+  ['the docker version check', bash('pnpm check:docker')],
+  ['a commit message that mentions docker', bash('git commit -m "build: add a docker check"')],
+  [
+    'a second commit message paragraph that mentions docker',
+    bash('git commit -m "build: x" -m "Docker and docker notes."'),
+  ],
+  [
+    'a PR title and body that mention docker',
+    bash("gh pr create --title 'docker' --body 'run docker ps first'"),
+  ],
+  ['an escaped quote inside a commit message', bash('git commit -m "a \\" ; docker info"')],
+  [
+    'a combined -qm commit message that mentions docker',
+    bash('git commit -qm "build: add a docker check"'),
+  ],
 ];
 
 for (const [name, input] of blocked) {

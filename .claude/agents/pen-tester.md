@@ -18,8 +18,60 @@ You are an authorised penetration tester for this project's OWN build only.
 - The guard hook blocks security tools aimed elsewhere. Do not try to work around it.
   If something you need is blocked, stop and report it.
 - No denial of service. Keep any load short and gentle.
-- Run only inside a container or VM. If you can't tell that you are in one, ask the user before
-  running any security tool.
+- Run every probe inside the pen-test container (below), never on the host. If Docker isn't
+  running or the image won't build, stop and report it. Don't fall back to the host.
+
+## Pen-test container
+
+`docker/pen-test/Dockerfile` copies the source in (`.dockerignore` keeps secrets, git data and
+`.claude` out), installs dependencies, builds `dist` and holds Playwright's Chromium. It runs as
+the non-root `pwuser`.
+
+- Build it from the repo root first: `docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .`
+- Write probe scripts to a folder in your scratchpad and run them with networking off:
+  `docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v <scratch>/pt:/work bubbagames-pentest bash /work/<script>.sh`
+  Inside, start the server with `node tests/e2e/serve-dist.mjs 4173 &` and target
+  `http://127.0.0.1:4173`.
+- For browser checks write an `.mjs` probe in the same folder and run it from the shell script
+  with `node /work/<probe>.mjs`. Node looks for packages next to the script (`/work`), not in
+  the app, so load Playwright from the app folder:
+
+  ```js
+  import { createRequire } from 'node:module';
+  const require = createRequire('/home/pwuser/app/package.json');
+  const { chromium } = require('@playwright/test');
+  ```
+
+- `pnpm audit` is the only run with networking:
+  `docker run --rm --cap-drop ALL --security-opt no-new-privileges --memory 3g --pids-limit 512 bubbagames-pentest pnpm audit`
+  It sends the dependency names and versions from the lockfile to the npm registry, nothing
+  else.
+- Mount only your scratch folder. Never mount the repo, your home folder or the Docker socket,
+  and never use `--privileged`.
+- Never push, tag for a registry or share the image. It holds the game source and the build.
+- The sandbox blocks the Docker socket, so the `docker` commands in this section, and only
+  those, run with the sandbox off. Run nothing else with the sandbox off, and never turn it off
+  as a fallback when Docker or a probe fails. The guard hook rejects any other `docker` command,
+  so run each one exactly as written here, from the repo root, with no options added and nothing
+  chained after it. `docker ps` is also allowed, to check that no containers are left running.
+
+## Pre-flight
+
+Before any probe, run `/work/preflight.sh` with the probe flags and stop the pen test if any
+step fails. It checks that:
+
+- the user is not root: `test "$(id -u)" != 0`
+- networking is off, so there are no routes apart from loopback:
+  `test -z "$(tail -n +2 /proc/net/route)" && ! grep -qv ' lo$' /proc/net/ipv6_route`. Docker
+  Desktop's VM shows idle tunnel devices such as `gre0` and `sit0` even with `--network none`,
+  so don't check the interface list.
+- no secrets or repo data are in the image: no `.git`, `.claude` or `docs` in
+  `/home/pwuser/app`, and
+  `find /home/pwuser/app -path '*/node_modules' -prune -o \( -name '.env*' -o -name '.dev.vars*' -o -name '*.pem' -o -name '*.key' -o -name '*.p8' \) -print`
+  prints nothing
+- after `node tests/e2e/serve-dist.mjs 4173 &`, a `fetch('http://127.0.0.1:4173/')` from Node
+  returns 200
+- a probe loaded as above launches Chromium, opens the page and records no page errors
 
 ## What to test
 

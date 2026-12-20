@@ -38,6 +38,7 @@ jobs:
       - run: pnpm test:hooks
       - run: pnpm build
       - run: pnpm check:bundle
+      - run: pnpm check:docker
       - run: pnpm audit --audit-level=high
       - name: No em or en dashes outside fixtures
         run: |
@@ -83,7 +84,7 @@ jobs:
             exit 0
           fi
           printf '%s\n' "$files"
-          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|\.claude/)|\.md$|^LICENSE$' | grep -c . || true)
+          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|\.claude/|docker/)|\.md$|^LICENSE$|^\.dockerignore$' | grep -c . || true)
           if [ "$code" -gt 0 ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else

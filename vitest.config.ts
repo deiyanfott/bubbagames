@@ -29,6 +29,7 @@ export default defineConfig({
         // Thin entry that runs in a child process, which coverage can't see. Its spawn test
         // covers it.
         'scripts/check-bundle-size.mjs',
+        'scripts/check-docker-versions.mjs',
         'src/test-support/**',
         'src/scenes/**',
         'src/ui/**',
@@ -41,8 +42,8 @@ export default defineConfig({
       thresholds: {
         lines: 99.88,
         functions: 100,
-        statements: 99.89,
-        branches: 99.11,
+        statements: 99.9,
+        branches: 99.14,
         // Thresholds only ever go up: Vitest raises them when coverage improves.
         autoUpdate: true,
         // Saves, key bindings, level generation and puzzle data decide whether the game can

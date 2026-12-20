@@ -82,6 +82,46 @@ const DASH_MESSAGE =
   'text contains an em or en dash. Rewrite with a full stop, comma, colon or brackets, ' +
   'and use "to" for ranges (.claude/rules/writing-style.md).';
 
+// Docker runs outside the sandbox, which blocks its socket, so only the pen-test commands in
+// .claude/agents/pen-tester.md may run. A token counts if it is docker, podman or nerdctl, ends
+// in /docker, or starts with DOCKER_. That catches `bash -c "docker ..."` and
+// `DOCKER_HOST=x docker info` but not `cat .dockerignore` or `pnpm check:docker`.
+function mentionsContainerTool(cmd) {
+  return cmd
+    .split(/[\s;&|()$`'"]+/)
+    .some(
+      (t) =>
+        /^(docker|podman|nerdctl)$/.test(t) || t.endsWith('/docker') || t.startsWith('DOCKER_'),
+    );
+}
+
+// Commit messages, tag notes and PR or issue text are data, so a container tool named inside
+// them is not a command. Command substitutions inside double quotes still run, so those are kept
+// and checked.
+const MESSAGE_ARG =
+  /(\s(?:-[a-zA-Z]*m|--message|-t|--title|-b|--body|--notes)(?:\s+|=))("(?:[^"\\]|\\.)*"|'[^']*')/g;
+
+function withoutMessages(cmd) {
+  return cmd.replace(MESSAGE_ARG, (_, flag, text) => {
+    const runs = text.startsWith('"')
+      ? [...text.matchAll(/\$\([^)]*\)|`[^`]*`/g)].map((m) => m[0])
+      : [];
+    return `${flag}'' ${runs.join(' ')}`;
+  });
+}
+
+const DOCKER_PROBE_RUN =
+  /^docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v (\/(?:private\/)?tmp\/claude-[0-9]+\/[A-Za-z0-9._/-]+\/pt):\/work bubbagames-pentest bash \/work\/[A-Za-z0-9_-]+\.sh$/;
+
+// Full matches only, so chaining, pipes, redirects and substitutions never pass.
+const DOCKER_ALLOWED = [
+  /^docker (version|info|ps)$/,
+  /^docker image (ls|rm) bubbagames-pentest$/,
+  /^docker build -f docker\/pen-test\/Dockerfile -t bubbagames-pentest \.$/,
+  DOCKER_PROBE_RUN,
+  /^docker run --rm --cap-drop ALL --security-opt no-new-privileges --memory 3g --pids-limit 512 bubbagames-pentest pnpm audit( --audit-level=(low|moderate|high|critical))?$/,
+];
+
 function writtenText(input) {
   const edits = Array.isArray(input.edits) ? input.edits.map((e) => e?.new_string ?? '') : [];
   return [input.content, input.new_string, ...edits]
@@ -116,6 +156,14 @@ if (tool === 'Bash') {
 
   if (SECRET_PATH.test(cmd))
     block('commands that touch .env files, keys or credentials are not allowed.');
+
+  if (mentionsContainerTool(withoutMessages(cmd))) {
+    const flat = cmd.trim().replace(/ +/g, ' ');
+    const mount = flat.match(DOCKER_PROBE_RUN)?.[1];
+    const ok =
+      DOCKER_ALLOWED.some((re) => re.test(flat)) && !(mount && /(^|\/)\.\.(\/|$)|\/\//.test(mount));
+    if (!ok) block('docker is limited to the pen-test commands in .claude/agents/pen-tester.md.');
+  }
 
   // Commit messages, tags, PR and issue text follow the writing-style rules too.
   if (/\b(git\s+(commit|tag)|gh\s+(pr|issue|api|release))\b/.test(cmd) && DASHES.test(cmd)) {

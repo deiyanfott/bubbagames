@@ -1,0 +1,30 @@
+# Pen-test container: the production build, its local server and Chromium, isolated from the
+# host. pen-tester runs every probe inside it (see .claude/agents/pen-tester.md).
+#
+# Build from the repo root:
+#   docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .
+#
+# The tag must equal the locked @playwright/test version so its Chromium is the one the tests
+# expect. pnpm check:docker fails CI when it doesn't.
+FROM mcr.microsoft.com/playwright:v1.66.0-noble
+
+# pnpm is installed globally at the packageManager version in package.json (checked by pnpm
+# check:docker). One pinned install at build time works on whatever Node the base image ships,
+# with or without Corepack, and the run needs no network.
+RUN npm install --global pnpm@10.28.0
+
+# The image's non-root user. Nothing runs as root after this line.
+USER pwuser
+WORKDIR /home/pwuser/app
+
+# Install first, so a source change does not refetch dependencies.
+COPY --chown=pwuser:pwuser package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts
+
+# The source is copied into the image, not mounted, so the container never sees the host's
+# files at run time. .dockerignore is an allow list that keeps everything else out.
+COPY --chown=pwuser:pwuser . .
+RUN pnpm build
+
+# Every run passes its own command.
+CMD ["bash"]

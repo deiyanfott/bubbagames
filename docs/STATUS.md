@@ -294,6 +294,14 @@ stays `'candy'`.
 - [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
       that trigger. Skip the journeys on `edited` without leaving the gate red.
 
+### Deferred from the PR #33 review (docs/reviews/2026-12-20-build-pen-test-container-fixes.md)
+
+- [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag (security #3). Do it
+      before the next pen test that follows a Playwright bump. `pnpm check:docker` already
+      accepts a digest suffix.
+- [ ] `pen-tester` doesn't run until the P4 guard rule for `docker` is in `.claude/hooks`
+      (user).
+
 ### Spec drift found by spec sync before the PR #8 merge (already on main)
 
 Specs that say less than the code, or say it differently. The architect owns spec changes, and a

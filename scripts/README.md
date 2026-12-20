@@ -16,3 +16,15 @@ is accepted. More than that goes back to the architect (ADR 0013, decision 6).
 
 `--assets=<dir>` and `--budget=<file>` point the check at other files. The tests use them. CI and
 `pnpm check:bundle` pass neither.
+
+## check-docker-versions.mjs
+
+Run `pnpm check:docker`. It reads `docker/pen-test/Dockerfile` and fails when the Playwright tag in
+the `FROM` line differs from the `@playwright/test` version in `pnpm-lock.yaml`, or when the
+`npm install --global pnpm@<version>` line differs from `packageManager` in `package.json`. A
+`@sha256:` digest after the tag is allowed. CI runs it in the `check` job.
+
+A Playwright bump from Dependabot fails this check until the same PR changes the Dockerfile tag.
+
+`--dockerfile=<file>`, `--lockfile=<file>` and `--package=<file>` point the check at other files.
+The tests use them.
