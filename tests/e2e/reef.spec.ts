@@ -17,7 +17,11 @@ import {
   waitForMap,
   waitForScene,
   waitFrames,
+  waitGameMs,
 } from './helpers';
+
+/** The game logs a saved respawn point at most this often, so this long without one means none. */
+const SAVE_LOG_WINDOW_MS = 2500;
 
 /** The private parts of the Game scene these journeys read or set. */
 interface ReefScene {
@@ -284,7 +288,9 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
   const refused = await waitForLog(page, 'respawn point refused', {
     reason: 'undertow',
   });
-  await waitFrames(page, 150);
+  // The save is logged at most every 2 s of game time, so a time span (not a frame count) is what
+  // shows that none was saved. A frame count would take 4 times as long at 15 fps.
+  await waitGameMs(page, SAVE_LOG_WINDOW_MS);
   const savedInside = await page.evaluate(
     ([from, to]) =>
       window.__log.entries().filter((e) => {
