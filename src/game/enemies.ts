@@ -21,6 +21,11 @@ interface KindDef {
   /** Enemy belongs to the desert/heat side (for ant/penguin resistances). */
 }
 
+/** Both texture keys of every kind, built once so the per-frame animation allocates no strings. */
+const ENEMY_FRAME_KEYS = new Map<string, readonly string[]>(
+  Object.entries(ENEMY_TEX).map(([kind, tex]) => [kind, [`${tex}_0`, `${tex}_1`]]),
+);
+
 /** Urchin hitbox with spikes in, then out (1.5 times wider and taller, same bottom edge). */
 const URCHIN_BODY_IN: [number, number, number, number] = [30, 30, 6, 12];
 const URCHIN_BODY_OUT: [number, number, number, number] = [45, 45, -2, -3];
@@ -282,7 +287,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   anim2(t: number, speed = 180) {
     if (isWind(this.kind)) return;
-    this.setTexture(`${ENEMY_TEX[this.kind]}_${Math.floor(t / speed) % 2}`);
+    this.setFrame2(ENEMY_FRAME_KEYS.get(this.kind) ?? [], Math.floor(t / speed) % 2);
   }
 
   update(t: number, _dtMs: number) {
