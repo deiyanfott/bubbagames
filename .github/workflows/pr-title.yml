@@ -1,0 +1,56 @@
+name: PR title
+
+# Runs when a PR is opened, edited, pushed to or reopened. CI itself (ci.yml) ignores edits, so a
+# description change never starts the journeys. See docs/decisions/0011-parallel-ci-tests.md.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+# A newer edit cancels an older title check, because the newer run checks the current title.
+# This group is separate from CI's, so it can never cancel a CI run.
+concurrency:
+  group: pr-title-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: PR title follows Conventional Commits
+        # Squash merging uses the PR title as the commit message on main, so it must follow
+        # Conventional Commits (.claude/rules/git.md). Dependabot's titles are generated
+        # ("build(deps): Bump x from 1 to 2") and always start the description with a capital,
+        # which Dependabot can't change, so its PRs are skipped. Checked on the PR author, not the
+        # actor, so a person editing a Dependabot PR doesn't change the result.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          # Passed through an environment variable, never inlined, so a crafted title can't
+          # inject shell commands.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|refactor|perf|test|build|ci|chore|style|revert)(\([a-z0-9-]+\))?!?: [a-z0-9].*[^.]$'
+          if [[ ! "$TITLE" =~ $pattern ]] || [ ${#TITLE} -gt 100 ]; then
+            echo "PR title must look like 'feat(levels): add Coral Reef map' (lower case, no full stop, 100 characters max)."
+            echo "Got: $TITLE"
+            exit 1
+          fi
+
+      # CI doesn't run on edits, so after a retarget its results are for the old base. This fails
+      # until CI runs again. Closing and reopening the PR (or pushing) does that, and the newer,
+      # passing run of this job then replaces the red one. It runs for every PR, including
+      # Dependabot's, and after a failed title step.
+      - name: CI has run against the current base branch
+        if: always()
+        env:
+          ACTION: ${{ github.event.action }}
+          BASE_CHANGED: ${{ github.event.changes.base != null }}
+        run: |
+          if [ "$ACTION" = "edited" ] && [ "$BASE_CHANGED" = "true" ]; then
+            echo "The base branch changed, so the CI results are for the old base."
+            echo "Close and reopen this PR (or push a commit) to run CI against the new base."
+            exit 1
+          fi
