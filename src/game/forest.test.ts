@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../constants';
 import {
+  BARK_WALL_NEAR_PX,
   FIRE_ANT_SPACING_PX,
   FLYTRAP_REST_MS,
   FLYTRAP_SNAP_MS,
@@ -10,6 +11,8 @@ import {
   MOSQUITO_HOVER_MS,
   MOSQUITO_WARN_MS,
   antHeading,
+  barkAgainstWall,
+  boxesOverlap,
   branchLanded,
   fireAntGroupBase,
   fireAntGroupSize,
@@ -143,5 +146,24 @@ describe('branchLanded', () => {
   it('ignores a platform it is already below or beside', () => {
     expect(branchLanded(def, 150, GROUND_Y - 100, GROUND_Y - 60)).toBe(false);
     expect(branchLanded(def, 250, GROUND_Y - 200, GROUND_Y - 80)).toBe(false);
+  });
+});
+
+describe('barkAgainstWall', () => {
+  it('is true near the wall the push points at, false near the other one', () => {
+    expect(barkAgainstWall(1000 - BARK_WALL_NEAR_PX, 1, 1000)).toBe(true);
+    expect(barkAgainstWall(1000 - BARK_WALL_NEAR_PX - 1, 1, 1000)).toBe(false);
+    expect(barkAgainstWall(BARK_WALL_NEAR_PX, -1, 1000)).toBe(true);
+    expect(barkAgainstWall(BARK_WALL_NEAR_PX + 1, -1, 1000)).toBe(false);
+    expect(barkAgainstWall(10, 1, 1000)).toBe(false);
+  });
+});
+
+describe('boxesOverlap', () => {
+  const box = { left: 0, right: 10, top: 0, bottom: 10 };
+  it('is true when boxes share area and false when they only touch or are apart', () => {
+    expect(boxesOverlap(box, { left: 5, right: 15, top: 5, bottom: 15 })).toBe(true);
+    expect(boxesOverlap(box, { left: 10, right: 20, top: 0, bottom: 10 })).toBe(false);
+    expect(boxesOverlap(box, { left: 0, right: 10, top: 20, bottom: 30 })).toBe(false);
   });
 });

@@ -772,8 +772,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         const [w, h, offX, offY] = FLYTRAP_BODY;
         b.setSize(w + FLYTRAP_REACH_PX, h);
         b.setOffset(toward > 0 ? offX : offX - FLYTRAP_REACH_PX, offY);
+        this.game2.flytrapSnapStart(this);
         this.game2.sfxBite();
       } else if (from === 'snap') {
+        this.game2.flytrapSnapEnd(this);
         b.setSize(FLYTRAP_BODY[0], FLYTRAP_BODY[1]).setOffset(FLYTRAP_BODY[2], FLYTRAP_BODY[3]);
       }
     }
@@ -837,6 +839,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (phase !== this.state) {
       if (this.state === 'warn') this.clearTint();
       this.setState2(phase, t);
+      if (phase === 'warn') this.game2.sfxBuzz();
       if (phase === 'dart') {
         // Aimed once, when the glow ends, so a hero who moves away can dodge.
         const ang = Phaser.Math.Angle.Between(this.x, this.y, p.x, p.y);

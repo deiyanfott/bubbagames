@@ -160,4 +160,13 @@ export const HANGMAN_WORDS: { word: string; hint: string }[] = [
   { word: 'SEAHORSE', hint: 'A tiny fish with a head like a horse' },
   { word: 'OCTOPUS', hint: 'A sea animal with eight arms' },
   { word: 'BUBBLE', hint: 'A round ball of air that floats up in water' },
+  { word: 'ACORN', hint: "An oak tree's seed" },
+  { word: 'BRANCH', hint: 'The arm of a tree' },
+  { word: 'MUSHROOM', hint: 'It grows on the forest floor and has a cap' },
+  { word: 'SQUIRREL', hint: 'A tree climber with a fluffy tail' },
+  { word: 'MONKEY', hint: 'It swings through the trees' },
+  { word: 'BANANA', hint: 'A long yellow fruit' },
+  { word: 'BEETLE', hint: 'A bug with a hard shiny shell' },
+  { word: 'PINECONE', hint: 'A woody cone from a pine tree' },
+  { word: 'FERN', hint: 'A green plant with feathery leaves' },
 ];

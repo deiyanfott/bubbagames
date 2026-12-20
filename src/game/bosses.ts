@@ -442,6 +442,11 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           // Pushes the hero away from him, toward the wall, for the length of the bark.
           g.bossWind(toward, BARK_WIND_MS);
           g.barkRings(this.x, this.y - 30);
+          g.sfxBark();
+          g.barkPush('start');
+        } else if (this.step === 1 && age > BARK_WARN_MS + BARK_WIND_MS) {
+          this.step = 2;
+          g.barkPush('end');
         }
         if (age > BARK_END_MS) this.next(t);
         break;

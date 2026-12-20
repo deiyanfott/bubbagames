@@ -50,7 +50,13 @@ import {
   swimLaneY,
   swimSpeed,
 } from '../game/swim';
-import { FIRE_ANT_SPACING_PX, fireAntGroupSize } from '../game/forest';
+import {
+  barkAgainstWall,
+  boxesOverlap,
+  FIRE_ANT_SPACING_PX,
+  fireAntGroupBase,
+  fireAntGroupSize,
+} from '../game/forest';
 import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
@@ -261,6 +267,8 @@ export class GameScene extends Phaser.Scene {
   private surging = false;
   private wasInUndertow = false;
   private reefWarned = false;
+  private pinkWasOn = false;
+  private pinkWarned = false;
   private lastSaveLogAt = 0;
   private totemZone?: Phaser.GameObjects.Rectangle;
   private exitZone?: Phaser.GameObjects.Rectangle;
@@ -294,6 +302,8 @@ export class GameScene extends Phaser.Scene {
     this.hp = HP_MAX; // life bar refills at the start of every level
     this.cracks = [];
     this.powers = { pink: 0, blue: 0, rainbow: 0 };
+    this.pinkWasOn = false;
+    this.pinkWarned = false;
     this.checkpointReached = false;
     this.gateSolved = false;
     this.puzzleOpen = false;
@@ -808,6 +818,65 @@ export class GameScene extends Phaser.Scene {
     sfx.enemyHit();
   }
 
+  sfxBuzz() {
+    sfx.buzz();
+  }
+
+  sfxBark() {
+    sfx.bark();
+  }
+
+  /** Remembers the hero's dodging state as a flytrap starts to snap, for the log. */
+  flytrapSnapStart(e: Enemy) {
+    const t = this.time.now;
+    e.data2.hit = 0;
+    e.data2.burrow = Number(t < this.burrowUntil);
+    e.data2.dash = Number(t < this.dashUntil || t < this.slideUntil);
+    e.data2.invuln = Number(t < this.invulnUntil || this.has('rainbow'));
+  }
+
+  flytrapSnapEnd(e: Enemy) {
+    if (!log.on('debug')) return;
+    log.debug('forest', 'flytrap snap', {
+      hit: !!e.data2.hit,
+      burrowing: !!e.data2.burrow,
+      dashing: !!e.data2.dash,
+      invulnerable: !!e.data2.invuln,
+    });
+  }
+
+  /** The Baboon King's bark push, logged when it starts and when it ends. */
+  barkPush(phase: 'start' | 'end') {
+    if (!log.on('debug')) return;
+    log.debug('forest', `bark push ${phase}`, {
+      heroX: Math.round(this.player.x),
+      wall: barkAgainstWall(this.player.x, this.bossWindDir, this.def.length),
+    });
+  }
+
+  /**
+   * When pink ends, a hero still overlapping a blocker is stuck inside it. Warns once per life
+   * (spec, Log points). Shared with Sugarplum Peaks.
+   */
+  private checkPinkEnd() {
+    const on = this.has('pink');
+    const ended = this.pinkWasOn && !on;
+    this.pinkWasOn = on;
+    if (!ended || this.pinkWarned) return;
+    const hero = this.player.body as Body;
+    for (const e of this.enemyList()) {
+      if (!e.active || !isBlocker(e.kind) || !e.body) continue;
+      if (!boxesOverlap(hero, e.body)) continue;
+      this.pinkWarned = true;
+      log.warn('forest', 'hero inside blocker', {
+        kind: e.kind,
+        heroX: Math.round(this.player.x),
+        blockerX: Math.round(e.x),
+      });
+      return;
+    }
+  }
+
   burst(tex: string, x: number, y: number, scale = 1) {
     const s = this.add
       .image(x, y, tex)
@@ -989,11 +1058,20 @@ export class GameScene extends Phaser.Scene {
         const at = edge(Math.random() < 0.65);
         if (!at) break;
         const n = fireAntGroupSize(this.level, alive, cap);
+        let spawned = 0;
         for (let i = 0; i < n; i++) {
           const x = at.x - at.dir * i * FIRE_ANT_SPACING_PX;
           if (!solidAt(d, x)) continue;
           this.spawnEnemy(kind, x, GROUND_Y - 50).dir = at.dir;
+          spawned++;
         }
+        if (log.on('debug'))
+          log.debug('forest', 'ant group', {
+            asked: fireAntGroupBase(this.level),
+            spawned,
+            active: alive,
+            cap,
+          });
         break;
       }
       case 'mosquito':
@@ -1009,13 +1087,13 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'branch':
-      case 'icicle':
-        this.spawnEnemy(
-          kind,
-          p.x + (p.body as Body).velocity.x * 0.45 + (Math.random() * 120 - 40),
-          30,
-        );
+      case 'icicle': {
+        const x = p.x + (p.body as Body).velocity.x * 0.45 + (Math.random() * 120 - 40);
+        this.spawnEnemy(kind, x, 30);
+        if (kind === 'branch' && log.on('debug'))
+          log.debug('forest', 'branch spawned', { x: Math.round(x), solid: solidAt(d, x) });
         break;
+      }
       case 'sandworm': {
         const x = p.x + this.facing * (60 + Math.random() * 120);
         if (solidAt(d, x)) this.spawnEnemy(kind, x, GROUND_Y + 60);
@@ -1331,6 +1409,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.map === 'coral' && t >= this.invulnUntil && this.isReefSting(e))
       log.info('reef', 'sting hit', { kind: e.kind, level: this.level, hp: this.hp });
+    if (e instanceof Enemy && e.kind === 'flytrap' && t >= this.invulnUntil) e.data2.hit = 1;
     this.hurtPlayer(1, e.x, e.isBoss ? 'boss' : 'enemy');
   }
 
@@ -1427,6 +1506,7 @@ export class GameScene extends Phaser.Scene {
     this.nextSpawn = this.time.now + 2500;
     this.dying = false;
     this.reefWarned = false;
+    this.pinkWarned = false;
     log.info('life', 'respawn', {
       at: this.def.boss || !this.checkpointReached ? 'start' : 'checkpoint',
       x: Math.round(x),
@@ -1671,6 +1751,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    this.checkPinkEnd();
     this.updateShots(t);
     this.enemyList().forEach((e) => {
       if (e.active) e.update(t, dtMs);

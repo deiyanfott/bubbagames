@@ -118,3 +118,24 @@ export const CHIMP_LEAP_RANGE_PX = 220;
 /** Evil fairy (spec): flashes for 400 ms, then fires. 2400 ms between bolts. */
 export const FAIRY_FLASH_MS = 400;
 export const FAIRY_GAP_MS = 2400;
+
+/** A hero this close to the wall the bark pushes toward counts as against it (px). */
+export const BARK_WALL_NEAR_PX = 60;
+
+/** Is the hero close to the wall a bark pushes toward? `dir` is the push, 1 for right, -1 for left. */
+export function barkAgainstWall(heroX: number, dir: number, worldLength: number): boolean {
+  return dir > 0 ? worldLength - heroX <= BARK_WALL_NEAR_PX : heroX <= BARK_WALL_NEAR_PX;
+}
+
+/** A box by its edges, for the blocker check below. */
+export interface Edges {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Do two boxes share any area? Boxes that only touch don't. */
+export function boxesOverlap(a: Edges, b: Edges): boolean {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
