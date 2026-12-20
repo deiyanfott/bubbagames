@@ -17,6 +17,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "check:bundle": "node scripts/check-bundle-size.mjs",
+    "check:docker": "node scripts/check-docker-versions.mjs",
     "test:hooks": "node --test .claude/hooks/hooks.test.mjs"
   },
   "dependencies": {
