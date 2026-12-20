@@ -48,9 +48,9 @@ Defaults are below. Players can change any of them (two keys per action) on the 
 | -------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Move                       | Left/Right arrows or A / D                                                                              |
 | Jump / swim                | Space or Up arrow                                                                                       |
-| Attack (hold to repeat)    | Q                                                                                                       |
+| Attack (hold to repeat)    | Q or Shift                                                                                              |
 | Aim upward while attacking | Hold W                                                                                                  |
-| Special move               | E                                                                                                       |
+| Special move               | E or M                                                                                                  |
 | Pause                      | P (Esc always pauses too. While paused, X quits to title, or Backspace if X is your pause or sound key) |
 | Sound on/off               | N                                                                                                       |
 

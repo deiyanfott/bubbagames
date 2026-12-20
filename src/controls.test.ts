@@ -122,6 +122,20 @@ describe('loadBindings', () => {
     expect(DEFAULT_BINDINGS.attack[0]).toBe(KC.Q);
   });
 
+  it('defaults give attack a Shift slot and special an M slot', () => {
+    expect(DEFAULT_BINDINGS.attack).toEqual([KC.Q, KC.SHIFT]);
+    expect(DEFAULT_BINDINGS.special).toEqual([KC.E, KC.M]);
+  });
+
+  it('keeps a saved binding set own slots, with no default second key added', () => {
+    storage.setItem(STORE, JSON.stringify({ attack: [KC.Q, null], special: [KC.E, null] }));
+
+    const b = loadBindings();
+
+    expect(b.attack).toEqual([KC.Q, null]);
+    expect(b.special).toEqual([KC.E, null]);
+  });
+
   it('loads saved bindings', () => {
     const b = fresh();
     b.attack = [KC.F, null];
@@ -200,9 +214,10 @@ describe('assignKey', () => {
 
   it('refuses a change that would leave another action with no key, and changes nothing', () => {
     const b = fresh();
+    b.attack[1] = null;
     const before = structuredClone(b);
 
-    expect(assignKey(b, 'attack', 1, KC.E)).toBe('E is the only key for "Special move"');
+    expect(assignKey(b, 'attack', 1, KC.P)).toBe('P is the only key for "Pause"');
     expect(b).toEqual(before);
   });
 
@@ -225,8 +240,8 @@ describe('clearKey', () => {
   it("refuses to clear an action's last key", () => {
     const b = fresh();
 
-    expect(clearKey(b, 'attack', 0)).toBe('Every action needs at least one key');
-    expect(b.attack).toEqual(DEFAULT_BINDINGS.attack);
+    expect(clearKey(b, 'pause', 0)).toBe('Every action needs at least one key');
+    expect(b.pause).toEqual(DEFAULT_BINDINGS.pause);
   });
 });
 
