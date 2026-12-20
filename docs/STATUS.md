@@ -5,8 +5,8 @@ Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
 **This phase: Mossvine Wilds (world 5) on `feat/mossvine-wilds`**, following the Mossvine Wilds
-build plan in ADR 0012 (steps 1 to 10). W2 goes first in its own PR, `ci/bundle-size`. W1 merged
-as #29.
+build plan in ADR 0012 (steps 1 to 10). W1 merged as #29 and W2 as #31. Built and reviewed
+(docs/reviews/2026-12-20-feat-mossvine-wilds.md). Review fixes M1 to M6 are open.
 **Next:** Sugarplum Peaks (world 6), designed in PR #20 (docs/spec/game-design.md, ADR 0012).
 
 ## Open questions (user)
@@ -87,24 +87,23 @@ Decided by the user on 2026-12-20: pink passes through boulders, the nine hangma
 approved, and the merge waits for CI and review only, like Coral Reef (F6 and the phone W3 stay
 open after the merge).
 
-- [ ] Spec sync drift, in step 5 (F1): `COMMON_POWERS.forest` to `['blue', 'pink']`,
-      `BOSS_NAMES.forest` to `'THE BABOON KING'` (now `'TBD'`). In step 6 (F4): the README Desert
-      hazards to "Lava pits, lakes, cacti". Done in docs: the "renamed in task F1" note. The Ant's
-      blurb already says "the forest".
+- [x] Spec sync drift: `COMMON_POWERS.forest` is `['blue', 'pink']`, `BOSS_NAMES.forest` is
+      `'THE BABOON KING'` and the README Desert hazards read "Lava pits, lakes, cacti".
+- [ ] Review fixes M1 to M6 in docs/reviews/2026-12-20-feat-mossvine-wilds-fixes.md.
 
-- [ ] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn
+- [x] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn
       tables, features (ravines, boulders, flytraps), seed 5000 + level x 37. Add the forest
       background drawer in `src/art.ts` in the same change that adds `forest` to `MAP_ORDER`,
       or a stored forest save throws on CONTINUE. Keep the B1c test that every map in
       `MAP_ORDER` has a drawer (security note, 2026-12-19 review).
-- [ ] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
+- [x] F2 enemies: Venus flytrap, falling branch, fire ant group, mosquito, boulder, chimpanzee
       and evil fairy (levels 4 and 5).
-- [ ] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
+- [x] F3 the Baboon King (`BossKind` `'baboon'`): toss (rocks), bark, pound, drum, chimps and
       fairies summons in turns. Each summon move spawns 2 of one kind, never the whole
       `BOSS_SUMMONS` list (ADR 0013, F3 slot). Add journeys for the Lava Monster, Queen and
       Storm King summons with F5 (tests #8 of the W1 review).
-- [ ] F4 hangman words, `buzz` and `bark` sounds, `forest` log points, README rows.
-- [ ] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Mossvine Wilds level 1,
+- [x] F4 hangman words, `buzz` and `bark` sounds, `forest` log points, README rows.
+- [x] F5 journeys: Victory moves to the Baboon King, Driftlight Empress to Mossvine Wilds level 1,
       a touch run, pink ending inside a boulder.
 - [ ] F6 real-device check (fire ants under the touch pads, branch warnings, walking against the
       bark on touch). Does not block the merge (user, 2026-12-20).
@@ -137,8 +136,8 @@ Per-world art and budgets (ADR 0013), part of this phase:
       its own `phaser-*.js` file, loaded at startup (user decision 4 in ADR 0013). Budget 499 kB
       total and 51 kB game code.
   - [x] Review fixes C1 to C3 in docs/reviews/2026-12-20-ci-bundle-size-fixes.md (PR #31).
-  - [ ] `feat/mossvine-wilds` bumps the bundle budget with `pnpm check:bundle --write` and gives
-        the growth of both numbers in the PR. Up to 25 kB gzip of game code is accepted, more
+  - [x] `feat/mossvine-wilds` bumps the bundle budget with `pnpm check:bundle --write` (da0d6a1:
+        505 kB total, 57 kB game) and gives the growth of both numbers in the PR. Up to 25 kB gzip of game code is accepted, more
         goes back to the architect (ADR 0013 decision 6).
 - [ ] W3 measure the Mossvine Wilds draw time (over 100 ms raises the loading card). Measure on
       a real mid-range phone as well as desktop Chromium at 4x throttle: W1's slowest change,
@@ -154,8 +153,8 @@ Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 - [x] F7 Shift as a second attack key and M as a second special key (the empty second slots in
       `DEFAULT_BINDINGS`, `src/controls.ts`). Update `docs/spec/controls.md`, the README
       controls table and the controls unit test. Players with saved bindings keep their own
-      slots. Tapping Shift quickly can open Windows Sticky Keys. Spec part done
-      (`docs/spec/controls.md`). Code, README and unit test still open.
+      slots. Tapping Shift quickly can open Windows Sticky Keys. Spec, code, README and unit
+      test done. A journey for Shift and M is review fix M5.
 - [x] F8 move the special cooldowns from `applyCharacterCooldown` in `src/scenes/GameScene.ts`
       to `src/constants.ts` (code-style rule, found by the PR #20 spec sync).
 - [x] F9 a `BossMove` string union and every boss's move queue in one place (Coral Reef review
@@ -219,6 +218,24 @@ stays `'candy'`.
       test (`fullyParallel: true`, 30 tests a shard), with an `e2e` gate job that merges the blob
       reports on failure (ADR 0011, accepted). `check` stays one job. Acceptance check passed
       (10.5 minute run). Review fixes in docs/reviews/2026-12-17-parallel-ci-tests.md.
+
+### Deferred from the Mossvine Wilds review (docs/reviews/2026-12-20-feat-mossvine-wilds-fixes.md)
+
+- [ ] Forest hazard journeys, second batch: fire ants turn at a ravine, the mosquito dart hurts,
+      the chimp leap and the evil fairy bolt (tests #1).
+- [ ] Touch forest journey: the jump button clears a boulder or ravine and the attack button
+      defeats a fire ant (tests #6). With F6.
+- [ ] `tests/e2e/reef.spec.ts` seaweed journey: assert the hero's right edge is within a few px
+      of the seaweed body's left edge (tests #11).
+- [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers static
+      assets (no `not_found_handling` set), and record it in `docs/spec/deployment.md`. Docs
+      only, never a probe of the live site. If they don't apply, decide on `not_found_handling`
+      in its own PR (sec #1).
+- [ ] Build boss texture keys once, like the enemies' `setFrame2` (perf #1).
+- [ ] Log the flytrap snap end and the bark push end when the flytrap dies or the boss is
+      defeated mid-move (code #9).
+- [ ] Plain loops instead of per-frame closures in `antHeading`, `crabHeading` and
+      `branchLanded` (perf #2, #3).
 
 ### On hold: iPad touch controls stop working (user, 2026-12-17)
 

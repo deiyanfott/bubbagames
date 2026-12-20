@@ -147,8 +147,7 @@ underwater approach is ADR 0009. The reef builds on the 7-segment life bar (Heal
 checkpoints), which merged first.
 
 The Coral Reef comes after the Cloud Palace in `MAP_ORDER`. Beating the Storm King now leads to
-Coral Reef level 1, and beating the Driftlight Empress leads to Victory until Mossvine Wilds is
-built.
+Coral Reef level 1, and beating the Driftlight Empress leads to Mossvine Wilds level 1.
 Strong heroes: Penguin and Mermaid. Weak heroes: Ant and Fairy. Every hero stays at two strong
 and two weak worlds.
 
@@ -366,9 +365,10 @@ search and an IP Australia trademark search (2026-12-18), as its entry says:
 Status: built on `feat/mossvine-wilds`, not yet merged. The trademark search was done before the
 merge (see Names). Designed 2026-12-18 from the user's list of enemies, hazards and boss. The
 user chose the boss (the Baboon King), his helpers (chimpanzees and evil fairies, in turns), the
-enemies and the blue power-up. Pink is decided by default (see Power-ups). Decisions shared with
-Sugarplum Peaks are in ADR 0012. The world was first called Forest Grove. The user renamed it on
-2026-12-18 because a Steam game has that title (see Names). The `MapId` stays `'forest'`.
+enemies and the blue power-up. Pink was confirmed by the user on 2026-12-20 (see Power-ups).
+Decisions shared with Sugarplum Peaks are in ADR 0012. The world was first called Forest Grove.
+The user renamed it on 2026-12-18 because a Steam game has that title (see Names). The `MapId`
+stays `'forest'`.
 
 Mossvine Wilds is built in its own PR (`feat/mossvine-wilds`) after the background memory change
 in ADR 0012 (task B1). The Coral Reef it follows merged on 2026-12-19. It comes after the Coral
@@ -393,14 +393,14 @@ no cracked ice, so nothing new to learn on either input mode.
 Speeds are multiplied by the difficulty's enemy speed and cooldowns are divided by it, as
 elsewhere. Flying enemies are removed when they are more than 1100 px from the camera centre.
 
-| Enemy          | Levels       | hp            | Contact               | Score | Behaviour                                                                                                                                                                                                                                                                                                                                        | Spawns                                                                                                                                                                                                                       |
-| -------------- | ------------ | ------------- | --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Venus flytrap  | 1 to 5       | 4             | 1 hit, only on a snap | 150   | Rooted to the floor (no gravity, immovable, like a seal). Turns to face the hero. When the hero is within 110 px across and 80 px up or down, it opens wide for 350 ms (warning), then snaps for 250 ms with a hitbox that reaches 36 px toward the hero, then rests closed for 1400 ms. Harmless to touch when it isn't snapping. Can be killed | Placed by the level generator (`deco2` slots), not by the spawn table                                                                                                                                                        |
-| Falling branch | 1 to 5       | Can't be hurt | 1 hit                 | 0     | The icicle rule (ADR 0012): appears in the canopy, shakes for 700 ms while leaves drop below it (warning), then falls with gravity and breaks on the first floor or platform it meets. Wide and flat (body about 72 by 18 px), so the hero dodges sideways, not by jumping. Over a ravine it falls through and is removed below the world        | At y 30, above the hero's position about 0.45 s ahead (hero x + velocity x 0.45, then -40 to +80 px at random), like the icicle                                                                                              |
-| Fire ant       | 1 to 5       | 1             | 1 hit                 | 40    | Gravity, solid. Runs toward the hero at 160 px/s and turns back instead of running into a ravine. Body at least 27 px tall (the scorpion's height), so every hero's attack that hits a scorpion also hits an ant                                                                                                                                 | A group (ADR 0012): 2 ants on levels 1 and 2, 3 from level 3, in a line 30 px apart, from one off-screen edge on solid floor (65% ahead). Each ant counts toward the level's enemies on screen, and the group shrinks to fit |
-| Mosquito       | 1 to 5       | 1             | 1 hit                 | 80    | No gravity. Hovers about 140 px from the hero, 60 px above the hero's height, with a 20 px wobble. Every 2000 ms it glows and whines for 300 ms (warning), then darts at where the hero was at 360 px/s for 500 ms, then backs off for 400 ms                                                                                                    | Off-screen edge, 65% ahead, between y 140 and 260                                                                                                                                                                            |
-| Chimpanzee     | 4 and 5 only | 4             | 1 hit                 | 150   | Gravity, solid. Runs toward the hero at 140 px/s. On the ground within 220 px of the hero it crouches for 300 ms (warning) and leaps at the hero (190 px/s across, -480 px/s up). 1600 ms between leaps. Also a Baboon King helper                                                                                                               | Off-screen edge on solid floor, 65% ahead (the default ground spawn)                                                                                                                                                         |
-| Evil fairy     | 4 and 5 only | 2             | 1 hit                 | 150   | No gravity. Flies to a point about 220 px from the hero (on her side) at `GROUND_Y` - 180, drifting at up to 90 px/s. Every 2400 ms she flashes for 400 ms (warning), then fires one thorn bolt at the hero, 300 px/s, no gravity, 1 hit. Also a Baboon King helper                                                                              | Off-screen edge, 65% ahead, between y 150 and 230                                                                                                                                                                            |
+| Enemy          | Levels       | hp            | Contact               | Score | Behaviour                                                                                                                                                                                                                                                                                                                                                                                    | Spawns                                                                                                                                                                                                                       |
+| -------------- | ------------ | ------------- | --------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Venus flytrap  | 1 to 5       | 4             | 1 hit, only on a snap | 150   | Rooted to the floor (no gravity, immovable) but not a blocker like a seal: the hero walks through it. Turns to face the hero. When the hero is within 110 px across and 80 px up or down, it opens wide for 350 ms (warning), then snaps for 250 ms with a hitbox that reaches 36 px toward the hero, then rests closed for 1400 ms. Harmless to touch when it isn't snapping. Can be killed | Placed by the level generator (`deco2` slots), not by the spawn table                                                                                                                                                        |
+| Falling branch | 1 to 5       | Can't be hurt | 1 hit                 | 0     | The icicle rule (ADR 0012): appears in the canopy, shakes for 700 ms while leaves drop below it (warning), then falls with gravity and breaks on the first floor or platform it meets. Wide and flat (body about 72 by 18 px), so the hero dodges sideways, not by jumping. Over a ravine it falls through and is removed below the world                                                    | At y 30, above the hero's position about 0.45 s ahead (hero x + velocity x 0.45, then -40 to +80 px at random), like the icicle                                                                                              |
+| Fire ant       | 1 to 5       | 1             | 1 hit                 | 40    | Gravity, solid. Runs toward the hero at 160 px/s and turns back instead of running into a ravine. Body at least 27 px tall (the scorpion's height), so every hero's attack that hits a scorpion also hits an ant                                                                                                                                                                             | A group (ADR 0012): 2 ants on levels 1 and 2, 3 from level 3, in a line 30 px apart, from one off-screen edge on solid floor (65% ahead). Each ant counts toward the level's enemies on screen, and the group shrinks to fit |
+| Mosquito       | 1 to 5       | 1             | 1 hit                 | 80    | No gravity. Hovers about 140 px from the hero, 60 px above the hero's height, with a 20 px wobble. Every 2000 ms it glows and whines for 300 ms (warning), then darts at where the hero was at 360 px/s for 500 ms, then backs off for 400 ms                                                                                                                                                | Off-screen edge, 65% ahead, between y 140 and 260                                                                                                                                                                            |
+| Chimpanzee     | 4 and 5 only | 4             | 1 hit                 | 150   | Gravity, solid. Runs toward the hero at 140 px/s. On the ground within 220 px of the hero it crouches for 300 ms (warning) and leaps at the hero (190 px/s across, -480 px/s up). 1600 ms between leaps. Also a Baboon King helper                                                                                                                                                           | Off-screen edge on solid floor, 65% ahead (the default ground spawn)                                                                                                                                                         |
+| Evil fairy     | 4 and 5 only | 2             | 1 hit                 | 150   | No gravity. Flies to a point about 220 px from the hero (on her side) at `GROUND_Y` - 180, drifting at up to 90 px/s. Every 2400 ms she flashes for 400 ms (warning), then fires one thorn bolt at the hero, 300 px/s, no gravity, 1 hit. Also a Baboon King helper                                                                                                                          | Off-screen edge, 65% ahead, between y 150 and 230                                                                                                                                                                            |
 
 ### Obstacles
 
@@ -453,6 +453,11 @@ kept between x `T` and `W` - `T`). Touching him is 1 hit. His moves repeat in th
 | Chimps  | Two chimpanzees at x 40 and `W` - 40 on the floor, if fewer than 4 enemies are active. Ends at 900 ms                                                                                                                                                                                                                       |
 | Fairies | Two evil fairies at x 40 and `W` - 40, at `GROUND_Y` - 200, if fewer than 4 enemies are active. Ends at 900 ms                                                                                                                                                                                                              |
 
+Drum timing: every ground warning starts at the slap, not after its 600 ms. Each branch is
+dropped from above the screen so that it reaches the floor as its own ground warning ends. The
+drop delay is worked out from the fall speed, `GRAVITY` and `GROUND_Y`, not tuned by hand. No
+branch falls once he is defeated.
+
 The two summon moves alternate the helpers, which is how "in turns" works (ADR 0012). Below half
 health he moves 1.3 times faster, as every boss does. His boss bar is leaf green (`0x63c74d`).
 
@@ -463,7 +468,7 @@ user on 2026-12-20.
 
 - Pink: pass through boulders.
 - Blue: resist falling things. No damage from falling branches, the Baboon King's rocks or the
-  branches from his drum. It doesn't help against fire ants, mosquitoes, flytraps, chimpanzees,
+  branches from his drum, whether they land on the hero or the hero walks into them. It doesn't help against fire ants, mosquitoes, flytraps, chimpanzees,
   evil fairies, shockwaves or ravines.
 - `COMMON_POWERS.forest` becomes `['blue', 'pink']`, so the starter on level 1 is pink and the boss
   arena places blue, the useful one against the Baboon King.
@@ -512,10 +517,10 @@ The art must be original:
 
 New hangman words for the shared list, each with a short hint written for children: ACORN,
 BRANCH, MUSHROOM, SQUIRREL, MONKEY, BANANA, BEETLE, PINECONE, FERN. Hints, approved by the user
-on 2026-12-20: "An oak
-tree's seed", "The arm of a tree", "It grows on the forest floor and has a cap", "A tree climber
-with a fluffy tail", "It swings through the trees", "A long yellow fruit", "A bug with a hard
-shiny shell", "A woody cone from a pine tree", "A green plant with feathery leaves".
+on 2026-12-20: "An oak tree's seed", "The arm of a tree", "It grows on the forest floor and has a
+cap", "A tree climber with a fluffy tail", "It swings through the trees", "A long yellow fruit",
+"A bug with a hard shiny shell", "A woody cone from a pine tree", "A green plant with feathery
+leaves".
 
 ### Log points (ADR 0010)
 
