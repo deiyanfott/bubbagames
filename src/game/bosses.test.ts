@@ -5,7 +5,7 @@ vi.mock('phaser', () => ({
   default: { Physics: { Arcade: { Sprite: vi.fn() } } },
 }));
 
-const { BOSS_QUEUES, summonPair } = await import('./bosses');
+const { BOSS_QUEUES, baboonSummon, summonPair } = await import('./bosses');
 type Host = Parameters<typeof summonPair>[0];
 
 function fakeHost(active: number) {
@@ -74,10 +74,36 @@ describe('boss move queues', () => {
     ]);
   });
 
-  it('has exactly one summon in each queue', () => {
-    for (const q of Object.values(BOSS_QUEUES)) {
-      expect(q.filter((m) => m === 'summon')).toHaveLength(1);
+  it('keeps the Baboon King order: toss, bark, chimps, pound, drum, toss, bark, fairies, pound', () => {
+    expect(BOSS_QUEUES.baboon).toEqual([
+      'toss',
+      'bark',
+      'chimps',
+      'pound',
+      'drum',
+      'toss',
+      'bark',
+      'fairies',
+      'pound',
+    ]);
+  });
+
+  it('has one summon in each older queue and a Chimps and a Fairies move for the Baboon King', () => {
+    const summons = new Set(['summon', 'chimps', 'fairies']);
+    for (const [boss, q] of Object.entries(BOSS_QUEUES)) {
+      expect(
+        q.filter((m) => summons.has(m)),
+        boss,
+      ).toHaveLength(boss === 'baboon' ? 2 : 1);
     }
+    expect(BOSS_QUEUES.baboon.filter((m) => m === 'chimps')).toHaveLength(1);
+    expect(BOSS_QUEUES.baboon.filter((m) => m === 'fairies')).toHaveLength(1);
+  });
+
+  it('alternates the helpers: Chimps comes before Fairies in the queue', () => {
+    expect(BOSS_QUEUES.baboon.indexOf('chimps')).toBeLessThan(
+      BOSS_QUEUES.baboon.indexOf('fairies'),
+    );
   });
 });
 
@@ -109,5 +135,38 @@ describe('summonPair', () => {
     summonPair(host, 'empress', kinds[0], 300);
     expect(spawned).toHaveLength(2);
     expect(new Set(spawned.map((e) => e.kind))).toEqual(new Set(['eel']));
+  });
+});
+
+describe('baboonSummon', () => {
+  it('a Chimps move adds only chimpanzees, two of them, on the floor', () => {
+    const { host, spawned } = fakeHost(0);
+    const out = baboonSummon(host, 'chimps');
+    expect(out).toHaveLength(2);
+    expect(spawned.map((e) => e.kind)).toEqual(['chimp', 'chimp']);
+    expect(spawned[0]?.y).toBeGreaterThan(300);
+  });
+
+  it('a Fairies move adds only evil fairies, two of them, in the air', () => {
+    const { host, spawned } = fakeHost(0);
+    const out = baboonSummon(host, 'fairies');
+    expect(out).toHaveLength(2);
+    expect(spawned.map((e) => e.kind)).toEqual(['evilfairy', 'evilfairy']);
+    expect(spawned[0]?.y).toBeLessThan(300);
+  });
+
+  it('puts one helper at each wall', () => {
+    const { host, spawned } = fakeHost(0);
+    baboonSummon(host, 'chimps');
+    expect(spawned[0]?.x).toBe(40);
+    expect(spawned[1]?.x).toBe(920);
+  });
+
+  it('adds nothing when 4 enemies are active, for either move', () => {
+    for (const move of ['chimps', 'fairies'] as const) {
+      const { host, spawned } = fakeHost(4);
+      expect(baboonSummon(host, move)).toEqual([]);
+      expect(spawned).toHaveLength(0);
+    }
   });
 });

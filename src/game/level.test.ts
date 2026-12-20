@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_LEVEL, COMMON_POWERS, GROUND_Y, MAP_ORDER, NORMAL_LEVELS, T, W } from '../constants';
 import type { MapId } from '../constants';
-import { BOSS_SUMMONS, WORLD_BOSS, buildLevel, levelSeed, solidAt, worldEnemyKinds } from './level';
+import {
+  BOSS_SUMMONS,
+  ENEMY_TEX,
+  WORLD_BOSS,
+  buildLevel,
+  levelSeed,
+  solidAt,
+  worldEnemyKinds,
+} from './level';
 import type { LevelDef } from './level';
 
 const NORMAL = Array.from({ length: NORMAL_LEVELS }, (_, i) => i + 1);
@@ -128,6 +136,7 @@ describe('buildLevel', () => {
     expect([...kinds('desert')]).toEqual(['cactus']);
     expect([...kinds('cloud')]).toEqual(['statue']);
     expect(kinds('tundra')).toEqual(new Set(['seal', 'snowman']));
+    expect(kinds('forest')).toEqual(new Set(['boulder', 'flytrap']));
   });
 
   it('only builds lakes in the desert', () => {
@@ -137,7 +146,7 @@ describe('buildLevel', () => {
   });
 
   it('falls back to the desert enemy list for a map without its own', () => {
-    expect(buildLevel('forest', 2).spawnTable).toEqual(buildLevel('desert', 2).spawnTable);
+    expect(buildLevel('candy', 2).spawnTable).toEqual(buildLevel('desert', 2).spawnTable);
   });
 });
 
@@ -320,7 +329,7 @@ describe('worldEnemyKinds', () => {
   });
 
   it('falls back to the Desert tables and no boss summons for a map that is not built', () => {
-    const unbuilt: MapId = 'forest';
+    const unbuilt: MapId = 'candy';
 
     expect(WORLD_BOSS[unbuilt]).toBeUndefined();
     const kinds = worldEnemyKinds(unbuilt);
@@ -334,5 +343,118 @@ describe('cracked ice', () => {
     MAP_ORDER.flatMap((map) => [...NORMAL, BOSS_LEVEL].map((l): [MapId, number] => [map, l])),
   )('only %s level %i may have cracks when it is on tundra or cloud', (map, level) => {
     if (buildLevel(map, level).cracks.length > 0) expect(['tundra', 'cloud']).toContain(map);
+  });
+});
+
+describe('Mossvine Wilds levels', () => {
+  const forest = (level: number) => buildLevel('forest', level);
+  const count = (level: number, kind: string) =>
+    forest(level).statics.filter((s) => s.kind === kind).length;
+  /** The spec's counts: ravines and boulders ceil((level + 1) / 2), flytraps 1 + ceil(level / 2). */
+  const wanted = [
+    { ravines: 1, boulders: 1, flytraps: 2 },
+    { ravines: 2, boulders: 2, flytraps: 2 },
+    { ravines: 2, boulders: 2, flytraps: 3 },
+    { ravines: 3, boulders: 3, flytraps: 3 },
+    { ravines: 3, boulders: 3, flytraps: 4 },
+  ];
+
+  it('uses its own seed, 5000 + level x 37', () => {
+    expect(levelSeed('forest', 1)).toBe(5037);
+    expect(levelSeed('forest', 5)).toBe(5185);
+  });
+
+  it('follows the spawn table in the spec', () => {
+    expect(forest(1).spawnTable).toEqual([
+      ['fireant', 3],
+      ['mosquito', 1],
+      ['branch', 2],
+    ]);
+    expect(forest(5).spawnTable).toEqual([
+      ['fireant', 3],
+      ['mosquito', 3],
+      ['branch', 4],
+      ['chimp', 2],
+      ['evilfairy', 2],
+    ]);
+  });
+
+  it('adds chimpanzees and evil fairies on levels 4 and 5 only', () => {
+    for (const level of NORMAL) {
+      const kinds = forest(level).spawnTable.map(([k]) => k);
+      expect(kinds.includes('chimp'), `level ${level}`).toBe(level >= 4);
+      expect(kinds.includes('evilfairy'), `level ${level}`).toBe(level >= 4);
+    }
+  });
+
+  it('never spawns flytraps, boulders or evil fairies as a Desert fallback', () => {
+    for (const level of NORMAL)
+      expect(forest(level).spawnTable.map(([k]) => k)).not.toContain('scorpion');
+  });
+
+  it('has the same length, spawn rate and enemy cap as the other worlds', () => {
+    for (const level of NORMAL) {
+      expect(forest(level).length).toBe(buildLevel('desert', level).length);
+      expect(forest(level).spawnEveryMs).toBe(buildLevel('desert', level).spawnEveryMs);
+      expect(forest(level).maxAlive).toBe(buildLevel('desert', level).maxAlive);
+    }
+  });
+
+  it('builds ravines only: no lakes, cracked ice or wind', () => {
+    for (const level of NORMAL) {
+      expect(forest(level).pits.length, `level ${level} ravines`).toBeGreaterThan(0);
+      expect(forest(level).lakes).toHaveLength(0);
+      expect(forest(level).cracks).toHaveLength(0);
+      expect(forest(level).winds).toHaveLength(0);
+    }
+  });
+
+  it('is shaped differently from the Coral Reef and the Cloud Palace', () => {
+    expect(forest(3).segs).not.toEqual(buildLevel('coral', 3).segs);
+    expect(forest(3).segs).not.toEqual(buildLevel('cloud', 3).segs);
+  });
+
+  it.each(NORMAL)(
+    'level %i has every feature type at least once, and no more than the spec',
+    (level) => {
+      const w = wanted[level - 1];
+      expect(forest(level).pits.length, 'ravines').toBeGreaterThanOrEqual(1);
+      expect(forest(level).pits.length, 'ravines').toBeLessThanOrEqual(w.ravines);
+      expect(count(level, 'boulder'), 'boulders').toBeGreaterThanOrEqual(1);
+      expect(count(level, 'boulder'), 'boulders').toBeLessThanOrEqual(w.boulders);
+      expect(count(level, 'flytrap'), 'flytraps').toBeGreaterThanOrEqual(1);
+      expect(count(level, 'flytrap'), 'flytraps').toBeLessThanOrEqual(w.flytraps);
+    },
+  );
+
+  it('gets exactly the spec counts on levels 1 to 3, which have room', () => {
+    for (const level of [1, 2, 3]) {
+      const w = wanted[level - 1];
+      expect(forest(level).pits, `ravines ${level}`).toHaveLength(w.ravines);
+      expect(count(level, 'boulder'), `boulders ${level}`).toBe(w.boulders);
+      expect(count(level, 'flytrap'), `flytraps ${level}`).toBe(w.flytraps);
+    }
+  });
+
+  it('opens the boss arena with blue on the top shelf', () => {
+    const arena = buildLevel('forest', BOSS_LEVEL);
+    expect(arena.pickups).toEqual([{ x: W / 2, y: GROUND_Y - 290, kind: 'blue' }]);
+  });
+
+  it('starts level 1 with pink', () => {
+    expect(forest(1).pickups.find((p) => p.x === 7 * T)?.kind).toBe('pink');
+  });
+
+  it('ends with the Baboon King, who summons chimpanzees then evil fairies', () => {
+    expect(WORLD_BOSS.forest).toBe('baboon');
+    expect(BOSS_SUMMONS.baboon).toEqual(['chimp', 'evilfairy']);
+  });
+
+  it('names no hero texture or Tundra shot for its art', () => {
+    for (const kind of worldEnemyKinds('forest')) {
+      expect(ENEMY_TEX[kind]).not.toBe('fairy');
+    }
+    expect(ENEMY_TEX.evilfairy).toBe('evilfairy');
+    expect(ENEMY_TEX.boulder).toBe('boulder');
   });
 });

@@ -50,6 +50,7 @@ import {
   swimLaneY,
   swimSpeed,
 } from '../game/swim';
+import { FIRE_ANT_SPACING_PX, fireAntGroupSize } from '../game/forest';
 import { Boss } from '../game/bosses';
 import { saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
@@ -141,8 +142,32 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     sky: '#0b3d6b',
     bossBar: 0x2ce8f5,
   },
+  // No cracks in the forest, so no crack texture (the spec's `crack_top` is unused).
+  forest: {
+    top: 'forest_top',
+    fill: 'forest_fill',
+    pit: 'ravine',
+    plat: 'plat_forest',
+    sky: '#7fbf9a',
+    bossBar: 0x63c74d,
+  },
 };
+/** Enemy shots that keep their angle. Everything else tumbles as it flies. */
+const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
+  'bullet',
+  'cannonball',
+  'bolt',
+  'thornbolt',
+  'quake',
+  'branchfall',
+]);
+
 const themeFor = (m: MapId): Theme => THEMES[m] ?? DESERT_THEME;
+/** Falling leaves, the forest's warnings (art only). */
+const LEAF_FALL_PX = 90;
+const LEAF_FALL_MS = 700;
+const LEAF_SHOWER_COUNT = 14;
+const BARK_RING_COUNT = 3;
 const GUST_PERIOD = 3600;
 const GUST_ON = 1800;
 
@@ -807,6 +832,47 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** One leaf shaken loose from a canopy branch. Art only, it hurts nothing. */
+  leafDrop(x: number, y: number) {
+    const leaf = this.add.rectangle(x, y, 6, 4, 0x63c74d).setDepth(7);
+    this.tweens.add({
+      targets: leaf,
+      y: y + LEAF_FALL_PX,
+      x: x + (Math.random() - 0.5) * 40,
+      alpha: 0,
+      duration: LEAF_FALL_MS,
+      onComplete: () => {
+        leaf.destroy();
+      },
+    });
+  }
+
+  /** Leaves drift down across the view while the Baboon King drums (the warning). */
+  leafShower() {
+    const cam = this.cameras.main;
+    for (let i = 0; i < LEAF_SHOWER_COUNT; i++)
+      this.time.delayedCall(Math.random() * 500, () => {
+        this.leafDrop(cam.scrollX + Math.random() * W, 40 + Math.random() * 120);
+      });
+  }
+
+  /** Rings of sound that spread from the Baboon King's mouth when he barks. */
+  barkRings(x: number, y: number) {
+    for (let i = 0; i < BARK_RING_COUNT; i++) {
+      const ring = this.add.circle(x, y, 12).setStrokeStyle(3, 0xffffff).setDepth(7).setAlpha(0);
+      this.tweens.add({
+        targets: ring,
+        scale: 9,
+        alpha: { from: 0.8, to: 0 },
+        delay: i * 220,
+        duration: 700,
+        onComplete: () => {
+          ring.destroy();
+        },
+      });
+    }
+  }
+
   lavaColumn(x: number) {
     sfx.boom();
     for (let i = 0; i < 4; i++)
@@ -856,7 +922,8 @@ export class GameScene extends Phaser.Scene {
     const interval = (d.spawnEveryMs / this.diff.spawnRate) * (0.7 + Math.random() * 0.6);
     this.nextSpawn = t + interval;
     const alive = this.enemyList().filter((e) => e.active && !e.data2.static).length;
-    if (alive >= Math.round(d.maxAlive * this.diff.maxAlive)) return;
+    const cap = Math.round(d.maxAlive * this.diff.maxAlive);
+    if (alive >= cap) return;
     if (this.player.x > d.exitX - 500) return;
     const total = d.spawnTable.reduce((a, [, w]) => a + w, 0);
     let roll = Math.random() * total;
@@ -917,6 +984,31 @@ export class GameScene extends Phaser.Scene {
         e.dir = right ? -1 : 1;
         break;
       }
+      case 'fireant': {
+        // A line of ants from one off-screen edge, shrunk so the group still fits the cap.
+        const at = edge(Math.random() < 0.65);
+        if (!at) break;
+        const n = fireAntGroupSize(this.level, alive, cap);
+        for (let i = 0; i < n; i++) {
+          const x = at.x - at.dir * i * FIRE_ANT_SPACING_PX;
+          if (!solidAt(d, x)) continue;
+          this.spawnEnemy(kind, x, GROUND_Y - 50).dir = at.dir;
+        }
+        break;
+      }
+      case 'mosquito':
+      case 'evilfairy': {
+        // Flyers come in off either screen edge at their own height band (spec, Enemies).
+        const preferRight = Math.random() < 0.65;
+        const x = [preferRight, !preferRight]
+          .map((right) => (right ? cam.scrollX + W + 40 : cam.scrollX - 40))
+          .find((cx) => cx >= 60 && cx <= d.length - 60);
+        if (x === undefined) break;
+        const [low, high] = kind === 'mosquito' ? [140, 260] : [150, 230];
+        this.spawnEnemy(kind, x, low + Math.random() * (high - low));
+        break;
+      }
+      case 'branch':
       case 'icicle':
         this.spawnEnemy(
           kind,
@@ -1232,7 +1324,8 @@ export class GameScene extends Phaser.Scene {
     if (this.resistsContact(e)) {
       if (t - e.lastContactHit > 350) {
         e.lastContactHit = t;
-        log.info('reef', 'sting resisted', { kind: e.kind, level: this.level });
+        if (this.map === 'coral')
+          log.info('reef', 'sting resisted', { kind: e.kind, level: this.level });
       }
       return;
     }
@@ -1247,10 +1340,14 @@ export class GameScene extends Phaser.Scene {
     return e.kind === 'boxjelly' || e.kind === 'eel';
   }
 
-  /** Blue resists the reef's stings and shocks on contact (spec, Power-ups). */
+  /**
+   * Blue resists the reef's stings and shocks, and the forest's falling branches, on contact
+   * (spec, Power-ups).
+   */
   private resistsContact(e: Foe) {
-    if (this.map !== 'coral' || !this.has('blue')) return false;
-    return this.isReefSting(e);
+    if (!this.has('blue')) return false;
+    if (this.map === 'forest') return e.kind === 'branch';
+    return this.map === 'coral' && this.isReefSting(e);
   }
 
   private enemyShotHits(s: Shot) {
@@ -1580,12 +1677,10 @@ export class GameScene extends Phaser.Scene {
     });
     for (const s of this.enemyShotList()) {
       if (s.y > H + 60 || t > s.expireAt) s.destroy();
-      else if (
-        s.texture.key === 'bullet' ||
-        s.texture.key === 'cannonball' ||
-        s.texture.key === 'bolt'
-      )
-        continue;
+      else if (s.texture.key === 'quake' && (s.x < 0 || s.x > W)) {
+        // The Baboon King's shockwaves run to the walls and stop there.
+        s.destroy();
+      } else if (NON_SPINNING_SHOTS.has(s.texture.key)) continue;
       else s.angle += dt * 360;
     }
     if (this.boss?.active) this.boss.update(t);

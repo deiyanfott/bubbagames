@@ -425,7 +425,47 @@ describe('per-world ownership', () => {
 
   it('a map with no world art throws', () => {
     expect(() => {
-      useWorldArt(scene, ['forest']);
-    }).toThrow(/forest/);
+      useWorldArt(scene, ['candy']);
+    }).toThrow(/candy/);
+  });
+});
+
+describe('Mossvine Wilds art', () => {
+  it('draws every enemy, the boss, the shots and the three backgrounds', () => {
+    useWorldArt(scene, ['forest']);
+
+    const keys = worldKeys(scene, 'forest');
+    for (const kind of [
+      'flytrap',
+      'branch',
+      'fireant',
+      'mosquito',
+      'boulder',
+      'chimp',
+      'evilfairy',
+      'baboon',
+    ])
+      expect(keys, kind).toEqual(expect.arrayContaining([`${kind}_0`, `${kind}_1`]));
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'rock',
+        'quake',
+        'thornbolt',
+        'branchfall',
+        ...backgroundKeys('forest'),
+      ]),
+    );
+  });
+
+  it('reuses neither the hero fairy keys nor the Tundra boulder shot key', () => {
+    generateArt(scene);
+    useWorldArt(scene, ['forest', 'tundra']);
+
+    const forest = worldKeys(scene, 'forest');
+    expect(forest).not.toContain('fairy_0');
+    expect(forest).not.toContain('fairy_1');
+    expect(forest).not.toContain('boulder');
+    expect(worldKeys(scene, 'tundra')).toContain('boulder');
+    expect(Reflect.get(textures.get('fairy_0').customData, 'world')).toBeUndefined();
   });
 });

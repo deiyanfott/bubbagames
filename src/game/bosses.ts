@@ -1,4 +1,5 @@
-// The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King and the Driftlight Empress.
+// The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King, the Driftlight Empress
+// and the Baboon King.
 import Phaser from 'phaser';
 import { BOSS_PULL_PUSH, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
@@ -7,7 +8,7 @@ import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
 import type { Enemy } from './enemies';
 
-export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress';
+export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress' | 'baboon';
 
 /** Every move any boss can be in. A typo in a queue is a type error. */
 export type BossMove =
@@ -27,7 +28,13 @@ export type BossMove =
   | 'hail'
   | 'pulse'
   | 'sting'
-  | 'pull';
+  | 'pull'
+  | 'toss'
+  | 'bark'
+  | 'chimps'
+  | 'pound'
+  | 'drum'
+  | 'fairies';
 
 /** Each boss's move order after its intro. The queue refills when it runs out. */
 export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
@@ -35,6 +42,7 @@ export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
   queen: ['dash', 'shoot', 'cannon', 'summon', 'jump', 'dash', 'shoot', 'cannon'],
   stormking: ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'],
   empress: ['drift', 'pulse', 'sting', 'pull', 'drift', 'summon', 'pulse', 'sting'],
+  baboon: ['toss', 'bark', 'chimps', 'pound', 'drum', 'toss', 'bark', 'fairies', 'pound'],
 };
 
 /** Bosses that float with no gravity. */
@@ -47,6 +55,29 @@ const STING_END_MS = 2800;
 const PULL_MS = 1800;
 const SUMMON_EDGE_X = 40;
 const SUMMON_MAX_ACTIVE = 4;
+
+/** Baboon King (spec, Boss moves). Warnings and action lengths don't scale with speed. */
+const TOSS_GAP_MS = 420;
+const TOSS_END_MS = 600;
+const BARK_WARN_MS = 500;
+const BARK_WIND_MS = 1200;
+const BARK_END_MS = 1900;
+const POUND_LEAP_LIFT = 760;
+const POUND_REST_MS = 600;
+const POUND_END_MS = 3000;
+const QUAKE_SPEED = 340;
+/** The shockwave is about 36 px tall (spec), so its centre sits half that above the floor. */
+const QUAKE_HALF_HEIGHT = 18;
+const DRUM_SLAP_MS = 600;
+const DRUM_WARN_MS = 800;
+const DRUM_WARN_STEP_MS = 160;
+const DRUM_END_MS = 2000;
+/** A branch is released this long before its warning ends, so it lands as the warning does. */
+const DRUM_FALL_LEAD_MS = 450;
+const DRUM_FALL_SPEED = 380;
+/** Chimps arrive on the floor and evil fairies in the air (spec, Boss moves). */
+const CHIMP_SUMMON_Y = GROUND_Y - 40;
+const FAIRY_SUMMON_Y = GROUND_Y - 200;
 
 /** The parts of the scene a summon needs, so a unit test can stand in for it. */
 export interface SummonHost {
@@ -78,6 +109,21 @@ export function summonPair(host: SummonHost, boss: BossKind, kind: EnemyKind, y:
   return spawned;
 }
 
+/**
+ * The Baboon King's two summon moves. Chimps calls `summonPair` with the first kind in
+ * `BOSS_SUMMONS.baboon` and Fairies with the second, so one move never adds both kinds and
+ * never adds more than 2 enemies.
+ */
+export function baboonSummon(host: SummonHost, move: 'chimps' | 'fairies'): Enemy[] {
+  const chimps = move === 'chimps';
+  return summonPair(
+    host,
+    'baboon',
+    BOSS_SUMMONS.baboon[chimps ? 0 : 1],
+    chimps ? CHIMP_SUMMON_Y : FAIRY_SUMMON_Y,
+  );
+}
+
 export class Boss extends Phaser.Physics.Arcade.Sprite {
   hp: number;
   maxHp: number;
@@ -94,6 +140,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   invulnerable = false;
   kind = 'boss';
   private queue: BossMove[] = [];
+  private poundLandedAt = 0;
 
   constructor(scene: GameScene, kind: BossKind, hp: number) {
     super(scene, W - 170, isFloater(kind) ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
@@ -110,6 +157,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     } else if (kind === 'queen') {
       b.setSize(80, 118);
       b.setOffset(28, 20);
+    } else if (kind === 'baboon') {
+      // Ground boss with gravity, like the queen. The box stops at his feet.
+      b.setSize(96, 120);
+      b.setOffset(24, 24);
     } else if (kind === 'empress') {
       b.setSize(100, 130);
       b.setOffset(16, 8);
@@ -169,7 +220,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const ms = g.diff.enemySpeed * (this.rage ? 1.3 : 1);
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
-    this.setTexture(`${this.bossKind}_${Math.floor(t / 300) % 2}`);
+    // The Baboon King's frame 1 is the open-mouthed bark, so only the bark shows it.
+    const frame =
+      this.bossKind === 'baboon' ? Number(this.state === 'bark') : Math.floor(t / 300) % 2;
+    this.setTexture(`${this.bossKind}_${frame}`);
     if (this.hp <= 0) {
       b.setVelocity(0, 0);
       return;
@@ -185,6 +239,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     }
     if (this.bossKind === 'empress') {
       this.updateEmpress(t, age, toward, ms);
+      return;
+    }
+    if (this.bossKind === 'baboon') {
+      this.updateBaboon(t, age, toward, ms);
       return;
     }
 
@@ -335,6 +393,115 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           break;
         }
       }
+    }
+    this.x = Phaser.Math.Clamp(this.x, T, W - T);
+  }
+
+  /**
+   * The Baboon King fights on the ground like the Evil Pirate Queen. His moves are in
+   * `BOSS_QUEUES.baboon`.
+   */
+  private updateBaboon(t: number, age: number, toward: number, ms: number) {
+    const g = this.game2;
+    const p = g.player;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    this.setFlipX(toward < 0);
+    switch (this.state) {
+      case 'intro':
+        b.setVelocityX(0);
+        if (age > 1600) this.next(t);
+        break;
+      case 'toss': {
+        // Rocks are lobbed like the Lava Monster's fireballs. Blue resists them (flagged elemental).
+        b.setVelocityX(0);
+        const shots = this.rage ? 5 : 3;
+        if (age > this.step * (TOSS_GAP_MS / ms) && this.step < shots) {
+          this.step++;
+          const dx = p.x - this.x;
+          const flight = Math.max(0.7, Math.abs(dx) / 420);
+          g.enemyShot(
+            'rock',
+            this.x,
+            this.y - 50,
+            dx / flight + (Math.random() - 0.5) * 120,
+            -750 * flight,
+            true,
+            1,
+            true,
+          );
+        }
+        if (age > shots * (TOSS_GAP_MS / ms) + TOSS_END_MS) this.next(t);
+        break;
+      }
+      case 'bark':
+        b.setVelocityX(0);
+        if (age < BARK_WARN_MS) this.setTint(Math.floor(t / 80) % 2 ? 0xffffff : 0xffc0c0);
+        else if (this.step === 0) {
+          this.step = 1;
+          this.clearTint();
+          // Pushes the hero away from him, toward the wall, for the length of the bark.
+          g.bossWind(toward, BARK_WIND_MS);
+          g.barkRings(this.x, this.y - 30);
+        }
+        if (age > BARK_END_MS) this.next(t);
+        break;
+      case 'chimps':
+      case 'fairies':
+        b.setVelocityX(0);
+        if (this.step === 0) {
+          this.step = 1;
+          baboonSummon(g, this.state);
+        }
+        if (age > 900) this.next(t);
+        break;
+      case 'pound': {
+        const onGround = b.blocked.down || b.touching.down;
+        if (this.step === 0 && onGround) {
+          this.step = 1;
+          b.setVelocity((p.x - this.x) * 0.9, -POUND_LEAP_LIFT);
+        } else if (this.step === 1 && age > 300 && onGround) {
+          this.step = 2;
+          this.poundLandedAt = t;
+          b.setVelocityX(0);
+          g.cameras.main.shake(200, 0.006);
+          // Two dust shockwaves run along the floor, one each way, until the walls.
+          for (const dir of [-1, 1])
+            g.enemyShot(
+              'quake',
+              this.x + dir * 40,
+              GROUND_Y - QUAKE_HALF_HEIGHT - 2,
+              dir * QUAKE_SPEED * ms,
+              0,
+              false,
+            ).setFlipX(dir < 0);
+        }
+        if ((this.step === 2 && t - this.poundLandedAt > POUND_REST_MS) || age > POUND_END_MS) {
+          b.setVelocityX(0);
+          this.next(t);
+        }
+        break;
+      }
+      case 'drum':
+        b.setVelocityX(0);
+        if (this.step === 0) {
+          this.step = 1;
+          g.cameras.main.shake(DRUM_SLAP_MS, 0.004);
+          g.leafShower();
+          const n = this.rage ? 5 : 3;
+          const xs: number[] = [p.x];
+          for (let i = 1; i < n; i++) xs.push(60 + Math.random() * (W - 120));
+          xs.forEach((x, i) => {
+            const warnMs = DRUM_WARN_MS + i * DRUM_WARN_STEP_MS;
+            g.groundWarning(x, warnMs);
+            g.time.delayedCall(
+              warnMs - DRUM_FALL_LEAD_MS,
+              () =>
+                this.active && g.enemyShot('branchfall', x, -20, 0, DRUM_FALL_SPEED, true, 1, true),
+            );
+          });
+        }
+        if (age > DRUM_END_MS) this.next(t);
+        break;
     }
     this.x = Phaser.Math.Clamp(this.x, T, W - T);
   }

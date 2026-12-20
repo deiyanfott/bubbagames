@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { GROUND_Y } from '../constants';
+import {
+  FIRE_ANT_SPACING_PX,
+  FLYTRAP_REST_MS,
+  FLYTRAP_SNAP_MS,
+  FLYTRAP_WARN_MS,
+  MOSQUITO_BACK_MS,
+  MOSQUITO_DART_MS,
+  MOSQUITO_HOVER_MS,
+  MOSQUITO_WARN_MS,
+  antHeading,
+  branchLanded,
+  fireAntGroupBase,
+  fireAntGroupSize,
+  flytrapNext,
+  flytrapSees,
+  mosquitoPhase,
+} from './forest';
+
+describe('flytrapSees', () => {
+  it('sees a hero within 110 px across and 80 px up or down', () => {
+    expect(flytrapSees(110, 80)).toBe(true);
+    expect(flytrapSees(-110, -80)).toBe(true);
+    expect(flytrapSees(111, 0)).toBe(false);
+    expect(flytrapSees(0, 81)).toBe(false);
+  });
+});
+
+describe('flytrapNext', () => {
+  it('waits while the hero is away and warns when the hero comes near', () => {
+    expect(flytrapNext('idle', 5000, false, 1)).toBe('idle');
+    expect(flytrapNext('idle', 0, true, 1)).toBe('warn');
+  });
+
+  it('opens for 350 ms, snaps for 250 ms, then rests closed for 1400 ms', () => {
+    expect(flytrapNext('warn', FLYTRAP_WARN_MS - 1, true, 1)).toBe('warn');
+    expect(flytrapNext('warn', FLYTRAP_WARN_MS, true, 1)).toBe('snap');
+    expect(flytrapNext('snap', FLYTRAP_SNAP_MS - 1, true, 1)).toBe('snap');
+    expect(flytrapNext('snap', FLYTRAP_SNAP_MS, true, 1)).toBe('rest');
+    expect(flytrapNext('rest', FLYTRAP_REST_MS - 1, true, 1)).toBe('rest');
+    expect(flytrapNext('rest', FLYTRAP_REST_MS, true, 1)).toBe('idle');
+  });
+
+  it('keeps the warning and snap fixed and divides the rest by enemy speed', () => {
+    expect(flytrapNext('warn', FLYTRAP_WARN_MS, true, 1.25)).toBe('snap');
+    expect(flytrapNext('snap', FLYTRAP_SNAP_MS, true, 0.75)).toBe('rest');
+    expect(flytrapNext('rest', FLYTRAP_REST_MS / 1.25, true, 1.25)).toBe('idle');
+    expect(flytrapNext('rest', FLYTRAP_REST_MS / 0.75 - 1, true, 0.75)).toBe('rest');
+  });
+
+  it('still finishes the snap when the hero walks away mid-warning', () => {
+    expect(flytrapNext('warn', FLYTRAP_WARN_MS, false, 1)).toBe('snap');
+  });
+
+  it('takes the same steps however long each update is, because it reads only ages', () => {
+    // A runner at 15 fps updates every 67 ms, so a state can run well past its length.
+    expect(flytrapNext('warn', 400, true, 1)).toBe('snap');
+    expect(flytrapNext('snap', 300, true, 1)).toBe('rest');
+  });
+});
+
+describe('fire ant groups', () => {
+  it('has 2 ants on levels 1 and 2 and 3 from level 3', () => {
+    expect([1, 2, 3, 4, 5].map(fireAntGroupBase)).toEqual([2, 2, 3, 3, 3]);
+  });
+
+  it('fills the group when there is room', () => {
+    expect(fireAntGroupSize(1, 0, 4)).toBe(2);
+    expect(fireAntGroupSize(5, 0, 8)).toBe(3);
+  });
+
+  it('shrinks the group so alive plus the group never passes the cap', () => {
+    for (let level = 1; level <= 5; level++)
+      for (let cap = 1; cap <= 12; cap++)
+        for (let alive = 0; alive <= cap; alive++)
+          expect(alive + fireAntGroupSize(level, alive, cap)).toBeLessThanOrEqual(cap);
+    expect(fireAntGroupSize(5, 6, 8)).toBe(2);
+    expect(fireAntGroupSize(5, 7, 8)).toBe(1);
+  });
+
+  it('adds none when the cap is already full', () => {
+    expect(fireAntGroupSize(5, 8, 8)).toBe(0);
+    expect(fireAntGroupSize(3, 9, 8)).toBe(0);
+  });
+
+  it('spaces ants 30 px apart', () => {
+    expect(FIRE_ANT_SPACING_PX).toBe(30);
+  });
+});
+
+describe('antHeading', () => {
+  it('runs toward the hero when there is floor ahead', () => {
+    expect(antHeading(1, () => true)).toBe(1);
+    expect(antHeading(-1, () => true)).toBe(-1);
+  });
+
+  it('turns back when a ravine is ahead', () => {
+    expect(antHeading(1, (h) => h < 0)).toBe(-1);
+    expect(antHeading(-1, (h) => h > 0)).toBe(1);
+  });
+});
+
+describe('mosquitoPhase', () => {
+  it('hovers, glows for 300 ms, darts for 500 ms, backs off for 400 ms, then repeats', () => {
+    const hover = MOSQUITO_HOVER_MS;
+    expect(mosquitoPhase(0, 1)).toBe('hover');
+    expect(mosquitoPhase(hover - 1, 1)).toBe('hover');
+    expect(mosquitoPhase(hover, 1)).toBe('warn');
+    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS, 1)).toBe('dart');
+    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS + MOSQUITO_DART_MS, 1)).toBe('back');
+    const cycle = hover + MOSQUITO_WARN_MS + MOSQUITO_DART_MS + MOSQUITO_BACK_MS;
+    expect(mosquitoPhase(cycle, 1)).toBe('hover');
+  });
+
+  it('divides only the hover by enemy speed', () => {
+    const hover = MOSQUITO_HOVER_MS / 1.25;
+    expect(mosquitoPhase(hover - 1, 1.25)).toBe('hover');
+    expect(mosquitoPhase(hover, 1.25)).toBe('warn');
+    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS, 1.25)).toBe('dart');
+  });
+});
+
+describe('branchLanded', () => {
+  const def = {
+    segs: [{ x: 0, w: 300 }],
+    plats: [{ x: 100, y: GROUND_Y - 125, w: 96 }],
+  };
+
+  it('breaks on the floor', () => {
+    expect(branchLanded(def, 50, GROUND_Y - 30, GROUND_Y)).toBe(true);
+    expect(branchLanded(def, 50, GROUND_Y - 60, GROUND_Y - 30)).toBe(false);
+  });
+
+  it('falls through a ravine, which has no floor', () => {
+    expect(branchLanded(def, 400, GROUND_Y - 30, GROUND_Y + 40)).toBe(false);
+  });
+
+  it('breaks on a platform it crosses from above, even in one long step', () => {
+    expect(branchLanded(def, 150, GROUND_Y - 200, GROUND_Y - 80)).toBe(true);
+  });
+
+  it('ignores a platform it is already below or beside', () => {
+    expect(branchLanded(def, 150, GROUND_Y - 100, GROUND_Y - 60)).toBe(false);
+    expect(branchLanded(def, 250, GROUND_Y - 200, GROUND_Y - 80)).toBe(false);
+  });
+});

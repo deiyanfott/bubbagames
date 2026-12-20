@@ -80,7 +80,7 @@ export const HURT_INVULN_MS = 1000;
 
 export type MapId = 'desert' | 'tundra' | 'cloud' | 'coral' | 'forest' | 'candy';
 /** Maps in play order. Only maps that have been built are listed. */
-export const MAP_ORDER: MapId[] = ['desert', 'tundra', 'cloud', 'coral'];
+export const MAP_ORDER: MapId[] = ['desert', 'tundra', 'cloud', 'coral', 'forest'];
 /** Levels 1-5 are normal stages, level 6 is the boss arena. */
 export const NORMAL_LEVELS = 5;
 export const BOSS_LEVEL = NORMAL_LEVELS + 1;
@@ -233,6 +233,7 @@ export const POWER_DESC: Partial<Record<MapId, Partial<Record<PowerId, string>>>
   tundra: { pink: 'Pass through seals' },
   cloud: { pink: 'Pass through statues', blue: 'Resist lightning' },
   coral: { pink: 'Pass through seaweed', blue: 'Resist stings and shocks' },
+  forest: { pink: 'Pass through boulders', blue: 'Resist falling things' },
 };
 export const powerDesc = (kind: PowerId, map: MapId) =>
   POWER_DESC[map]?.[kind] ?? POWERS[kind].desc;
@@ -242,7 +243,7 @@ export const COMMON_POWERS: Record<MapId, PowerId[]> = {
   tundra: ['pink'],
   cloud: ['pink', 'blue'],
   coral: ['blue', 'pink'],
-  forest: ['pink', 'blue'],
+  forest: ['blue', 'pink'],
   candy: ['pink', 'blue'],
 };
 
@@ -267,7 +268,7 @@ export const BOSS_NAMES: Record<MapId, string> = {
   tundra: 'THE EVIL PIRATE QUEEN',
   cloud: 'THE STORM KING',
   coral: 'THE DRIFTLIGHT EMPRESS',
-  forest: 'TBD',
+  forest: 'THE BABOON KING',
   candy: 'TBD',
 };
 

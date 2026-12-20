@@ -5,7 +5,9 @@ import {
   BOSS_NAMES,
   COMMON_POWERS,
   LEVELS_PER_MAP,
+  MAP_NAMES,
   MAP_ORDER,
+  MAP_TITLES,
   NORMAL_LEVELS,
   SPECIAL_COOLDOWN_MS,
   charById,
@@ -61,8 +63,8 @@ describe('levels and maps', () => {
     expect(LEVELS_PER_MAP).toBe(BOSS_LEVEL);
   });
 
-  it('plays the released maps in order: Desert, Tundra, Cloud Palace, Coral Reef', () => {
-    expect(MAP_ORDER).toEqual(['desert', 'tundra', 'cloud', 'coral']);
+  it('plays the released maps in order: Desert, Tundra, Cloud Palace, Coral Reef, Mossvine Wilds', () => {
+    expect(MAP_ORDER).toEqual(['desert', 'tundra', 'cloud', 'coral', 'forest']);
   });
 
   it('gives every map at least one common power-up', () => {
@@ -80,7 +82,7 @@ describe('power-up descriptions', () => {
 
   it('falls back to the general wording', () => {
     expect(powerDesc('rainbow', 'desert')).toBe('Invincible');
-    expect(powerDesc('pink', 'forest')).toBe('Pass through blockers');
+    expect(powerDesc('pink', 'candy')).toBe('Pass through blockers');
   });
 });
 
@@ -106,5 +108,30 @@ describe('Coral Reef', () => {
   it('sends 8 shock orbs, or 12 below half health', () => {
     expect(pulseOrbCount(false)).toBe(8);
     expect(pulseOrbCount(true)).toBe(12);
+  });
+});
+
+describe('Mossvine Wilds', () => {
+  it('is the map id forest, named Mossvine Wilds, and comes after the Coral Reef', () => {
+    expect(MAP_ORDER.at(-1)).toBe('forest');
+    expect(MAP_NAMES.forest).toBe('MOSSVINE WILDS');
+    expect(MAP_TITLES.forest).toBe('Mossvine Wilds');
+  });
+
+  it('names the boss and lists blue first, so pink is the level 1 starter and blue is in the arena', () => {
+    expect(BOSS_NAMES.forest).toBe('THE BABOON KING');
+    expect(COMMON_POWERS.forest).toEqual(['blue', 'pink']);
+  });
+
+  it('describes what pink and blue do there', () => {
+    expect(powerDesc('pink', 'forest')).toBe('Pass through boulders');
+    expect(powerDesc('blue', 'forest')).toBe('Resist falling things');
+  });
+
+  it('keeps the Ant and Elfvis strong and the Penguin and Santa weak there', () => {
+    expect(charById('ant').strong).toContain('forest');
+    expect(charById('elfvis').strong).toContain('forest');
+    expect(charById('penguin').weak).toContain('forest');
+    expect(charById('santa').weak).toContain('forest');
   });
 });

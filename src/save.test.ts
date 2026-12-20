@@ -53,7 +53,7 @@ describe('loadProgress with edited or corrupted storage', () => {
     ['JSON null', 'null'],
     ['a number', '42'],
     ['an unknown map', JSON.stringify({ ...valid, map: 'moon' })],
-    ['a map not released yet', JSON.stringify({ ...valid, map: 'forest' })],
+    ['a map not released yet', JSON.stringify({ ...valid, map: 'candy' })],
     ['level 0', JSON.stringify({ ...valid, level: 0 })],
     ['a level past the boss', JSON.stringify({ ...valid, level: 7 })],
     ['a fractional level', JSON.stringify({ ...valid, level: 2.5 })],
