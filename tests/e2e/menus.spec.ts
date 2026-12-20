@@ -74,13 +74,14 @@ test('a rebound attack key is saved for the next visit', async ({ page }) => {
   await press(page, 'ArrowDown');
   await press(page, 'Enter');
   await waitForScene(page, 'Controls');
-  // Rows: move left, move right, jump, attack. Change the attack key to F.
+  // Rows: move left, move right, jump, attack. Change the first attack key to F. The second
+  // slot keeps its default, Shift (16).
   for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
   await press(page, 'Enter');
   await press(page, 'f');
 
   const saved = await page.evaluate(() => localStorage.getItem('bubbagames.controls.v1'));
-  expect(JSON.parse(saved ?? '{}')).toMatchObject({ attack: [70, null] });
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({ attack: [70, 16] });
 });
 
 test('a gold power-up offers a hero switch, and NO keeps the current hero', async ({ page }) => {

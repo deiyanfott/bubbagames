@@ -34,22 +34,29 @@ const matches = (pattern, path) =>
 
 const rules = parseHeaders(await readFile(join(root, '_headers'), 'utf8'));
 
+/** Sets the headers of every rule that matches the path. Cloudflare sends them on 404s too. */
+function applyHeaders(res, path) {
+  for (const rule of rules)
+    if (matches(rule.pattern, path))
+      for (const [k, v] of Object.entries(rule.headers)) res.setHeader(k, v);
+}
+
 createServer(async (req, res) => {
   const path = new URL(req.url ?? '/', 'http://localhost').pathname;
   const file = normalize(join(root, path.endsWith('/') ? `${path}index.html` : path));
   // Never serve anything outside dist, and never the _headers file itself (Cloudflare doesn't).
   if (!file.startsWith(root + sep) || file.endsWith(`${sep}_headers`)) {
+    applyHeaders(res, path);
     res.writeHead(404).end();
     return;
   }
   try {
     const body = await readFile(file);
-    for (const rule of rules)
-      if (matches(rule.pattern, path))
-        for (const [k, v] of Object.entries(rule.headers)) res.setHeader(k, v);
+    applyHeaders(res, path);
     res.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');
     res.writeHead(200).end(body);
   } catch {
+    applyHeaders(res, path);
     res.writeHead(404).end();
   }
 }).listen(port, '127.0.0.1');

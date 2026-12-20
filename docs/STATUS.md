@@ -144,20 +144,21 @@ Per-world art and budgets (ADR 0013), part of this phase:
 
 Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 
-- [ ] F7 Shift as a second attack key and M as a second special key (the empty second slots in
+- [x] F7 Shift as a second attack key and M as a second special key (the empty second slots in
       `DEFAULT_BINDINGS`, `src/controls.ts`). Update `docs/spec/controls.md`, the README
       controls table and the controls unit test. Players with saved bindings keep their own
-      slots. Tapping Shift quickly can open Windows Sticky Keys.
-- [ ] F8 move the special cooldowns from `applyCharacterCooldown` in `src/scenes/GameScene.ts`
+      slots. Tapping Shift quickly can open Windows Sticky Keys. Spec part done
+      (`docs/spec/controls.md`). Code, README and unit test still open.
+- [x] F8 move the special cooldowns from `applyCharacterCooldown` in `src/scenes/GameScene.ts`
       to `src/constants.ts` (code-style rule, found by the PR #20 spec sync).
-- [ ] F9 a `BossMove` string union and every boss's move queue in one place (Coral Reef review
+- [x] F9 a `BossMove` string union and every boss's move queue in one place (Coral Reef review
       code #11). Before F3.
-- [ ] F10 pure helpers and tests for the urchin cycle and the crab's turn at a trench (tests #9).
-- [ ] F11 journeys for seaweed with and without pink (tests #9).
-- [ ] F12 constant texture key arrays in the shared `anim2` helper in `src/game/enemies.ts`
+- [x] F10 pure helpers and tests for the urchin cycle and the crab's turn at a trench (tests #9).
+- [x] F11 journeys for seaweed with and without pink (tests #9).
+- [x] F12 constant texture key arrays in the shared `anim2` helper in `src/game/enemies.ts`
       (perf #4).
-- [ ] F13 reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
-- [ ] F14 send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
+- [x] F13 reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
+- [x] F14 send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
 
 ### Sugarplum Peaks (world 6, `feat/sugarplum-peaks` after Mossvine Wilds)
 

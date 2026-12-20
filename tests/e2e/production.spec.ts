@@ -20,6 +20,16 @@ test('sends the security headers', async ({ request }) => {
   expect(h['strict-transport-security']).toContain('max-age=31536000');
 });
 
+test('sends the security headers on a missing path too', async ({ request }) => {
+  const res = await request.get('/no-such-page');
+  const h = res.headers();
+
+  expect(res.status()).toBe(404);
+  expect(h['content-security-policy']).toContain("default-src 'self'");
+  expect(h['x-frame-options']).toBe('DENY');
+  expect(h['x-content-type-options']).toBe('nosniff');
+});
+
 test('caches hashed assets for a year', async ({ page, request }) => {
   await page.goto('/');
   const script = await page.locator('script[type="module"]').getAttribute('src');
