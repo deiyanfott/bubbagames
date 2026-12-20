@@ -292,7 +292,8 @@ stays `'candy'`.
 - [ ] Before `e2e` becomes a required check: a gate skipped because the whole run was cancelled
       counts as passing in GitHub. Make the gate fail or rerun in that case (ADR 0011).
 - [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
-      that trigger. Skip the journeys on `edited` without leaving the gate red.
+      that trigger. Planned on `ci/skip-ci-on-description-edits`: `pr-title` moves to its own
+      workflow and `CI` drops `edited` (ADR 0011, amendment 2026-12-21).
 
 ### Deferred from the PR #33 review (docs/reviews/2026-12-20-build-pen-test-container-fixes.md)
 

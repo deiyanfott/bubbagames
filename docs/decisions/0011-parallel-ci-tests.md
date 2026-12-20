@@ -4,8 +4,9 @@ Status: accepted (2026-12-17). The user decided the direction: "it's better to r
 tests (and other tests that qualify) as parallel." This ADR settles how. The user accepted three
 shards and their extra CI minutes on 2026-12-17. Amended the same day to shard by test
 (`fullyParallel: true`) after the file-based split came out at 40, 29 and 21 tests. Amended
-2026-12-19 by the user's decision to skip the journeys when a change touches no code (see the
-amendment at the end).
+2026-12-19 by the user's decision to skip the journeys when a change touches no code, and
+2026-12-21 by the user's request to skip them when only the PR description changes (see the
+amendments at the end).
 
 ## Context
 
@@ -168,7 +169,7 @@ settings.
   than its tests) plus up to a minute for the gate. On a private repo with GitHub Free that comes
   out of the monthly allowance.
 - Editing a PR description starts a new run (the `edited` trigger, there before this ADR), and
-  that now means three shards instead of one job.
+  that now means three shards instead of one job. Fixed by the 2026-12-21 amendment.
 - If `e2e` becomes a required check, a gate that was skipped because the whole run was cancelled
   counts as passing in GitHub. Close that gap before requiring it (STATUS).
 - A failure report is one merged HTML report, as now, plus a blob artifact per shard for a day.
@@ -280,3 +281,143 @@ on Markdown and the em and en dash check.
   counts as passing in GitHub. The new skip path is inside the gate, so it adds no gap.
 - A new folder that holds no code (for example design notes outside `docs/`) runs the journeys
   until it is added to the list. Add it here and in `ci.yml` together.
+
+## Amendment 2026-12-21: PR edits run only the title check
+
+Asked for by the user on 2026-12-21: "add a rule to skip e2e for description changes only."
+
+### Context
+
+`ci.yml` listens to `pull_request` `edited` so `pr-title` re-checks a retitled PR. Every edit,
+including removing a footer from the description before merging, reruns `check`, `changes`, the
+three shards and the gate, about 35 runner minutes. The repo is private on GitHub Free, whose
+included Actions usage is now $12 USD a month, and the user has hit that cap.
+
+GitHub can't filter `edited` by field at the trigger. Any `edited` event that reaches a workflow
+starts a run, and the filtering has to happen in job-level `if` conditions. Four things must still
+hold:
+
+1. A description edit must never leave the PR green for a commit whose journeys didn't run, either
+   by cancelling a code run or by replacing its results.
+2. Retargeting a PR (also an `edited` event, with `github.event.changes.base` set) changes the diff,
+   so CI must run in full for the new base.
+3. A title edit needs only `pr-title`.
+4. Pushes to `main` and the docs-only skip keep working.
+
+### Options
+
+| Option                                                                                                                                          | For                                                                                                         | Against                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. One file: gate every job but `pr-title` on `action != 'edited' \|\| changes.base`, edits in their own concurrency group                      | One file. A base change reruns CI by itself                                                                 | An edit still makes a CI run on the same commit, with `check`, `changes`, `e2e-shard` and `e2e` reported as skipped. GitHub shows the latest run of a workflow for a commit, and a skipped job counts as passing for a required check. So the edit run can hide a code run that is still going or has failed. A separate concurrency group stops the cancel but not this |
+| 2. `pr-title` in its own workflow that listens to `edited`, `edited` dropped from CI, a base change re-added to CI with job-level `if`          | Description and title edits never touch CI                                                                  | Re-adding `edited` to CI brings back option 1's skipped-run problem for every description edit                                                                                                                                                                                                                                                                           |
+| 3. `pr-title` in its own workflow, `edited` dropped from CI, and a `base-change` job there that fails after a retarget until CI reruns (chosen) | Edits never start a CI run, so nothing in CI can be cancelled or hidden. No new actions, no new permissions | A retarget needs one manual step (close and reopen the PR, or push) to rerun CI. One extra billed minute per PR event for the guard job                                                                                                                                                                                                                                  |
+| 4. The title workflow starts CI itself after a retarget (`workflow_dispatch`)                                                                   | No manual step                                                                                              | Needs `actions: write`. A dispatched run has no pull request context, so `changes` can't find the PR's base and the checks don't attach to the PR as they do today                                                                                                                                                                                                       |
+
+### Decision
+
+Option 3. It is the only one where a description edit can't affect any CI result, because no
+CI run starts. Retargets are rare (PR #20 is the only one planned), and the guard turns the manual
+step into a red check with the instruction in it, so it can't be forgotten.
+
+- A new workflow, `.github/workflows/pr-title.yml` (`name: PR title`), listens to `pull_request`
+  types `[opened, edited, synchronize, reopened]`. It holds two jobs:
+  - `pr-title`, moved unchanged from `ci.yml` (same job id, condition, limit and script), so the
+    check name a future ruleset requires stays `pr-title`.
+  - `base-change`, which runs on every event of this workflow and fails only on an `edited` event
+    that changed the base. It always runs, so after the close and reopen its newer, passing result
+    replaces the red one under the same check name, whatever GitHub does with older runs.
+- `ci.yml` drops `edited`: `types: [opened, synchronize, reopened]`. Its concurrency group,
+  the push trigger, `changes` and the gate stay as they are. Reopening a retargeted PR starts a
+  `reopened` run, and `changes` reads `pull_request.base.sha`, which is then the new base.
+- The new workflow has its own concurrency group, `pr-title-${{ github.ref }}`, with
+  `cancel-in-progress: true`. A newer edit cancels an older title check, which is fine because
+  the newer run checks the current title. It never shares a group with CI.
+- `permissions: contents: read`, no checkout and no third-party actions, like the job today. The
+  title still reaches the shell only through an environment variable.
+
+### Consequences
+
+- A description or title edit bills two minutes (`pr-title` and `base-change`, each rounded up
+  to a minute) instead of about 35.
+- Every push and reopen of a PR also bills the `base-change` minute. `pr-title` already ran on
+  those events, so the rest is unchanged.
+- After retargeting a PR, `base-change` goes red with the instruction to close and reopen the PR.
+  Doing so reruns CI in full against the new base and turns `base-change` green. Clicking "Update
+  branch" or pushing a commit also works.
+- The PR checks list shows two workflows, `CI` and `PR title`. A future ruleset requires `check`,
+  `e2e`, `pr-title` and, if wanted, `base-change`. Job names are the check names, so the move
+  doesn't change them.
+- The cancelled-run gap in the STATUS list is unchanged by this amendment, but edits no longer
+  cause cancellations, so it can now happen only through a newer push.
+
+### Build brief
+
+One PR from `main`, branch `ci/skip-ci-on-description-edits`, title
+`ci: run only the title check when a pr is edited` (no scope, as before). Owner `game-dev`.
+Files: `.github/workflows/ci.yml` and the new `.github/workflows/pr-title.yml`. Both are on the
+ask list in `.claude/settings.json`, so the user approves each edit.
+
+`ci.yml`:
+
+- `pull_request` `types: [opened, synchronize, reopened]`. Update the comment above `on:` to say
+  edits are handled by `pr-title.yml` and why (link this amendment).
+- Delete the `pr-title` job. Nothing else changes.
+
+`pr-title.yml`:
+
+```yaml
+name: PR title
+
+# PR edits (title, description, base) come here, not to CI, so editing a description never starts
+# or cancels the journeys. See docs/decisions/0011-parallel-ci-tests.md, amendment 2026-12-21.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    # The job from ci.yml, moved unchanged with its comments.
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    # runs-on, timeout-minutes: 2 and the step exactly as in ci.yml today
+
+  # CI doesn't listen to `edited`, so a retargeted PR keeps the results for its old base. This
+  # job turns red until CI has rerun. Runs on every event so a later run turns it green.
+  base-change:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: CI has run against the current base
+        env:
+          ACTION: ${{ github.event.action }}
+          OLD_BASE: ${{ github.event.changes.base.ref.from }}
+        run: |
+          if [ "$ACTION" = "edited" ] && [ -n "$OLD_BASE" ]; then
+            echo "The base branch changed from $OLD_BASE, so CI results are for the old base."
+            echo "Close and reopen this PR (or push a commit) to rerun CI."
+            exit 1
+          fi
+```
+
+`github.event.changes.base.ref.from` is set only when the base changed, so its presence is the
+test. Values go through environment variables, as in the title check.
+
+Acceptance check, written into the PR description with the run links:
+
+1. Push to the PR: `CI` runs `check`, `changes`, the shards (this PR changes `.github/`, so they
+   run) and `e2e`. `PR title` runs `pr-title` and `base-change`, both green.
+2. Description edit while that `CI` run is in progress: only `PR title` starts a run. The `CI`
+   run carries on to the end, is not cancelled, and no new `CI` run appears.
+3. Title edit to a valid title: only `PR title` runs, both jobs green. Title edit to an invalid
+   one (for example a capital after the colon): `pr-title` fails, `CI` doesn't run. Change it back.
+4. Base change: retarget the PR to another branch and back, or test on a throwaway PR. `PR title`
+   runs and `base-change` fails with the message, `CI` doesn't start. Close and reopen: `CI` runs in
+   full and `base-change` is green in the PR checks list.
+5. After the merge, the push to `main` runs `CI` as before (`changes` with the push range) and
+   `PR title` doesn't run. A later docs-only PR still skips the shards with `e2e` green.

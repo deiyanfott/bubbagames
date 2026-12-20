@@ -36,9 +36,11 @@ The production journeys (`tests/e2e/production.spec.ts`) check these on every pu
 
 ## Continuous integration
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`.
-Actions are pinned to commit SHAs and Dependabot keeps them current. A newer push to the same
-branch cancels the older run.
+GitHub Actions runs two workflows. `CI` (`.github/workflows/ci.yml`) runs when a pull request is
+opened, pushed to or reopened, and on every push to `main`. `PR title`
+(`.github/workflows/pr-title.yml`) runs on the same pull request events plus `edited`. Actions are
+pinned to commit SHAs and Dependabot keeps them current. A newer push to the same branch cancels
+the older run. The two workflows use separate concurrency groups, so one never cancels the other.
 
 | Job                  | Runs                                                                                                                                                                     | Limit  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
@@ -46,7 +48,8 @@ branch cancels the older run.
 | `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), `pnpm audit`, the em and en dash check | 15 min |
 | `e2e-shard` (1 to 3) | One third of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report                                                    | 20 min |
 | `e2e`                | Gate. Fails unless every shard passed, or they were skipped because no code changed. When one failed, merges the blob reports into one HTML `playwright-report`          | 5 min  |
-| `pr-title`           | The Conventional Commits title check (pull requests, not Dependabot's)                                                                                                   | 2 min  |
+| `pr-title`           | `PR title` workflow. The Conventional Commits title check (pull requests, not Dependabot's)                                                                              | 2 min  |
+| `base-change`        | `PR title` workflow. Fails after the PR's base branch changes, until CI reruns (close and reopen the PR, or push)                                                        | 2 min  |
 
 The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
@@ -60,6 +63,12 @@ Anything else, or a file list it can't work out, gives `code=true`. The `e2e` ga
 passes when the shards passed or were skipped for `code=false`. `check` and `pr-title` run on every
 change.
 
+Editing a PR's title or description starts only the `PR title` workflow, never `CI` (ADR 0011,
+amendment 2026-12-21). GitHub can't tell `CI` which part of a PR was edited, and an edit run with
+skipped jobs could hide or cancel a real run on the same commit. Retargeting a PR to another base
+is also an edit, so `CI` doesn't rerun by itself. `base-change` turns red with the instruction, and
+closing and reopening the PR reruns `CI` against the new base.
+
 `check` stays one job, because the shards are the longest jobs and splitting `check` would add
 set-up minutes without shortening a run. Unit tests run once, so the coverage thresholds are
 checked against the whole suite.
@@ -70,8 +79,8 @@ the merged `playwright-report` for seven days when a shard did not pass (a faile
 Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/3` runs the
 same tests as CI shard 2.
 
-If branch protection is set up later, require `check`, `e2e` and `pr-title`. `e2e` is the gate, so
-its name doesn't change with the shard count.
+If branch protection is set up later, require `check`, `e2e`, `pr-title` and `base-change`. `e2e`
+is the gate, so its name doesn't change with the shard count.
 
 ### Bundle size budget
 
