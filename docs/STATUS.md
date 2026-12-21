@@ -246,6 +246,7 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       base SHA (ADR 0011, second amendment 2026-12-21, accepted). `game-dev`, branch
       `ci/skip-e2e-on-docs-only-pushes`, PR #40. Acceptance steps 1 and 2 passed on 2026-12-21: a
       code push ran the shards, a docs-only push skipped them and the gate linked the earlier run.
+      Step 3 passed too: a second docs push chained off the skipped run.
 - [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
       each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
       reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR
