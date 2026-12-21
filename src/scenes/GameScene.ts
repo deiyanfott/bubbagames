@@ -61,7 +61,7 @@ import {
   MOSQUITO_SPAWN_Y,
 } from '../game/forest';
 import { Boss } from '../game/bosses';
-import { saveProgress, clearProgress } from '../save';
+import { addCleared, saveProgress, clearProgress, loadProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
 import { useWorldArt } from '../art';
 import { log } from '../log';
@@ -397,6 +397,8 @@ export class GameScene extends Phaser.Scene {
       level: this.level,
       character: this.charDef.id,
       difficulty: this.difficulty,
+      // Keep the list from the stored save. A dev URL start has none yet.
+      cleared: loadProgress()?.cleared ?? [],
     });
 
     // The world is new for each level start, so this listener goes with it.
@@ -1288,6 +1290,15 @@ export class GameScene extends Phaser.Scene {
         level: this.level,
       });
       if (next) {
+        // Map select (ADR 0014, A2) will open here. Until then the next world starts at once
+        // and its level start writes the position.
+        saveProgress({
+          character: this.charDef.id,
+          difficulty: this.difficulty,
+          cleared: addCleared(loadProgress()?.cleared ?? [], this.map),
+          map: null,
+          level: null,
+        });
         this.scene.start('Game', {
           map: next,
           level: 1,

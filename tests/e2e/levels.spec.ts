@@ -221,7 +221,7 @@ test('reaching the exit starts the next level and saves progress', async ({ page
     () => (window.__game.scene.getScene('Game') as unknown as { level: number }).level === 3,
   );
 
-  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v2'));
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'cloud', level: 3, character: 'fairy' });
 });
 
@@ -283,7 +283,7 @@ test('the Storm King fights back, and beating him leads to Coral Reef level 1', 
 
   await expectArt(page, bgKeys('coral'));
   const g = await gameSnapshot(page);
-  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v2'));
   expect([g.map, g.level]).toEqual(['coral', 1]);
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'coral', level: 1 });
   expect(moves?.length).toBeGreaterThanOrEqual(3);
@@ -302,7 +302,7 @@ test('the Driftlight Empress leads to Mossvine Wilds level 1 with only forest ar
 
   await expectArt(page, bgKeys('forest'));
   const g = await gameSnapshot(page);
-  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v2'));
   expect([g.map, g.level]).toEqual(['forest', 1]);
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'forest', level: 1 });
   expect((await worldArtLog(page)).at(-1)).toEqual({

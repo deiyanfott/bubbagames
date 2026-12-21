@@ -208,7 +208,12 @@ export async function seedSave(page: Page, save: SeedSave) {
 
 /** Whether a save is stored. */
 export async function hasSave(page: Page): Promise<boolean> {
-  return page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1') !== null);
+  // A seeded v1 save counts until the game migrates it to v2.
+  return page.evaluate(
+    () =>
+      localStorage.getItem('bubbagames.biomebound.v2') !== null ||
+      localStorage.getItem('bubbagames.biomebound.v1') !== null,
+  );
 }
 
 /** Centre of the first text in a scene that starts with `prefix`, in game pixels. */

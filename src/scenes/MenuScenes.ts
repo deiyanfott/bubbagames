@@ -9,6 +9,7 @@ import {
   FONT,
   H,
   MAP_NAMES,
+  MAP_ORDER,
   W,
   charById,
 } from '../constants';
@@ -203,11 +204,15 @@ export class TitleScene extends Phaser.Scene {
 
     this.items = [];
     const opts: [string, string][] = [];
-    if (save)
+    if (save) {
+      // Map select (A2) will show its own CONTINUE text. Until then the next world is named.
+      const map = save.map ?? MAP_ORDER.find((m) => !save.cleared.includes(m)) ?? MAP_ORDER[0];
+      const level = save.level ?? 1;
       opts.push([
         'continue',
-        `CONTINUE  (${MAP_NAMES[save.map]} ${save.level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${save.level}`}, ${charById(save.character).name})`,
+        `CONTINUE  (${MAP_NAMES[map]} ${level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${level}`}, ${charById(save.character).name})`,
       ]);
+    }
     opts.push(['new', 'NEW GAME'], ['diff', '']);
     if (!touchOnly) opts.push(['controls', 'CONTROLS']); // key rebinding only matters with a keyboard
     opts.push(['sound', '']);
@@ -323,8 +328,9 @@ export class TitleScene extends Phaser.Scene {
       case 'continue':
         if (save)
           this.scene.start('Game', {
-            map: save.map,
-            level: save.level,
+            // On map select (map null) the next world in the old order starts until A2 lands.
+            map: save.map ?? MAP_ORDER.find((m) => !save.cleared.includes(m)) ?? MAP_ORDER[0],
+            level: save.level ?? 1,
             character: save.character,
             difficulty: this.difficulty,
           });

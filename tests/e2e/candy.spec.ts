@@ -959,7 +959,7 @@ test('the Baboon King leads to Sugarplum Peaks level 1 with only candy art', asy
 
   await expectArt(page, bgKeys('candy'));
   const g = await gameSnapshot(page);
-  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v2'));
   expect([g.map, g.level]).toEqual(['candy', 1]);
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'candy', level: 1 });
   expect((await worldArtLog(page)).at(-1)).toEqual({
