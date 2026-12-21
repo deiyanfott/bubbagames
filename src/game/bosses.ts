@@ -1,15 +1,15 @@
-// The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King, the Driftlight Empress
-// and the Baboon King.
+// The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King, the Driftlight Empress,
+// the Baboon King and the Gingerbread Nutcracker.
 import Phaser from 'phaser';
 import { BOSS_PULL_PUSH, GRAVITY, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
 import { BOSS_SUMMONS, type EnemyKind } from './level';
-import { closeOpenMove } from './forest';
+import { barkAgainstWall, closeOpenMove } from './forest';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
 import type { Enemy } from './enemies';
 
-export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress' | 'baboon';
+export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress' | 'baboon' | 'nutcracker';
 
 /** Every move any boss can be in. A typo in a queue is a type error. */
 export type BossMove =
@@ -35,7 +35,13 @@ export type BossMove =
   | 'chimps'
   | 'pound'
   | 'drum'
-  | 'fairies';
+  | 'fairies'
+  | 'run'
+  | 'crack'
+  | 'hop'
+  | 'rain'
+  | 'minis'
+  | 'elves';
 
 /** Each boss's move order after its intro. The queue refills when it runs out. */
 export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
@@ -44,6 +50,7 @@ export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
   stormking: ['drift', 'bolts', 'swoop', 'wind', 'hail', 'drift', 'summon', 'swoop', 'bolts'],
   empress: ['drift', 'pulse', 'sting', 'pull', 'drift', 'summon', 'pulse', 'sting'],
   baboon: ['toss', 'bark', 'chimps', 'pound', 'drum', 'toss', 'bark', 'fairies', 'pound'],
+  nutcracker: ['run', 'crack', 'minis', 'hop', 'rain', 'run', 'crack', 'elves', 'hop'],
 };
 
 /** Bosses that float with no gravity. */
@@ -117,6 +124,62 @@ export const DRUM_FALL_LEAD_MS = fallTimeMs(DRUM_FALL_SPEED, GRAVITY, DRUM_DROP_
 const CHIMP_SUMMON_Y = GROUND_Y - 40;
 const FAIRY_SUMMON_Y = GROUND_Y - 200;
 
+/**
+ * Gingerbread Nutcracker (spec, Boss moves). Warnings, waits and the gaps between clacks don't
+ * scale with speed. The run and the hop end in physics steps, so they last as long on a slow
+ * device.
+ */
+const RUN_SHOUT_MS = 900;
+const RUN_CROUCH_MS = 450;
+const RUN_SPEED = 680;
+const RUN_STOP_MARGIN_PX = 110;
+const RUN_END_MS = 2500;
+const CRACK_GAP_MS = 400;
+const CRACK_END_MS = 600;
+/** How long the jaw stays open after a clack. */
+const CLACK_OPEN_MS = 180;
+const HOP_LIFT = 720;
+const HOP_REST_MS = 300;
+const HOP_END_MS = 3000;
+const RAIN_WARN_MS = 900;
+const RAIN_WARN_STEP_MS = 150;
+const RAIN_END_MS = 1900;
+const RAIN_FALL_SPEED = 380;
+const RAIN_DROP_Y = -20;
+const SHOUT = "CAN'T CATCH ME!";
+
+/** A gumball is released this long before its warning ends, so it lands as the warning does. */
+export const RAIN_FALL_LEAD_MS = fallTimeMs(RAIN_FALL_SPEED, GRAVITY, RAIN_DROP_Y, GROUND_Y);
+
+/** How many gumballs the rain drops: 4, or 6 below half health. */
+export function rainCount(rage: boolean): number {
+  return rage ? 6 : 4;
+}
+
+/** When gumball `i` of the rain shows its warning for, and when it is released (ms after the move starts). */
+export function rainTiming(i: number): { warnMs: number; releaseMs: number } {
+  const warnMs = RAIN_WARN_MS + i * RAIN_WARN_STEP_MS;
+  return { warnMs, releaseMs: warnMs - RAIN_FALL_LEAD_MS };
+}
+
+/** How many walnut shells one crack spits: 3, or 5 below half health. */
+export function crackCount(rage: boolean): number {
+  return rage ? 5 : 3;
+}
+
+/** Why a run ended. A defeat mid-run logs its end too. */
+export type RunEndReason = 'wall' | 'time' | 'defeat';
+
+/** Has the sprinting boss reached the wall it runs toward? `dir` is 1 for right, -1 for left. */
+export function runReachedWall(x: number, dir: number): boolean {
+  return dir < 0 ? x < RUN_STOP_MARGIN_PX : x > W - RUN_STOP_MARGIN_PX;
+}
+
+/** Has the sprint run its 2500 ms of physics time? A safety limit, the wall normally ends it. */
+export function runTimedOut(steps: number): boolean {
+  return stepsTimedOut(steps, RUN_END_MS);
+}
+
 /** The parts of the scene a summon needs, so a unit test can stand in for it. */
 export interface SummonHost {
   enemies: { countActive(): number };
@@ -162,6 +225,20 @@ export function baboonSummon(host: SummonHost, move: 'chimps' | 'fairies'): Enem
   );
 }
 
+/**
+ * The Nutcracker's two summon moves. Minis calls `summonPair` with the first kind in
+ * `BOSS_SUMMONS.nutcracker` and Elves with the second, so one move never adds both kinds and never
+ * adds more than 2 enemies.
+ */
+export function nutcrackerSummon(host: SummonHost, move: 'minis' | 'elves'): Enemy[] {
+  return summonPair(
+    host,
+    'nutcracker',
+    BOSS_SUMMONS.nutcracker[move === 'minis' ? 0 : 1],
+    GROUND_Y - 40,
+  );
+}
+
 export class Boss extends Phaser.Physics.Arcade.Sprite {
   hp: number;
   maxHp: number;
@@ -179,7 +256,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   kind = 'boss';
   private queue: BossMove[] = [];
   private poundLandedAt = 0;
-  private poundFrames = 0;
+  /** Physics steps since the move began. Moves that end on movement count these, not the clock. */
+  private moveSteps = 0;
+  private stepsAtPhase = 0;
+  private clackAt = -Infinity;
 
   constructor(scene: GameScene, kind: BossKind, hp: number) {
     super(scene, W - 170, isFloater(kind) ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
@@ -200,6 +280,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       // Ground boss with gravity, like the queen. The box stops at his feet.
       b.setSize(96, 120);
       b.setOffset(24, 24);
+    } else if (kind === 'nutcracker') {
+      // Ground boss with gravity. The box is narrower than the shako and plume above it.
+      b.setSize(72, 132);
+      b.setOffset(24, 12);
     } else if (kind === 'empress') {
       b.setSize(100, 130);
       b.setOffset(16, 8);
@@ -228,6 +312,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       closeOpenMove(this.state === 'bark' && this.step === 1, () => {
         this.game2.barkPush('end');
       });
+      // A run cut short by the defeat still logs its end.
+      closeOpenMove(this.state === 'run' && this.step === 2, () => {
+        this.endRun('defeat');
+      });
       this.game2.onBossDefeated(this);
       return true;
     }
@@ -248,13 +336,25 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.state = move;
     this.stateAt = t;
     this.step = 0;
-    this.poundFrames = 0;
+    this.moveSteps = 0;
+    this.stepsAtPhase = 0;
     log.info('boss', 'move', {
       kind: this.bossKind,
       move,
       hp: Math.round(this.hp),
       enraged: this.rage,
     });
+  }
+
+  /**
+   * Which of the two textures shows. The Baboon King's frame 1 is the open-mouthed bark and the
+   * Nutcracker's is his jaw open just after a clack, so only those moves show it. The rest
+   * alternate.
+   */
+  private frameFor(t: number): 0 | 1 {
+    if (this.bossKind === 'baboon') return this.state === 'bark' ? 1 : 0;
+    if (this.bossKind === 'nutcracker') return t - this.clackAt < CLACK_OPEN_MS ? 1 : 0;
+    return Math.floor(t / 300) % 2 ? 1 : 0;
   }
 
   update(t: number) {
@@ -264,16 +364,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const ms = g.diff.enemySpeed * (this.rage ? 1.3 : 1);
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
-    // The Baboon King's frame 1 is the open-mouthed bark, so only the bark shows it.
-    const frame: 0 | 1 =
-      this.bossKind === 'baboon'
-        ? this.state === 'bark'
-          ? 1
-          : 0
-        : Math.floor(t / 300) % 2
-          ? 1
-          : 0;
-    this.setTexture(BOSS_FRAME_KEYS[this.bossKind][frame]);
+    this.setTexture(BOSS_FRAME_KEYS[this.bossKind][this.frameFor(t)]);
     if (this.hp <= 0) {
       b.setVelocity(0, 0);
       return;
@@ -293,6 +384,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     }
     if (this.bossKind === 'baboon') {
       this.updateBaboon(t, age, toward, ms);
+      return;
+    }
+    if (this.bossKind === 'nutcracker') {
+      this.updateNutcracker(t, age, ms);
       return;
     }
 
@@ -510,7 +605,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         if (age > 900) this.next(t);
         break;
       case 'pound': {
-        this.poundFrames++;
+        this.moveSteps++;
         const onGround = b.blocked.down || b.touching.down;
         if (this.step === 0 && onGround) {
           this.step = 1;
@@ -533,7 +628,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         }
         if (
           (this.step === 2 && t - this.poundLandedAt > POUND_REST_MS) ||
-          poundTimedOut(this.poundFrames)
+          poundTimedOut(this.moveSteps)
         ) {
           b.setVelocityX(0);
           this.next(t);
@@ -565,6 +660,143 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         break;
     }
     this.x = Phaser.Math.Clamp(this.x, T, W - T);
+  }
+
+  /** Logs the end of a run: where he stopped, why, and whether the hero was against that wall. */
+  private endRun(reason: RunEndReason) {
+    log.info('boss', 'nutcracker run end', {
+      endX: Math.round(this.x),
+      reason,
+      pinned: barkAgainstWall(this.game2.player.x, this.dir, W),
+    });
+  }
+
+  /**
+   * The Gingerbread Nutcracker fights on the ground like the Evil Pirate Queen. His moves are in
+   * `BOSS_QUEUES.nutcracker`. The run and the hop end on physics steps (`moveSteps`).
+   */
+  private updateNutcracker(t: number, age: number, ms: number) {
+    const g = this.game2;
+    const p = g.player;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    this.moveSteps++;
+    switch (this.state) {
+      case 'intro':
+        b.setVelocityX(0);
+        if (age > 1600) this.next(t);
+        break;
+      case 'run':
+        this.updateRun(t, age, ms);
+        break;
+      case 'crack': {
+        b.setVelocityX(0);
+        const shots = crackCount(this.rage);
+        const gap = CRACK_GAP_MS / ms;
+        if (this.step < shots && age > this.step * gap) {
+          this.step++;
+          this.clackAt = t;
+          const dx = p.x - this.x;
+          const flight = Math.max(0.7, Math.abs(dx) / 420);
+          // Walnut shells are lobbed like the Lava Monster's fireballs and flagged elemental, so
+          // blue resists them.
+          g.enemyShot(
+            'walnut',
+            this.x,
+            this.y - 50,
+            dx / flight + (Math.random() - 0.5) * 120,
+            -750 * flight,
+            true,
+            1,
+            true,
+          );
+        }
+        if (age > (shots - 1) * gap + CRACK_END_MS) this.next(t);
+        break;
+      }
+      case 'minis':
+      case 'elves':
+        b.setVelocityX(0);
+        if (this.step === 0) {
+          this.step = 1;
+          nutcrackerSummon(g, this.state);
+        }
+        if (age > 900) this.next(t);
+        break;
+      case 'hop': {
+        const onGround = b.blocked.down || b.touching.down;
+        if (this.step === 0 && onGround) {
+          this.step = 1;
+          this.stepsAtPhase = this.moveSteps;
+          b.setVelocity((p.x - this.x) * 0.9, -HOP_LIFT);
+        } else if (
+          this.step === 1 &&
+          stepsTimedOut(this.moveSteps - this.stepsAtPhase, HOP_REST_MS) &&
+          onGround
+        ) {
+          b.setVelocityX(0);
+          g.cameras.main.shake(200, 0.006);
+          this.next(t);
+        } else if (stepsTimedOut(this.moveSteps, HOP_END_MS)) {
+          b.setVelocityX(0);
+          this.next(t);
+        }
+        break;
+      }
+      case 'rain':
+        b.setVelocityX(0);
+        if (this.step === 0) {
+          this.step = 1;
+          this.startRain();
+        }
+        if (age > RAIN_END_MS) this.next(t);
+        break;
+    }
+    this.x = Phaser.Math.Clamp(this.x, T, W - T);
+  }
+
+  /**
+   * One run: the shout, a crouch facing the far wall, then a sprint to it. Step 0 starts the
+   * shout, step 1 waits it out and step 2 is the sprint, the only part that logs an end.
+   */
+  private updateRun(t: number, age: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    if (this.step === 0) {
+      this.step = 1;
+      this.dir = this.x > W / 2 ? -1 : 1;
+      b.setVelocityX(0);
+      this.game2.bossSay(this, SHOUT, RUN_SHOUT_MS);
+    }
+    if (this.step === 1) {
+      // The crouch is a shudder, as the Evil Pirate Queen's dash warning is.
+      if (age > RUN_SHOUT_MS) this.x += Math.sin(age / 20) * 1.5;
+      if (age <= RUN_SHOUT_MS + RUN_CROUCH_MS) return;
+      this.step = 2;
+      this.stepsAtPhase = this.moveSteps;
+    }
+    b.setVelocityX(this.dir * RUN_SPEED * ms);
+    const reachedWall = runReachedWall(this.x, this.dir);
+    if (!reachedWall && !runTimedOut(this.moveSteps - this.stepsAtPhase)) return;
+    b.setVelocityX(0);
+    this.endRun(reachedWall ? 'wall' : 'time');
+    this.next(t);
+  }
+
+  /** Gumballs fall at the hero's x and on other spots, each landing as its ground warning ends. */
+  private startRain() {
+    const g = this.game2;
+    const xs: number[] = [g.player.x];
+    for (let i = 1; i < rainCount(this.rage); i++) xs.push(60 + Math.random() * (W - 120));
+    xs.forEach((x, i) => {
+      const { warnMs, releaseMs } = rainTiming(i);
+      g.gumballWarning(x, warnMs);
+      g.time.delayedCall(
+        releaseMs,
+        () =>
+          this.active &&
+          this.hp > 0 &&
+          g.enemyShot('gumball_0', x, RAIN_DROP_Y, 0, RAIN_FALL_SPEED, true, 1, true),
+      );
+    });
   }
 
   /** The Storm King floats above the arena and only comes down to swoop. */

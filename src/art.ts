@@ -1698,6 +1698,108 @@ function candyEnemyArt(scene: Phaser.Scene) {
   });
 }
 
+/**
+ * The Gingerbread Nutcracker, left half of 20 by 24 art pixels. A tall gingerbread soldier: a flat
+ * shako with an icing plume, a red jacket piped in white icing with peppermint-swirl buttons, a
+ * liquorice belt and boots, stiff legs and a square jaw on a hinge. Rows 12 and 13 are the jaw.
+ */
+const NUTCRACKER_TOP: Rows = [
+  '.........p',
+  '........pw',
+  '.......pww',
+  '.......www',
+  '..kkkkkkkk',
+  '..kwwwwwww',
+  '..kGggggGg',
+  '.kkkkkkkkk',
+  '..kllklkkl',
+  '..klweewee',
+  '..kpllllll',
+  '..kkkkkkkk',
+];
+const NUTCRACKER_JAW_CLOSED: Rows = ['..kggggggg', '..kgkkkkkk'];
+const NUTCRACKER_JAW_OPEN: Rows = ['..kbwbwbwb', '..kbbbbbbb'];
+const NUTCRACKER_BODY: Rows = [
+  '..kggggggg',
+  '..kkkkkkkk',
+  '.kkrrrrrww',
+  '.krwrrrrwp',
+  '.krwrrrrrw',
+  '.kggrrrrwp',
+  '..kbbbbbww',
+  '...kwwwwk.',
+  '...kwrwwk.',
+  '..kkbbbbk.',
+];
+const NUTCRACKER_LEGEND: Record<string, string> = {
+  k: '#4a2a14',
+  g: '#c8803c',
+  G: '#a05f28',
+  l: '#e2a462',
+  w: '#fff6fb',
+  r: '#e8505b',
+  b: '#2a1c24',
+  e: '#3a1f14',
+  p: '#f4c6dc',
+};
+
+/** The Nutcracker's two frames. Frame 1 has his jaw open. */
+function nutcrackerFrame(c: CanvasRenderingContext2D, open: boolean) {
+  const half = [
+    ...NUTCRACKER_TOP,
+    ...(open ? NUTCRACKER_JAW_OPEN : NUTCRACKER_JAW_CLOSED),
+    ...NUTCRACKER_BODY,
+  ];
+  mirror(half).forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const colour = NUTCRACKER_LEGEND[row[x]];
+      if (colour) dot(c, colour, x, y);
+    }
+  });
+}
+
+/** A walnut shell, 8 by 8: the hard shell the Nutcracker spits. */
+const WALNUT: Rows = [
+  '..kkkk..',
+  '.kwwWWk.',
+  'kwWWWWWk',
+  'kwWdWdWk',
+  'kWWWWWWk',
+  'kWdWWdWk',
+  '.kWWWWk.',
+  '..kkkk..',
+];
+const WALNUT_LEGEND: Record<string, string> = {
+  k: '#4a2a14',
+  w: '#c89a68',
+  W: '#a8723c',
+  d: '#7a4a24',
+};
+
+/** The boss and his shell, drawn at `PX` x 2 like the Storm King and the Baboon King. */
+function candyBossArt(scene: Phaser.Scene) {
+  for (const [i, open] of [false, true].entries())
+    add(
+      scene,
+      `nutcracker_${i}`,
+      pixelCanvas(
+        20,
+        24,
+        (c) => {
+          nutcrackerFrame(c, open);
+        },
+        PX * 2,
+      ),
+    );
+  add(
+    scene,
+    'walnut',
+    pixelCanvas(8, 8, (c) => {
+      paintRows(c, WALNUT, WALNUT_LEGEND);
+    }),
+  );
+}
+
 /** Everything the Sugarplum Peaks floor, platforms, exit and backgrounds need. */
 function candyWorldArt(scene: Phaser.Scene) {
   const CAKE = '#d9a066',
@@ -1743,6 +1845,7 @@ function candyWorldArt(scene: Phaser.Scene) {
   );
   drawDoor(scene, 'exit_candy', '#f4c6dc', PAL.Y);
   candyEnemyArt(scene);
+  candyBossArt(scene);
   drawCandyBackground(scene);
 }
 
@@ -2566,10 +2669,7 @@ function removeTexture(scene: Phaser.Scene, key: string) {
 /** The enemy and boss texture keys a map's levels and boss need that are not resident. */
 export function missingWorldTextures(scene: Phaser.Scene, map: MapId): string[] {
   const boss = WORLD_BOSS[map];
-  const keys = [
-    ...enemyTextureKeys(worldEnemyKinds(map)),
-    ...(boss ? [`${boss}_0`, `${boss}_1`] : []),
-  ];
+  const keys = [...enemyTextureKeys(worldEnemyKinds(map)), `${boss}_0`, `${boss}_1`];
   return keys.filter((key) => !scene.textures.exists(key));
 }
 

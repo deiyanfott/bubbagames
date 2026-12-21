@@ -9,8 +9,15 @@ const {
   Boss,
   BOSS_QUEUES,
   DRUM_FALL_LEAD_MS,
+  RAIN_FALL_LEAD_MS,
   baboonSummon,
+  crackCount,
   fallTimeMs,
+  nutcrackerSummon,
+  rainCount,
+  rainTiming,
+  runReachedWall,
+  runTimedOut,
   poundTimedOut,
   stepsTimedOut,
   summonPair,
@@ -98,12 +105,12 @@ describe('boss move queues', () => {
   });
 
   it('has one summon in each older queue and a Chimps and a Fairies move for the Baboon King', () => {
-    const summons = new Set(['summon', 'chimps', 'fairies']);
+    const summons = new Set(['summon', 'chimps', 'fairies', 'minis', 'elves']);
     for (const [boss, q] of Object.entries(BOSS_QUEUES)) {
       expect(
         q.filter((m) => summons.has(m)),
         boss,
-      ).toHaveLength(boss === 'baboon' ? 2 : 1);
+      ).toHaveLength(boss === 'baboon' || boss === 'nutcracker' ? 2 : 1);
     }
     expect(BOSS_QUEUES.baboon.filter((m) => m === 'chimps')).toHaveLength(1);
     expect(BOSS_QUEUES.baboon.filter((m) => m === 'fairies')).toHaveLength(1);
@@ -113,6 +120,110 @@ describe('boss move queues', () => {
     expect(BOSS_QUEUES.baboon.indexOf('chimps')).toBeLessThan(
       BOSS_QUEUES.baboon.indexOf('fairies'),
     );
+  });
+});
+
+describe('Nutcracker move queue', () => {
+  it('keeps the order: run, crack, minis, hop, rain, run, crack, elves, hop', () => {
+    expect(BOSS_QUEUES.nutcracker).toEqual([
+      'run',
+      'crack',
+      'minis',
+      'hop',
+      'rain',
+      'run',
+      'crack',
+      'elves',
+      'hop',
+    ]);
+  });
+
+  it('has Minis before Elves, one of each', () => {
+    expect(BOSS_QUEUES.nutcracker.filter((m) => m === 'minis')).toHaveLength(1);
+    expect(BOSS_QUEUES.nutcracker.filter((m) => m === 'elves')).toHaveLength(1);
+    expect(BOSS_QUEUES.nutcracker.indexOf('minis')).toBeLessThan(
+      BOSS_QUEUES.nutcracker.indexOf('elves'),
+    );
+  });
+});
+
+describe('nutcrackerSummon', () => {
+  it('adds only gingerbread minis on a Minis move, 2 of them', () => {
+    const { host, spawned } = fakeHost(0);
+    expect(nutcrackerSummon(host, 'minis')).toHaveLength(2);
+    expect(spawned.map((e) => e.kind)).toEqual(['gingermini', 'gingermini']);
+  });
+
+  it('adds only evil elves on an Elves move, 2 of them', () => {
+    const { host, spawned } = fakeHost(0);
+    expect(nutcrackerSummon(host, 'elves')).toHaveLength(2);
+    expect(spawned.map((e) => e.kind)).toEqual(['evilelf', 'evilelf']);
+  });
+
+  it.each(['minis', 'elves'] as const)('adds nothing on %s with 4 enemies active', (move) => {
+    const { host, spawned } = fakeHost(4);
+    expect(nutcrackerSummon(host, move)).toEqual([]);
+    expect(spawned).toEqual([]);
+  });
+});
+
+describe('Nutcracker rain timing', () => {
+  const FRAME_MS = 1000 / 60;
+  const SPEED = 380;
+  const GRAVITY = 1500;
+  const DROP_Y = -20;
+  const FLOOR_Y = 396;
+
+  /** Ms until a gumball released at time 0 reaches the floor, as arcade physics steps it. */
+  function landingMs(): number {
+    let y = DROP_Y;
+    let vy = SPEED;
+    let ms = 0;
+    while (y < FLOOR_Y) {
+      vy += (GRAVITY * FRAME_MS) / 1000;
+      y += (vy * FRAME_MS) / 1000;
+      ms += FRAME_MS;
+    }
+    return ms;
+  }
+
+  it('takes its lead from the fall time', () => {
+    expect(RAIN_FALL_LEAD_MS).toBeCloseTo(fallTimeMs(SPEED, GRAVITY, DROP_Y, FLOOR_Y), 5);
+  });
+
+  it.each([0, 1, 2, 3, 4, 5])('lands gumball %i within 17 ms of its warning end', (i) => {
+    const { warnMs, releaseMs } = rainTiming(i);
+
+    expect(Math.abs(releaseMs + landingMs() - warnMs)).toBeLessThanOrEqual(17);
+  });
+
+  it('warns 900 ms plus 150 ms per gumball', () => {
+    expect(rainTiming(0).warnMs).toBe(900);
+    expect(rainTiming(3).warnMs).toBe(1350);
+  });
+
+  it('drops 4 gumballs, 6 below half health', () => {
+    expect(rainCount(false)).toBe(4);
+    expect(rainCount(true)).toBe(6);
+  });
+});
+
+describe('Nutcracker run and crack helpers', () => {
+  it('spits 3 shells, 5 below half health', () => {
+    expect(crackCount(false)).toBe(3);
+    expect(crackCount(true)).toBe(5);
+  });
+
+  it('stops at x 110 running left and at 850 running right', () => {
+    expect(runReachedWall(111, -1)).toBe(false);
+    expect(runReachedWall(109, -1)).toBe(true);
+    expect(runReachedWall(849, 1)).toBe(false);
+    expect(runReachedWall(851, 1)).toBe(true);
+  });
+
+  it('times the sprint out in physics steps, at 2500 ms', () => {
+    expect(runTimedOut(149)).toBe(false);
+    expect(runTimedOut(151)).toBe(true);
   });
 });
 
@@ -277,5 +388,35 @@ describe('a defeat mid-bark', () => {
     });
     boss.takeDamage(5);
     expect(barkPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('a defeat mid-run', () => {
+  function runningBoss(step: number, log: () => void) {
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    Object.assign(boss, {
+      hp: 1,
+      state: 'run',
+      step,
+      dir: 1,
+      x: 700,
+      game2: { player: { x: 800 }, onBossDefeated: vi.fn() },
+      setTint: () => ({ setTintMode: vi.fn() }),
+      scene: { time: { delayedCall: vi.fn() } },
+    });
+    Object.assign(boss, { endRun: log });
+    return boss;
+  }
+
+  it('logs the run end once through the shared path', () => {
+    const endRun = vi.fn();
+    expect(runningBoss(2, endRun).takeDamage(5)).toBe(true);
+    expect(endRun).toHaveBeenCalledExactlyOnceWith('defeat');
+  });
+
+  it('logs nothing while he is still shouting or crouching', () => {
+    const endRun = vi.fn();
+    runningBoss(1, endRun).takeDamage(5);
+    expect(endRun).not.toHaveBeenCalled();
   });
 });

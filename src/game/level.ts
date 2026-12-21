@@ -484,10 +484,12 @@ export function buildLevel(map: MapId, level: number): LevelDef {
   const common: PowerId = commons[level % commons.length];
   const highPlat = def.plats.filter((p) => p.y < GROUND_Y - 200);
   const pickOnPlat = (kind: PowerId, from: number) => {
+    // The high platform pushed above means `highPlat` is never empty, so the last one always exists.
     const p =
-      highPlat.find((q) => q.x > from) ?? def.plats.find((q) => q.x > from) ?? highPlat.at(-1);
-    if (p) def.pickups.push({ x: p.x + p.w / 2, y: p.y - 30, kind });
-    else def.pickups.push({ x: from, y: GROUND_Y - 40, kind });
+      highPlat.find((q) => q.x > from) ??
+      def.plats.find((q) => q.x > from) ??
+      highPlat[highPlat.length - 1];
+    def.pickups.push({ x: p.x + p.w / 2, y: p.y - 30, kind });
   };
   if (level === 1) def.pickups.push({ x: 7 * T, y: GROUND_Y - 40, kind: common });
   // Rare and legendary power-ups are spread across the five levels.
@@ -519,13 +521,14 @@ function staticKind(map: MapId, primary: boolean): EnemyKind {
   }
 }
 
-/** The boss each built map ends with. A map not built yet has none. */
-export const WORLD_BOSS: Readonly<Partial<Record<MapId, BossKind>>> = {
+/** The boss each map ends with. */
+export const WORLD_BOSS: Readonly<Record<MapId, BossKind>> = {
   desert: 'lavaboss',
   tundra: 'queen',
   cloud: 'stormking',
   coral: 'empress',
   forest: 'baboon',
+  candy: 'nutcracker',
 };
 
 /** The enemy kinds each boss summons, so the art of a world covers them. */
@@ -536,6 +539,8 @@ export const BOSS_SUMMONS: Readonly<Record<BossKind, readonly EnemyKind[]>> = {
   empress: ['eel'],
   // Chimps summons the first kind and Fairies the second (docs/spec/game-design.md, Boss moves).
   baboon: ['chimp', 'evilfairy'],
+  // Minis summons the first kind and Elves the second (docs/spec/game-design.md, Boss moves).
+  nutcracker: ['gingermini', 'evilelf'],
 };
 
 /**
@@ -607,8 +612,7 @@ export function worldEnemyKinds(map: MapId): EnemyKind[] {
   }
   kinds.add(staticKind(map, true));
   kinds.add(staticKind(map, false));
-  const boss = WORLD_BOSS[map];
-  for (const kind of boss ? BOSS_SUMMONS[boss] : []) kinds.add(kind);
+  for (const kind of BOSS_SUMMONS[WORLD_BOSS[map]]) kinds.add(kind);
   return [...kinds];
 }
 

@@ -405,7 +405,8 @@ describe('per-world ownership', () => {
     const boss = level.WORLD_BOSS[map];
     const expected = [
       ...level.enemyTextureKeys(level.worldEnemyKinds(map)),
-      ...(boss ? [`${boss}_0`, `${boss}_1`] : []),
+      `${boss}_0`,
+      `${boss}_1`,
     ];
     expect(missingWorldTextures(scene, map)).toEqual(expected);
     expect(expected.length).toBeGreaterThan(0);

@@ -184,6 +184,8 @@ const SWEET_SHOTS: ReadonlySet<string> = new Set(['creamblob', 'peppermint']);
 const SPLAT_FADE_MS = 800;
 /** The gumball landing marker floats this far above the floor, clear of the touch pads. */
 const GUMBALL_MARK_RISE_PX = 120;
+/** A boss's speech floats this far above its centre, over the plume of the tallest one. */
+const BOSS_SAY_RISE_PX = 100;
 
 const themeFor = (m: MapId): Theme => THEMES[m] ?? DESERT_THEME;
 /** Falling leaves, the forest's warnings (art only). */
@@ -614,9 +616,7 @@ export class GameScene extends Phaser.Scene {
         .setDepth(2);
     } else {
       const hpTotal = Math.round(60 * this.diff.bossHp);
-      const bossKind = WORLD_BOSS[this.map];
-      if (!bossKind) throw new Error(`The map "${this.map}" has no boss`);
-      this.boss = new Boss(this, bossKind, hpTotal);
+      this.boss = new Boss(this, WORLD_BOSS[this.map], hpTotal);
     }
   }
 
@@ -932,6 +932,17 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: mark, alpha: 0.3, yoyo: true, repeat: -1, duration: 120 });
     this.time.delayedCall(ms, () => {
       mark.destroy();
+    });
+  }
+
+  /** A short line of speech above a boss, such as the Nutcracker's "CAN'T CATCH ME!". Art only. */
+  bossSay(boss: { x: number; y: number }, text: string, ms: number) {
+    const say = this.add
+      .text(boss.x, boss.y - BOSS_SAY_RISE_PX, text, this.textStyle(18, '#fee761'))
+      .setOrigin(0.5)
+      .setDepth(9);
+    this.time.delayedCall(ms, () => {
+      say.destroy();
     });
   }
 

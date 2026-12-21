@@ -40,17 +40,17 @@ export default defineConfig({
         'src/orientation.ts',
       ],
       thresholds: {
-        lines: 99.89,
+        lines: 100,
         functions: 100,
-        statements: 99.9,
-        branches: 99.16,
+        statements: 100,
+        branches: 99.32,
         // Thresholds only ever go up: Vitest raises them when coverage improves.
         autoUpdate: true,
         // Saves, key bindings, level generation and puzzle data decide whether the game can
         // be played at all, so they get the higher tier.
         'src/save.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/controls.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
-        'src/game/level.ts': { lines: 99.28, functions: 100, statements: 99.39, branches: 98.03 },
+        'src/game/level.ts': { lines: 100, functions: 100, statements: 100, branches: 98.97 },
         'src/puzzles.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
       },
     },

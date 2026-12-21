@@ -298,10 +298,8 @@ describe('worldEnemyKinds', () => {
   it.each(MAP_ORDER)(
     'equals the spawn table kinds, both placed obstacles and boss summons of %s',
     (map) => {
-      // Sugarplum Peaks has no boss until build plan step 4 adds the Nutcracker and his summons.
       const boss = WORLD_BOSS[map];
-      if (!boss && map !== 'candy') throw new Error(`${map} has no boss`);
-      const expected = new Set<string>(boss ? BOSS_SUMMONS[boss] : []);
+      const expected = new Set<string>(BOSS_SUMMONS[boss]);
       for (const level of [...NORMAL, BOSS_LEVEL]) {
         const def = buildLevel(map, level);
         for (const [kind] of def.spawnTable) expected.add(kind);
