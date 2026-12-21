@@ -249,7 +249,8 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       Step 3 passed too: a second docs push chained off the skipped run. Step 6: a docs push
       during a code run ran the shards, because the cancelled code run never passed. A retarget turned
       the `pr-title` guard red until the next push ran CI against the new base. A docs push on
-      that base then skipped again. The base tip artifact uploads on PR runs (76daa66). Step 4 failed on 2026-12-21: GitHub doesn't refresh a PR's
+      that base then skipped again. The base tip artifact uploads on PR runs (76daa66). Step 4 passed after
+      the rework: moving the base made the next docs push run the shards. Step 4 failed on 2026-12-21: GitHub doesn't refresh a PR's
       `base.sha` when the base branch moves, so a docs push skipped the journeys on an untested
       base. The amendment is revised (same day): the base tip is the merge commit's first parent,
       recorded as a `ci-base-<sha>` artifact, and `run-name` goes back to `CI, base <ref>`.
