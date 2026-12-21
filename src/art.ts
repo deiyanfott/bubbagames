@@ -3,8 +3,7 @@
 // through `useWorldArt` (ADR 0013).
 import type Phaser from 'phaser';
 import { PX, W, H, type MapId } from './constants';
-import { enemyTextureKeys } from './game/level';
-import { WORLD_BOSS, worldEnemyKinds } from './game/level';
+import { WORLD_BOSS, enemyTextureKeys, worldEnemyKinds } from './game/level';
 import { log } from './log';
 
 const PAL: Record<string, string> = {
@@ -1428,6 +1427,489 @@ function drawForestBackground(scene: Phaser.Scene) {
     }),
   );
 }
+/** Hot caramel for the pits: a glossy amber surface over a darker body, with a few bubbles. */
+function caramelTile(c: CanvasRenderingContext2D) {
+  dot(c, '#a8561a', 0, 0, 16, 16);
+  for (let x = 0; x < 16; x++) {
+    const y = 1 + Math.round(Math.sin(x / 2.5) * 1.2);
+    dot(c, '#f2b45a', x, y, 1, 2);
+    dot(c, '#d9822b', x, y + 2, 1, 3);
+  }
+  dot(c, '#d9822b', 3, 9, 3, 2);
+  dot(c, '#f2b45a', 4, 9, 1, 1);
+  dot(c, '#d9822b', 10, 12, 4, 2);
+  dot(c, '#7a3a10', 6, 14, 3, 2);
+}
+
+/** Paints rows of letters in art pixels. `legend` maps a letter to a colour, `.` is clear. */
+function paintRows(c: CanvasRenderingContext2D, rows: Rows, legend: Record<string, string>) {
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const colour = legend[row[x]];
+      if (colour) dot(c, colour, x, y);
+    }
+  });
+}
+
+/** The piping-bag shooter, 14 by 16: a cloth bag with a gold star nozzle on a wooden stand. */
+const CREAM_BAG: Rows = [
+  '..............',
+  '....rr........',
+  '....wwww......',
+  '...wwwwww.....',
+  '..wwwwwwww....',
+  '..wwwwwwwww...',
+  '..wcwwwwwwww..',
+  '..wcwwwwwwwwy.',
+  '...wcwwwwwyYy.',
+  '....wwwwww.yy.',
+  '.....wwww.....',
+  '....bbbbbbb...',
+  '....b.....b...',
+  '....b.....b...',
+  '...bbb...bbb..',
+  '..dddddddddd..',
+];
+/** Squeezing: the top of the bag is gathered in and cream comes out of the nozzle. */
+const CREAM_SQUEEZE: Rows = [
+  '..............',
+  '...rr.........',
+  '....ww........',
+  '...wwwww......',
+  '..wwwwwwww....',
+  '..wwwwwwwww...',
+  '..wcwwwwwwww..',
+  '..wcwwwwwwwwyp',
+  '...wcwwwwwyYpp',
+  '....wwwwww.ypp',
+  '.....wwww....p',
+  '....bbbbbbb...',
+  '....b.....b...',
+  '....b.....b...',
+  '...bbb...bbb..',
+  '..dddddddddd..',
+];
+const CREAM_LEGEND: Record<string, string> = {
+  w: '#fff6fb',
+  c: '#e0bcd2',
+  r: '#e8505b',
+  y: '#f6c53a',
+  Y: '#fff0a0',
+  p: '#ffe0ee',
+  b: '#8a5a3c',
+  d: '#5c3a26',
+};
+
+/** A gumball, 8 by 8, pale so the random tint shows. The two frames move the highlights. */
+const GUMBALL_ROWS: readonly [Rows, Rows] = [
+  ['..kkkk..', '.koowwk.', 'koowwook', 'kooooook', 'kooooddk', 'kodddddk', '.kddddk.', '..kkkk..'],
+  ['..kkkk..', '.kooook.', 'kooooodk', 'kooooodk', 'kwwooddk', 'kwoodddk', '.kddddk.', '..kkkk..'],
+];
+const GUMBALL_LEGEND: Record<string, string> = {
+  k: '#8c7aa0',
+  w: '#ffffff',
+  o: '#eadcf7',
+  d: '#c4b4de',
+};
+
+/** A brown reindeer, 18 by 16, with a plain dark nose. In the second frame a hoof paws. */
+function reindeerFrame(c: CanvasRenderingContext2D, pawing: boolean) {
+  const brown = '#a8683c';
+  const dark = '#7a4526';
+  dot(c, dark, 1, 6, 1, 2);
+  dot(c, brown, 2, 6, 11, 5);
+  dot(c, '#c58a58', 3, 9, 9, 1);
+  dot(c, brown, 11, 3, 3, 5);
+  dot(c, brown, 12, 2, 5, 4);
+  dot(c, dark, 12, 1, 1, 2);
+  dot(c, '#2a1a14', 14, 3, 1, 1);
+  dot(c, '#2a1a14', 16, 4, 1, 2);
+  dot(c, '#d8c8a8', 13, 0, 1, 2);
+  dot(c, '#d8c8a8', 15, 0, 1, 2);
+  dot(c, '#d8c8a8', 14, 1, 1, 1);
+  for (const x of [3, 6, 9]) {
+    dot(c, dark, x, 11, 2, 4);
+    dot(c, '#2a1a14', x, 15, 2, 1);
+  }
+  if (pawing) {
+    dot(c, dark, 12, 11, 3, 2);
+    dot(c, '#2a1a14', 14, 12, 1, 1);
+  } else {
+    dot(c, dark, 12, 11, 2, 4);
+    dot(c, '#2a1a14', 12, 15, 2, 1);
+  }
+}
+
+/** The marshmallow monster: one big square toasted marshmallow on stubby legs, with a frown. */
+function marshmallowFrame(c: CanvasRenderingContext2D, squashed: boolean) {
+  const x0 = squashed ? 0 : 2;
+  const w = squashed ? 19 : 15;
+  const y0 = squashed ? 7 : 2;
+  const h = squashed ? 11 : 16;
+  dot(c, '#c47a9a', x0, y0, w, h);
+  dot(c, '#f9cfe0', x0 + 1, y0 + 1, w - 2, h - 2);
+  dot(c, '#eeaac6', x0 + w - 3, y0 + 1, 2, h - 2);
+  // The browned top, with two drips down the front.
+  dot(c, '#c98a5a', x0 + 1, y0 + 1, w - 2, 3);
+  dot(c, '#a86a3c', x0 + 2, y0 + 3, w - 4, 1);
+  dot(c, '#c98a5a', x0 + 3, y0 + 4, 2, 1);
+  dot(c, '#c98a5a', x0 + w - 6, y0 + 4, 2, 1);
+  const eyeY = y0 + Math.floor(h / 2) - 1;
+  dot(c, '#3a2430', x0 + 4, eyeY, 2, 2);
+  dot(c, '#3a2430', x0 + w - 6, eyeY, 2, 2);
+  dot(c, '#3a2430', x0 + 3, eyeY - 2, 3, 1);
+  dot(c, '#3a2430', x0 + w - 6, eyeY - 2, 3, 1);
+  const mouthY = y0 + h - 5;
+  dot(c, '#3a2430', x0 + 5, mouthY, w - 10, 1);
+  dot(c, '#3a2430', x0 + 4, mouthY + 1, 1, 1);
+  dot(c, '#3a2430', x0 + w - 5, mouthY + 1, 1, 1);
+  dot(c, '#eeaac6', 4, 18, 4, 4);
+  dot(c, '#eeaac6', 11, 18, 4, 4);
+  dot(c, '#c47a9a', 4, 21, 4, 1);
+  dot(c, '#c47a9a', 11, 21, 4, 1);
+}
+
+/** The peppermint cane, 12 by 22: a striped hooked cane. Frame 1 has a glint on the stripes. */
+function candyCaneFrame(c: CanvasRenderingContext2D, glint: boolean) {
+  const stripe = (x: number, y: number) => (Math.floor((x + y) / 3) % 2 ? '#e8505b' : '#fff6fb');
+  for (let y = 6; y < 22; y++) for (let x = 4; x < 8; x++) dot(c, stripe(x, y), x, y);
+  // The hook: the upper half of a ring, with its end dropping down on the right.
+  for (let y = 0; y < 7; y++)
+    for (let x = 3; x < 12; x++) {
+      const d = Math.hypot(x - 7.5, y - 5.5);
+      if (d >= 2.2 && d <= 4.6 && y <= 5.5) dot(c, stripe(x, y), x, y);
+    }
+  for (let y = 5; y < 9; y++) for (let x = 10; x < 12; x++) dot(c, stripe(x, y), x, y);
+  dot(c, '#b83a48', 8, 8, 1, 14);
+  const [a, b] = glint ? [12, 17] : [9, 15];
+  dot(c, '#ffffff', 5, a, 1, 2);
+  dot(c, '#ffffff', 6, b, 1, 2);
+}
+
+/** The evil elf, 11 by 15: dark green tunic, a purple pointed hat. Frame 1 holds a peppermint. */
+function elfFrame(c: CanvasRenderingContext2D, throwing: boolean) {
+  const hat = '#6b3a8c';
+  dot(c, hat, 8, 0, 2, 1);
+  dot(c, hat, 6, 1, 4, 1);
+  dot(c, hat, 4, 2, 5, 1);
+  dot(c, hat, 3, 3, 6, 1);
+  dot(c, '#4a2766', 2, 4, 8, 1);
+  dot(c, '#e8c8a8', 3, 5, 5, 3);
+  dot(c, '#e8c8a8', 1, 5, 2, 1);
+  dot(c, '#e8c8a8', 8, 5, 2, 1);
+  dot(c, '#1a1a2e', 4, 6, 1, 1);
+  dot(c, '#1a1a2e', 6, 6, 1, 1);
+  dot(c, '#2f6b3f', 2, 8, 7, 4);
+  dot(c, hat, 3, 8, 5, 1);
+  dot(c, '#d9a838', 2, 10, 7, 1);
+  dot(c, '#2f6b3f', 1, 8, 1, 3);
+  dot(c, '#1f4a2c', 3, 12, 2, 2);
+  dot(c, '#1f4a2c', 6, 12, 2, 2);
+  dot(c, '#4a2766', 3, 14, 3, 1);
+  dot(c, '#4a2766', 6, 14, 3, 1);
+  if (throwing) {
+    dot(c, '#2f6b3f', 9, 7, 1, 3);
+    dot(c, '#e8c8a8', 9, 6, 1, 1);
+    dot(c, '#e8505b', 9, 4, 2, 2);
+    dot(c, '#fff6fb', 9, 4, 1, 1);
+    dot(c, '#fff6fb', 10, 5, 1, 1);
+  } else {
+    dot(c, '#2f6b3f', 9, 8, 1, 3);
+  }
+}
+
+/** A plain gingerbread figure, 11 by 11, with raisin eyes and icing dots. Frame 1 is mid-hop. */
+function miniFrame(c: CanvasRenderingContext2D, hopping: boolean) {
+  const dough = '#b87035';
+  dot(c, dough, 3, 0, 5, 4);
+  dot(c, dough, 3, 4, 5, 4);
+  dot(c, '#2a1a14', 4, 1, 1, 1);
+  dot(c, '#2a1a14', 6, 1, 1, 1);
+  dot(c, '#fff4f9', 5, 5, 1, 1);
+  dot(c, '#fff4f9', 5, 7, 1, 1);
+  if (hopping) {
+    dot(c, dough, 0, 2, 3, 2);
+    dot(c, dough, 8, 2, 3, 2);
+    dot(c, dough, 2, 8, 2, 3);
+    dot(c, dough, 7, 8, 2, 3);
+    dot(c, '#fff4f9', 0, 2, 1, 1);
+    dot(c, '#fff4f9', 10, 2, 1, 1);
+  } else {
+    dot(c, dough, 0, 4, 3, 2);
+    dot(c, dough, 8, 4, 3, 2);
+    dot(c, dough, 3, 8, 2, 3);
+    dot(c, dough, 6, 8, 2, 3);
+    dot(c, '#fff4f9', 0, 4, 1, 1);
+    dot(c, '#fff4f9', 10, 4, 1, 1);
+  }
+  dot(c, '#8a4f22', 3, 10, 2, 1);
+  dot(c, '#8a4f22', 6, 10, 2, 1);
+}
+
+/** A cream blob, 6 by 6, and a peppermint, 6 by 6, the shooter's and the elf's shots. */
+const CREAM_BLOB: Rows = ['..ww..', '.wwww.', 'wwwwww', 'wwwwww', '.ssss.', '......'];
+const PEPPERMINT: Rows = ['.rrrr.', 'rwwrrr', 'wrrwwr', 'wrrwwr', 'rrwwrr', '.rrrr.'];
+
+/** The seven Sugarplum Peaks enemies, both frames each, and the shots they throw. */
+function candyEnemyArt(scene: Phaser.Scene) {
+  const frame = (
+    key: string,
+    w: number,
+    h: number,
+    draw: (c: CanvasRenderingContext2D) => void,
+  ) => {
+    add(scene, key, pixelCanvas(w, h, draw));
+  };
+  [CREAM_BAG, CREAM_SQUEEZE].forEach((rows, i) => {
+    frame(`creamshooter_${i}`, 14, 16, (c) => {
+      paintRows(c, rows, CREAM_LEGEND);
+    });
+  });
+  GUMBALL_ROWS.forEach((rows, i) => {
+    frame(`gumball_${i}`, 8, 8, (c) => {
+      paintRows(c, rows, GUMBALL_LEGEND);
+    });
+  });
+  for (const [i, pawing] of [false, true].entries())
+    frame(`reindeer_${i}`, 18, 16, (c) => {
+      reindeerFrame(c, pawing);
+    });
+  for (const [i, squashed] of [false, true].entries())
+    frame(`marshmallow_${i}`, 19, 22, (c) => {
+      marshmallowFrame(c, squashed);
+    });
+  for (const [i, glint] of [false, true].entries())
+    frame(`candycane_${i}`, 12, 22, (c) => {
+      candyCaneFrame(c, glint);
+    });
+  for (const [i, throwing] of [false, true].entries())
+    frame(`evilelf_${i}`, 11, 15, (c) => {
+      elfFrame(c, throwing);
+    });
+  for (const [i, hopping] of [false, true].entries())
+    frame(`gingermini_${i}`, 11, 11, (c) => {
+      miniFrame(c, hopping);
+    });
+  frame('creamblob', 6, 6, (c) => {
+    paintRows(c, CREAM_BLOB, { w: '#fff6fb', s: '#f4c6dc' });
+  });
+  frame('peppermint', 6, 6, (c) => {
+    paintRows(c, PEPPERMINT, { r: '#e8505b', w: '#fff6fb' });
+  });
+}
+
+/**
+ * The Gingerbread Nutcracker, left half of 20 by 24 art pixels. A tall gingerbread soldier: a flat
+ * shako with an icing plume, a red jacket piped in white icing with peppermint-swirl buttons, a
+ * liquorice belt and boots, stiff legs and a square jaw on a hinge. Rows 12 and 13 are the jaw.
+ */
+const NUTCRACKER_TOP: Rows = [
+  '.........p',
+  '........pw',
+  '.......pww',
+  '.......www',
+  '..kkkkkkkk',
+  '..kwwwwwww',
+  '..kGggggGg',
+  '.kkkkkkkkk',
+  '..kllklkkl',
+  '..klweewee',
+  '..kpllllll',
+  '..kkkkkkkk',
+];
+const NUTCRACKER_JAW_CLOSED: Rows = ['..kggggggg', '..kgkkkkkk'];
+const NUTCRACKER_JAW_OPEN: Rows = ['..kbwbwbwb', '..kbbbbbbb'];
+const NUTCRACKER_BODY: Rows = [
+  '..kggggggg',
+  '..kkkkkkkk',
+  '.kkrrrrrww',
+  '.krwrrrrwp',
+  '.krwrrrrrw',
+  '.kggrrrrwp',
+  '..kbbbbbww',
+  '...kwwwwk.',
+  '...kwrwwk.',
+  '..kkbbbbk.',
+];
+const NUTCRACKER_LEGEND: Record<string, string> = {
+  k: '#4a2a14',
+  g: '#c8803c',
+  G: '#a05f28',
+  l: '#e2a462',
+  w: '#fff6fb',
+  r: '#e8505b',
+  b: '#2a1c24',
+  e: '#3a1f14',
+  p: '#f4c6dc',
+};
+
+/** The Nutcracker's two frames. Frame 1 has his jaw open. */
+function nutcrackerFrame(c: CanvasRenderingContext2D, open: boolean) {
+  const half = [
+    ...NUTCRACKER_TOP,
+    ...(open ? NUTCRACKER_JAW_OPEN : NUTCRACKER_JAW_CLOSED),
+    ...NUTCRACKER_BODY,
+  ];
+  paintRows(c, mirror(half), NUTCRACKER_LEGEND);
+}
+
+/** A walnut shell, 8 by 8: the hard shell the Nutcracker spits. */
+const WALNUT: Rows = [
+  '..kkkk..',
+  '.kwwWWk.',
+  'kwWWWWWk',
+  'kwWdWdWk',
+  'kWWWWWWk',
+  'kWdWWdWk',
+  '.kWWWWk.',
+  '..kkkk..',
+];
+const WALNUT_LEGEND: Record<string, string> = {
+  k: '#4a2a14',
+  w: '#c89a68',
+  W: '#a8723c',
+  d: '#7a4a24',
+};
+
+/** The boss and his shell, drawn at `PX` x 2 like the Storm King and the Baboon King. */
+function candyBossArt(scene: Phaser.Scene) {
+  for (const [i, open] of [false, true].entries())
+    add(
+      scene,
+      `nutcracker_${i}`,
+      pixelCanvas(
+        20,
+        24,
+        (c) => {
+          nutcrackerFrame(c, open);
+        },
+        PX * 2,
+      ),
+    );
+  add(
+    scene,
+    'walnut',
+    pixelCanvas(8, 8, (c) => {
+      paintRows(c, WALNUT, WALNUT_LEGEND);
+    }),
+  );
+}
+
+/** Everything the Sugarplum Peaks floor, platforms, exit and backgrounds need. */
+function candyWorldArt(scene: Phaser.Scene) {
+  const CAKE = '#d9a066',
+    CAKE_DARK = '#b87f48',
+    CAKE_LIGHT = '#e8b87c',
+    FROSTING = '#fbe8f1';
+  add(
+    scene,
+    'candy_top',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, CAKE, [CAKE_DARK, CAKE_LIGHT], 31);
+      dot(c, FROSTING, 0, 0, 16, 4);
+      dot(c, '#f4c6dc', 0, 3, 16, 1);
+      // Sprinkles on the frosting.
+      dot(c, '#e8505b', 2, 1, 2, 1);
+      dot(c, '#4ab3e8', 7, 2, 2, 1);
+      dot(c, '#6cc24a', 12, 1, 2, 1);
+      dot(c, '#f6c53a', 5, 0, 1, 1);
+      dot(c, '#9b59d0', 10, 3, 1, 1);
+    }),
+  );
+  add(
+    scene,
+    'candy_fill',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, CAKE_DARK, [CAKE, '#8f5f33'], 33);
+      // A layer of cream between the biscuit.
+      dot(c, FROSTING, 0, 7, 16, 2);
+    }),
+  );
+  add(scene, 'caramel', pixelCanvas(16, 16, caramelTile));
+  add(
+    scene,
+    'plat_candy',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, '#e8c27a', 0, 1, 16, 4);
+      dot(c, '#e8c27a', 1, 0, 14, 1);
+      dot(c, '#b88a3c', 0, 5, 16, 1);
+      // The wafer grid.
+      for (let x = 3; x < 16; x += 4) dot(c, '#b88a3c', x, 1, 1, 4);
+      dot(c, '#b88a3c', 0, 3, 16, 1);
+    }),
+  );
+  drawDoor(scene, 'exit_candy', '#f4c6dc', PAL.Y);
+  candyEnemyArt(scene);
+  candyBossArt(scene);
+  drawCandyBackground(scene);
+}
+
+function drawCandyBackground(scene: Phaser.Scene) {
+  const aw = W / PX,
+    ah = H / PX;
+  add(
+    scene,
+    'bg_candy_sky',
+    pixelCanvas(aw, ah, (c) => {
+      const cols = ['#f9e3ee', '#f7d6e4', '#f4c6dc', '#f1b8d4', '#eeaacb', '#e89cc2'];
+      cols.forEach((col, i) => {
+        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
+      });
+      // Soft cream clouds.
+      for (const [x, y, w] of [
+        [30, 20, 40],
+        [140, 34, 56],
+        [250, 16, 44],
+      ]) {
+        dot(c, 'rgba(255,255,255,0.7)', x, y, w, 5);
+        dot(c, 'rgba(255,255,255,0.7)', x + 6, y - 3, w - 14, 4);
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_candy_far',
+    pixelCanvas(aw, ah, (c) => {
+      // Distant frosted peaks with a snow-white cap.
+      const peaks = [
+        [20, 70],
+        [90, 92],
+        [165, 64],
+        [235, 86],
+        [295, 60],
+      ];
+      for (const [cx, h] of peaks) {
+        for (let y = 0; y < h; y++) {
+          const half = Math.round((y / h) * 38);
+          dot(c, '#d79ac0', cx - half, ah - 40 - h + y, half * 2, 1);
+          if (y < h * 0.3) dot(c, '#fff4f9', cx - half, ah - 40 - h + y, half * 2, 1);
+        }
+      }
+      dot(c, 'rgba(255,230,240,0.35)', 0, ah - 40, aw, 40);
+    }),
+  );
+  add(
+    scene,
+    'bg_candy_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x++) {
+        const h = 18 + Math.round(Math.sin((x / aw) * Math.PI * 2 * 4) * 5);
+        dot(c, '#c97fa8', x, ah - h, 1, h);
+      }
+      // Lollipops: a stick and a swirl.
+      const lolly = (x: number, h: number, col: string) => {
+        dot(c, '#f5ede0', x, ah - 18 - h, 2, h);
+        circle(c, x + 1, ah - 18 - h, 9, col);
+        circle(c, x + 1, ah - 18 - h, 5, '#fff4f9');
+        circle(c, x + 1, ah - 18 - h, 2, col);
+      };
+      lolly(40, 36, '#e8505b');
+      lolly(120, 28, '#4ab3e8');
+      lolly(208, 40, '#f6c53a');
+      lolly(284, 30, '#6cc24a');
+    }),
+  );
+}
 function cv(w: number, h: number) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -2135,6 +2617,7 @@ const WORLD_ART: Partial<Record<MapId, (scene: Phaser.Scene) => void>> = {
   cloud: cloudWorldArt,
   coral: coralWorldArt,
   forest: forestWorldArt,
+  candy: candyWorldArt,
 };
 
 /** The two worlds the Title, menu and Controls screens show. */
@@ -2181,10 +2664,7 @@ function removeTexture(scene: Phaser.Scene, key: string) {
 /** The enemy and boss texture keys a map's levels and boss need that are not resident. */
 export function missingWorldTextures(scene: Phaser.Scene, map: MapId): string[] {
   const boss = WORLD_BOSS[map];
-  const keys = [
-    ...enemyTextureKeys(worldEnemyKinds(map)),
-    ...(boss ? [`${boss}_0`, `${boss}_1`] : []),
-  ];
+  const keys = [...enemyTextureKeys(worldEnemyKinds(map)), `${boss}_0`, `${boss}_1`];
   return keys.filter((key) => !scene.textures.exists(key));
 }
 

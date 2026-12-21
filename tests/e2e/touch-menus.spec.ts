@@ -275,8 +275,9 @@ test('GAME OVER: a held finger does nothing, TRY AGAIN restarts and BACK goes to
 });
 
 test('VICTORY: BACK TO TITLE is tapped', async ({ page }) => {
-  await startGame(page, '?map=forest&level=6&char=fairy&diff=easy');
+  await startGame(page, '?map=candy&level=6&char=fairy&diff=easy');
   const fingers = await Fingers.on(page);
+  expect(await hasSave(page)).toBe(true);
   // Beating the last map's boss is what leads to the Victory screen.
   await page.evaluate(() => {
     const g = window.__game.scene.getScene('Game') as unknown as {
@@ -287,6 +288,8 @@ test('VICTORY: BACK TO TITLE is tapped', async ({ page }) => {
     g.onBossDefeated(g.boss);
   });
   await waitForScene(page, 'Victory');
+  // The tap journey ends the run too, so the save is gone.
+  await expect.poll(() => hasSave(page)).toBe(false);
   expect(await tapTargetProblems(page)).toEqual([]);
   const back = await textAt(page, 'Victory', 'BACK TO TITLE');
   await fingers.tap(back.x, back.y);

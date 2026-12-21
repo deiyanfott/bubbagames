@@ -41,6 +41,7 @@ import {
   solidAt,
 } from '../game/level';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
+import { GUMBALL_DROP_Y } from '../game/candy';
 import {
   isFullyUnderwater,
   pullDir,
@@ -96,7 +97,8 @@ type Shot = Phaser.Physics.Arcade.Sprite & {
   follow?: number;
   grow?: boolean;
   hits?: number;
-  lava?: boolean;
+  /** Blue resists this shot (spec, Power-ups): lava, rocks, shock orbs, walnuts, rain and sweets. */
+  resistedByBlue?: boolean;
   born: number;
 };
 type TimedPower = 'pink' | 'blue' | 'rainbow';
@@ -159,6 +161,14 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     sky: '#7fbf9a',
     bossBar: 0x63c74d,
   },
+  candy: {
+    top: 'candy_top',
+    fill: 'candy_fill',
+    pit: 'caramel',
+    plat: 'plat_candy',
+    sky: '#f7d6e4',
+    bossBar: 0xf6757a,
+  },
 };
 /** Enemy shots that keep their angle. Everything else tumbles as it flies. */
 const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
@@ -169,6 +179,12 @@ const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
   'quake',
   'branchfall',
 ]);
+/** A cream splat on the floor fades within 1 s (user decision 7). It is art only. */
+const SPLAT_FADE_MS = 800;
+/** The gumball landing marker floats this far above the floor, clear of the touch pads. */
+const GUMBALL_MARK_RISE_PX = 120;
+/** A boss's speech floats this far above its centre, over the plume of the tallest one. */
+const BOSS_SAY_RISE_PX = 100;
 
 const themeFor = (m: MapId): Theme => THEMES[m] ?? DESERT_THEME;
 /** Falling leaves, the forest's warnings (art only). */
@@ -260,6 +276,11 @@ export class GameScene extends Phaser.Scene {
   nextSpawn = 0;
   levelDone = false;
   dying = false;
+  /**
+   * Physics steps run since the level began, from the world's `worldstep` event. Enemies and
+   * bosses count movement time with it (src/game/steps.ts).
+   */
+  physicsSteps = 0;
   inWater = false;
   hazardCooldownUntil = 0;
   private bossWindDir = 0;
@@ -293,6 +314,10 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
+  private readonly onWorldStep = () => {
+    this.physicsSteps += 1;
+  };
+
   init(data: GameData) {
     this.map = data.map;
     this.level = data.level;
@@ -300,6 +325,7 @@ export class GameScene extends Phaser.Scene {
     this.diff = DIFFICULTIES[data.difficulty];
     this.charDef = charById(data.character);
     this.lives = data.lives ?? LIVES;
+    this.physicsSteps = 0;
     this.score = data.score ?? 0;
     this.hp = HP_MAX; // life bar refills at the start of every level
     this.cracks = [];
@@ -373,6 +399,8 @@ export class GameScene extends Phaser.Scene {
       difficulty: this.difficulty,
     });
 
+    // The world is new for each level start, so this listener goes with it.
+    this.physics.world.on('worldstep', this.onWorldStep);
     this.physics.world.gravity.y = GRAVITY;
     this.physics.world.setBounds(0, -400, this.def.length, H + 800);
     this.physics.world.setBoundsCollision(true, true, false, false);
@@ -599,9 +627,7 @@ export class GameScene extends Phaser.Scene {
         .setDepth(2);
     } else {
       const hpTotal = Math.round(60 * this.diff.bossHp);
-      const bossKind = WORLD_BOSS[this.map];
-      if (!bossKind) throw new Error(`The map "${this.map}" has no boss`);
-      this.boss = new Boss(this, bossKind, hpTotal);
+      this.boss = new Boss(this, WORLD_BOSS[this.map], hpTotal);
     }
   }
 
@@ -828,6 +854,10 @@ export class GameScene extends Phaser.Scene {
     sfx.bark();
   }
 
+  sfxBoing() {
+    sfx.boing();
+  }
+
   /** Remembers the hero's dodging state as a flytrap starts to snap, for the log. */
   flytrapSnapStart(e: Enemy) {
     const t = this.time.now;
@@ -901,6 +931,57 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: s, alpha: 0.2, yoyo: true, repeat: -1, duration: 90 });
     this.time.delayedCall(ms, () => {
       s.destroy();
+    });
+  }
+
+  /**
+   * Where a gumball will land: the ground warning, plus a marker high above it so it can be seen
+   * over the touch pads in the screen corners.
+   */
+  gumballWarning(x: number, ms: number) {
+    this.groundWarning(x, ms);
+    const mark = this.add
+      .triangle(x, GROUND_Y - GUMBALL_MARK_RISE_PX, 0, 0, 20, 0, 10, 16, 0xf6757a)
+      .setStrokeStyle(2, 0xffffff)
+      .setDepth(9);
+    this.tweens.add({ targets: mark, alpha: 0.3, yoyo: true, repeat: -1, duration: 120 });
+    this.time.delayedCall(ms, () => {
+      mark.destroy();
+    });
+  }
+
+  /** A short line of speech above a boss, such as the Nutcracker's "CAN'T CATCH ME!". Art only. */
+  bossSay(boss: { x: number; y: number }, text: string, ms: number) {
+    const say = this.add
+      .text(boss.x, boss.y - BOSS_SAY_RISE_PX, text, this.textStyle(18, '#fee761'))
+      .setOrigin(0.5)
+      .setDepth(9);
+    this.time.delayedCall(ms, () => {
+      say.destroy();
+    });
+  }
+
+  /** Does this enemy overlap a blocker? A plain loop, because it runs every frame for a gumball. */
+  touchesBlocker(e: Enemy): boolean {
+    const box = e.body;
+    if (!box) return false;
+    for (const o of this.enemies.getChildren()) {
+      if (o === e || !(o instanceof Enemy) || !o.active || !isBlocker(o.kind) || !o.body) continue;
+      if (boxesOverlap(box, o.body)) return true;
+    }
+    return false;
+  }
+
+  /** A cream blob that landed: a flat splat that fades. Art only, it hurts nothing. */
+  private creamSplat(x: number, y: number) {
+    const splat = this.add.image(x, y, 'creamblob').setScale(1.8, 0.5).setDepth(3);
+    this.tweens.add({
+      targets: splat,
+      alpha: 0,
+      duration: SPLAT_FADE_MS,
+      onComplete: () => {
+        splat.destroy();
+      },
     });
   }
 
@@ -1090,9 +1171,10 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'branch':
-      case 'icicle': {
+      case 'icicle':
+      case 'gumball': {
         const x = p.x + (p.body as Body).velocity.x * 0.45 + (Math.random() * 120 - 40);
-        this.spawnEnemy(kind, x, 30);
+        this.spawnEnemy(kind, x, kind === 'gumball' ? GUMBALL_DROP_Y : 30);
         if (kind === 'branch' && log.on('debug'))
           log.debug('forest', 'branch spawned', { x: Math.round(x), solid: solidAt(d, x) });
         break;
@@ -1112,7 +1194,9 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       default: {
-        const at = edge(kind === 'snowman' ? true : Math.random() < 0.65);
+        const at = edge(
+          kind === 'snowman' || kind === 'creamshooter' ? true : Math.random() < 0.65,
+        );
         if (at) {
           const e = this.spawnEnemy(kind, at.x, GROUND_Y - 50);
           e.dir = at.dir;
@@ -1129,14 +1213,14 @@ export class GameScene extends Phaser.Scene {
     vy: number,
     gravity: boolean,
     hits = 1,
-    lava = false,
+    resistedByBlue = false,
   ) {
     const s = this.physics.add.sprite(x, y, tex) as Shot;
     this.enemyShots.add(s);
     (s.body as Body).setAllowGravity(gravity);
     s.setVelocity(vx, vy).setDepth(6);
     s.hits = hits;
-    s.lava = lava;
+    s.resistedByBlue = resistedByBlue;
     s.expireAt = this.time.now + 6000;
     s.born = this.time.now;
     return s;
@@ -1429,6 +1513,7 @@ export class GameScene extends Phaser.Scene {
   private resistsContact(e: Foe) {
     if (!this.has('blue')) return false;
     if (this.map === 'forest') return e.kind === 'branch';
+    if (this.map === 'candy') return e.kind === 'gumball';
     return this.map === 'coral' && this.isReefSting(e);
   }
 
@@ -1436,7 +1521,8 @@ export class GameScene extends Phaser.Scene {
     if (!s.active || this.dying) return;
     const t = this.time.now;
     if (t < this.burrowUntil) return;
-    if (this.has('rainbow') || (s.lava && this.has('blue'))) {
+    const resisted = this.has('blue') && s.resistedByBlue === true;
+    if (this.has('rainbow') || resisted) {
       if (this.map === 'coral' && log.on('debug')) log.debug('reef', 'shock resisted', {});
       this.burst('poof', s.x, s.y, 0.6);
       s.destroy();
@@ -1719,7 +1805,8 @@ export class GameScene extends Phaser.Scene {
       this.explode(s);
       return;
     }
-    this.burst('poof', s.x, s.y, 0.5);
+    if (s.texture.key === 'creamblob') this.creamSplat(s.x, s.y);
+    else this.burst('poof', s.x, s.y, 0.5);
     s.destroy();
   }
 

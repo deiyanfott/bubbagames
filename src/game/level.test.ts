@@ -144,10 +144,6 @@ describe('buildLevel', () => {
       if (map !== 'desert') expect(buildLevel(map, level).lakes, `${map} ${level}`).toHaveLength(0);
     }
   });
-
-  it('falls back to the desert enemy list for a map without its own', () => {
-    expect(buildLevel('candy', 2).spawnTable).toEqual(buildLevel('desert', 2).spawnTable);
-  });
 });
 
 describe('Coral Reef levels', () => {
@@ -303,7 +299,6 @@ describe('worldEnemyKinds', () => {
     'equals the spawn table kinds, both placed obstacles and boss summons of %s',
     (map) => {
       const boss = WORLD_BOSS[map];
-      if (!boss) throw new Error(`${map} has no boss`);
       const expected = new Set<string>(BOSS_SUMMONS[boss]);
       for (const level of [...NORMAL, BOSS_LEVEL]) {
         const def = buildLevel(map, level);
@@ -326,15 +321,6 @@ describe('worldEnemyKinds', () => {
         owner.set(kind, map);
       }
     }
-  });
-
-  it('falls back to the Desert tables and no boss summons for a map that is not built', () => {
-    const unbuilt: MapId = 'candy';
-
-    expect(WORLD_BOSS[unbuilt]).toBeUndefined();
-    const kinds = worldEnemyKinds(unbuilt);
-    expect(kinds).toContain('scorpion');
-    expect(kinds).toEqual(expect.arrayContaining(['seal', 'snowman']));
   });
 });
 
@@ -512,5 +498,89 @@ describe('Mossvine Wilds levels', () => {
     }
     expect(ENEMY_TEX.evilfairy).toBe('evilfairy');
     expect(ENEMY_TEX.boulder).toBe('boulder');
+  });
+});
+
+describe('Sugarplum Peaks levels', () => {
+  const candy = (level: number) => buildLevel('candy', level);
+  const count = (level: number, kind: string) =>
+    candy(level).statics.filter((s) => s.kind === kind).length;
+  /** The spec's counts: pits and canes ceil((level + 1) / 2), placed shooters ceil(level / 2). */
+  const wanted = [
+    { pits: 1, canes: 1, shooters: 1 },
+    { pits: 2, canes: 2, shooters: 1 },
+    { pits: 2, canes: 2, shooters: 2 },
+    { pits: 3, canes: 3, shooters: 2 },
+    { pits: 3, canes: 3, shooters: 3 },
+  ];
+  /** The spec's spawn weights (docs/spec/game-design.md, Sugarplum Peaks levels). */
+  const specSpawns: [string, number][][] = [
+    [
+      ['reindeer', 3],
+      ['gumball', 2],
+      ['creamshooter', 1],
+      ['marshmallow', 1],
+    ],
+    [
+      ['reindeer', 3],
+      ['gumball', 2],
+      ['creamshooter', 2],
+      ['marshmallow', 1],
+    ],
+    [
+      ['reindeer', 3],
+      ['gumball', 3],
+      ['creamshooter', 2],
+      ['marshmallow', 2],
+    ],
+    [
+      ['reindeer', 3],
+      ['gumball', 3],
+      ['creamshooter', 2],
+      ['marshmallow', 2],
+      ['evilelf', 1],
+      ['gingermini', 1],
+    ],
+    [
+      ['reindeer', 3],
+      ['gumball', 4],
+      ['creamshooter', 2],
+      ['marshmallow', 3],
+      ['evilelf', 2],
+      ['gingermini', 2],
+    ],
+  ];
+
+  it('uses its own seed, 6000 + level x 37', () => {
+    expect(levelSeed('candy', 1)).toBe(6037);
+    expect(levelSeed('candy', 5)).toBe(6185);
+  });
+
+  it.each(NORMAL)('level %i spawns the kinds and weights in the spec table', (level) => {
+    expect(candy(level).spawnTable).toEqual(specSpawns[level - 1]);
+  });
+
+  it.each(NORMAL)('level %i has the spec counts of pits, canes and placed shooters', (level) => {
+    const w = wanted[level - 1];
+    expect(candy(level).pits, 'caramel pits').toHaveLength(w.pits);
+    expect(count(level, 'candycane'), 'canes').toBe(w.canes);
+    expect(count(level, 'creamshooter'), 'placed shooters').toBe(w.shooters);
+    expect(candy(level).lakes).toHaveLength(0);
+    expect(candy(level).cracks).toHaveLength(0);
+    expect(candy(level).winds).toHaveLength(0);
+  });
+
+  it('opens the boss arena with blue on the top shelf', () => {
+    expect(buildLevel('candy', BOSS_LEVEL).pickups).toEqual([
+      { x: W / 2, y: GROUND_Y - 290, kind: 'blue' },
+    ]);
+  });
+
+  it('starts level 1 with pink', () => {
+    expect(candy(1).pickups.find((p) => p.x === 7 * T)?.kind).toBe('pink');
+  });
+
+  it('has its own layout, unlike the Mossvine Wilds', () => {
+    expect(candy(3).segs).not.toEqual(buildLevel('forest', 3).segs);
   });
 });

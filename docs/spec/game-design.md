@@ -60,8 +60,8 @@ faster and more are allowed on screen as the level number goes up.
 | 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Freezing water, cracking ice, seals       | The Evil Pirate Queen      |
 | 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
 | 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
-| 5     | Mossvine Wilds  | Built    | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
-| 6     | Sugarplum Peaks | Designed | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues          | The Gingerbread Nutcracker |
+| 5     | Mossvine Wilds  | Merged   | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
+| 6     | Sugarplum Peaks | Built    | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, peppermint canes            | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
 
@@ -72,7 +72,7 @@ Level guarantees, tested in `src/game/level.test.ts` for every released world an
 - Cloud Palace wind and Coral Reef undertow always push toward a two-tile gap. Respawn points are
   never saved inside wind or undertow.
 - Coral Reef rules are listed under Coral Reef below.
-- Mossvine Wilds boulders and Sugarplum Peaks candy cane statues are lower than the lowest jump of
+- Mossvine Wilds boulders and Sugarplum Peaks peppermint canes are lower than the lowest jump of
   any hero, so every hero can jump them without the pink power-up (ADR 0012).
 - Mossvine Wilds and Sugarplum Peaks interleave their feature types like the Cloud Palace, so each
   listed type appears at least once on every level.
@@ -99,12 +99,12 @@ not based on any real person.
 
 ## Power-ups
 
-| Power-up | Lasts | Effect                                                                                                       |
-| -------- | ----- | ------------------------------------------------------------------------------------------------------------ |
-| Pink     | 10 s  | Pass through blockers (seals in the Tundra, statues in the Cloud Palace, seaweed in the Coral Reef)          |
-| Blue     | 10 s  | Resist the elements (lava in the Desert, lightning in the Cloud Palace, stings and shocks in the Coral Reef) |
-| Gold     | Once  | Offers a hero switch. A Yes/No prompt comes first, and NO keeps the hero                                     |
-| Rainbow  | 30 s  | Invincible                                                                                                   |
+| Power-up | Lasts | Effect                                                                                                                                                                    |
+| -------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pink     | 10 s  | Pass through blockers (seals in the Tundra, statues in the Cloud Palace, seaweed in the Coral Reef, boulders in Mossvine Wilds, peppermint canes in Sugarplum Peaks)      |
+| Blue     | 10 s  | Resist the elements (lava in the Desert, lightning in the Cloud Palace, stings and shocks in the Coral Reef, falling things in Mossvine Wilds, sweets in Sugarplum Peaks) |
+| Gold     | Once  | Offers a hero switch. A Yes/No prompt comes first, and NO keeps the hero                                                                                                  |
+| Rainbow  | 30 s  | Invincible                                                                                                                                                                |
 
 Placement: a starter common power-up on level 1, gold on levels 2 and 4, rainbow on levels 3 and
 5, a common power-up just after each checkpoint, a reward for each solved puzzle, and rare drops
@@ -362,18 +362,19 @@ search and an IP Australia trademark search (2026-12-18), as its entry says:
 
 ## Mossvine Wilds (world 5)
 
-Status: built on `feat/mossvine-wilds`, not yet merged. The trademark search was done before the
-merge (see Names). Designed 2026-12-18 from the user's list of enemies, hazards and boss. The
+Status: built and merged to `main` (PR #32). The trademark search was done before the merge (see
+Names). Designed 2026-12-18 from the user's list of enemies, hazards and boss. The
 user chose the boss (the Baboon King), his helpers (chimpanzees and evil fairies, in turns), the
 enemies and the blue power-up. Pink was confirmed by the user on 2026-12-20 (see Power-ups).
 Decisions shared with Sugarplum Peaks are in ADR 0012. The world was first called Forest Grove.
 The user renamed it on 2026-12-18 because a Steam game has that title (see Names). The `MapId`
 stays `'forest'`.
 
-Mossvine Wilds is built in its own PR (`feat/mossvine-wilds`) after the background memory change
-in ADR 0012 (task B1). The Coral Reef it follows merged on 2026-12-19. It comes after the Coral
-Reef in `MAP_ORDER`. Beating the Driftlight Empress then leads to Mossvine Wilds level 1, and
-beating the Baboon King leads to Victory until Sugarplum Peaks is built.
+Mossvine Wilds was built in its own PR (`feat/mossvine-wilds`, merged as #32) after the background
+memory change in ADR 0012 (task B1). The Coral Reef it follows merged on 2026-12-19. It comes after
+the Coral Reef in `MAP_ORDER`. Beating the Driftlight Empress leads to Mossvine Wilds level 1, and
+beating the Baboon King leads to Sugarplum Peaks level 1. Beating the Gingerbread Nutcracker, the
+last boss in `MAP_ORDER`, leads to Victory.
 Strong heroes: Ant and Elfvis. Weak heroes: Penguin and Santa. These are the existing lists.
 
 ### Terrain and movement
@@ -587,7 +588,8 @@ shown to players. Players see `MAP_NAMES.forest` (`'MOSSVINE WILDS'`) and `MAP_T
 
 ## Sugarplum Peaks (world 6)
 
-Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Not built. The
+Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Built on
+`feat/sugarplum-peaks` (PR #39, review fixes done, awaiting merge). The
 user chose the name (replacing "Candyland", because "Candyland" and "Candy Land" are registered
 Hasbro trademarks), the boss (the Gingerbread Nutcracker), his helpers (gingerbread minis and
 evil elves, in turns), the enemies and both power-ups (pink confirmed 2026-12-19). Decisions shared with Mossvine Wilds are in ADR 0012.
@@ -618,36 +620,36 @@ Ordinary land levels with the normal walking and jumping rules. No water, wind o
 Speeds and cooldowns follow the difficulty as elsewhere. Flying enemies are removed more than
 1100 px from the camera centre.
 
-| Enemy                 | Levels       | hp            | Contact | Score | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                               | Spawns                                                                                                            |
-| --------------------- | ------------ | ------------- | ------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Whipped cream shooter | 1 to 5       | 3             | 1 hit   | 120   | A piping-bag turret that stands still (gravity, solid) and turns to face the hero. When the hero is within 520 px, every 2400 ms it fires two cream blobs 250 ms apart in a low lob toward the hero. 1 hit each, the blob splats on the floor                                                                                                                                                                           | Placed by the level generator (`deco2` slots) and from the spawn table at the edge ahead, like the Tundra snowman |
-| Falling gumball       | 1 to 5       | Can't be hurt | 1 hit   | 0     | The icicle rule with a bounce (ADR 0012). A ground warning shows where it will land for 600 ms, then it drops from above the screen with gravity, bounces twice (each bounce keeps 55% of its speed) and rolls 120 px/s toward where the hero was when it spawned. It pops after the second bounce plus 1200 ms, on hitting a blocker, or falls into a caramel pit and is removed below the world. Random colour (tint) | Landing x is the hero's position about 0.45 s ahead (like the icicle), dropped from y -20                         |
-| Reindeer              | 1 to 5       | 5             | 1 hit   | 200   | Gravity, solid. Walks toward the hero at 70 px/s. When the hero is level with it (within 80 px vertically) and within 360 px, it paws the ground for 450 ms (warning) and charges at 420 px/s for 1000 ms, then rests 800 ms. 2600 ms between charges. Turns back at a caramel pit edge instead of charging in                                                                                                          | Off-screen edge on solid floor, 65% ahead (the default ground spawn)                                              |
-| Marshmallow monster   | 1 to 5       | 9             | 1 hit   | 300   | Big and puffy (body about 54 by 63 px), gravity, solid. Walks toward the hero at 40 px/s. Within 260 px, every 2800 ms it squats for 400 ms (warning) and hops at the hero (180 px/s across, -480 px/s up). Squashes for a frame when hit (art only)                                                                                                                                                                    | Off-screen edge on solid floor, 65% ahead                                                                         |
-| Evil elf              | 4 and 5 only | 2             | 1 hit   | 100   | Gravity, solid. Runs toward the hero at 130 px/s. Within 420 px, every 2000 ms it stops for 300 ms and lobs a peppermint at the hero. 1 hit. Also a Gingerbread Nutcracker helper                                                                                                                                                                                                                                       | Off-screen edge on solid floor, 65% ahead                                                                         |
-| Gingerbread mini      | 4 and 5 only | 1             | 1 hit   | 60    | Small (body at least 27 px tall, like the fire ant), gravity, solid. Hops toward the hero every 800 ms (180 px/s across, -400 px/s up), like the imp. Also a Gingerbread Nutcracker helper                                                                                                                                                                                                                              | Off-screen edge on solid floor, 65% ahead                                                                         |
+| Enemy                 | Levels       | hp            | Contact | Score | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Spawns                                                                                                            |
+| --------------------- | ------------ | ------------- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Whipped cream shooter | 1 to 5       | 3             | 1 hit   | 120   | A piping-bag turret that stands still (gravity, solid) and turns to face the hero. When the hero is within 520 px, every 2400 ms it fires two cream blobs 250 ms apart in a low lob toward the hero. 1 hit each, the blob splats on the floor                                                                                                                                                                                                                                                  | Placed by the level generator (`deco2` slots) and from the spawn table at the edge ahead, like the Tundra snowman |
+| Falling gumball       | 1 to 5       | Can't be hurt | 1 hit   | 0     | The icicle rule with a bounce (ADR 0012). A ground warning shows where it will land for 600 ms, then it drops straight down from above the screen with gravity, so it lands on its warning. From its first bounce it rolls 120 px/s toward where the hero was when it spawned, and it bounces twice (each bounce keeps 55% of its speed). It pops after the second bounce plus 1200 ms, on hitting a blocker, or falls into a caramel pit and is removed below the world. Random colour (tint) | Landing x is the hero's position about 0.45 s ahead (like the icicle), dropped from y -20                         |
+| Reindeer              | 1 to 5       | 5             | 1 hit   | 200   | Gravity, solid. Walks toward the hero at 70 px/s. When the hero is level with it (within 80 px vertically) and within 360 px, it paws the ground for 450 ms (warning) and charges at 420 px/s for 1000 ms, then rests 800 ms. 2600 ms between charges. Turns back at a caramel pit edge instead of walking or charging in (walking decided by the user, 2026-12-21)                                                                                                                            | Off-screen edge on solid floor, 65% ahead (the default ground spawn)                                              |
+| Marshmallow monster   | 1 to 5       | 9             | 1 hit   | 300   | Big and puffy (body about 54 by 63 px), gravity, solid. Walks toward the hero at 40 px/s. Within 260 px, every 2800 ms it squats for 400 ms (warning) and hops at the hero (180 px/s across, -480 px/s up). Squashes for a frame when hit (art only)                                                                                                                                                                                                                                           | Off-screen edge on solid floor, 65% ahead                                                                         |
+| Evil elf              | 4 and 5 only | 2             | 1 hit   | 100   | Gravity, solid. Runs toward the hero at 130 px/s. Within 420 px, every 2000 ms it stops for 300 ms and lobs a peppermint at the hero. 1 hit. Also a Gingerbread Nutcracker helper                                                                                                                                                                                                                                                                                                              | Off-screen edge on solid floor, 65% ahead                                                                         |
+| Gingerbread mini      | 4 and 5 only | 1             | 1 hit   | 60    | Small (body at least 27 px tall, like the fire ant), gravity, solid. Hops toward the hero every 800 ms (180 px/s across, -400 px/s up), like the imp. Also a Gingerbread Nutcracker helper                                                                                                                                                                                                                                                                                                     | Off-screen edge on solid floor, 65% ahead                                                                         |
 
 ### Obstacles
 
-| Obstacle          | From level | Rule                                                                                                                                                                                                                                                                                                                   |
-| ----------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Caramel pit       | 1          | A pit 2 to 3 tiles wide with hot caramel at the bottom (see Terrain). The level's hazard, worth three hits like every hazard                                                                                                                                                                                           |
-| Candy cane statue | 1          | A tall striped candy cane standing on the floor, built and behaving exactly like the Cloud Palace statue (a blocker: immovable, not pushable, no gravity, pinned to the floor, can't be hurt, the statue's contact rule). Body about 36 by 66 px, lower than every hero's lowest jump. Pink lets the hero pass through |
+| Obstacle        | From level | Rule                                                                                                                                                                                                                                                                                                                   |
+| --------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caramel pit     | 1          | A pit 2 to 3 tiles wide with hot caramel at the bottom (see Terrain). The level's hazard, worth three hits like every hazard                                                                                                                                                                                           |
+| Peppermint cane | 1          | A tall striped candy cane standing on the floor, built and behaving exactly like the Cloud Palace statue (a blocker: immovable, not pushable, no gravity, pinned to the floor, can't be hurt, the statue's contact rule). Body about 36 by 66 px, lower than every hero's lowest jump. Pink lets the hero pass through |
 
-Candy cane statues take the `deco` slots and whipped cream shooters the `deco2` slots. A wafer
+Peppermint canes take the `deco` slots and whipped cream shooters the `deco2` slots. A wafer
 platform goes above 60% of those slots (at 125 or 230 px), as elsewhere.
 
 ### Levels
 
-| Level | Tiles | Spawn every | Max on screen | Spawn weights                                                                         | Caramel pits | Candy canes | Cream shooters placed | Puzzle  |
-| ----- | ----- | ----------- | ------------- | ------------------------------------------------------------------------------------- | ------------ | ----------- | --------------------- | ------- |
-| 1     | 74    | 2600 ms     | 4             | reindeer 3, gumball 2, cream shooter 1, marshmallow 1                                 | 1            | 1           | 1                     | Riddle  |
-| 2     | 86    | 2200 ms     | 5             | reindeer 3, gumball 2, cream shooter 2, marshmallow 1                                 | 2            | 2           | 1                     | Teaser  |
-| 3     | 98    | 1900 ms     | 6             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2                                 | 2            | 2           | 2                     | Hangman |
-| 4     | 110   | 1650 ms     | 7             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2, evil elf 1, gingerbread mini 1 | 3            | 3           | 2                     | Riddle  |
-| 5     | 122   | 1450 ms     | 8             | reindeer 3, gumball 4, cream shooter 2, marshmallow 3, evil elf 2, gingerbread mini 2 | 3            | 3           | 3                     | Teaser  |
+| Level | Tiles | Spawn every | Max on screen | Spawn weights                                                                         | Caramel pits | Peppermint canes | Cream shooters placed | Puzzle  |
+| ----- | ----- | ----------- | ------------- | ------------------------------------------------------------------------------------- | ------------ | ---------------- | --------------------- | ------- |
+| 1     | 74    | 2600 ms     | 4             | reindeer 3, gumball 2, cream shooter 1, marshmallow 1                                 | 1            | 1                | 1                     | Riddle  |
+| 2     | 86    | 2200 ms     | 5             | reindeer 3, gumball 2, cream shooter 2, marshmallow 1                                 | 2            | 2                | 1                     | Teaser  |
+| 3     | 98    | 1900 ms     | 6             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2                                 | 2            | 2                | 2                     | Hangman |
+| 4     | 110   | 1650 ms     | 7             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2, evil elf 1, gingerbread mini 1 | 3            | 3                | 2                     | Riddle  |
+| 5     | 122   | 1450 ms     | 8             | reindeer 3, gumball 4, cream shooter 2, marshmallow 3, evil elf 2, gingerbread mini 2 | 3            | 3                | 3                     | Teaser  |
 
-In formulas: caramel pits and candy canes are `ceil((level + 1) / 2)`, placed cream shooters
+In formulas: caramel pits and peppermint canes are `ceil((level + 1) / 2)`, placed cream shooters
 `ceil(level / 2)`. The generator interleaves the feature types like the Cloud Palace. Sugarplum
 Peaks gets its own seed, 6000 + level x 37.
 
@@ -685,7 +687,7 @@ faster, as every boss does. His boss bar is candy pink (`0xf6757a`).
 Blue decided by the user on 2026-12-18. Pink follows every other world, confirmed by the user on
 2026-12-19.
 
-- Pink: pass through candy cane statues.
+- Pink: pass through peppermint canes.
 - Blue: resist sweets. No damage from falling gumballs, whipped cream blobs, the evil elves'
   peppermints, or the Gingerbread Nutcracker's walnut shells (the "crumbs" of the first draft)
   and gumball rain. It doesn't help against reindeer, marshmallow monsters, gingerbread minis,
@@ -702,12 +704,12 @@ All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
 | Texture keys                                    | What                                                                                                             |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `candy_top`, `candy_fill`                       | Frosting with sprinkles on top, layered biscuit and cake below                                                   |
-| `syrup`                                         | Bubbling hot caramel (pit texture, animated)                                                                     |
+| `caramel`                                       | Bubbling hot caramel (pit texture, animated)                                                                     |
 | `plat_candy`                                    | A wafer                                                                                                          |
 | `bg_candy_sky`, `bg_candy_far`, `bg_candy_near` | Pink sky with candyfloss clouds, distant frosted peaks with plum-purple tops, near cupcake hills and wafer trees |
 | `exit_candy`                                    | A gingerbread archway (`door()` helper)                                                                          |
 | `candycane_0`, `candycane_1`                    | Two nearly identical frames (a glint on the stripes)                                                             |
-| `cream_0`, `cream_1`                            | The shooter idle, and squeezing                                                                                  |
+| `creamshooter_0`, `creamshooter_1`              | The shooter idle, and squeezing                                                                                  |
 | `gumball_0`, `gumball_1`                        | Rolling frames (white highlight in two places), tinted per gumball                                               |
 | `reindeer_0`, `reindeer_1`                      | Walking, and pawing the ground                                                                                   |
 | `marshmallow_0`, `marshmallow_1`                | Walking, and squashed (squat and hit)                                                                            |
@@ -716,8 +718,8 @@ All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
 | `nutcracker_0`, `nutcracker_1`                  | The boss, drawn at `PX` x 2 like the Storm King. Frame 1 has his jaw open                                        |
 | `creamblob`, `walnut`, `peppermint`             | Shots. The rain reuses `gumball_0`                                                                               |
 
-Theme in `GameScene.ts`: top `candy_top`, fill `candy_fill`, pit `syrup`, platform `plat_candy`,
-crack `crack_top` (unused), sky `#ffc8e6`, boss `nutcracker`, boss bar `0xf6757a`.
+Theme in `GameScene.ts`: top `candy_top`, fill `candy_fill`, pit `caramel`, platform `plat_candy`,
+crack `crack_top` (unused), sky `#f7d6e4`, boss `nutcracker`, boss bar `0xf6757a`.
 
 Sound reuses the existing effects, plus one new `boing` (Web Audio, made in code) for gumball
 bounces and the marshmallow monster's hop.
@@ -761,11 +763,14 @@ New log category `candy`. Game coordinates only, never finger positions.
 
 | Point                                 | Level                  | Records                                                    | Why                                                                 |
 | ------------------------------------- | ---------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
-| Gumball removed                       | Verbose                | Reason (popped, pit, blocker, off screen), bounces         | Bouncing and rolling are new enemy physics                          |
-| Gumball still alive after 5 s         | Warn, once per gumball | x, y, velocity                                             | A gumball stuck rolling against a wall or wedged on a platform edge |
+| Gumball removed                       | Verbose                | Reason (popped, pit, blocker), bounces                     | Bouncing and rolling are new enemy physics                          |
+| Gumball still alive after 5 s         | Warn, once per gumball | x, y, velocity (5 s counted in physics steps)              | A gumball stuck rolling against a wall or wedged on a platform edge |
 | Reindeer charge stopped at a pit edge | Verbose                | Turned back or fell                                        | Charging enemies near caramel pits                                  |
 | Hero inside a blocker when pink ends  | Warn, once per life    | Blocker kind, hero x and blocker x                         | Shared with Mossvine Wilds                                          |
 | Gingerbread Nutcracker run end        | Info                   | End x, reason (wall or time), hero pinned at a wall or not | A hero squeezed between him and a wall is the likeliest unfair hit  |
+
+The run end logs under the `boss` category as `nutcracker run end`, next to the other boss move
+entries, not under `candy`. A run cut short by the defeat logs the reason `defeat`.
 
 The existing boss rows cover every move change (`minis` and `elves` show which helper came) and
 summons skipped at the enemy cap.
@@ -779,13 +784,20 @@ above the pads (a marker high enough to be seen). The real-device check covers i
 
 ### Names
 
-The coordinator ran a web search on 2026-12-18. Nobody has searched IP Australia's trademark
-register yet, and that search stays open before release (docs/STATUS.md).
+The descriptive names were checked from general knowledge only. The world and boss names also
+had a web search (2026-12-18 and 2026-12-21) and an IP Australia trademark search (2026-12-21),
+as their entries say:
 
 - Sugarplum Peaks (the world, chosen by the user 2026-12-18 in place of "Candyland"). "Sugar plum"
   is an old word for a sweet and the Sugar Plum Fairy comes from the public domain Nutcracker
   ballet. The web search found no game or product with that name. The nearest is a real
-  mountain, Sugarplum Spire in Canada.
+  mountain, Sugarplum Spire in Canada. The web search on 2026-12-21 found no game called
+  Sugarplum Peaks. The nearest are Sugarplum Chronicles (a 2017 board game) and Sugarplum Summit
+  (a free itch.io game). It found no mark for SUGAR PLUM PEAKS. SUGAR PLUM marks exist, one of
+  them in US class 41. A quick search of IP Australia's trademark register the same day returned
+  no results for SUGARPLUM PEAKS or SUGAR PLUM PEAKS. SUGARPLUM alone has two live marks, neither
+  for games or toys: 1351528 SUGARPLUM FANTASIES (S. C. Johnson, class 4) and 1806938 SUGARPLUM
+  (Single Origin, class 30). The user decided on 2026-12-21 to keep the name.
 - "Candy" is never part of a name players see. King (Candy Crush) has registered CANDY for video
   games and has sent notices to other games. The internal `MapId` `'candy'` and the log category
   `candy` are fine because players never see them.
@@ -794,7 +806,14 @@ register yet, and that search stays open before release (docs/STATUS.md).
   Hoffmann's 1816 story and the 1892 ballet. The web search found that "gingerbread nutcracker"
   is a common description for Christmas decorations (for example Kurt Adler's gingerbread
   nutcracker figures), not a brand, and no game uses it. The boss design must not copy those
-  decorations.
+  decorations. The web search on 2026-12-21 found no game or boss called Gingerbread Nutcracker.
+  Related US marks: NUTCRACKER, registered for online computer games, a pending NUTCRACKER!
+  MAGICAL and an expired GINGERBREAD GAME. The boss name is never shortened to "Nutcracker"
+  anywhere players see it. A quick search of IP Australia's trademark register the same day
+  returned no results for GINGERBREAD NUTCRACKER or THE GINGERBREAD NUTCRACKER. NUTCRACKER alone
+  has four live marks, none for games or toys: 1960915 (ALDI Foods, class 30), 2199953 and
+  2200002 (Medici Therapeutics, pharmaceutical, classes 1, 5, 9, 35, 42 and 44) and 2254634
+  HOODY'S (Nutcracker Brands, class 29). The user decided on 2026-12-21 to keep the name.
 - Whipped cream shooter, gumball, reindeer, marshmallow monster, evil elf, gingerbread mini,
   candy cane and caramel pit are plain descriptive words. "Gumball" is also the name of a Cartoon
   Network show character, and "Marshmallow" names Frozen's snow giant, but here they name a sweet

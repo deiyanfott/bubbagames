@@ -4,10 +4,11 @@
 Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
-**This phase: Mossvine Wilds (world 5) on `feat/mossvine-wilds`**, following the Mossvine Wilds
-build plan in ADR 0012 (steps 1 to 10). W1 merged as #29 and W2 as #31. Built and reviewed
-(docs/reviews/2026-12-20-feat-mossvine-wilds.md). Review fixes M1 to M6 are open.
-**Next:** Sugarplum Peaks (world 6), designed in PR #20 (docs/spec/game-design.md, ADR 0012).
+**Merged:** Mossvine Wilds (world 5) as #32 and the pen-test container as #33 (main at ee0d225).
+**This phase: Sugarplum Peaks (world 6) on `feat/sugarplum-peaks`**, following the Sugarplum
+Peaks build plan in ADR 0012 (steps 0 to 9, the user's decisions 1 to 7 accepted on 2026-12-20).
+PR #39: review fixes P1 to P7 done (docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md), CI
+green, awaiting merge.
 
 ## Open questions (user)
 
@@ -79,7 +80,7 @@ build plan in ADR 0012 (steps 1 to 10). W1 merged as #29 and W2 as #31. Built an
       drop races the game or a real lava fall sometimes doesn't register at a low frame rate.
       PR #26 addresses it. Watch for lava not hurting during the device playtest.
 
-### Mossvine Wilds (world 5, `feat/mossvine-wilds`, this phase)
+### Mossvine Wilds (world 5, PR #32, merged 2026-12-20)
 
 Design: docs/spec/game-design.md (Mossvine Wilds) and ADR 0012 (build brief tasks F1 to F14),
 plus W1 to W3 from ADR 0013. Order and owners: the Mossvine Wilds build plan in ADR 0012. The
@@ -91,7 +92,8 @@ open after the merge).
 
 - [x] Spec sync drift: `COMMON_POWERS.forest` is `['blue', 'pink']`, `BOSS_NAMES.forest` is
       `'THE BABOON KING'` and the README Desert hazards read "Lava pits, lakes, cacti".
-- [ ] Review fixes M1 to M6 in docs/reviews/2026-12-20-feat-mossvine-wilds-fixes.md.
+- [x] Review fixes M1 to M6 in docs/reviews/2026-12-20-feat-mossvine-wilds-fixes.md (merged in
+      #32).
 
 - [x] F1 constants (`MAP_NAMES.forest` and `MAP_TITLES.forest` to Mossvine Wilds), spawn
       tables, features (ravines, boulders, flytraps), seed 5000 + level x 37. Add the forest
@@ -168,31 +170,54 @@ Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 - [x] F13 reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
 - [x] F14 send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
 
-### Sugarplum Peaks (world 6, `feat/sugarplum-peaks` after Mossvine Wilds)
+### Sugarplum Peaks (world 6, `feat/sugarplum-peaks`, this phase)
 
-Design: docs/spec/game-design.md (Sugarplum Peaks) and ADR 0012 (tasks S1 to S6). The `MapId`
-stays `'candy'`.
+Design: docs/spec/game-design.md (Sugarplum Peaks) and ADR 0012 (tasks S1 to S6). Order, owners
+and acceptance checks: the Sugarplum Peaks build plan in ADR 0012 (steps 0 to 9), which also
+takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `MapId` stays
+`'candy'`. The user accepted the plan's decisions 1 to 7 on 2026-12-20.
 
-- [ ] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
-      (caramel pits, candy cane statues, cream shooters), seed 6000 + level x 37.
-- [ ] Spec sync (2026-12-20): `COMMON_POWERS.candy` is `['pink', 'blue']` but the spec says
+- [x] Step 0: a fourth CI shard (PR #36).
+- [x] Review fixes P1 to P6 in docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md. P2
+      confirmed the gap: forced to 120 fps, 5 s gave 552 updates but only 297 physics steps. Steps
+      are now counted from Phaser's `worldstep` event through `StepMeter` in `src/game/steps.ts`,
+      which also fixes the Baboon King's pound.
+- [x] User decisions (2026-12-21): a walking reindeer also turns back at a caramel pit edge (in
+      P1 and P5), and the 120 Hz physics-step fix (P2) goes in this PR.
+- [x] `pen-tester` in the container before the merge. Rerun in the container on 2026-12-21: PASS
+      with one info item (a correctly formed candy boss save is accepted, by design). Nothing to
+      triage.
+- [ ] Hazard journeys, second batch: 5 cracks and 6 rain gumballs below half health, the
+      marshmallow hop, the elf's peppermint throw and the mini hop (tests #4, #5).
+- [ ] Touch candy journey: the jump button clears a candy cane (tests #12). With S6.
+- [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (perf #3).
+- [ ] A manual or nightly CI job running candy and forest journeys with `E2E_CPU_THROTTLE=80`
+      (tests #9).
+- [ ] A freshly spawned walking reindeer logs `state: 'idle'`, not `'walk'`, on its first pit-edge
+      turn, because `idle` also runs the walk branch. The turn itself is right. Set `walk` at spawn
+      or log the walk branch as `walk` (found while writing P5, 2026-12-21).
+
+- [x] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
+      (caramel pits, peppermint canes, cream shooters), seed 6000 + level x 37.
+- [x] Spec sync (2026-12-20): `COMMON_POWERS.candy` is `['pink', 'blue']` but the spec says
       `['blue', 'pink']` (pink on level 1, blue in the arena). Fix it with S1.
-- [ ] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy
+- [x] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy
       cane statue, evil elf and gingerbread mini (levels 4 and 5).
-- [ ] S3 the Gingerbread Nutcracker (`BossKind` `'nutcracker'`): run, crack, hop, rain, minis
+- [x] S3 the Gingerbread Nutcracker (`BossKind` `'nutcracker'`): run, crack, hop, rain, minis
       and elves summons in turns. Check the 26-character name fits on a phone.
-- [ ] S4 hangman words, `boing` sound, `candy` log points, README rows.
-- [ ] S5 journeys: Victory moves to the Gingerbread Nutcracker, Baboon King to Sugarplum Peaks
+- [x] S4 hangman words, `boing` sound, `candy` log points, README rows.
+- [x] S5 journeys: Victory moves to the Gingerbread Nutcracker, Baboon King to Sugarplum Peaks
       level 1, a touch run.
 - [ ] S6 real-device check (gumball warnings beside the touch pads, jumping the Nutcracker's
       run).
-- [ ] IP Australia register search for "Sugarplum Peaks", "Sugar Plum Peaks", "Gingerbread
-      Nutcracker" and "The Gingerbread Nutcracker" before release. The web search (2026-12-18)
-      found no game using them. "Gingerbread nutcracker" is a common decoration description, so
-      the boss art must not copy those decorations. Never show "candy" in a player-facing name
-      (King holds CANDY for video games).
-- [ ] Rename "Candyland" in `src/constants.ts` (`MAP_NAMES`, `MAP_TITLES`), done in S1. The docs,
-      README and the `game-rules` skill are renamed.
+- [x] Web and IP Australia register search for "Sugarplum Peaks", "Sugar Plum Peaks",
+      "Gingerbread Nutcracker" and "The Gingerbread Nutcracker" before release (2026-12-21). No
+      live mark or game with these names. The user decided on 2026-12-21 to keep both names.
+      Results in the Sugarplum Peaks Names section of docs/spec/game-design.md. "Gingerbread
+      nutcracker" is a common decoration description, so the boss art must not copy those
+      decorations. Never show "candy" in a player-facing name (King holds CANDY for video games).
+- [x] Rename "Candyland" in `src/constants.ts` (`MAP_NAMES`, `MAP_TITLES`). Already Sugarplum
+      Peaks on main (checked 2026-12-20). The docs, README and the `game-rules` skill are renamed.
 
 ### Earlier
 
@@ -305,8 +330,8 @@ stays `'candy'`.
 - [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag (security #3). Do it
       before the next pen test that follows a Playwright bump. `pnpm check:docker` already
       accepts a digest suffix.
-- [ ] `pen-tester` doesn't run until the P4 guard rule for `docker` is in `.claude/hooks`
-      (user).
+- [x] `pen-tester` doesn't run until the P4 guard rule for `docker` is in `.claude/hooks`
+      (user). Added by the user in PR #33, with message arguments treated as data.
 
 ### Spec drift found by spec sync before the PR #8 merge (already on main)
 

@@ -1,6 +1,6 @@
 // Mossvine Wilds journeys (docs/spec/game-design.md, "Mossvine Wilds (world 5)", ADR 0012 F5 and
 // step 7). Nothing here depends on the frame rate: each check waits for a log entry or a game
-// state.
+// state. Set `E2E_CPU_THROTTLE=80` to run the file on a slowed page.
 //
 // `quiet`, `placeHero` and the power and hit shortcuts are set-up shortcuts. They stop the level's
 // own spawns from acting mid-test and put the hero where the rule under test applies. The keys
@@ -14,7 +14,7 @@ import {
   holdUntil,
   logEntries,
   openGame,
-  SCENE_WAIT_MS,
+  throttleCpuFromEnv,
   waitForScene,
 } from './helpers';
 
@@ -57,6 +57,7 @@ interface ForestScene {
 
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
+  await throttleCpuFromEnv(page);
 });
 
 /** Stops the level's own spawns and makes the hero safe, so only the thing under test acts. */
@@ -282,34 +283,6 @@ test('the Baboon King barks the hero away, pounds with two quakes and drums a wa
   );
   // The pound comes before the drum.
   expect(seen.findIndex((r) => r.tex === 'quake')).toBeLessThan(firstWarning);
-});
-
-test('a real attack that takes the last boss hp ends the game with Victory', async ({ page }) => {
-  await openGame(page, '?map=forest&level=6&char=fairy&diff=easy');
-  await waitForScene(page, 'Game');
-  await quiet(page);
-  // Set-up shortcut: his intro makes him unhurtable, so wait for it, then leave him 1 hp and stand
-  // the hero in front of him facing him. The attack is the real key.
-  await page.waitForFunction(
-    () =>
-      (window.__game.scene.getScene('Game') as unknown as { boss: { state: string } }).boss
-        .state !== 'intro',
-    undefined,
-    { timeout: GAME_WAIT_MS, polling: 'raf' },
-  );
-  await page.evaluate((ground) => {
-    const g = window.__game.scene.getScene('Game') as unknown as ForestScene & {
-      boss: { x: number; hp: number };
-      facing: number;
-    };
-    g.boss.hp = 1;
-    g.player.setPosition(g.boss.x - 160, ground - 60);
-    g.facing = 1;
-  }, GROUND_Y);
-
-  await holdUntil(page, 'q', () => window.__game.scene.isActive('Victory'), SCENE_WAIT_MS);
-
-  await waitForScene(page, 'Victory');
 });
 
 test('a hero whose pink ends inside a boulder is pushed out and can move on', async ({ page }) => {

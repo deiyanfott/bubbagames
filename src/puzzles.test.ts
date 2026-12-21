@@ -58,4 +58,20 @@ describe('hangman words', () => {
     ])
       expect(words).toContain(w);
   });
+
+  it('includes the nine Sugarplum Peaks words', () => {
+    const words = HANGMAN_WORDS.map((w) => w.word);
+    for (const w of [
+      'COOKIE',
+      'CUPCAKE',
+      'TOFFEE',
+      'CARAMEL',
+      'SPRINKLE',
+      'LOLLIPOP',
+      'PUDDING',
+      'PRETZEL',
+      'REINDEER',
+    ])
+      expect(words).toContain(w);
+  });
 });
