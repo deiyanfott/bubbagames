@@ -6,7 +6,7 @@
  * steps with `stepsTimedOut`, so a slow runner behaves like a fast one (ADR 0012).
  */
 import { GRAVITY } from '../constants';
-import { stepsTimedOut } from './bosses';
+import { stepsTimedOut } from './steps';
 import { PIT_SURFACE } from './level';
 
 /** Falling gumball (spec): the ground warning lasts 600 ms, then it drops from y -20. */

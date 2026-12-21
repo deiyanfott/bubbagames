@@ -19,7 +19,6 @@ const {
   runReachedWall,
   runTimedOut,
   poundTimedOut,
-  stepsTimedOut,
   summonPair,
 } = await import('./bosses');
 type Host = Parameters<typeof summonPair>[0];
@@ -342,18 +341,6 @@ describe('poundTimedOut', () => {
   it('counts physics time, not the clock', () => {
     expect(poundTimedOut(179)).toBe(false);
     expect(poundTimedOut(181)).toBe(true);
-  });
-});
-
-describe('stepsTimedOut', () => {
-  it('holds the pound limit at 179 and 181 steps for 3000 ms', () => {
-    expect(stepsTimedOut(179, 3000)).toBe(false);
-    expect(stepsTimedOut(181, 3000)).toBe(true);
-  });
-
-  it('uses the limit it is given', () => {
-    expect(stepsTimedOut(59, 1000)).toBe(false);
-    expect(stepsTimedOut(62, 1000)).toBe(true);
   });
 });
 

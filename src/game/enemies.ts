@@ -15,7 +15,6 @@ import {
   FLYTRAP_REACH_PX,
   antHeading,
   branchLanded,
-  closeOpenMove,
   flytrapNext,
   flytrapSees,
   mosquitoPhase,
@@ -60,7 +59,7 @@ import {
   peppermintLob,
   reindeerHeading,
 } from './candy';
-import { stepsTimedOut } from './bosses';
+import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
 
@@ -339,8 +338,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   game2: GameScene;
   state = 'idle';
   stateAt = 0;
-  /** Updates since the state began. One update is one physics step, so it counts movement time. */
+  /**
+   * Physics steps since the state began, from the scene's `worldstep` count. It is not an update
+   * count, because a 120 Hz screen runs fewer steps than updates (steps.ts).
+   */
   steps = 0;
+  private readonly stepMeter: StepMeter;
   nextAction = 0;
   stunnedUntil = 0;
   dir = -1;
@@ -354,6 +357,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.kind = kind;
     this.def = d;
     this.game2 = scene;
+    this.stepMeter = new StepMeter(scene.physicsSteps);
     this.hp = d.hp;
     this.maxHp = d.hp;
     scene.add.existing(this);
@@ -433,7 +437,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const p = g.player;
     const ms = g.diff.enemySpeed;
     const b = this.body as Phaser.Physics.Arcade.Body;
-    this.steps += 1;
+    this.steps += this.stepMeter.take(g.physicsSteps);
     // A gumball can't be hurt, so a stun would only freeze it in the air.
     const stunned = t < this.stunnedUntil && this.kind !== 'gumball';
     if (stunned) {

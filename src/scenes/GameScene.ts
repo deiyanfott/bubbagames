@@ -277,6 +277,11 @@ export class GameScene extends Phaser.Scene {
   nextSpawn = 0;
   levelDone = false;
   dying = false;
+  /**
+   * Physics steps run since the level began, from the world's `worldstep` event. Enemies and
+   * bosses count movement time with it (src/game/steps.ts).
+   */
+  physicsSteps = 0;
   inWater = false;
   hazardCooldownUntil = 0;
   private bossWindDir = 0;
@@ -310,6 +315,10 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
+  private readonly onWorldStep = () => {
+    this.physicsSteps += 1;
+  };
+
   init(data: GameData) {
     this.map = data.map;
     this.level = data.level;
@@ -317,6 +326,7 @@ export class GameScene extends Phaser.Scene {
     this.diff = DIFFICULTIES[data.difficulty];
     this.charDef = charById(data.character);
     this.lives = data.lives ?? LIVES;
+    this.physicsSteps = 0;
     this.score = data.score ?? 0;
     this.hp = HP_MAX; // life bar refills at the start of every level
     this.cracks = [];
@@ -390,6 +400,8 @@ export class GameScene extends Phaser.Scene {
       difficulty: this.difficulty,
     });
 
+    // The world is new for each level start, so this listener goes with it.
+    this.physics.world.on('worldstep', this.onWorldStep);
     this.physics.world.gravity.y = GRAVITY;
     this.physics.world.setBounds(0, -400, this.def.length, H + 800);
     this.physics.world.setBoundsCollision(true, true, false, false);

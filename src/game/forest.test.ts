@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../constants';
 import {
-  closeOpenMove,
   BARK_WALL_NEAR_PX,
   FLYTRAP_REST_MS,
   FLYTRAP_SNAP_MS,
@@ -161,19 +160,5 @@ describe('boxesOverlap', () => {
     expect(boxesOverlap(box, { left: 5, right: 15, top: 5, bottom: 15 })).toBe(true);
     expect(boxesOverlap(box, { left: 10, right: 20, top: 0, bottom: 10 })).toBe(false);
     expect(boxesOverlap(box, { left: 0, right: 10, top: 20, bottom: 30 })).toBe(false);
-  });
-});
-
-describe('closeOpenMove', () => {
-  it('runs the end of an open move and returns the closed flag', () => {
-    const end = vi.fn();
-    expect(closeOpenMove(true, end)).toBe(false);
-    expect(end).toHaveBeenCalledOnce();
-  });
-
-  it('does nothing when the move never started', () => {
-    const end = vi.fn();
-    expect(closeOpenMove(false, end)).toBe(false);
-    expect(end).not.toHaveBeenCalled();
   });
 });

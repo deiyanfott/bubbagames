@@ -4,7 +4,8 @@ import Phaser from 'phaser';
 import { BOSS_PULL_PUSH, GRAVITY, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
 import { BOSS_SUMMONS, type EnemyKind } from './level';
-import { barkAgainstWall, closeOpenMove } from './forest';
+import { barkAgainstWall } from './forest';
+import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
 import type { Enemy } from './enemies';
@@ -73,24 +74,13 @@ const BARK_END_MS = 1900;
 const POUND_LEAP_LIFT = 760;
 const POUND_REST_MS = 600;
 const POUND_END_MS = 3000;
-/** Arcade physics advances one fixed step per drawn frame. */
-const PHYSICS_STEP_MS = 1000 / 60;
 
 /**
- * True once the pound has run `limitMs` of physics time. Physics moves one fixed step per drawn
- * frame, so on a slow device the leap takes longer on the clock. Counting frames keeps the limit
- * in the same time as the leap, so the quakes still happen. It stays a safety limit only.
+ * True once the pound has run `limitMs` of physics time, counted in physics steps (see steps.ts).
+ * It stays a safety limit only.
  */
-export function poundTimedOut(frames: number, limitMs: number = POUND_END_MS): boolean {
-  return stepsTimedOut(frames, limitMs);
-}
-
-/**
- * True once `steps` physics steps add up to more than `limitMs`. Any move whose end depends on
- * movement counts steps with this, so it runs the same length on a slow device.
- */
-export function stepsTimedOut(steps: number, limitMs: number): boolean {
-  return steps * PHYSICS_STEP_MS > limitMs;
+export function poundTimedOut(steps: number, limitMs: number = POUND_END_MS): boolean {
+  return stepsTimedOut(steps, limitMs);
 }
 
 /** Both texture keys of every boss, built once so the per-frame animation allocates no strings. */
@@ -256,8 +246,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   kind = 'boss';
   private queue: BossMove[] = [];
   private poundLandedAt = 0;
-  /** Physics steps since the move began. Moves that end on movement count these, not the clock. */
+  /** Physics steps (not updates) since the move began. Moves that end on movement count these, not the clock. */
   private moveSteps = 0;
+  private readonly stepMeter: StepMeter;
   private stepsAtPhase = 0;
   private clackAt = -Infinity;
 
@@ -295,6 +286,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     }
     this.setDepth(4);
     this.stateAt = scene.time.now;
+    this.stepMeter = new StepMeter(scene.physicsSteps);
   }
 
   readonly solid = true;
@@ -364,6 +356,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const ms = g.diff.enemySpeed * (this.rage ? 1.3 : 1);
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
+    this.moveSteps += this.stepMeter.take(g.physicsSteps);
     this.setTexture(BOSS_FRAME_KEYS[this.bossKind][this.frameFor(t)]);
     if (this.hp <= 0) {
       b.setVelocity(0, 0);
@@ -605,7 +598,6 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         if (age > 900) this.next(t);
         break;
       case 'pound': {
-        this.moveSteps++;
         const onGround = b.blocked.down || b.touching.down;
         if (this.step === 0 && onGround) {
           this.step = 1;
@@ -679,7 +671,6 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const g = this.game2;
     const p = g.player;
     const b = this.body as Phaser.Physics.Arcade.Body;
-    this.moveSteps++;
     switch (this.state) {
       case 'intro':
         b.setVelocityX(0);

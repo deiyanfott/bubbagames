@@ -1,12 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GRAVITY } from '../constants';
-
-// Phaser needs a browser. The boss module the helpers import only extends a sprite class at load.
-vi.mock('phaser', () => ({
-  default: { Physics: { Arcade: { Sprite: vi.fn() } }, TintModes: { FILL: 1, MULTIPLY: 0 } },
-}));
-
-const {
+import {
   GUMBALL_BOUNCE_KEEP,
   GUMBALL_PIT_Y,
   GUMBALL_POP_MS,
@@ -16,7 +10,7 @@ const {
   gumballRemoval,
   peppermintLob,
   reindeerHeading,
-} = await import('./candy');
+} from './candy';
 
 /** Physics steps at 60 per second that last just over `ms`. */
 const stepsFor = (ms: number) => Math.floor((ms * 60) / 1000) + 1;

@@ -131,16 +131,6 @@ export function barkAgainstWall(heroX: number, dir: number, worldLength: number)
   return dir > 0 ? worldLength - heroX <= BARK_WALL_NEAR_PX : heroX <= BARK_WALL_NEAR_PX;
 }
 
-/**
- * Runs `end` when a move that logged a start is still open, so a kill or a defeat mid-move logs
- * the end too. Returns false, the new open flag. Shared by the flytrap snap, the bark push and the
- * Nutcracker's run.
- */
-export function closeOpenMove(open: boolean, end: () => void): false {
-  if (open) end();
-  return false;
-}
-
 /** A box by its edges, for the blocker check below. */
 export interface Edges {
   left: number;
