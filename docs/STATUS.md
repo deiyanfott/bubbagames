@@ -264,6 +264,12 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (perf #4 of the W2 review).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
+- [ ] Run the local journeys in a container (the user's decision, 2026-12-21). Chrome can't start
+      inside the Claude Code sandbox (its single-instance lock fails with "Operation not
+      permitted"), so local e2e runs now go outside the sandbox. Plan: `architect` writes an ADR
+      entry for Playwright's official Linux image with the dev server inside the container, like
+      the pen-test container (#33). The hook that allows only the pen-test container commands
+      needs one more allowed command, which the user adds. Its own small PR after map select.
 - [ ] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
       base tip (ADR 0011, second amendment 2026-12-21, revised the same day). `game-dev`, branch
       `ci/skip-e2e-on-docs-only-pushes`, PR #40 (merged as 28235b5). The base tip is the merge commit's first parent,
