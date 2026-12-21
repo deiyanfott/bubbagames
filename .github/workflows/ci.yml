@@ -2,7 +2,8 @@ name: CI
 
 # Records the base each run started against. pr-title.yml reads it to tell whether CI has run
 # since a PR's base changed, and `changes` below reads it to find an earlier run on the same base.
-# The base SHA is there because the run object doesn't carry it. PR runs show
+# The base SHA is there because the run object doesn't carry it. In this repository it is a
+# 64 character SHA-256 name. PR runs show
 # `CI, base main at <sha>`. Pushes to main show `CI, base main`.
 run-name: >-
   ${{ github.event_name == 'pull_request'
