@@ -543,6 +543,11 @@ docs should not trigger e2e." The user accepted the plan, including the run titl
 `CI, base <ref> at <sha>`, agreed that the first push after the base moves runs the journeys even
 when it changes only docs, and chose to build it after PR #39 merged.
 
+Revised 2026-12-21 after acceptance step 4 failed (see "Finding: the base SHA in the event is
+stale"). The base tip now comes from the merge commit and is recorded as an artifact name, and
+`run-name` goes back to `CI, base <ref>`. The user agreed to send it back with the artifact design
+as the lead.
+
 ### Context
 
 On `pull_request`, `changes` diffs the whole PR (`base...head`). Once a PR touches code, every
@@ -557,7 +562,7 @@ in docs.
 | ----------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | 1. `[skip ci]` in the commit message                                          | No workflow change                                      | Skips `check` too (dash check, Prettier). No checks at all on the head commit, so a required check would hang. Easy to misuse |
 | 2. Diff only `before..after` of the push                                      | A few lines                                             | Trusts that `before` passed. A docs push after a failed or cancelled code push would go green with the journeys never run     |
-| 3. Diff `before..after` and require a verified green run at `before` (chosen) | Skips only when the same code, on the same base, passed | More shell, one API call, `actions: read` for one job, and the base SHA added to CI's `run-name`                              |
+| 3. Diff `before..after` and require a verified green run at `before` (chosen) | Skips only when the same code, on the same base, passed | More shell, a few API calls, `actions: read` for one job, and a tiny artifact per PR run that records the base tip            |
 
 ### Decision
 
@@ -568,9 +573,9 @@ keeps `code=true`:
 1. The event is `pull_request` with action `synchronize`. `opened`, `reopened` and pushes to
    `main` keep today's behaviour. CI doesn't listen to `ready_for_review` and doesn't need to:
    marking a draft ready changes no commit, and the head already has its CI result.
-2. `github.event.before` and `github.event.after` are both 40 or 64 hex characters (this repository uses SHA-256
-   object names, found on PR #40's first run) and `before` is not
-   all zeros.
+2. `github.event.before`, `github.event.after` and the base tip (see below) are all 40 or 64 hex
+   characters (this repository uses SHA-256 object names, found on PR #40's first run) and
+   `before` is not all zeros.
 3. `git merge-base --is-ancestor "$BEFORE" "$AFTER"` succeeds. A force-push or rebase fails it,
    or `before` isn't in the clone at all, which also fails.
 4. `git rev-list --merges "$BEFORE..$AFTER"` is empty. A merge of `main` (or "Update branch")
@@ -578,58 +583,102 @@ keeps `code=true`:
 5. `git diff --name-only "$BEFORE" "$AFTER"` lists only files on the existing docs-only list
    (`docs/`, `.claude/`, `docker/`, `*.md`, `LICENSE`, `.dockerignore`). Move that `grep` into one
    shell function used by both diffs, so the list exists once.
-6. A `CI` run for head SHA `before` exists with event `pull_request`, conclusion `success`,
-   `display_title` exactly `CI, base <base ref> at <current base SHA>`, and its `e2e` job
-   concluded `success`. The current base SHA is `github.event.pull_request.base.sha` of this
-   event, so a base that moved since that run fails the match.
+6. A `CI` run for head SHA `before` exists with event `pull_request` and conclusion `success`,
+   its `e2e` job concluded `success`, and it has an artifact named exactly
+   `ci-base-<base tip of this run>`. A base that moved since that run gives a different tip, so
+   the name doesn't match.
+
+**Base tip.** On `pull_request`, `actions/checkout` checks out `GITHUB_SHA`, the test merge commit
+of `refs/pull/N/merge`, which GitHub builds from the PR head and the base branch tip when it
+creates the event. Every job in the run checks out that same commit, so its first parent is the
+base the journeys test. In `changes` (`fetch-depth: 0`):
+
+- `HEAD^1` is the base tip. `HEAD^2` must exist, must equal `github.event.after` (the PR head)
+  and `HEAD^3` must not exist. If any of that fails, the merge ref is stale or missing and the
+  check falls back to running. GitHub doesn't run `pull_request` workflows while the PR has a
+  merge conflict, so that case shouldn't reach here, but the parent check covers it too.
+- Before the incremental check, and whatever it decides, `changes` writes the tip to `base_tip`.
+  A step after it uploads a one-line file with `actions/upload-artifact` (same pinned commit as
+  the shards) named `ci-base-<base_tip>`, `retention-days: 30`, only on `pull_request` and only
+  when `base_tip` is set. Runs that skip the shards upload it too, so chains keep working.
+- The name is 8 plus 40 or 64 characters, well inside what `upload-artifact` accepts, and hex has
+  none of its forbidden characters. Step 1 below confirms a 72 character name uploads.
+- Uploading uses the runner's own artifact token, so no extra permission is needed.
+- The name alone is the record. The check matches it whether or not the artifact has expired. If
+  it is gone after 30 days the check falls back to running, which is safe.
 
 The output gains `reason` (`whole-pr`, `incremental` or empty). The gate already passes when the
 shards are skipped with `code=false`. It now prints the reason, for example "Only docs changed
 since <before>, whose CI run <url> passed e2e on the same base, so the journeys were skipped."
 The `changes` log prints which condition failed when the check falls back to running.
 
-**Chains.** A run that skips this way still ends with `e2e` success and the same `run-name`, so a
-second docs push finds it in step 6 and can skip too. That is sound by induction: every passing
-`e2e` either ran the shards or verified, on the same base, a run that did. A run with the shards
-cancelled by a newer push never reaches success, so a docs push straight after a code push runs
-the journeys.
+**Chains.** A run that skips this way still ends with `e2e` success and uploads its own
+`ci-base-<tip>` artifact, so a second docs push finds it in step 6 and can skip too. That is sound
+by induction: every passing `e2e` either ran the shards or verified, on the same base tip, a run
+that did. A run with the shards cancelled by a newer push never reaches success, so a docs push
+straight after a code push runs the journeys.
 
-**Base SHA in `run-name`.** The workflow run object has no base SHA, and `pull_requests[]` is
-empty for fork PRs (see "Stateful guard"). So `run-name` becomes
-`CI, base <ref> at <base sha>` on PRs and stays `CI, base main` on pushes. Ref names can't contain
-spaces, so the suffix can't be confused with a branch name. `pr-title.yml`'s guard changes from
-an exact match on `CI, base $BASE_REF` to "equals it, or starts with `CI, base $BASE_REF at `",
-compared in bash with the variable quoted inside the pattern.
+**`run-name` goes back to `CI, base <ref>`.** The `at <sha>` suffix came from
+`github.event.pull_request.base.sha`, which is stale (see the finding below), so it would mislead
+anyone reading the Actions list. `run-name` is evaluated before any job runs, so it can't carry
+the tip computed in `changes`. PR and push runs are both titled `CI, base <ref>` again, as on
+`main` before this amendment. `pr-title.yml`'s guard keeps accepting both forms ("equals
+`CI, base $BASE_REF`, or starts with `CI, base $BASE_REF at `"), because PR #40's earlier runs carry
+the suffix. Only its comment changes. Dropping the prefix branch is a STATUS item for after the
+merge.
 
-**Lookup.** In `changes`, with `GH_TOKEN`, `REPO`, `BEFORE`, `BASE_REF` and `PR_BASE` from env:
+**Lookup.** In `changes`, with `GH_TOKEN`, `REPO`, `BEFORE` and the computed tip from env or shell
+variables:
 
 ```sh
 gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$BEFORE&status=success&per_page=20" \
-  --jq '.workflow_runs[] | "\(.id)\t\(.display_title)"'
-# then, in bash, the first id whose title equals "CI, base $BASE_REF at $PR_BASE", and
-gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "e2e") | .conclusion'
+  --jq '.workflow_runs[] | "\(.id)\t\(.html_url)"'
+# for each id (digits only):
+gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "e2e") | .conclusion'
+gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '.artifacts[].name'
+# then, in bash, a line equal to "ci-base-$TIP"
 ```
 
-No event value goes into a jq program. Titles are compared in bash.
+No event value goes into a jq program. Names are compared in bash. The title match is dropped:
+the artifact name pins the base more tightly than the ref did. `PR_BASE` stays only for the
+whole-PR diff (`base...head` uses the merge base, which a stale base SHA doesn't change while the
+head descends from it).
+
+**Alternative considered: print the tip in the `changes` log and grep the earlier run's log.**
+For: no artifact. Against: logs come as a download with timestamps on every line, their format
+isn't a stable API, and a log line is easier to fake by accident (any echoed text matches). The
+artifact list is structured, small and needs the same `actions: read`. Artifact chosen.
 
 **Permissions and security.** `changes` gets job-level `permissions: contents: read, actions:
 read` (job permissions replace the workflow's, so `contents: read` is repeated). Every other job
 keeps `contents: read` only. `actions: read` is granted to the read-only token fork PRs get. SHAs,
 refs and the token reach the script only through `env`, never inlined in `run:`. A fork PR can
 already make its own CI green by editing `ci.yml` (on `pull_request` the workflow comes from the
-PR), so trusting a green run for the same head SHA adds no new hole. Two PRs with the same head
-and base SHA test the same merge, so sharing their runs is correct.
+PR), so trusting a green run for the same head SHA adds no new hole. The same holds for the
+artifact: a fork run can upload any `ci-base-*` name, but it could already turn its own `e2e`
+green, and the lookup only trusts runs whose head is `before`, a commit already in this PR. Two
+PRs with the same head and base tip test the same merge, so sharing their runs is correct.
+
+### Finding: the base SHA in the event is stale (2026-12-21)
+
+Acceptance step 4 on PR #40 moved the temporary base `test/ci-skip-base` from 2a57376 to 6b2eb36
+with an empty commit, then pushed docs. The run's `github.event.pull_request.base.sha` was still
+2a57376, and so was `.base.sha` from the pulls API. GitHub doesn't refresh a PR's `base.sha` when
+the base branch moves. The title `CI, base <ref> at 2a57376...` matched the earlier run, and the
+shards were skipped though the code was never tested on the new base. That broke the user's
+decision that the first push after the base moves runs the journeys. Steps 1, 2, 3, 6 and the
+retarget part of 8 passed. The design above replaces the event's base SHA with the merge commit's
+first parent.
 
 ### Consequences
 
 - A docs-only push to a PR that has passed CI is ready in about a minute, as a docs-only PR is.
 - A docs push after a red, cancelled or still running code push runs the journeys.
 - After `main` moves, the first push to any open PR runs the journeys, even a docs push.
-- `CI` runs on PRs are titled `CI, base main at 1a2b...` in the Actions list.
+- `CI` runs keep the title `CI, base <ref>`. Every PR run has a small `ci-base-<sha>` artifact.
 - `actions/checkout` on `pull_request` checks out the merge commit. `before` and `after` are in
-  its history with `fetch-depth: 0` when no force-push happened. Not yet checked: that GitHub
-  updates `pull_request.base.sha` to the base tip on every `synchronize`. Test step 4 below
-  checks it, and if it is stale, the build stops and comes back here.
+  its history with `fetch-depth: 0` when no force-push happened. `pull_request.base.sha` is not
+  refreshed when the base moves (finding above), so nothing in this check reads it.
 
 ### Build brief
 
@@ -639,14 +688,45 @@ One PR from `main`, branch `ci/skip-e2e-on-docs-only-pushes`, title
 line) and `.github/workflows/pr-title.yml` (guard match only, with its comment). Both are on the
 ask list in `.claude/settings.json`. Update `docs/spec/deployment.md` if it describes the skip.
 
+**Revision (2026-12-21), on the same branch and PR.** In `ci.yml`:
+
+1. `run-name` back to `CI, base {0}` with `github.base_ref || github.ref_name` for both events,
+   and its comment: the title records the base ref only, and the base tip lives in the
+   `ci-base-<sha>` artifact.
+2. In `changes`, compute the tip once before the whole-PR diff, on `pull_request` only: `HEAD^2`
+   must equal `$AFTER` on `synchronize` (or `$PR_HEAD` on other actions), `HEAD^3` must not
+   exist, and `HEAD^1` must match the hex pattern. Write `base_tip=<sha>` to `$GITHUB_OUTPUT`
+   when all hold, and nothing otherwise. Add `base_tip` to the job outputs only if another job
+   needs it (none does today).
+3. In `incremental()`: drop `PR_BASE` from the hex check and add the tip, drop `want` and the
+   title match, and after the `e2e` job check, list the run's artifacts and require a name equal
+   to `ci-base-$tip`. Update the fall-back message ("no earlier green run with e2e passed for
+   $BEFORE on base tip $tip").
+4. A new step after `diff`: `actions/upload-artifact` at the pinned commit used by the shards,
+   `if: github.event_name == 'pull_request' && steps.diff.outputs.base_tip != ''`, name
+   `ci-base-${{ steps.diff.outputs.base_tip }}`, a one-line file holding the tip, written to
+   `$RUNNER_TEMP`, `retention-days: 30`. The step must run on both the skip and the run path.
+5. The gate's incremental log line says "on the same base tip".
+
+In `pr-title.yml`, only the comment above the guard changes: runs are titled `CI, base <ref>`,
+and the `at` prefix is accepted for PR #40's earlier runs.
+
+Already passed before the revision: steps 1, 2, 3, 6 and the retarget part of 8. The revision
+changes `run-name` and the lookup, so rerun 1, 2 and 3 in passing, then 4, 5, 7, the
+description part of 8, and 9 after the merge.
+
 Acceptance check, with run links in the PR description:
 
 1. First push (code, it changes `.github/`): the shards run, `e2e` green, run titled
-   `CI, base main at <sha>`. `pr-title` green.
-2. Push a docs-only commit: shards skipped, `e2e` green, its log names the earlier run.
+   `CI, base <ref>`, and the run lists an artifact `ci-base-<64 hex>` equal to the merge commit's
+   first parent. `pr-title` green.
+2. Push a docs-only commit: shards skipped, `e2e` green, its log names the earlier run, and the
+   skipped run has its own `ci-base-<sha>` artifact.
 3. Push a second docs-only commit: skipped again (chain).
-4. Merge a commit into `main` from another PR (or a throwaway docs commit via a PR), then push a
-   docs-only commit here: the base SHA differs, the shards run.
+4. Move the base again (on PR #40, an empty commit on the temporary base `test/ci-skip-base`,
+   which still leaves the event's `base.sha` stale), then push a docs-only commit here: the
+   artifact name now differs from the earlier run's, so the shards run. A further docs push then
+   skips (chain on the new tip).
 5. Click "Update branch" (a merge of `main`), then push docs: the merge push runs the shards.
 6. Push a code commit and, while its shards run, a docs commit: the first run is cancelled and the
    docs push runs the shards.

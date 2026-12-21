@@ -249,7 +249,14 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       Step 3 passed too: a second docs push chained off the skipped run. Step 6: a docs push
       during a code run ran the shards, because the cancelled code run never passed. A retarget turned
       the `pr-title` guard red until the next push ran CI against the new base. A docs push on
-      that base then skipped again.
+      that base then skipped again. Step 4 failed on 2026-12-21: GitHub doesn't refresh a PR's
+      `base.sha` when the base branch moves, so a docs push skipped the journeys on an untested
+      base. The amendment is revised (same day): the base tip is the merge commit's first parent,
+      recorded as a `ci-base-<sha>` artifact, and `run-name` goes back to `CI, base <ref>`.
+      `game-dev` builds the revision on the same PR, then steps 1 to 5, 7, the description part
+      of 8, and 9 after the merge.
+- [ ] After PR #40 merges and its runs age out: drop the `CI, base <ref> at ` prefix branch from
+      the `pr-title.yml` guard (ADR 0011, second amendment, revision 2026-12-21).
 - [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
       each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
       reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR
