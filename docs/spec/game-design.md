@@ -60,8 +60,8 @@ faster and more are allowed on screen as the level number goes up.
 | 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Freezing water, cracking ice, seals       | The Evil Pirate Queen      |
 | 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
 | 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
-| 5     | Mossvine Wilds  | Built    | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
-| 6     | Sugarplum Peaks | Designed | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues          | The Gingerbread Nutcracker |
+| 5     | Mossvine Wilds  | Merged   | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
+| 6     | Sugarplum Peaks | Built    | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues          | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
 
@@ -99,12 +99,12 @@ not based on any real person.
 
 ## Power-ups
 
-| Power-up | Lasts | Effect                                                                                                       |
-| -------- | ----- | ------------------------------------------------------------------------------------------------------------ |
-| Pink     | 10 s  | Pass through blockers (seals in the Tundra, statues in the Cloud Palace, seaweed in the Coral Reef)          |
-| Blue     | 10 s  | Resist the elements (lava in the Desert, lightning in the Cloud Palace, stings and shocks in the Coral Reef) |
-| Gold     | Once  | Offers a hero switch. A Yes/No prompt comes first, and NO keeps the hero                                     |
-| Rainbow  | 30 s  | Invincible                                                                                                   |
+| Power-up | Lasts | Effect                                                                                                                                                                                        |
+| -------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pink     | 10 s  | Pass through blockers (seals in the Tundra, statues in the Cloud Palace, seaweed in the Coral Reef, boulders in Mossvine Wilds, peppermint canes, the candy cane statues, in Sugarplum Peaks) |
+| Blue     | 10 s  | Resist the elements (lava in the Desert, lightning in the Cloud Palace, stings and shocks in the Coral Reef, falling things in Mossvine Wilds, sweets in Sugarplum Peaks)                     |
+| Gold     | Once  | Offers a hero switch. A Yes/No prompt comes first, and NO keeps the hero                                                                                                                      |
+| Rainbow  | 30 s  | Invincible                                                                                                                                                                                    |
 
 Placement: a starter common power-up on level 1, gold on levels 2 and 4, rainbow on levels 3 and
 5, a common power-up just after each checkpoint, a reward for each solved puzzle, and rare drops
@@ -362,18 +362,19 @@ search and an IP Australia trademark search (2026-12-18), as its entry says:
 
 ## Mossvine Wilds (world 5)
 
-Status: built on `feat/mossvine-wilds`, not yet merged. The trademark search was done before the
-merge (see Names). Designed 2026-12-18 from the user's list of enemies, hazards and boss. The
+Status: built and merged to `main` (PR #32). The trademark search was done before the merge (see
+Names). Designed 2026-12-18 from the user's list of enemies, hazards and boss. The
 user chose the boss (the Baboon King), his helpers (chimpanzees and evil fairies, in turns), the
 enemies and the blue power-up. Pink was confirmed by the user on 2026-12-20 (see Power-ups).
 Decisions shared with Sugarplum Peaks are in ADR 0012. The world was first called Forest Grove.
 The user renamed it on 2026-12-18 because a Steam game has that title (see Names). The `MapId`
 stays `'forest'`.
 
-Mossvine Wilds is built in its own PR (`feat/mossvine-wilds`) after the background memory change
-in ADR 0012 (task B1). The Coral Reef it follows merged on 2026-12-19. It comes after the Coral
-Reef in `MAP_ORDER`. Beating the Driftlight Empress then leads to Mossvine Wilds level 1, and
-beating the Baboon King leads to Victory until Sugarplum Peaks is built.
+Mossvine Wilds was built in its own PR (`feat/mossvine-wilds`, merged as #32) after the background
+memory change in ADR 0012 (task B1). The Coral Reef it follows merged on 2026-12-19. It comes after
+the Coral Reef in `MAP_ORDER`. Beating the Driftlight Empress leads to Mossvine Wilds level 1, and
+beating the Baboon King leads to Sugarplum Peaks level 1. Beating the Gingerbread Nutcracker, the
+last boss in `MAP_ORDER`, leads to Victory.
 Strong heroes: Ant and Elfvis. Weak heroes: Penguin and Santa. These are the existing lists.
 
 ### Terrain and movement
@@ -587,7 +588,8 @@ shown to players. Players see `MAP_NAMES.forest` (`'MOSSVINE WILDS'`) and `MAP_T
 
 ## Sugarplum Peaks (world 6)
 
-Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Not built. The
+Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Built on
+`feat/sugarplum-peaks` (PR #39, review fixes done, awaiting merge). The
 user chose the name (replacing "Candyland", because "Candyland" and "Candy Land" are registered
 Hasbro trademarks), the boss (the Gingerbread Nutcracker), his helpers (gingerbread minis and
 evil elves, in turns), the enemies and both power-ups (pink confirmed 2026-12-19). Decisions shared with Mossvine Wilds are in ADR 0012.

@@ -11,36 +11,39 @@ reports drift.
 
 ## Where things live
 
-| Path                          | What it holds                                                          |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `src/main.ts`                 | Phaser game config and scene list. Dev-only `window.__game`            |
-| `src/constants.ts`            | Game data: maps, heroes, difficulties, power-ups, screen size          |
-| `src/game/level.ts`           | Seeded level generation and spawn tables                               |
-| `src/game/enemies.ts`         | Enemy kinds and their behaviour                                        |
-| `src/game/bosses.ts`          | Bosses and their move queues                                           |
-| `src/scenes/GameScene.ts`     | The level: hero, physics, HUD, power-ups, checkpoints, puzzle gate     |
-| `src/scenes/MenuScenes.ts`    | Boot, title, hero select (and gold switch), pause, game over, victory  |
-| `src/scenes/PuzzleScene.ts`   | Riddle, brain teaser and hangman overlay                               |
-| `src/scenes/ControlsScene.ts` | Key rebinding screen                                                   |
-| `src/controls.ts`             | Key bindings, saved bindings, `ActionKeys`                             |
-| `src/touch.ts`                | Touch mode detection and on-screen button state (read by `ActionKeys`) |
-| `src/ui/TouchControls.ts`     | Joystick, ATTACK, SPECIAL and menu button, drawn over the level        |
-| `src/orientation.ts`          | Landscape in touch mode: fullscreen and lock, or CSS rotation          |
-| `src/log.ts`                  | In-memory diagnostics log: levels, categories, counters (ADR 0010)     |
-| `src/diag.ts`                 | `?diag=1` panel, browser and Phaser input listeners, watchdogs         |
-| `src/save.ts`                 | Progress in localStorage, validated on load                            |
-| `src/art.ts`, `src/sfx.ts`    | All art (pixel maps, backgrounds per world) and sound (Web Audio)      |
-| `src/puzzles.ts`              | Puzzle banks                                                           |
-| `public/_headers`             | Security headers (CSP and others) applied by Cloudflare                |
-| `wrangler.jsonc`              | Cloudflare Worker settings (serves `dist`)                             |
-| `tests/e2e/`                  | Playwright journeys and the production header checks                   |
-| `scripts/`                    | CI bundle size check and its budget (Phaser in its own chunk)          |
-| `docker/pen-test/`            | Container `pen-tester` probes in (`.dockerignore` is an allow list)    |
-| `docs/spec/`                  | Source of truth: game design, controls, privacy, deployment            |
-| `docs/decisions/`             | ADRs. Read before changing a decided approach                          |
-| `docs/STATUS.md`              | Current phase, open questions, TODOs                                   |
-| `.claude/`                    | Agents, skills, rules, hooks (tests in `.claude/hooks/hooks.test.mjs`) |
-| `.github/`                    | CI, Dependabot, the TypeScript 7 watch and the PR template             |
+| Path                          | What it holds                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| `src/main.ts`                 | Phaser game config and scene list. Dev-only `window.__game`                             |
+| `src/constants.ts`            | Game data: maps, heroes, difficulties, power-ups, screen size                           |
+| `src/game/level.ts`           | Seeded level generation and spawn tables                                                |
+| `src/game/enemies.ts`         | Enemy kinds and their behaviour                                                         |
+| `src/game/bosses.ts`          | Bosses and their move queues                                                            |
+| `src/game/forest.ts`          | Mossvine Wilds rules: flytrap, fire ants, mosquito, branches, chimp, fairy              |
+| `src/game/candy.ts`           | Sugarplum Peaks rules: gumball landing and pops, reindeer pit lookahead, lobs           |
+| `src/game/steps.ts`           | Physics step counting: `StepMeter`, `stepsTimedOut`, `PHYSICS_STEP_MS`, `closeOpenMove` |
+| `src/scenes/GameScene.ts`     | The level: hero, physics, HUD, power-ups, checkpoints, puzzle gate                      |
+| `src/scenes/MenuScenes.ts`    | Boot, title, hero select (and gold switch), pause, game over, victory                   |
+| `src/scenes/PuzzleScene.ts`   | Riddle, brain teaser and hangman overlay                                                |
+| `src/scenes/ControlsScene.ts` | Key rebinding screen                                                                    |
+| `src/controls.ts`             | Key bindings, saved bindings, `ActionKeys`                                              |
+| `src/touch.ts`                | Touch mode detection and on-screen button state (read by `ActionKeys`)                  |
+| `src/ui/TouchControls.ts`     | Joystick, ATTACK, SPECIAL and menu button, drawn over the level                         |
+| `src/orientation.ts`          | Landscape in touch mode: fullscreen and lock, or CSS rotation                           |
+| `src/log.ts`                  | In-memory diagnostics log: levels, categories, counters (ADR 0010)                      |
+| `src/diag.ts`                 | `?diag=1` panel, browser and Phaser input listeners, watchdogs                          |
+| `src/save.ts`                 | Progress in localStorage, validated on load                                             |
+| `src/art.ts`, `src/sfx.ts`    | All art (pixel maps, backgrounds per world) and sound (Web Audio)                       |
+| `src/puzzles.ts`              | Puzzle banks                                                                            |
+| `public/_headers`             | Security headers (CSP and others) applied by Cloudflare                                 |
+| `wrangler.jsonc`              | Cloudflare Worker settings (serves `dist`)                                              |
+| `tests/e2e/`                  | Playwright journeys and the production header checks                                    |
+| `scripts/`                    | CI bundle size check and its budget (Phaser in its own chunk)                           |
+| `docker/pen-test/`            | Container `pen-tester` probes in (`.dockerignore` is an allow list)                     |
+| `docs/spec/`                  | Source of truth: game design, controls, privacy, deployment                             |
+| `docs/decisions/`             | ADRs. Read before changing a decided approach                                           |
+| `docs/STATUS.md`              | Current phase, open questions, TODOs                                                    |
+| `.claude/`                    | Agents, skills, rules, hooks (tests in `.claude/hooks/hooks.test.mjs`)                  |
+| `.github/`                    | CI, Dependabot, the TypeScript 7 watch and the PR template                              |
 
 ## How a level runs
 
@@ -48,7 +51,7 @@ Boot draws the shared art (heroes, enemies, tiles, HUD) once, then Title. Each w
 background layers are drawn when the world starts and removed when it ends, through
 `useWorldBackgrounds` in `src/art.ts` (ADR 0013).
 The menus keep Desert and Tundra. Game builds the level from `buildLevel(map, level)`, then each frame reads input
-through `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates enemies and shots and spawns enemies. Pause,
+through `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates enemies and shots and spawns enemies. Timed moves that depend on movement count Arcade physics steps from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update` calls, so they last the same on 60 Hz and 120 Hz screens. Pause,
 Puzzle and the gold power-up Select run as overlays on top of the paused Game and report back
 through `gameSceneOf`. Reaching the exit saves progress and starts the next level. Beating a boss
 moves to the next map in `MAP_ORDER`, or to Victory after the last one.

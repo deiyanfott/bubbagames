@@ -7,7 +7,8 @@ panel (ADR 0010, PR #18).
 **Merged:** Mossvine Wilds (world 5) as #32 and the pen-test container as #33 (main at ee0d225).
 **This phase: Sugarplum Peaks (world 6) on `feat/sugarplum-peaks`**, following the Sugarplum
 Peaks build plan in ADR 0012 (steps 0 to 9, the user's decisions 1 to 7 accepted on 2026-12-20).
-PR #39 (draft) is in review fixes P1 to P6 (docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md).
+PR #39: review fixes P1 to P7 done (docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md), CI
+green, awaiting merge.
 
 ## Open questions (user)
 
@@ -177,8 +178,10 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 `'candy'`. The user accepted the plan's decisions 1 to 7 on 2026-12-20.
 
 - [x] Step 0: a fourth CI shard (PR #36).
-- [ ] Review fixes P1 to P6 in docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md. P2 checks
-      whether one `update` equals one physics step at 120 Hz (it also covers `poundTimedOut`).
+- [x] Review fixes P1 to P6 in docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md. P2
+      confirmed the gap: forced to 120 fps, 5 s gave 552 updates but only 297 physics steps. Steps
+      are now counted from Phaser's `worldstep` event through `StepMeter` in `src/game/steps.ts`,
+      which also fixes the Baboon King's pound.
 - [x] User decisions (2026-12-21): a walking reindeer also turns back at a caramel pit edge (in
       P1 and P5), and the 120 Hz physics-step fix (P2) goes in this PR.
 - [x] `pen-tester` in the container before the merge. Rerun in the container on 2026-12-21: PASS

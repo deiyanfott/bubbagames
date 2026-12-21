@@ -16,6 +16,10 @@ the step counting (code #4, code #5, the frame-rate note).
 Order: game-dev does P1 and P2 first, then P3 and P4. test-writer does P5 after P1 and P6 after
 P2. The user answered both questions below on 2026-12-21. No coverage threshold may go down.
 
+**Done (2026-12-21):** P1 to P6 are committed on the branch and CI is green. P1 to P4 by game-dev
+in 4356b66, d0fcbd4, 42f8eed, a9acfc8 and f8d4689. P5 and P6 by test-writer in e6f628b, c3e5e6e
+and 4e0d225.
+
 ## Questions for the user
 
 1. code #14: should a walking reindeer also stop at a caramel pit edge? Today only a charging
@@ -31,7 +35,7 @@ P2. The user answered both questions below on 2026-12-21. No coverage threshold 
 
 ## FIX NOW
 
-### P1. Gumball, reindeer and blue against sweets (code #1, #4, #6, #8, perf #1, tests #7 code side)
+### P1. Gumball, reindeer and blue against sweets (code #1, #4, #6, #8, perf #1, tests #7 code side) (done)
 
 - Owner: game-dev
 - Files: `src/game/enemies.ts`, `src/game/candy.ts`, `src/game/candy.test.ts`,
@@ -57,7 +61,10 @@ P2. The user answered both questions below on 2026-12-21. No coverage threshold 
   the warning x, and `reindeerFloorAhead` at both edges of a pit in both directions. The P5
   journeys pass.
 
-### P2. Physics steps counted from the physics world (code #5, the frame-rate note, code #7)
+### P2. Physics steps counted from the physics world (code #5, the frame-rate note, code #7) (done)
+
+Result: forced to 120 fps, 5 s gave 552 updates and 297 physics steps. Steps are counted from
+`worldstep` through `StepMeter` in `src/game/steps.ts`.
 
 - Owner: game-dev
 - Files: new `src/game/steps.ts` and `src/game/steps.test.ts`, `src/game/bosses.ts`,
@@ -85,7 +92,7 @@ P2. The user answered both questions below on 2026-12-21. No coverage threshold 
   `pnpm test`, `candy.spec.ts` and `forest.spec.ts` pass, and pass again with
   `E2E_CPU_THROTTLE=80`.
 
-### P3. Boss tidy-ups (code #9 to #13, perf #2)
+### P3. Boss tidy-ups (code #9 to #13, perf #2) (done)
 
 - Owner: game-dev
 - Files: `src/game/bosses.ts`, `src/art.ts`
@@ -98,7 +105,7 @@ P2. The user answered both questions below on 2026-12-21. No coverage threshold 
 - Check: `pnpm typecheck`, `pnpm lint` and `pnpm test` pass. Boss journeys in `candy.spec.ts`
   pass.
 
-### P4. README power-up table (code #2, #3)
+### P4. README power-up table (code #2, #3) (done)
 
 - Owner: game-dev (README is outside `docs/`)
 - Files: `README.md`
@@ -109,7 +116,7 @@ P2. The user answered both questions below on 2026-12-21. No coverage threshold 
   `pnpm format` reformats it (proof Prettier now sees a table) and leaves it unchanged on a
   second run.
 
-### P5. Landing and blue journeys (tests #1, #2, #3, #6, #7 test side)
+### P5. Landing and blue journeys (tests #1, #2, #3, #6, #7 test side) (done)
 
 - Owner: test-writer, after P1
 - Files: `tests/e2e/candy.spec.ts`, `tests/e2e/touch-menus.spec.ts`, `tests/e2e/helpers.ts`,
@@ -136,7 +143,7 @@ P2. The user answered both questions below on 2026-12-21. No coverage threshold 
   (try each once by hand, then revert). The new journeys add at most 90 s of CI time across the
   shards.
 
-### P6. Test names and the throttle hook (tests #9, #11)
+### P6. Test names and the throttle hook (tests #9, #11) (done)
 
 - Owner: test-writer, after P2
 - Files: `tests/e2e/helpers.ts`, `tests/e2e/candy.spec.ts`, `tests/e2e/touch-candy.spec.ts`,

@@ -15,7 +15,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
   | Mossvine Wilds  | 5      | The Baboon King            | Ravines, boulders, falling branches, flytraps, fire ants                   |
   | Sugarplum Peaks | 5      | The Gingerbread Nutcracker | Caramel pits, candy cane statues, falling gumballs, whipped cream shooters |
 
-  The Coral Reef is fully underwater: you swim all the way, one stroke per press of Jump (one tap on a touch screen). Sugarplum Peaks is a sweet land of caramel pits and candy cane statues. Its enemies are whipped cream shooters, falling gumballs, reindeer, marshmallow monsters, candy cane statues, evil elves and gingerbread minis. Levels get longer, with more enemies and hazards, as you go.
+  The Coral Reef is fully underwater: you swim all the way, one stroke per press of Jump (one tap on a touch screen). Sugarplum Peaks is a sweet land of caramel pits and candy cane statues. Its enemies are whipped cream shooters, falling gumballs, reindeer, marshmallow monsters, evil elves and gingerbread minis. Levels get longer, with more enemies and hazards, as you go.
 
 - **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game. A gold power-up offers a switch (you can say no).
 
