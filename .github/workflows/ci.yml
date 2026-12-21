@@ -1,10 +1,17 @@
 name: CI
 
+# Records the base each run started against. pr-title.yml reads it to tell whether CI has run
+# since a PR's base changed. Pushes to main show `CI, base main`.
+run-name: 'CI, base ${{ github.base_ref || github.ref_name }}'
+
 # Checks every pull request so a broken change can't reach main. Deployment itself is done by
 # Cloudflare Workers Builds (see wrangler.jsonc and docs/spec/deployment.md).
+#
+# PR edits go to pr-title.yml, not here, so a description edit never starts or cancels the
+# journeys. Don't add `edited` back (ADR 0011, amendment 2026-12-21).
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
 
@@ -102,7 +109,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Slowest shard measured 10.2 min with three shards, about 13 estimated on a slow runner (ADR 0011).
+    # Slowest shard measured 10.9 min with four shards while the repo was private and 6.6 min since
+    # it went public (PR #36, ADR 0011 note 2026-12-21).
     timeout-minutes: 20
     strategy:
       # One failing shard must not cancel the others, or the merged report would be incomplete.
@@ -186,28 +194,5 @@ jobs:
           fi
           if [ "$SHARD_RESULT" != "success" ]; then
             echo "The e2e shards finished as: $SHARD_RESULT"
-            exit 1
-          fi
-
-  pr-title:
-    # Squash merging uses the PR title as the commit message on main, so it must follow
-    # Conventional Commits (.claude/rules/git.md). Dependabot's titles are generated
-    # ("build(deps): Bump x from 1 to 2") and always start the description with a capital, which
-    # Dependabot can't change, so its PRs are skipped. Checked on the PR author, not the actor,
-    # so a person editing a Dependabot PR doesn't change the result.
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: PR title follows Conventional Commits
-        env:
-          # Passed through an environment variable, never inlined, so a crafted title can't
-          # inject shell commands.
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          pattern='^(feat|fix|docs|refactor|perf|test|build|ci|chore|style|revert)(\([a-z0-9-]+\))?!?: [a-z0-9].*[^.]$'
-          if [[ ! "$TITLE" =~ $pattern ]] || [ ${#TITLE} -gt 100 ]; then
-            echo "PR title must look like 'feat(levels): add Coral Reef map' (lower case, no full stop, 100 characters max)."
-            echo "Got: $TITLE"
             exit 1
           fi
