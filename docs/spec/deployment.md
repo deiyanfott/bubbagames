@@ -64,12 +64,27 @@ Anything else, or a file list it can't work out, gives `code=true`. The `e2e` ga
 passes when the shards passed or were skipped for `code=false`. `check` and `pr-title` run on every
 change.
 
+A push to a PR that already has code is also skipped when the push itself changes only docs, is a
+plain fast-forward with no merge commit, and the earlier head's `CI` run passed `e2e` on the same
+base tip (ADR 0011, second amendment 2026-12-21, revised the same day). The base tip is the first
+parent of the merge commit `actions/checkout` builds, not the event's `base.sha`, which GitHub
+doesn't refresh when the base branch moves. Every PR run uploads a one-line artifact named
+`ci-base-<tip>` (30-day retention, also on runs that skip the shards, so docs pushes chain). A failed upload
+doesn't fail the run (`continue-on-error`), it only makes the next docs push run the journeys.
+`changes` looks up green runs of this repository's `CI` for the earlier head, from the PR's own
+head repository, and trusts one only when its `e2e` job passed and it lists an artifact named exactly `ci-base-<tip>` for the current
+tip. Run titles are `CI, base <ref>` and carry no SHA. Any doubt runs the journeys. The logic
+lives in `scripts/ci-changes.sh`, which `changes` calls and `scripts/ci-changes.test.mjs` tests
+with a stub `gh` (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md). Within `CI`
+only `changes` has `actions: read`. The `PR title` workflow's guard has it too.
+
 Editing a PR's title or description starts only the `PR title` workflow, never `CI` (ADR 0011,
 amendment 2026-12-21). GitHub can't tell `CI` which part of a PR was edited, and an edit run with
 skipped jobs could hide or cancel a real run on the same commit. Retargeting a PR to another base
 is also an edit, so `CI` doesn't rerun by itself. On every edit the guard step reads the base
-branch of the newest `CI` run for the PR's head commit (each run records it in its title,
-`CI, base main`) and turns `pr-title` red when it isn't the current base. Later edits keep it red.
+branch of the newest `CI` run for the PR's head commit (each run records it in its title, for
+example `CI, base main`) and turns `pr-title` red when the title isn't exactly
+`CI, base <current base>`. Later edits keep it red.
 Closing and reopening the PR (or pushing) reruns `CI` against the new base and clears it. The
 guard step runs on every event, for Dependabot's PRs too, and needs `actions: read`.
 

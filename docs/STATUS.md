@@ -4,11 +4,12 @@
 Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
-**Merged:** Mossvine Wilds (world 5) as #32 and the pen-test container as #33 (main at ee0d225).
-**This phase: Sugarplum Peaks (world 6) on `feat/sugarplum-peaks`**, following the Sugarplum
-Peaks build plan in ADR 0012 (steps 0 to 9, the user's decisions 1 to 7 accepted on 2026-12-20).
-PR #39: review fixes P1 to P7 done (docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md), CI
-green, awaiting merge.
+**Merged:** Mossvine Wilds (world 5) as #32, the pen-test container as #33 and Sugarplum Peaks
+(world 6) as #39 (main at 2a57376). Sugarplum's real-device check (S6) and its FIX LATER items
+are still open.
+**This phase: skip the journeys on docs-only pushes to a PR** (ADR 0011, second amendment) on
+`ci/skip-e2e-on-docs-only-pushes` (PR #40): acceptance steps 1 to 8 passed, review fixes C1 to
+C3 done, awaiting merge.
 
 ## Open questions (user)
 
@@ -242,6 +243,22 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (perf #4 of the W2 review).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
+- [ ] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
+      base tip (ADR 0011, second amendment 2026-12-21, revised the same day). `game-dev`, branch
+      `ci/skip-e2e-on-docs-only-pushes`, PR #40. The base tip is the merge commit's first parent,
+      recorded as a `ci-base-<sha>` artifact on every PR run, and runs are titled
+      `CI, base <ref>`. The first design matched the event's `base.sha`, which GitHub doesn't
+      refresh when the base moves, so its step 4 failed. Acceptance steps 1 to 8 passed on the
+      revised design on 2026-12-21. Step 9 (a push to `main` runs as before) is checked after the
+      merge.
+- [x] PR #40 review fixes (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md): C1
+      (`game-dev`, logic to `scripts/ci-changes.sh`, same-repo filter, non-fatal upload, drop the
+      `at` prefix from the guard, 1f6e4e8) and C2 (`test-writer`, `scripts/ci-changes.test.mjs`,
+      3c7923d). C3 (docs) is done. Reruns on 2026-12-21: steps 1 and 2, a "Re-run all jobs" on the
+      step 2 run and the description part of 8 all passed.
+- [ ] Run actionlint and shellcheck in the `check` job (shellcheck also covers
+      `scripts/ci-changes.sh`, which actionlint doesn't read), with a pinned binary or image and no new third-party
+      action (PR #40 review, tests #5).
 - [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
       each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
       reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR

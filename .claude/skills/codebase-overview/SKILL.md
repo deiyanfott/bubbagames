@@ -37,7 +37,7 @@ reports drift.
 | `public/_headers`             | Security headers (CSP and others) applied by Cloudflare                                 |
 | `wrangler.jsonc`              | Cloudflare Worker settings (serves `dist`)                                              |
 | `tests/e2e/`                  | Playwright journeys and the production header checks                                    |
-| `scripts/`                    | CI bundle size check and its budget (Phaser in its own chunk)                           |
+| `scripts/`                    | CI helpers: bundle size check and budget, `ci-changes.sh` (the e2e skip decision)       |
 | `docker/pen-test/`            | Container `pen-tester` probes in (`.dockerignore` is an allow list)                     |
 | `docs/spec/`                  | Source of truth: game design, controls, privacy, deployment                             |
 | `docs/decisions/`             | ADRs. Read before changing a decided approach                                           |

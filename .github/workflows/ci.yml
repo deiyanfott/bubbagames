@@ -1,8 +1,10 @@
 name: CI
 
-# Records the base each run started against. pr-title.yml reads it to tell whether CI has run
-# since a PR's base changed. Pushes to main show `CI, base main`.
-run-name: 'CI, base ${{ github.base_ref || github.ref_name }}'
+# Records the base ref each run started against. pr-title.yml reads it to tell whether CI has run
+# since a PR's base changed. The title carries the ref only. The base tip lives in the
+# `ci-base-<sha>` artifact that `changes` uploads, because the event's base SHA goes stale when the
+# base branch moves.
+run-name: CI, base ${{ github.base_ref || github.ref_name }}
 
 # Checks every pull request so a broken change can't reach main. Deployment itself is done by
 # Cloudflare Workers Builds (see wrangler.jsonc and docs/spec/deployment.md).
@@ -59,11 +61,20 @@ jobs:
   # minutes. `check` still runs on every change, so formatting, the dash check and the hook tests
   # cover those files. Anything this job can't work out counts as code, so it fails toward running
   # the tests. See docs/decisions/0011-parallel-ci-tests.md.
+  #
+  # On a `synchronize` push, a PR that already has code may still skip the journeys when the push
+  # itself is docs-only and the earlier head passed them on the same base (second amendment).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Job permissions replace the workflow's, so contents is repeated. Only this job reads runs.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      reason: ${{ steps.diff.outputs.reason }}
+      run_url: ${{ steps.diff.outputs.run_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,33 +82,39 @@ jobs:
           fetch-depth: 0
       - name: List the changed files
         id: diff
-        # SHAs come in through environment variables, never inlined into the script.
+        # SHAs, refs and the token come in through environment variables, never inlined into the
+        # script or a jq program. Artifact names and repositories are compared in bash. The logic lives in the script so a
+        # test can run it (scripts/ci-changes.test.mjs).
         env:
           EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            base="$PR_BASE" head="$PR_HEAD" range="..."
-          else
-            base="$PUSH_BEFORE" head="$PUSH_AFTER" range=".."
-          fi
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
-            || ! files=$(git diff --name-only "$base$range$head"); then
-            echo "Could not list the changed files, so the journeys run."
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          printf '%s\n' "$files"
-          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|\.claude/|docker/)|\.md$|^LICENSE$|^\.dockerignore$' | grep -c . || true)
-          if [ "$code" -gt 0 ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Only docs or Claude config changed, so the journeys are skipped."
-            echo "code=false" >> "$GITHUB_OUTPUT"
-          fi
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: bash scripts/ci-changes.sh
+      # Records the base tip this run tested against. A later docs-only push skips the journeys only
+      # when the earlier run has the same name. Skipped runs upload it too, so chains keep working.
+      - name: Record the base tip
+        if: github.event_name == 'pull_request' && steps.diff.outputs.base_tip != ''
+        env:
+          BASE_TIP: ${{ steps.diff.outputs.base_tip }}
+        run: printf '%s\n' "$BASE_TIP" > "$RUNNER_TEMP/base-tip.txt"
+      - name: Keep the base tip record
+        if: github.event_name == 'pull_request' && steps.diff.outputs.base_tip != ''
+        # A lost record only makes the next docs push run the journeys, so it must not fail CI.
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-base-${{ steps.diff.outputs.base_tip }}
+          path: ${{ runner.temp }}/base-tip.txt
+          retention-days: 30
+          overwrite: true
 
   # The journeys run in four shards, each on its own runner with one worker, so every shard has the
   # same timing as the whole suite had on one runner (the margins from the PR #18 review still
@@ -142,7 +159,8 @@ jobs:
 
   # The gate keeps the check name "e2e", so a future ruleset can require one stable name instead of
   # "e2e-shard (1, 4)" and so on. It merges the blob reports only when a shard did not pass. It also
-  # passes when the shards were skipped because no code changed, so docs-only PRs still show green.
+  # passes when the shards were skipped because no code changed (the whole PR is docs-only, or a
+  # docs-only push followed a verified green run), so those PRs still show green.
   e2e:
     needs: [changes, e2e-shard]
     if: ${{ !cancelled() }}
@@ -187,9 +205,16 @@ jobs:
         env:
           SHARD_RESULT: ${{ needs.e2e-shard.result }}
           CODE: ${{ needs.changes.outputs.code }}
+          REASON: ${{ needs.changes.outputs.reason }}
+          RUN_URL: ${{ needs.changes.outputs.run_url }}
         run: |
           if [ "$SHARD_RESULT" = "skipped" ] && [ "$CODE" = "false" ]; then
-            echo "No code changed, so the journeys were skipped."
+            if [ "$REASON" = "incremental" ]; then
+              echo "Only docs changed in this push, and the earlier run passed the journeys on the same base tip, so they were skipped."
+              echo "Earlier run: $RUN_URL"
+            else
+              echo "No code changed in this PR, so the journeys were skipped."
+            fi
             exit 0
           fi
           if [ "$SHARD_RESULT" != "success" ]; then
