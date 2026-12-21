@@ -1750,12 +1750,7 @@ function nutcrackerFrame(c: CanvasRenderingContext2D, open: boolean) {
     ...(open ? NUTCRACKER_JAW_OPEN : NUTCRACKER_JAW_CLOSED),
     ...NUTCRACKER_BODY,
   ];
-  mirror(half).forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      const colour = NUTCRACKER_LEGEND[row[x]];
-      if (colour) dot(c, colour, x, y);
-    }
-  });
+  paintRows(c, mirror(half), NUTCRACKER_LEGEND);
 }
 
 /** A walnut shell, 8 by 8: the hard shell the Nutcracker spits. */

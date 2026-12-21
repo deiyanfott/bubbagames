@@ -84,7 +84,10 @@ export function poundTimedOut(steps: number, limitMs: number = POUND_END_MS): bo
   return stepsTimedOut(steps, limitMs);
 }
 
-/** Both texture keys of every boss, built once so the per-frame animation allocates no strings. */
+/**
+ * Both texture keys of every boss, built once so the per-frame animation allocates no strings. The
+ * cast is safe because the keys come from `BOSS_QUEUES`, which has one entry per `BossKind`.
+ */
 const BOSS_FRAME_KEYS = Object.fromEntries(
   Object.keys(BOSS_QUEUES).map((k) => [k, [`${k}_0`, `${k}_1`] as const]),
 ) as Record<BossKind, readonly [string, string]>;
@@ -112,7 +115,8 @@ export function fallTimeMs(speed: number, gravity: number, dropY: number, floorY
 /** A branch is released this long before its warning ends, so it lands as the warning does. */
 export const DRUM_FALL_LEAD_MS = fallTimeMs(DRUM_FALL_SPEED, GRAVITY, DRUM_DROP_Y, GROUND_Y);
 /** Chimps arrive on the floor and evil fairies in the air (spec, Boss moves). */
-const CHIMP_SUMMON_Y = GROUND_Y - 40;
+const GROUND_SUMMON_Y = GROUND_Y - 40;
+const CHIMP_SUMMON_Y = GROUND_SUMMON_Y;
 const FAIRY_SUMMON_Y = GROUND_Y - 200;
 
 /**
@@ -130,7 +134,8 @@ const CRACK_END_MS = 600;
 /** How long the jaw stays open after a clack. */
 const CLACK_OPEN_MS = 180;
 const HOP_LIFT = 720;
-const HOP_REST_MS = 300;
+/** The least air time before a touch of the floor counts as the hop's landing. */
+const HOP_MIN_AIR_MS = 300;
 const HOP_END_MS = 3000;
 const RAIN_WARN_MS = 900;
 const RAIN_WARN_STEP_MS = 150;
@@ -147,7 +152,7 @@ export function rainCount(rage: boolean): number {
   return rage ? 6 : 4;
 }
 
-/** When gumball `i` of the rain shows its warning for, and when it is released (ms after the move starts). */
+/** When gumball `i`'s warning ends and when it is released, in ms after the move starts. */
 export function rainTiming(i: number): { warnMs: number; releaseMs: number } {
   const warnMs = RAIN_WARN_MS + i * RAIN_WARN_STEP_MS;
   return { warnMs, releaseMs: warnMs - RAIN_FALL_LEAD_MS };
@@ -226,7 +231,7 @@ export function nutcrackerSummon(host: SummonHost, move: 'minis' | 'elves'): Ene
     host,
     'nutcracker',
     BOSS_SUMMONS.nutcracker[move === 'minis' ? 0 : 1],
-    GROUND_Y - 40,
+    GROUND_SUMMON_Y,
   );
 }
 
@@ -358,7 +363,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
     this.moveSteps += this.stepMeter.take(g.physicsSteps);
-    this.setTexture(BOSS_FRAME_KEYS[this.bossKind][this.frameFor(t)]);
+    const frameKey = BOSS_FRAME_KEYS[this.bossKind][this.frameFor(t)];
+    if (this.texture.key !== frameKey) this.setTexture(frameKey);
     if (this.hp <= 0) {
       b.setVelocity(0, 0);
       return;
@@ -722,7 +728,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           b.setVelocity((p.x - this.x) * 0.9, -HOP_LIFT);
         } else if (
           this.step === 1 &&
-          stepsTimedOut(this.moveSteps - this.stepsAtPhase, HOP_REST_MS) &&
+          stepsTimedOut(this.moveSteps - this.stepsAtPhase, HOP_MIN_AIR_MS) &&
           onGround
         ) {
           b.setVelocityX(0);
