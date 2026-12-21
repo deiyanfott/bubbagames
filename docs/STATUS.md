@@ -248,7 +248,8 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       code push ran the shards, a docs-only push skipped them and the gate linked the earlier run.
       Step 3 passed too: a second docs push chained off the skipped run. Step 6: a docs push
       during a code run ran the shards, because the cancelled code run never passed. A retarget turned
-      the `pr-title` guard red until the next push ran CI against the new base.
+      the `pr-title` guard red until the next push ran CI against the new base. A docs push on
+      that base then skipped again.
 - [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
       each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
       reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR
