@@ -1,6 +1,6 @@
 // Mossvine Wilds journeys (docs/spec/game-design.md, "Mossvine Wilds (world 5)", ADR 0012 F5 and
 // step 7). Nothing here depends on the frame rate: each check waits for a log entry or a game
-// state.
+// state. Set `E2E_CPU_THROTTLE=80` to run the file on a slowed page.
 //
 // `quiet`, `placeHero` and the power and hit shortcuts are set-up shortcuts. They stop the level's
 // own spawns from acting mid-test and put the hero where the rule under test applies. The keys
@@ -14,6 +14,7 @@ import {
   holdUntil,
   logEntries,
   openGame,
+  throttleCpuFromEnv,
   waitForScene,
 } from './helpers';
 
@@ -56,6 +57,7 @@ interface ForestScene {
 
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
+  await throttleCpuFromEnv(page);
 });
 
 /** Stops the level's own spawns and makes the hero safe, so only the thing under test acts. */

@@ -63,7 +63,7 @@ describe('levels and maps', () => {
     expect(LEVELS_PER_MAP).toBe(BOSS_LEVEL);
   });
 
-  it('plays the released maps in order: Desert, Tundra, Cloud Palace, Coral Reef, Mossvine Wilds', () => {
+  it('plays the released maps in order: Desert, Tundra, Cloud Palace, Coral Reef, Mossvine Wilds, Sugarplum Peaks', () => {
     expect(MAP_ORDER).toEqual(['desert', 'tundra', 'cloud', 'coral', 'forest', 'candy']);
   });
 

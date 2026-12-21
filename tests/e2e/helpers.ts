@@ -575,8 +575,9 @@ export async function waitForMap(page: Page, map: string) {
 }
 
 /**
- * Slows the page's CPU when `E2E_CPU_THROTTLE` is set (for example 4), to check by hand that a
- * journey does not depend on a fast frame rate. Does nothing when the variable is unset. The
+ * Slows the page's CPU when `E2E_CPU_THROTTLE` is set (for example 80), to check by hand that a
+ * journey does not depend on a fast frame rate. 80 is the example because 4 did not slow the
+ * game enough to show a frame-rate dependency. Does nothing when the variable is unset. The
  * setting stays for the page's later navigations.
  */
 export async function throttleCpuFromEnv(page: Page) {
