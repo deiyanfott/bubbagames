@@ -568,7 +568,8 @@ keeps `code=true`:
 1. The event is `pull_request` with action `synchronize`. `opened`, `reopened` and pushes to
    `main` keep today's behaviour. CI doesn't listen to `ready_for_review` and doesn't need to:
    marking a draft ready changes no commit, and the head already has its CI result.
-2. `github.event.before` and `github.event.after` are both 40 hex characters and `before` is not
+2. `github.event.before` and `github.event.after` are both 40 or 64 hex characters (this repository uses SHA-256
+   object names, found on PR #40's first run) and `before` is not
    all zeros.
 3. `git merge-base --is-ancestor "$BEFORE" "$AFTER"` succeeds. A force-push or rebase fails it,
    or `before` isn't in the clone at all, which also fails.
