@@ -9,9 +9,11 @@ import {
   GAME_WAIT_MS,
   gameSnapshot,
   holdUntil,
+  mapSelectView,
   openGame,
   press,
-  waitForMap,
+  startWorld,
+  storedSaveV2,
   waitForScene,
   worldArtLog,
   worldTextureCount,
@@ -225,39 +227,44 @@ test('reaching the exit starts the next level and saves progress', async ({ page
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'cloud', level: 3, character: 'fairy' });
 });
 
-test('beating the Tundra boss moves on to the Cloud Palace', async ({ page }) => {
+test('beating the Tundra boss returns to map select, and the Cloud Palace starts from it', async ({
+  page,
+}) => {
   await openGame(page, '?map=tundra&level=6&char=santa');
   await waitForScene(page, 'Game');
   await expectArt(page, bgKeys('tundra'));
 
   await defeatBoss(page);
-  await waitForMap(page, 'cloud');
+  await waitForScene(page, 'MapSelect');
 
+  expect((await mapSelectView(page)).cleared).toEqual(['tundra']);
+  expect(await storedSaveV2(page)).toMatchObject({ cleared: ['tundra'], map: null, level: null });
+  await startWorld(page, 'cloud');
   const g = await gameSnapshot(page);
   expect([g.map, g.level]).toEqual(['cloud', 1]);
   await expectArt(page, bgKeys('cloud'));
 });
 
-test('beating the Desert boss moves on to the Tundra and swaps the menu world art', async ({
+test('beating the Desert boss returns to map select, which adds the Tundra art to the Desert art', async ({
   page,
 }) => {
   await openGame(page, '?map=desert&level=6&char=ant');
   await waitForScene(page, 'Game');
   await expectArt(page, bgKeys('desert'));
-  const desertTextures = await worldTextureCount(page, 'desert');
 
   await defeatBoss(page);
-  await waitForMap(page, 'tundra');
+  await waitForScene(page, 'MapSelect');
 
-  await expectArt(page, bgKeys('tundra'));
+  // Map select shows the two menu worlds. The Desert art is already there, so only the Tundra is drawn.
+  await expectArt(page, bgKeys('desert', 'tundra'));
   expect((await worldArtLog(page)).at(-1)).toEqual({
-    maps: 'tundra',
+    maps: 'desert,tundra',
     drawn: await worldTextureCount(page, 'tundra'),
-    removed: desertTextures,
+    removed: 0,
   });
 });
 
-test('the Storm King fights back, and beating him leads to Coral Reef level 1', async ({
+test('the Storm King fights back, and beating him returns to map select with the Cloud Palace cleared', async ({
   page,
 }) => {
   await openGame(page, '?map=cloud&level=6&char=fairy');
@@ -279,36 +286,38 @@ test('the Storm King fights back, and beating him leads to Coral Reef level 1', 
   );
   const moves = await handle.jsonValue();
   await defeatBoss(page);
-  await waitForMap(page, 'coral');
+  await waitForScene(page, 'MapSelect');
 
-  await expectArt(page, bgKeys('coral'));
-  const g = await gameSnapshot(page);
-  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v2'));
-  expect([g.map, g.level]).toEqual(['coral', 1]);
-  expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'coral', level: 1 });
+  const saved = await storedSaveV2(page);
+  expect((await mapSelectView(page)).cleared).toEqual(['cloud']);
+  expect(saved).toMatchObject({ cleared: ['cloud'], map: null, level: null });
   expect(moves?.length).toBeGreaterThanOrEqual(3);
 });
 
-test('the Driftlight Empress leads to Mossvine Wilds level 1 with only forest art', async ({
+test('the Driftlight Empress returns to map select, and Mossvine Wilds starts with only forest art', async ({
   page,
 }) => {
   await openGame(page, '?map=coral&level=6&char=fairy');
   await waitForScene(page, 'Game');
   await expectArt(page, bgKeys('coral'));
-  const coralTextures = await worldTextureCount(page, 'coral');
 
   await defeatBoss(page);
-  await waitForMap(page, 'forest');
+  await waitForScene(page, 'MapSelect');
+  expect((await mapSelectView(page)).cleared).toEqual(['coral']);
 
+  // Taken here, because starting the world removes the menu art.
+  const menuTextures = await worldTextureCount(page, 'desert', 'tundra');
+
+  await startWorld(page, 'forest');
   await expectArt(page, bgKeys('forest'));
   const g = await gameSnapshot(page);
-  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v2'));
+  const saved = await storedSaveV2(page);
   expect([g.map, g.level]).toEqual(['forest', 1]);
-  expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'forest', level: 1 });
+  expect(saved).toMatchObject({ map: 'forest', level: 1, cleared: ['coral'] });
   expect((await worldArtLog(page)).at(-1)).toEqual({
     maps: 'forest',
     drawn: await worldTextureCount(page, 'forest'),
-    removed: coralTextures,
+    removed: menuTextures,
   });
 });
 

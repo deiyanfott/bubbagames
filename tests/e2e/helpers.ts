@@ -2,6 +2,7 @@
 // only the dev server exposes (see src/main.ts).
 import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
+import { MAP_ORDER, type MapId } from '../../src/constants';
 import type { GameScene } from '../../src/scenes/GameScene';
 
 declare global {
@@ -590,4 +591,117 @@ export async function throttleCpuFromEnv(page: Page) {
   if (!(rate > 1)) return;
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setCPUThrottlingRate', { rate });
+}
+
+/** A version 2 save in the shape `src/save.ts` stores. `map` and `level` null means map select. */
+export interface SeedSaveV2 {
+  character: string;
+  difficulty?: string;
+  cleared: string[];
+  map: string | null;
+  level: number | null;
+}
+
+/** Writes a version 2 save before the game loads. */
+export async function seedSaveV2(page: Page, save: SeedSaveV2) {
+  await page.goto('/');
+  await page.evaluate((s) => {
+    localStorage.setItem(
+      'bubbagames.biomebound.v2',
+      JSON.stringify({ v: 2, difficulty: 'normal', ...s }),
+    );
+  }, save);
+}
+
+/** The stored version 2 save, parsed, or null when there is none. */
+export async function storedSaveV2(page: Page): Promise<Record<string, unknown> | null> {
+  const raw = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v2'));
+  return raw === null ? null : (JSON.parse(raw) as Record<string, unknown>);
+}
+
+/** Whether the version 1 key is still in storage. */
+export async function hasV1Key(page: Page): Promise<boolean> {
+  return page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1') !== null);
+}
+
+/**
+ * Map select as the player sees it: the highlighted card, the worlds marked CLEARED, the worlds
+ * marked STRONG or WEAK, and the heading line with the hero and difficulty. Cards are matched to
+ * their marks by position, so a layout change does not break the tests.
+ */
+export interface MapSelectView {
+  index: number;
+  cleared: MapId[];
+  strong: MapId[];
+  weak: MapId[];
+  subtitle: string;
+}
+
+export async function mapSelectView(page: Page): Promise<MapSelectView> {
+  const raw = await page.evaluate(() => {
+    const s = window.__game.scene.getScene('MapSelect') as unknown as {
+      index: number;
+      frames: { x: number; y: number }[];
+      children: { list: { type: string; text?: string; x: number; y: number }[] };
+    };
+    const nearest = (x: number, y: number) =>
+      s.frames.reduce(
+        (best, f, i) =>
+          Math.hypot(f.x - x, f.y - y) < Math.hypot(s.frames[best].x - x, s.frames[best].y - y)
+            ? i
+            : best,
+        0,
+      );
+    const texts = s.children.list.filter((o) => o.type === 'Text');
+    const marked = (word: string) =>
+      texts.filter((t) => t.text === word).map((t) => nearest(t.x, t.y));
+    return {
+      index: s.index,
+      cleared: marked('CLEARED'),
+      strong: marked('STRONG'),
+      weak: marked('WEAK'),
+      subtitle: texts.find((t) => t.y < 100 && t.y > 60)?.text ?? '',
+    };
+  });
+  const names = (list: number[]) => list.map((i) => MAP_ORDER[i]);
+  return {
+    index: raw.index,
+    cleared: names(raw.cleared),
+    strong: names(raw.strong),
+    weak: names(raw.weak),
+    subtitle: raw.subtitle,
+  };
+}
+
+/** Centre of the map select card for `map`, read from the scene. */
+export async function mapCard(page: Page, map: MapId): Promise<{ x: number; y: number }> {
+  const index = MAP_ORDER.indexOf(map);
+  return page.evaluate((i) => {
+    const s = window.__game.scene.getScene('MapSelect') as unknown as {
+      frames: ({ x: number; y: number } | undefined)[];
+    };
+    const f = s.frames[i];
+    if (!f) throw new Error(`No map card ${i}`);
+    return { x: f.x, y: f.y };
+  }, index);
+}
+
+/** Moves the map select highlight to `map` with the arrow keys, the way a player does. */
+export async function moveToMap(page: Page, map: MapId) {
+  const target = MAP_ORDER.indexOf(map);
+  const { index } = await mapSelectView(page);
+  const COLS = 3;
+  if (Math.floor(index / COLS) !== Math.floor(target / COLS)) await press(page, 'ArrowDown');
+  const steps = ((((target % COLS) - (index % COLS)) % COLS) + COLS) % COLS;
+  for (let i = 0; i < steps; i++) await press(page, 'ArrowRight');
+  expect((await mapSelectView(page)).index).toBe(target);
+}
+
+/** On map select, highlights `map` and presses Enter, then waits for its level 1. */
+export async function startWorld(page: Page, map: MapId) {
+  await waitForScene(page, 'MapSelect');
+  await moveToMap(page, map);
+  await press(page, 'Enter');
+  await waitForScene(page, 'Game');
+  await waitForMap(page, map);
 }

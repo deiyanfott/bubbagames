@@ -14,7 +14,6 @@ import {
   holdUntil,
   openGame,
   press,
-  waitForMap,
   waitForScene,
   waitFrames,
   waitGameMs,
@@ -505,7 +504,7 @@ test('a hero with pink swims through seaweed', async ({ page }) => {
   expect((await gameSnapshot(page)).playerX).toBeGreaterThan(seaweedX);
 });
 
-test('the Driftlight Empress follows her moves in order, summons eels, and beating her leads to Mossvine Wilds', async ({
+test('the Driftlight Empress follows her moves in order, summons eels, and beating her returns to map select', async ({
   page,
 }) => {
   await startReef(page, 6, 'fairy');
@@ -540,7 +539,7 @@ test('the Driftlight Empress follows her moves in order, summons eels, and beati
   await page.evaluate(() => {
     (window.__game.scene.getScene('Game') as unknown as ReefScene).boss?.takeDamage(999);
   });
-  await waitForMap(page, 'forest');
+  await waitForScene(page, 'MapSelect');
 
   expect(seen.moves.filter((m) => m !== 'intro').slice(0, 6)).toEqual([
     'drift',

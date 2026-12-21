@@ -18,6 +18,7 @@ import {
   openGame,
   press,
   seedSave,
+  seedSaveV2,
   texturePixels,
   waitForScene,
   waitFrames,
@@ -63,13 +64,17 @@ test('the Title shows Desert and Tundra and nothing else', async ({ page }) => {
   await expectArt(page, MENU_KEYS);
 });
 
-test('a new game keeps the menu worlds on the hero select, then holds only the desert', async ({
+test('a new game keeps the menu worlds on the hero select and map select, then holds only the desert', async ({
   page,
 }) => {
   await openGame(page);
   await waitForScene(page, 'Title');
   await press(page, 'Enter'); // NEW GAME is first when there is no save
   await waitForScene(page, 'Select');
+  await expectArt(page, MENU_KEYS);
+
+  await press(page, 'Enter');
+  await waitForScene(page, 'MapSelect');
   await expectArt(page, MENU_KEYS);
 
   await press(page, 'Enter');
@@ -223,6 +228,13 @@ test('the Controls screen shows the menu worlds and the desert sky', async ({ pa
 test('VICTORY after the Gingerbread Nutcracker shows the menu worlds, and ENTER returns to the Title', async ({
   page,
 }) => {
+  // Five worlds are cleared, so this boss is the sixth clear and leads to Victory.
+  await seedSaveV2(page, {
+    character: 'fairy',
+    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
+    map: 'candy',
+    level: 6,
+  });
   await openGame(page, '?map=candy&level=6&char=fairy');
   await waitForScene(page, 'Game');
   const candyTextures = await worldTextureCount(page, 'candy');

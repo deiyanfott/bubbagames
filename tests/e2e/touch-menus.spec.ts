@@ -16,6 +16,7 @@ import {
   puzzleOption,
   puzzleState,
   seedSave,
+  seedSaveV2,
   selectState,
   tapTargetProblems,
   textAt,
@@ -275,6 +276,14 @@ test('GAME OVER: a held finger does nothing, TRY AGAIN restarts and BACK goes to
 });
 
 test('VICTORY: BACK TO TITLE is tapped', async ({ page }) => {
+  // Five worlds are cleared, so this boss is the sixth clear. Fewer would return to map select.
+  await seedSaveV2(page, {
+    character: 'fairy',
+    difficulty: 'easy',
+    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
+    map: 'candy',
+    level: 6,
+  });
   await startGame(page, '?map=candy&level=6&char=fairy&diff=easy');
   const fingers = await Fingers.on(page);
   expect(await hasSave(page)).toBe(true);
