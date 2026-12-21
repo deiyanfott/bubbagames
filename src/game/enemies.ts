@@ -29,7 +29,9 @@ import {
   ELF_RANGE_PX,
   ELF_SPEED,
   ELF_THROW_MS,
+  GUMBALL_ALIVE_WARN_MS,
   GUMBALL_BOUNCE_KEEP,
+  GUMBALL_PIT_Y,
   GUMBALL_ROLL_SPEED,
   GUMBALL_WARN_MS,
   HOP_MIN_STEPS,
@@ -1108,6 +1110,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (gumballBounced(this.data2.prevVy, b.velocity.y)) {
       this.data2.bounces += 1;
       if (this.data2.bounces === 2) this.steps = 0;
+      this.game2.sfxBoing();
+    }
+    if (!this.data2.warned && t - this.stateAt > GUMBALL_ALIVE_WARN_MS) {
+      this.data2.warned = 1;
+      log.warn('candy', 'gumball alive', {
+        x: Math.round(this.x),
+        y: Math.round(this.y),
+        vx: Math.round(b.velocity.x),
+        vy: Math.round(b.velocity.y),
+      });
     }
     this.data2.prevVy = b.velocity.y;
     this.setFrame2(GUMBALL_FRAMES, Math.floor(this.x / 14) % 2 === 0 ? 0 : 1);
@@ -1119,6 +1131,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.y,
     );
     if (!reason) return;
+    if (log.on('debug'))
+      log.debug('candy', 'gumball removed', { reason, bounces: this.data2.bounces });
     if (reason === 'popped') this.game2.burst('poof', this.x, this.y);
     this.destroy();
   }
@@ -1141,10 +1155,17 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         break;
       case 'charge': {
         // A plain call with a boolean, so the per-frame check allocates nothing.
+        const heading = this.dir;
         this.dir = reindeerHeading(
-          this.dir,
-          solidAt(this.game2.def, this.x + this.dir * REINDEER_LOOKAHEAD_PX),
+          heading,
+          solidAt(this.game2.def, this.x + heading * REINDEER_LOOKAHEAD_PX),
         );
+        if (this.dir !== heading && log.on('debug')) {
+          log.debug('candy', 'reindeer pit edge', { outcome: 'turned', x: Math.round(this.x) });
+        } else if (this.y > GUMBALL_PIT_Y && !this.data2.fellLogged) {
+          this.data2.fellLogged = 1;
+          if (log.on('debug')) log.debug('candy', 'reindeer pit edge', { outcome: 'fell' });
+        }
         b.setVelocityX(this.dir * REINDEER_CHARGE_SPEED * ms);
         this.setFrame2(REINDEER_FRAMES, 0);
         if (stepsTimedOut(this.steps, REINDEER_CHARGE_MS)) this.setState2('rest', t);
@@ -1184,6 +1205,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       if (t - this.stateAt >= MARSHMALLOW_SQUAT_MS) {
         this.setState2('air', t);
         b.setVelocity(toward * MARSHMALLOW_HOP_SPEED * ms, -MARSHMALLOW_HOP_LIFT);
+        this.game2.sfxBoing();
       }
     } else if (this.state === 'air') {
       // A few steps must pass, or the frame the hop starts on would count as the landing.

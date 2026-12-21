@@ -169,4 +169,13 @@ export const HANGMAN_WORDS: { word: string; hint: string }[] = [
   { word: 'BEETLE', hint: 'A bug with a hard shiny shell' },
   { word: 'PINECONE', hint: 'A woody cone from a pine tree' },
   { word: 'FERN', hint: 'A green plant with feathery leaves' },
+  { word: 'COOKIE', hint: 'A sweet biscuit to dunk in milk' },
+  { word: 'CUPCAKE', hint: 'A small cake in a paper cup' },
+  { word: 'TOFFEE', hint: 'A chewy golden sweet' },
+  { word: 'CARAMEL', hint: 'Sticky golden sauce made from sugar' },
+  { word: 'SPRINKLE', hint: 'One tiny coloured bit on top of a cake' },
+  { word: 'LOLLIPOP', hint: 'A sweet on a stick' },
+  { word: 'PUDDING', hint: 'A soft dessert you eat with a spoon' },
+  { word: 'PRETZEL', hint: 'A twisty snack with salt on it' },
+  { word: 'REINDEER', hint: 'It pulls a sleigh' },
 ];

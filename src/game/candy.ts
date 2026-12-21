@@ -17,6 +17,8 @@ export const GUMBALL_BOUNCE_KEEP = 0.55;
 export const GUMBALL_ROLL_SPEED = 120;
 /** A gumball pops this long after its second bounce, counted in physics steps. */
 export const GUMBALL_POP_MS = 1200;
+/** A gumball still alive this long after it drops is logged as stuck (ADR 0010). */
+export const GUMBALL_ALIVE_WARN_MS = 5000;
 export const GUMBALL_BOUNCES_TO_POP = 2;
 /** A gumball whose centre is this low has sunk into the caramel. */
 export const GUMBALL_PIT_Y = PIT_SURFACE;

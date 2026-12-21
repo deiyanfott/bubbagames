@@ -144,6 +144,10 @@ export const sfx = {
       tone(150, 0.2, 'square', 0.08, 70);
     }, 150);
   },
+  boing: () => {
+    // A quick low-to-high bounce for a gumball landing and the marshmallow monster's hop.
+    tone(180, 0.18, 'sine', 0.08, 420);
+  },
   toggleMute: () => (muted = !muted),
   isMuted: () => muted,
 };

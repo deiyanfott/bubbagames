@@ -263,6 +263,24 @@ describe('the forest category', () => {
   });
 });
 
+describe('the candy category', () => {
+  it('records candy entries with game coordinates', async () => {
+    const { log } = await loadLog();
+    log.setThreshold('debug');
+    log.clear();
+
+    log.warn('candy', 'gumball alive', { x: 10, y: 20, vx: 0, vy: 0 });
+    log.debug('candy', 'gumball removed', { reason: 'popped', bounces: 2 });
+    log.debug('candy', 'reindeer pit edge', { outcome: 'turned', x: 5 });
+
+    expect(log.entries().map((e) => [e.cat, e.msg])).toEqual([
+      ['candy', 'gumball alive'],
+      ['candy', 'gumball removed'],
+      ['candy', 'reindeer pit edge'],
+    ]);
+  });
+});
+
 describe('errorName', () => {
   it('gives an error its name and anything else its type', async () => {
     const { errorName } = await loadLog();

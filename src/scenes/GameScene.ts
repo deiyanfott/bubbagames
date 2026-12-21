@@ -843,6 +843,10 @@ export class GameScene extends Phaser.Scene {
     sfx.bark();
   }
 
+  sfxBoing() {
+    sfx.boing();
+  }
+
   /** Remembers the hero's dodging state as a flytrap starts to snap, for the log. */
   flytrapSnapStart(e: Enemy) {
     const t = this.time.now;
