@@ -16,7 +16,7 @@ reruns below come after both are pushed. No coverage threshold may go down.
 
 ## FIX NOW
 
-### C1. Move the `changes` logic into a script and harden it (tests #1 script side, code #4, #5, #6, #7, #8, security #1, #2, #3, tests #5 local run)
+### C1 (done, 1f6e4e8). Move the `changes` logic into a script and harden it (tests #1 script side, code #4, #5, #6, #7, #8, security #1, #2, #3, tests #5 local run)
 
 - Owner: game-dev
 - Files: new `scripts/ci-changes.sh`, `.github/workflows/ci.yml`, `.github/workflows/pr-title.yml`
@@ -48,7 +48,7 @@ reruns below come after both are pushed. No coverage threshold may go down.
 - Check: `pnpm lint`, `pnpm test` and `pnpm test:hooks` pass. actionlint and shellcheck report
   nothing, and their output goes in the PR description.
 
-### C2. Commit the harness as a Vitest test (tests #1 test side, #2, #3, #4, #5 output wiring)
+### C2 (done, 3c7923d). Commit the harness as a Vitest test (tests #1 test side, #2, #3, #4, #5 output wiring)
 
 - Owner: test-writer, after C1
 - Files: new `scripts/ci-changes.test.mjs` (Vitest already picks up `scripts/**/*.test.mjs`, as
