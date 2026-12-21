@@ -181,8 +181,9 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       whether one `update` equals one physics step at 120 Hz (it also covers `poundTimedOut`).
 - [x] User decisions (2026-12-21): a walking reindeer also turns back at a caramel pit edge (in
       P1 and P5), and the 120 Hz physics-step fix (P2) goes in this PR.
-- [ ] `pen-tester` in the container before the merge (it did not run in the 2026-12-21 review
-      because the container runtime was off). Its findings get their own triage.
+- [x] `pen-tester` in the container before the merge. Rerun in the container on 2026-12-21: PASS
+      with one info item (a correctly formed candy boss save is accepted, by design). Nothing to
+      triage.
 - [ ] Hazard journeys, second batch: 5 cracks and 6 rain gumballs below half health, the
       marshmallow hop, the elf's peppermint throw and the mini hop (tests #4, #5).
 - [ ] Touch candy journey: the jump button clears a candy cane (tests #12). With S6.

@@ -186,7 +186,7 @@ tests/e2e/candy.spec.ts` passes once, and the times go in the PR description.
 
 | Id            | Finding                                                         | Where it goes                                           |
 | ------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
-| pen test      | pen-tester not run (container runtime off)                      | Sugarplum Peaks: run in the container before the merge  |
+| pen test      | pen-tester not run (container runtime off)                      | Done: rerun in the container on 2026-12-21, PASS        |
 | tests #4      | No journey for 5 cracks and 6 rain gumballs below half health   | Sugarplum Peaks hazard journeys, second batch           |
 | tests #5      | No journey for the marshmallow hop, elf throw or mini hop       | Sugarplum Peaks hazard journeys, second batch           |
 | tests #9 rest | No CI job runs the journeys at `E2E_CPU_THROTTLE=80`            | Earlier: a manual or nightly CI job on candy and forest |

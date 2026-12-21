@@ -7,21 +7,20 @@ Test data: unit 897 passed (statements, functions and lines 100%, branches 99.32
 164 passed, 0 failed, 0 flaky, 5 skipped, 8.7 min. CI on PR #39 green on 4 shards (5.1 to
 6.4 min).
 
-| Lens         | Verdict           | Critical | High | Medium | Low |
-| ------------ | ----------------- | -------- | ---- | ------ | --- |
-| code         | CONCERNS          | 0        | 1    | 1      | 16  |
-| security     | PASS              | 0        | 0    | 0      | 0   |
-| perf         | CONCERNS          | 0        | 0    | 1      | 4   |
-| test quality | CONCERNS          | 0        | 2    | 4      | 6   |
-| privacy      | CONCERNS          | 0        | 0    | 0      | 1   |
-| pen-tester   | NOT RUN (blocked) | -        | -    | -      | -   |
+| Lens         | Verdict      | Critical | High | Medium | Low |
+| ------------ | ------------ | -------- | ---- | ------ | --- |
+| code         | CONCERNS     | 0        | 1    | 1      | 16  |
+| security     | PASS         | 0        | 0    | 0      | 0   |
+| perf         | CONCERNS     | 0        | 0    | 1      | 4   |
+| test quality | CONCERNS     | 0        | 2    | 4      | 6   |
+| privacy      | CONCERNS     | 0        | 0    | 0      | 1   |
+| pen-tester   | PASS (rerun) | 0        | 0    | 0      | 0   |
 
 Overall: CONCERNS. Code and test quality found the same high bug: a gumball rolls while it falls
 and lands about 88 px from its ground warning, and the journey's offset hides it.
 
-`pen-tester` did not run because the container runtime was not running. It stopped at the image
-build and ran nothing on the host. Its source-only notes are below. It must run in the container
-before merge.
+`pen-tester` first stopped because the container runtime was off, and ran nothing on the host. It
+was rerun in the container the same day and passed, with one info item. Both runs are below.
 
 Report note: perf finding 5 assumes a private repo. The repo has been public since 2026-12-21, so
 standard Actions runners are free.
@@ -185,3 +184,53 @@ on the host or the live site.
   localStorage lets a player continue from the candy boss. That matches the other worlds (local
   saves, no anti-cheat): a design point, not a vulnerability.
 - This branch doesn't change `public/_headers`.
+
+## pen-tester (rerun in the container, 2026-12-21)
+
+### Verdict: PASS
+
+Nothing found in the production build. Every probe ran inside the pen-test container built from
+this branch, against `node tests/e2e/serve-dist.mjs 4173` with networking off. Only `pnpm audit`
+ran with networking. Nothing touched the host or the live site, and no containers were left
+running.
+
+Pre-flight passed: uid 1001 (not root), no routes except loopback, no `.git`, `.claude`, `docs` or
+secret files in the image, serve-dist returned 200, and Chromium recorded 0 page errors.
+
+### Findings
+
+| #   | Severity | Target                            | Steps to reproduce                                                                                 | Evidence                              | Fix direction                                                                                                                                                                         |
+| --- | -------- | --------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Info     | Save (`bubbagames.biomebound.v1`) | Set `{"map":"candy","level":6,"character":"ant","difficulty":"hard"}` and press Enter on the title | Accepted. No errors and no injection. | None. A correctly formed save, and progress lives only in the browser by design (no backend). The tester can't confirm the bosses from the title screen, so a cross-check is advised. |
+
+### Results by area
+
+- **Headers and CSP:** all 8 headers from `public/_headers` are served on `/`, `/index.html`,
+  `/assets/*` and on 404s, and `/assets/*` gets `immutable` caching. Path traversal (`..%2f`,
+  `%2e%2e`) returns 404. The CSP blocked an inline `<script>`, an inline `onclick`, a `javascript:`
+  URL, string `setTimeout` (`unsafe-eval`), `fetch` to `http://example.test` (`connect-src`) and an
+  image from `other.test` (`img-src`). Framing from `about:blank` lands on
+  `chrome-error://chromewebdata/`.
+- **Tampered saves, all rejected or harmless:** unknown map `sugarland`. Candy at level 7, 6.5,
+  `"6"`, 1e308 or -1. A map given as an array. HTML in map, character and difficulty. Unknown
+  character `nutcracker`. `__proto__` and `constructor` keys. `null`, an array, non-JSON, a 5 MB
+  string and 200k-deep nesting. No page error, injected markup, `Object.prototype` pollution or
+  `__pwned` marker.
+- **Tampered key bindings, all harmless:** wrong types, 1e308 and negative codes, reserved keys
+  (27, 9) and 512, an array of 100k entries, a `__proto__` key, HTML as an action name and in a
+  slot, a non-object and a 5 MB junk key.
+- **Dev code in production:** `window.__game` and `window.__log` are undefined and neither string
+  is in the bundle. `?map=candy&level=6&char=santa&diff=hard`, `?touch=1` and `?log=debug` do
+  nothing. The app bundle reads exactly one URL parameter. No source maps or `sourceMappingURL`
+  comments. No `console.log`, `info` or `debug`, no `eval` or `new Function`, and no `http(s)://`
+  strings. The only `fetch(` is Vite's modulepreload polyfill. No key, token or password strings.
+- **Diagnostics (ADR 0010):** `?diag=1` shows the panel, filled with `textContent` only, with no
+  outside requests, CSP violations or console writes. A tampered save and bindings show nothing in
+  it. `?diag=true`, `?diag=<b>x</b>`, `?diag=%201` and `?diag=2&diag=1` show no panel and inject
+  nothing. Without `?diag=1` there is no panel and no log output.
+- **Dependencies:** `pnpm audit` reports no known vulnerabilities.
+
+### Not tested
+
+Live Cloudflare headers (out of scope), real touch devices (touch mode can't be forced in
+production), and a play-through of the candy boss.
