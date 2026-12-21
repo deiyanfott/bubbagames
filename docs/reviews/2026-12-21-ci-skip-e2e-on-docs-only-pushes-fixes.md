@@ -43,6 +43,8 @@ reruns below come after both are pushed. No coverage threshold may go down.
   - tests #5: run actionlint (which runs shellcheck on `run:` blocks) and shellcheck on
     `scripts/ci-changes.sh` locally, through a container image pinned by digest. Ask the user
     before installing anything on the host.
+- User decision (2026-12-21): actionlint and shellcheck are skipped for C1, with no install and no
+  container. The check below drops them here. The FIX LATER item to run them in CI stays.
 - Check: `pnpm lint`, `pnpm test` and `pnpm test:hooks` pass. actionlint and shellcheck report
   nothing, and their output goes in the PR description.
 

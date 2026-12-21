@@ -3,7 +3,7 @@ name: CI
 # Records the base ref each run started against. pr-title.yml reads it to tell whether CI has run
 # since a PR's base changed. The title carries the ref only. The base tip lives in the
 # `ci-base-<sha>` artifact that `changes` uploads, because the event's base SHA goes stale when the
-# base branch moves. Earlier runs of PR #40 carry an `at <sha>` suffix, which pr-title.yml accepts.
+# base branch moves.
 run-name: CI, base ${{ github.base_ref || github.ref_name }}
 
 # Checks every pull request so a broken change can't reach main. Deployment itself is done by
@@ -83,103 +83,21 @@ jobs:
       - name: List the changed files
         id: diff
         # SHAs, refs and the token come in through environment variables, never inlined into the
-        # script or a jq program. Titles are compared in bash.
+        # script or a jq program. Titles are compared in bash. The logic lives in the script so a
+        # test can run it (scripts/ci-changes.test.mjs).
         env:
           EVENT: ${{ github.event_name }}
           ACTION: ${{ github.event.action }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.event.after }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: |
-          # The one list of files that can't change how the game plays. Reads names on stdin and
-          # prints the ones that are not on the list.
-          code_files() {
-            grep -vE '^(docs/|\.claude/|docker/)|\.md$|^LICENSE$|^\.dockerignore$' || true
-          }
-
-          # Succeeds only when this push changed docs alone and an earlier run proves the same code
-          # on the same base passed the journeys. Prints why when it fails. Any error returns 1,
-          # which keeps code=true. Explicit `|| return 1` because -e is off inside an `if`.
-          incremental() {
-            # SHA-1 (40) or SHA-256 (64) hex: this repository uses SHA-256 object names.
-            local hex='^([0-9a-f]{40}|[0-9a-f]{64})$' id url conclusion inc_files names tip="$BASE_TIP"
-            [ "$EVENT" = "pull_request" ] && [ "$ACTION" = "synchronize" ] || { echo "Not a push to a PR, so no incremental check."; return 1; }
-            [[ "$BEFORE" =~ $hex && "$AFTER" =~ $hex && "$tip" =~ $hex ]] || { echo "Incremental check: a SHA is missing or malformed."; return 1; }
-            ! [[ "$BEFORE" =~ ^0+$ ]] || { echo "Incremental check: before is all zeros."; return 1; }
-            git merge-base --is-ancestor "$BEFORE" "$AFTER" || { echo "Incremental check: $BEFORE is not an ancestor of the new head (force-push or missing history)."; return 1; }
-            local merges
-            merges=$(git rev-list --merges "$BEFORE..$AFTER") || { echo "Incremental check: could not list merges."; return 1; }
-            [ -z "$merges" ] || { echo "Incremental check: the push contains a merge commit."; return 1; }
-            inc_files=$(git diff --name-only "$BEFORE" "$AFTER") || { echo "Incremental check: could not diff the push."; return 1; }
-            [ "$(printf '%s\n' "$inc_files" | code_files | grep -c . || true)" -eq 0 ] || { echo "Incremental check: the push changes more than docs."; return 1; }
-
-            local runs
-            runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$BEFORE&status=success&per_page=20" \
-              --jq '.workflow_runs[] | "\(.id)\t\(.html_url)"') || { echo "Incremental check: could not list earlier runs."; return 1; }
-            while IFS=$'\t' read -r id url; do
-              [[ "$id" =~ ^[0-9]+$ ]] || continue
-              conclusion=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
-                --jq '.jobs[] | select(.name == "e2e") | .conclusion') || continue
-              [ "$conclusion" = "success" ] || continue
-              names=$(gh api "repos/$REPO/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[].name') || continue
-              if printf '%s\n' "$names" | grep -qxF "ci-base-$tip"; then
-                echo "run_url=$url" >> "$GITHUB_OUTPUT"
-                return 0
-              fi
-            done <<< "$runs"
-            echo "Incremental check: no earlier green run with e2e passed for $BEFORE on base tip $tip."
-            return 1
-          }
-
-          # On a pull request, checkout gives the test merge commit of the PR head and the base tip.
-          # Its first parent is the base the journeys test. The event's base SHA is not used: GitHub
-          # leaves it stale when the base branch moves. Any doubt leaves BASE_TIP empty, and the
-          # incremental check then fails toward running the journeys.
-          BASE_TIP=""
-          if [ "$EVENT" = "pull_request" ]; then
-            hex='^([0-9a-f]{40}|[0-9a-f]{64})$'
-            if tip=$(git rev-parse --verify -q "HEAD^1^{commit}") \
-              && second=$(git rev-parse --verify -q "HEAD^2^{commit}") \
-              && [ "$second" = "$PR_HEAD" ] \
-              && ! git rev-parse --verify -q "HEAD^3^{commit}" > /dev/null \
-              && [[ "$tip" =~ $hex ]]; then
-              BASE_TIP="$tip"
-              echo "base_tip=$tip" >> "$GITHUB_OUTPUT"
-            else
-              echo "The merge commit does not have the expected parents, so there is no base tip."
-            fi
-          fi
-
-          if [ "$EVENT" = "pull_request" ]; then
-            base="$PR_BASE" head="$PR_HEAD" range="..."
-          else
-            base="$PUSH_BEFORE" head="$PUSH_AFTER" range=".."
-          fi
-          if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]] \
-            || ! files=$(git diff --name-only "$base$range$head"); then
-            echo "Could not list the changed files, so the journeys run."
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          printf '%s\n' "$files"
-          code=$(printf '%s\n' "$files" | code_files | grep -c . || true)
-          if [ "$code" -eq 0 ]; then
-            echo "Only docs or Claude config changed, so the journeys are skipped."
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "reason=whole-pr" >> "$GITHUB_OUTPUT"
-          elif incremental; then
-            echo "Only docs changed since $BEFORE, which passed the journeys on the same base tip, so they are skipped."
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "reason=incremental" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          fi
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: bash scripts/ci-changes.sh
       # Records the base tip this run tested against. A later docs-only push skips the journeys only
       # when the earlier run has the same name. Skipped runs upload it too, so chains keep working.
       - name: Record the base tip
@@ -189,11 +107,14 @@ jobs:
         run: printf '%s\n' "$BASE_TIP" > "$RUNNER_TEMP/base-tip.txt"
       - name: Keep the base tip record
         if: github.event_name == 'pull_request' && steps.diff.outputs.base_tip != ''
+        # A lost record only makes the next docs push run the journeys, so it must not fail CI.
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-base-${{ steps.diff.outputs.base_tip }}
           path: ${{ runner.temp }}/base-tip.txt
           retention-days: 30
+          overwrite: true
 
   # The journeys run in four shards, each on its own runner with one worker, so every shard has the
   # same timing as the whole suite had on one runner (the margins from the PR #18 review still
@@ -238,7 +159,8 @@ jobs:
 
   # The gate keeps the check name "e2e", so a future ruleset can require one stable name instead of
   # "e2e-shard (1, 4)" and so on. It merges the blob reports only when a shard did not pass. It also
-  # passes when the shards were skipped because no code changed, so docs-only PRs still show green.
+  # passes when the shards were skipped because no code changed (the whole PR is docs-only, or a
+  # docs-only push followed a verified green run), so those PRs still show green.
   e2e:
     needs: [changes, e2e-shard]
     if: ${{ !cancelled() }}
