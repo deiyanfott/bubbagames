@@ -10,9 +10,11 @@ Peaks build plan in ADR 0012 (steps 0 to 9, with the user's decisions 1 to 7 sti
 
 ## Open questions (user)
 
-- Branch protection: not available on a private repo with GitHub Free. Revisit if the repo goes
-  public or moves to GitHub Pro (ruleset: squash only, require `check`, `e2e` and `pr-title`,
-  block force pushes and deletions). `e2e` is the gate job from ADR 0011.
+- Branch protection: the repo went public on 2026-12-21, so rulesets are now available on GitHub
+  Free. Which ruleset to add is the user's decision. Proposed: squash only, require `check`, `e2e`
+  and `pr-title`, block force pushes and deletions. `e2e` is the gate job from ADR 0011. With it,
+  a CODEOWNERS file that makes `.github/` need the owner's review, because a fork PR runs its own
+  copy of the workflows (docs/reviews/2026-12-21-ci-skip-ci-on-description-edits-fixes.md).
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
@@ -220,11 +222,11 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (perf #4 of the W2 review).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
-- [ ] In progress on `ci/parallel-tests` (PR #19): CI e2e headroom. Decided by the user (run the
-      tests in parallel): three Playwright shards on separate runners, one worker each, split by
-      test (`fullyParallel: true`, 30 tests a shard), with an `e2e` gate job that merges the blob
-      reports on failure (ADR 0011, accepted). `check` stays one job. Acceptance check passed
-      (10.5 minute run). Review fixes in docs/reviews/2026-12-17-parallel-ci-tests.md.
+- [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
+      each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
+      reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR
+      0012 Sugarplum Peaks plan step 0, done): its last run took 4.5 to 6.6 minutes a shard
+      (ADR 0011, note 2026-12-21).
 
 ### Deferred from the Mossvine Wilds review (docs/reviews/2026-12-20-feat-mossvine-wilds-fixes.md)
 
@@ -296,8 +298,12 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 
 - [ ] Before `e2e` becomes a required check: a gate skipped because the whole run was cancelled
       counts as passing in GitHub. Make the gate fail or rerun in that case (ADR 0011).
-- [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
-      that trigger. Skip the journeys on `edited` without leaving the gate red.
+- [ ] Editing a PR description (the `edited` trigger) starts all four shards. Only `pr-title` needs
+      that trigger. Planned on `ci/skip-ci-on-description-edits`: `pr-title` moves to its own
+      workflow as one job with a title step and a base-change guard step, and `CI` drops
+      `edited` (ADR 0011, amendment 2026-12-21). Review fixes S1 and S2 are done (5069238).
+      The PR-event acceptance checks still run once the PR is open
+      (docs/reviews/2026-12-21-ci-skip-ci-on-description-edits-fixes.md).
 
 ### Deferred from the PR #33 review (docs/reviews/2026-12-20-build-pen-test-container-fixes.md)
 

@@ -1,10 +1,17 @@
 name: CI
 
+# Records the base each run started against. pr-title.yml reads it to tell whether CI has run
+# since a PR's base changed. Pushes to main show `CI, base main`.
+run-name: 'CI, base ${{ github.base_ref || github.ref_name }}'
+
 # Checks every pull request so a broken change can't reach main. Deployment itself is done by
 # Cloudflare Workers Builds (see wrangler.jsonc and docs/spec/deployment.md).
+#
+# PR edits go to pr-title.yml, not here, so a description edit never starts or cancels the
+# journeys. Don't add `edited` back (ADR 0011, amendment 2026-12-21).
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
 
@@ -92,25 +99,25 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The journeys run in three shards, each on its own runner with one worker, so every shard has the
+  # The journeys run in four shards, each on its own runner with one worker, so every shard has the
   # same timing as the whole suite had on one runner (the margins from the PR #18 review still
-  # hold). fullyParallel lets Playwright split by test, so each shard gets about 30 of the 90.
-  # Four would save about 2 to 3 minutes and cost another set-up. See
-  # docs/decisions/0011-parallel-ci-tests.md.
-  # No `name:` here. GitHub's default already names each run "e2e-shard (1, 3)" and so on, and a
+  # hold). fullyParallel lets Playwright split by test, so each shard gets a quarter of the tests.
+  # See docs/decisions/0011-parallel-ci-tests.md and 0012.
+  # No `name:` here. GitHub's default already names each run "e2e-shard (1, 4)" and so on, and a
   # custom name with matrix values shows unexpanded when the shards are skipped.
   e2e-shard:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Slowest shard measured 10.2 min, about 13 estimated on a slow runner (ADR 0011).
+    # Slowest shard measured 10.9 min with four shards while the repo was private and 6.6 min since
+    # it went public (PR #36, ADR 0011 note 2026-12-21).
     timeout-minutes: 20
     strategy:
       # One failing shard must not cancel the others, or the merged report would be incomplete.
       fail-fast: false
       matrix:
-        shardIndex: [1, 2, 3]
-        shardTotal: [3]
+        shardIndex: [1, 2, 3, 4]
+        shardTotal: [4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,7 +141,7 @@ jobs:
           retention-days: 1
 
   # The gate keeps the check name "e2e", so a future ruleset can require one stable name instead of
-  # "e2e-shard (1, 3)" and so on. It merges the blob reports only when a shard did not pass. It also
+  # "e2e-shard (1, 4)" and so on. It merges the blob reports only when a shard did not pass. It also
   # passes when the shards were skipped because no code changed, so docs-only PRs still show green.
   e2e:
     needs: [changes, e2e-shard]
@@ -157,7 +164,7 @@ jobs:
         if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
       - name: Download every shard's blob report
         if: needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped'
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: blob-report-*
           merge-multiple: true
@@ -187,28 +194,5 @@ jobs:
           fi
           if [ "$SHARD_RESULT" != "success" ]; then
             echo "The e2e shards finished as: $SHARD_RESULT"
-            exit 1
-          fi
-
-  pr-title:
-    # Squash merging uses the PR title as the commit message on main, so it must follow
-    # Conventional Commits (.claude/rules/git.md). Dependabot's titles are generated
-    # ("build(deps): Bump x from 1 to 2") and always start the description with a capital, which
-    # Dependabot can't change, so its PRs are skipped. Checked on the PR author, not the actor,
-    # so a person editing a Dependabot PR doesn't change the result.
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: PR title follows Conventional Commits
-        env:
-          # Passed through an environment variable, never inlined, so a crafted title can't
-          # inject shell commands.
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          pattern='^(feat|fix|docs|refactor|perf|test|build|ci|chore|style|revert)(\([a-z0-9-]+\))?!?: [a-z0-9].*[^.]$'
-          if [[ ! "$TITLE" =~ $pattern ]] || [ ${#TITLE} -gt 100 ]; then
-            echo "PR title must look like 'feat(levels): add Coral Reef map' (lower case, no full stop, 100 characters max)."
-            echo "Got: $TITLE"
             exit 1
           fi

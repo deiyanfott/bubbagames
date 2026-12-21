@@ -127,7 +127,7 @@ To roll back a bad release: Worker -> **Deployments** -> three-dot menu on the l
 
 Security headers (Content Security Policy and others) are set in `public/_headers`. Vite copies it into `dist`, and Cloudflare applies it to every response.
 
-`.github/workflows/ci.yml` runs format, lint, type-check, unit tests with coverage, hook tests, the Playwright journeys, the build, `pnpm audit`, a dash check and a Conventional Commits PR title check on every pull request and every push to `main`. The Playwright journeys are skipped when a change touches only docs, Markdown, `.claude/` or `LICENSE` (ADR 0011). Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions. `typescript-7-watch.yml` opens an issue when TypeScript 7 can be adopted (ADR 0006).
+`.github/workflows/ci.yml` runs format, lint, type-check, unit tests with coverage, hook tests, the Playwright journeys, the build, the bundle size check, the pen-test image check, `pnpm audit` and a dash check on every pull request (opened, pushed to or reopened) and every push to `main`. The Playwright journeys are skipped when a change touches only docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE` (ADR 0011). `.github/workflows/pr-title.yml` (`PR title`) runs on pull requests only (opened, edited, pushed to or reopened). It checks that the PR title follows Conventional Commits and, after a description or base edit, that CI has run against the current base branch. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions. `typescript-7-watch.yml` opens an issue when TypeScript 7 can be adopted (ADR 0006).
 
 ## License
 
