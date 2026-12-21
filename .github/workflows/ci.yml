@@ -110,10 +110,11 @@ jobs:
           # on the same base passed the journeys. Prints why when it fails. Any error returns 1,
           # which keeps code=true. Explicit `|| return 1` because -e is off inside an `if`.
           incremental() {
-            local hex='^[0-9a-f]{40}$' want id url title conclusion inc_files
+            # SHA-1 (40) or SHA-256 (64) hex: this repository uses SHA-256 object names.
+            local hex='^([0-9a-f]{40}|[0-9a-f]{64})$' want id url title conclusion inc_files
             [ "$EVENT" = "pull_request" ] && [ "$ACTION" = "synchronize" ] || { echo "Not a push to a PR, so no incremental check."; return 1; }
             [[ "$BEFORE" =~ $hex && "$AFTER" =~ $hex && "$PR_BASE" =~ $hex ]] || { echo "Incremental check: a SHA is missing or malformed."; return 1; }
-            [ "$BEFORE" != "0000000000000000000000000000000000000000" ] || { echo "Incremental check: before is all zeros."; return 1; }
+            ! [[ "$BEFORE" =~ ^0+$ ]] || { echo "Incremental check: before is all zeros."; return 1; }
             git merge-base --is-ancestor "$BEFORE" "$AFTER" || { echo "Incremental check: $BEFORE is not an ancestor of the new head (force-push or missing history)."; return 1; }
             local merges
             merges=$(git rev-list --merges "$BEFORE..$AFTER") || { echo "Incremental check: could not list merges."; return 1; }
@@ -144,7 +145,7 @@ jobs:
           else
             base="$PUSH_BEFORE" head="$PUSH_AFTER" range=".."
           fi
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+          if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]] \
             || ! files=$(git diff --name-only "$base$range$head"); then
             echo "Could not list the changed files, so the journeys run."
             echo "code=true" >> "$GITHUB_OUTPUT"
