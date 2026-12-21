@@ -56,7 +56,14 @@ export type EnemyKind =
   | 'mosquito'
   | 'boulder'
   | 'chimp'
-  | 'evilfairy';
+  | 'evilfairy'
+  | 'creamshooter'
+  | 'gumball'
+  | 'reindeer'
+  | 'marshmallow'
+  | 'candycane'
+  | 'evilelf'
+  | 'gingermini';
 
 /** A stretch where wind gusts push the player, usually toward a gap. */
 export interface Wind {
@@ -139,7 +146,7 @@ const DESERT_SPAWNS: SpawnTable = [
   ],
 ];
 
-const SPAWNS: Partial<Record<MapId, SpawnTable>> = {
+const SPAWNS: Record<MapId, SpawnTable> = {
   desert: DESERT_SPAWNS,
   tundra: [
     [
@@ -267,10 +274,53 @@ const SPAWNS: Partial<Record<MapId, SpawnTable>> = {
       ['evilfairy', 2],
     ],
   ],
+  // Sugarplum Peaks (docs/spec/game-design.md, Levels). Cream shooters are also placed by the
+  // generator. Evil elves and gingerbread minis join on levels 4 and 5.
+  candy: [
+    [
+      ['reindeer', 3],
+      ['gumball', 2],
+      ['creamshooter', 1],
+      ['marshmallow', 1],
+    ],
+    [
+      ['reindeer', 3],
+      ['gumball', 2],
+      ['creamshooter', 2],
+      ['marshmallow', 1],
+    ],
+    [
+      ['reindeer', 3],
+      ['gumball', 3],
+      ['creamshooter', 2],
+      ['marshmallow', 2],
+    ],
+    [
+      ['reindeer', 3],
+      ['gumball', 3],
+      ['creamshooter', 2],
+      ['marshmallow', 2],
+      ['evilelf', 1],
+      ['gingermini', 1],
+    ],
+    [
+      ['reindeer', 3],
+      ['gumball', 4],
+      ['creamshooter', 2],
+      ['marshmallow', 3],
+      ['evilelf', 2],
+      ['gingermini', 2],
+    ],
+  ],
 };
 
-/** Layout seed base for each map. The reef and the forest have their own so they don't mirror the Tundra or Cloud Palace. */
-const SEED_BASE: Partial<Record<MapId, number>> = { desert: 1000, coral: 4000, forest: 5000 };
+/** Layout seed base for each map. The reef, the forest and Sugarplum Peaks have their own so they don't mirror the Tundra or Cloud Palace. */
+const SEED_BASE: Partial<Record<MapId, number>> = {
+  desert: 1000,
+  coral: 4000,
+  forest: 5000,
+  candy: 6000,
+};
 
 /** The seed a level is built from, so a bug report can name an exact layout. */
 export function levelSeed(map: MapId, level: number): number {
@@ -299,7 +349,7 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     totemX: 0,
     gateX: 0,
     exitX: (tiles - 4) * T,
-    spawnTable: (SPAWNS[map] ?? DESERT_SPAWNS)[level - 1],
+    spawnTable: SPAWNS[map][level - 1],
     spawnEveryMs: [2600, 2200, 1900, 1650, 1450][level - 1],
     maxAlive: [4, 5, 6, 7, 8][level - 1],
   };
@@ -340,6 +390,11 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     addN('pit', Math.ceil((level + 1) / 2));
     addN('deco', Math.ceil((level + 1) / 2)); // boulders
     addN('deco2', 1 + Math.ceil(level / 2)); // flytraps
+  } else if (map === 'candy') {
+    // Caramel pits and candy canes: ceil((level + 1) / 2). Placed cream shooters: ceil(level / 2).
+    addN('pit', Math.ceil((level + 1) / 2));
+    addN('deco', Math.ceil((level + 1) / 2));
+    addN('deco2', Math.ceil(level / 2));
   } else {
     addN('wind', Math.ceil((level + 1) / 2));
     addN('pit', Math.max(1, level - 1));
@@ -350,7 +405,7 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     const j = Math.floor(r() * (i + 1));
     [features[i], features[j]] = [features[j], features[i]];
   }
-  if (map === 'cloud' || map === 'coral' || map === 'forest') {
+  if (map === 'cloud' || map === 'coral' || map === 'forest' || map === 'candy') {
     // Interleave feature types (wind, gap, thin cloud, statue, wind, ...) so every type appears even if space runs out
     const byType = new Map<Feature, Feature[]>();
     features.forEach((f) => byType.set(f, [...(byType.get(f) ?? []), f]));
@@ -415,7 +470,7 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     }
     t +=
       w +
-      (map === 'cloud' || map === 'coral' || map === 'forest'
+      (map === 'cloud' || map === 'coral' || map === 'forest' || map === 'candy'
         ? 3 + Math.floor(r() * 2)
         : 3 + Math.floor(r() * 3));
   }
@@ -457,6 +512,8 @@ function staticKind(map: MapId, primary: boolean): EnemyKind {
       return primary ? 'seaweed' : 'urchin';
     case 'forest':
       return primary ? 'boulder' : 'flytrap';
+    case 'candy':
+      return primary ? 'candycane' : 'creamshooter';
     default:
       return primary ? 'seal' : 'snowman';
   }
@@ -520,6 +577,13 @@ export const ENEMY_TEX: Readonly<Record<EnemyKind, string>> = {
   chimp: 'chimp',
   // Not `fairy`: fairy_0 and fairy_1 are the hero.
   evilfairy: 'evilfairy',
+  creamshooter: 'creamshooter',
+  gumball: 'gumball',
+  reindeer: 'reindeer',
+  marshmallow: 'marshmallow',
+  candycane: 'candycane',
+  evilelf: 'evilelf',
+  gingermini: 'gingermini',
 };
 
 /** Gusty enemies drawn with graphics instead of a sprite texture. */
@@ -538,7 +602,7 @@ export const enemyTextureKeys = (kinds: readonly EnemyKind[]) =>
  */
 export function worldEnemyKinds(map: MapId): EnemyKind[] {
   const kinds = new Set<EnemyKind>();
-  for (const table of SPAWNS[map] ?? DESERT_SPAWNS) {
+  for (const table of SPAWNS[map]) {
     for (const [kind] of table) kinds.add(kind);
   }
   kinds.add(staticKind(map, true));

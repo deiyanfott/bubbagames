@@ -3,8 +3,7 @@
 // through `useWorldArt` (ADR 0013).
 import type Phaser from 'phaser';
 import { PX, W, H, type MapId } from './constants';
-import { enemyTextureKeys } from './game/level';
-import { WORLD_BOSS, worldEnemyKinds } from './game/level';
+import { WORLD_BOSS, enemyTextureKeys, worldEnemyKinds } from './game/level';
 import { log } from './log';
 
 const PAL: Record<string, string> = {
@@ -1428,6 +1427,145 @@ function drawForestBackground(scene: Phaser.Scene) {
     }),
   );
 }
+/** Hot caramel for the pits: a glossy amber surface over a darker body, with a few bubbles. */
+function caramelTile(c: CanvasRenderingContext2D) {
+  dot(c, '#a8561a', 0, 0, 16, 16);
+  for (let x = 0; x < 16; x++) {
+    const y = 1 + Math.round(Math.sin(x / 2.5) * 1.2);
+    dot(c, '#f2b45a', x, y, 1, 2);
+    dot(c, '#d9822b', x, y + 2, 1, 3);
+  }
+  dot(c, '#d9822b', 3, 9, 3, 2);
+  dot(c, '#f2b45a', 4, 9, 1, 1);
+  dot(c, '#d9822b', 10, 12, 4, 2);
+  dot(c, '#7a3a10', 6, 14, 3, 2);
+}
+
+/** Everything the Sugarplum Peaks floor, platforms, exit and backgrounds need. */
+function candyWorldArt(scene: Phaser.Scene) {
+  const CAKE = '#d9a066',
+    CAKE_DARK = '#b87f48',
+    CAKE_LIGHT = '#e8b87c',
+    FROSTING = '#fbe8f1';
+  add(
+    scene,
+    'candy_top',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, CAKE, [CAKE_DARK, CAKE_LIGHT], 31);
+      dot(c, FROSTING, 0, 0, 16, 4);
+      dot(c, '#f4c6dc', 0, 3, 16, 1);
+      // Sprinkles on the frosting.
+      dot(c, '#e8505b', 2, 1, 2, 1);
+      dot(c, '#4ab3e8', 7, 2, 2, 1);
+      dot(c, '#6cc24a', 12, 1, 2, 1);
+      dot(c, '#f6c53a', 5, 0, 1, 1);
+      dot(c, '#9b59d0', 10, 3, 1, 1);
+    }),
+  );
+  add(
+    scene,
+    'candy_fill',
+    pixelCanvas(16, 16, (c) => {
+      noiseFill(c, 16, 16, CAKE_DARK, [CAKE, '#8f5f33'], 33);
+      // A layer of cream between the biscuit.
+      dot(c, FROSTING, 0, 7, 16, 2);
+    }),
+  );
+  add(scene, 'caramel', pixelCanvas(16, 16, caramelTile));
+  add(
+    scene,
+    'plat_candy',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, '#e8c27a', 0, 1, 16, 4);
+      dot(c, '#e8c27a', 1, 0, 14, 1);
+      dot(c, '#b88a3c', 0, 5, 16, 1);
+      // The wafer grid.
+      for (let x = 3; x < 16; x += 4) dot(c, '#b88a3c', x, 1, 1, 4);
+      dot(c, '#b88a3c', 0, 3, 16, 1);
+    }),
+  );
+  drawDoor(scene, 'exit_candy', '#f4c6dc', PAL.Y);
+  // Plain boxes until the Sugarplum Peaks enemy art is drawn (build plan step 3). They keep the
+  // world's enemy textures present, so nothing shows Phaser's missing-texture placeholder.
+  for (const kind of enemyTextureKeys(worldEnemyKinds('candy'))) {
+    add(
+      scene,
+      kind,
+      pixelCanvas(10, 14, (c) => {
+        dot(c, '#e8505b', 0, 0, 10, 14);
+        dot(c, '#fff4f9', 2, 2, 6, 3);
+      }),
+    );
+  }
+  drawCandyBackground(scene);
+}
+
+function drawCandyBackground(scene: Phaser.Scene) {
+  const aw = W / PX,
+    ah = H / PX;
+  add(
+    scene,
+    'bg_candy_sky',
+    pixelCanvas(aw, ah, (c) => {
+      const cols = ['#f9e3ee', '#f7d6e4', '#f4c6dc', '#f1b8d4', '#eeaacb', '#e89cc2'];
+      cols.forEach((col, i) => {
+        dot(c, col, 0, Math.floor((i * ah) / cols.length), aw, Math.ceil(ah / cols.length) + 1);
+      });
+      // Soft cream clouds.
+      for (const [x, y, w] of [
+        [30, 20, 40],
+        [140, 34, 56],
+        [250, 16, 44],
+      ]) {
+        dot(c, 'rgba(255,255,255,0.7)', x, y, w, 5);
+        dot(c, 'rgba(255,255,255,0.7)', x + 6, y - 3, w - 14, 4);
+      }
+    }),
+  );
+  add(
+    scene,
+    'bg_candy_far',
+    pixelCanvas(aw, ah, (c) => {
+      // Distant frosted peaks with a snow-white cap.
+      const peaks = [
+        [20, 70],
+        [90, 92],
+        [165, 64],
+        [235, 86],
+        [295, 60],
+      ];
+      for (const [cx, h] of peaks) {
+        for (let y = 0; y < h; y++) {
+          const half = Math.round((y / h) * 38);
+          dot(c, '#d79ac0', cx - half, ah - 40 - h + y, half * 2, 1);
+          if (y < h * 0.3) dot(c, '#fff4f9', cx - half, ah - 40 - h + y, half * 2, 1);
+        }
+      }
+      dot(c, 'rgba(255,230,240,0.35)', 0, ah - 40, aw, 40);
+    }),
+  );
+  add(
+    scene,
+    'bg_candy_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x++) {
+        const h = 18 + Math.round(Math.sin((x / aw) * Math.PI * 2 * 4) * 5);
+        dot(c, '#c97fa8', x, ah - h, 1, h);
+      }
+      // Lollipops: a stick and a swirl.
+      const lolly = (x: number, h: number, col: string) => {
+        dot(c, '#f5ede0', x, ah - 18 - h, 2, h);
+        circle(c, x + 1, ah - 18 - h, 9, col);
+        circle(c, x + 1, ah - 18 - h, 5, '#fff4f9');
+        circle(c, x + 1, ah - 18 - h, 2, col);
+      };
+      lolly(40, 36, '#e8505b');
+      lolly(120, 28, '#4ab3e8');
+      lolly(208, 40, '#f6c53a');
+      lolly(284, 30, '#6cc24a');
+    }),
+  );
+}
 function cv(w: number, h: number) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -2135,6 +2273,7 @@ const WORLD_ART: Partial<Record<MapId, (scene: Phaser.Scene) => void>> = {
   cloud: cloudWorldArt,
   coral: coralWorldArt,
   forest: forestWorldArt,
+  candy: candyWorldArt,
 };
 
 /** The two worlds the Title, menu and Controls screens show. */

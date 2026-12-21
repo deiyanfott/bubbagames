@@ -424,9 +424,11 @@ describe('per-world ownership', () => {
   });
 
   it('a map with no world art throws', () => {
+    // Not a MapId on purpose: every real map has a drawer, so this id stays unknown for good.
+    const unknownMap = 'moon' as MapId;
     expect(() => {
-      useWorldArt(scene, ['candy']);
-    }).toThrow(/candy/);
+      useWorldArt(scene, [unknownMap]);
+    }).toThrow(/moon/);
   });
 });
 
@@ -467,5 +469,22 @@ describe('Mossvine Wilds art', () => {
     expect(forest).not.toContain('boulder');
     expect(worldKeys(scene, 'tundra')).toContain('boulder');
     expect(Reflect.get(textures.get('fairy_0').customData, 'world')).toBeUndefined();
+  });
+});
+
+describe('Sugarplum Peaks art', () => {
+  it('draws the tiles, the exit and the three backgrounds', () => {
+    useWorldArt(scene, ['candy']);
+
+    expect(worldKeys(scene, 'candy')).toEqual(
+      expect.arrayContaining([
+        'candy_top',
+        'candy_fill',
+        'caramel',
+        'plat_candy',
+        'exit_candy',
+        ...backgroundKeys('candy'),
+      ]),
+    );
   });
 });

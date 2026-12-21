@@ -64,7 +64,7 @@ describe('levels and maps', () => {
   });
 
   it('plays the released maps in order: Desert, Tundra, Cloud Palace, Coral Reef, Mossvine Wilds', () => {
-    expect(MAP_ORDER).toEqual(['desert', 'tundra', 'cloud', 'coral', 'forest']);
+    expect(MAP_ORDER).toEqual(['desert', 'tundra', 'cloud', 'coral', 'forest', 'candy']);
   });
 
   it('gives every map at least one common power-up', () => {
@@ -82,7 +82,7 @@ describe('power-up descriptions', () => {
 
   it('falls back to the general wording', () => {
     expect(powerDesc('rainbow', 'desert')).toBe('Invincible');
-    expect(powerDesc('pink', 'candy')).toBe('Pass through blockers');
+    expect(powerDesc('pink', 'desert')).toBe('Pass through blockers');
   });
 });
 
@@ -113,7 +113,7 @@ describe('Coral Reef', () => {
 
 describe('Mossvine Wilds', () => {
   it('is the map id forest, named Mossvine Wilds, and comes after the Coral Reef', () => {
-    expect(MAP_ORDER.at(-1)).toBe('forest');
+    expect(MAP_ORDER.at(-2)).toBe('forest');
     expect(MAP_NAMES.forest).toBe('MOSSVINE WILDS');
     expect(MAP_TITLES.forest).toBe('Mossvine Wilds');
   });
@@ -133,5 +133,30 @@ describe('Mossvine Wilds', () => {
     expect(charById('elfvis').strong).toContain('forest');
     expect(charById('penguin').weak).toContain('forest');
     expect(charById('santa').weak).toContain('forest');
+  });
+});
+
+describe('Sugarplum Peaks', () => {
+  it('is the map id candy, named Sugarplum Peaks, and comes last after Mossvine Wilds', () => {
+    expect(MAP_ORDER.at(-1)).toBe('candy');
+    expect(MAP_NAMES.candy).toBe('SUGARPLUM PEAKS');
+    expect(MAP_TITLES.candy).toBe('Sugarplum Peaks');
+  });
+
+  it('names the boss and lists blue first, so pink is the level 1 starter and blue is in the arena', () => {
+    expect(BOSS_NAMES.candy).toBe('THE GINGERBREAD NUTCRACKER');
+    expect(COMMON_POWERS.candy).toEqual(['blue', 'pink']);
+  });
+
+  it('describes what pink and blue do there', () => {
+    expect(powerDesc('pink', 'candy')).toBe('Pass through peppermint canes');
+    expect(powerDesc('blue', 'candy')).toBe('Gain sweets resistance');
+  });
+
+  it('never shows the word candy to players', () => {
+    for (const text of [MAP_NAMES.candy, MAP_TITLES.candy, BOSS_NAMES.candy])
+      expect(text.toLowerCase()).not.toContain('candy');
+    expect(powerDesc('pink', 'candy').toLowerCase()).not.toContain('candy');
+    expect(powerDesc('blue', 'candy').toLowerCase()).not.toContain('candy');
   });
 });

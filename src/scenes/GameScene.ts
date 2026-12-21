@@ -159,6 +159,14 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     sky: '#7fbf9a',
     bossBar: 0x63c74d,
   },
+  candy: {
+    top: 'candy_top',
+    fill: 'candy_fill',
+    pit: 'caramel',
+    plat: 'plat_candy',
+    sky: '#f7d6e4',
+    bossBar: 0xf6757a,
+  },
 };
 /** Enemy shots that keep their angle. Everything else tumbles as it flies. */
 const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([

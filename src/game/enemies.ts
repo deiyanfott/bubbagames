@@ -244,6 +244,31 @@ const KINDS: Record<EnemyKind, KindDef> = {
   },
   chimp: { hp: 4, gravity: true, solid: true, body: [36, 45, 6, 3], score: 150, contact: 1 },
   evilfairy: { hp: 2, gravity: false, body: [24, 36, 6, 3], score: 150, contact: 1 },
+  // Sugarplum Peaks sizes and scores from the spec. Their behaviour comes with S2.
+  creamshooter: { hp: 3, gravity: true, solid: true, body: [36, 42, 6, 6], score: 120, contact: 1 },
+  gumball: {
+    hp: 1,
+    gravity: true,
+    invulnerable: true,
+    body: [24, 24, 0, 0],
+    score: 0,
+    contact: 1,
+  },
+  reindeer: { hp: 5, gravity: true, solid: true, body: [48, 42, 6, 6], score: 200, contact: 1 },
+  marshmallow: { hp: 9, gravity: true, solid: true, body: [54, 63, 3, 3], score: 300, contact: 1 },
+  // A blocker built like the statue, about 36 by 66 px (spec), lower than any hero's jump.
+  candycane: {
+    hp: 1,
+    gravity: true,
+    solid: true,
+    invulnerable: true,
+    body: [36, 66, 0, 0],
+    score: 0,
+    contact: 1,
+  },
+  evilelf: { hp: 2, gravity: true, solid: true, body: [30, 42, 3, 3], score: 100, contact: 1 },
+  // At least 27 px tall, like the fire ant, so every attack that hits a scorpion hits a mini.
+  gingermini: { hp: 1, gravity: true, solid: true, body: [30, 30, 3, 3], score: 60, contact: 1 },
 };
 
 /** The hitbox of a kind, as [w, h, offX, offY] in screen px. */

@@ -18,7 +18,7 @@ describe('blockers', () => {
       expect(isBlocker(kind)).toBe(false);
   });
 
-  it.each(['seal', 'statue', 'boulder'] as const)(
+  it.each(['seal', 'statue', 'boulder', 'candycane'] as const)(
     'the %s hitbox is lower than the lowest jump, so every hero can jump it',
     (kind) => {
       expect(enemyBody(kind)[1]).toBeLessThan(LOWEST_JUMP_PX);
