@@ -8,8 +8,8 @@ panel (ADR 0010, PR #18).
 (world 6) as #39 (main at 2a57376). Sugarplum's real-device check (S6) and its FIX LATER items
 are still open.
 **This phase: skip the journeys on docs-only pushes to a PR** (ADR 0011, second amendment) on
-`ci/skip-e2e-on-docs-only-pushes` (PR #40): acceptance steps 1 to 8 passed, review fixes C1 and
-C2 open.
+`ci/skip-e2e-on-docs-only-pushes` (PR #40): acceptance steps 1 to 8 passed, review fixes C1 to
+C3 done, awaiting merge.
 
 ## Open questions (user)
 
@@ -251,11 +251,13 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       refresh when the base moves, so its step 4 failed. Acceptance steps 1 to 8 passed on the
       revised design on 2026-12-21. Step 9 (a push to `main` runs as before) is checked after the
       merge.
-- [ ] PR #40 review fixes (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md): C1
+- [x] PR #40 review fixes (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md): C1
       (`game-dev`, logic to `scripts/ci-changes.sh`, same-repo filter, non-fatal upload, drop the
-      `at` prefix from the guard) and C2 (`test-writer`, `scripts/ci-changes.test.mjs`). Then
-      rerun acceptance steps 1, 2 and the description part of 8 on PR #40. C3 (docs) is done.
-- [ ] Run actionlint in the `check` job, with a pinned binary or image and no new third-party
+      `at` prefix from the guard, 1f6e4e8) and C2 (`test-writer`, `scripts/ci-changes.test.mjs`,
+      3c7923d). C3 (docs) is done. Reruns on 2026-12-21: steps 1 and 2, a "Re-run all jobs" on the
+      step 2 run and the description part of 8 all passed.
+- [ ] Run actionlint and shellcheck in the `check` job (shellcheck also covers
+      `scripts/ci-changes.sh`, which actionlint doesn't read), with a pinned binary or image and no new third-party
       action (PR #40 review, tests #5).
 - [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
       each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob

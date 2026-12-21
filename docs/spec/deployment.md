@@ -69,9 +69,10 @@ plain fast-forward with no merge commit, and the earlier head's `CI` run passed 
 base tip (ADR 0011, second amendment 2026-12-21, revised the same day). The base tip is the first
 parent of the merge commit `actions/checkout` builds, not the event's `base.sha`, which GitHub
 doesn't refresh when the base branch moves. Every PR run uploads a one-line artifact named
-`ci-base-<tip>` (30-day retention, also on runs that skip the shards, so docs pushes chain).
-`changes` looks up green runs of this repository's `CI` for the earlier head and trusts one only
-when its `e2e` job passed and it lists an artifact named exactly `ci-base-<tip>` for the current
+`ci-base-<tip>` (30-day retention, also on runs that skip the shards, so docs pushes chain). A failed upload
+doesn't fail the run (`continue-on-error`), it only makes the next docs push run the journeys.
+`changes` looks up green runs of this repository's `CI` for the earlier head, from the PR's own
+head repository, and trusts one only when its `e2e` job passed and it lists an artifact named exactly `ci-base-<tip>` for the current
 tip. Run titles are `CI, base <ref>` and carry no SHA. Any doubt runs the journeys. The logic
 lives in `scripts/ci-changes.sh`, which `changes` calls and `scripts/ci-changes.test.mjs` tests
 with a stub `gh` (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md). Within `CI`

@@ -83,7 +83,7 @@ jobs:
       - name: List the changed files
         id: diff
         # SHAs, refs and the token come in through environment variables, never inlined into the
-        # script or a jq program. Titles are compared in bash. The logic lives in the script so a
+        # script or a jq program. Artifact names and repositories are compared in bash. The logic lives in the script so a
         # test can run it (scripts/ci-changes.test.mjs).
         env:
           EVENT: ${{ github.event_name }}
