@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { GRAVITY } from '../constants';
+import { buildLevel } from './level';
 import {
   GUMBALL_BOUNCE_KEEP,
   GUMBALL_PIT_Y,
   GUMBALL_POP_MS,
+  GUMBALL_ROLL_SPEED,
+  REINDEER_LOOKAHEAD_PX,
   bouncedSpeed,
   creamLob,
   gumballBounced,
+  gumballLandingX,
+  gumballVelocityX,
   gumballRemoval,
   peppermintLob,
+  reindeerFloorAhead,
   reindeerHeading,
 } from './candy';
 
@@ -99,5 +105,52 @@ describe('lobs', () => {
 
   it('flies faster on a harder difficulty', () => {
     expect(Math.abs(creamLob(400, 1.5).vx)).toBeGreaterThan(Math.abs(creamLob(400, 1).vx));
+  });
+});
+
+describe('gumballLandingX', () => {
+  it('lands on the x the warning marks, with no drift', () => {
+    expect(gumballLandingX(417)).toBe(417);
+  });
+});
+
+describe('gumballVelocityX', () => {
+  it('stays 0 until the first bounce so the ball falls onto its warning', () => {
+    expect(gumballVelocityX(0, 1, 1)).toBe(0);
+    expect(gumballVelocityX(0, -1, 1.4)).toBe(0);
+  });
+
+  it('rolls toward its direction from the first bounce, scaled by the difficulty', () => {
+    expect(gumballVelocityX(1, 1, 1)).toBe(GUMBALL_ROLL_SPEED);
+    expect(gumballVelocityX(2, -1, 1.5)).toBe(-GUMBALL_ROLL_SPEED * 1.5);
+  });
+});
+
+describe('reindeerFloorAhead', () => {
+  const def = buildLevel('candy', 3);
+  const pit = def.pits[0];
+  const pitEnd = pit.x + pit.w;
+
+  it('is true on floor and false once the lookahead reaches the left edge of a pit', () => {
+    expect(reindeerFloorAhead(def, pit.x - REINDEER_LOOKAHEAD_PX - 1, 1)).toBe(true);
+    expect(reindeerFloorAhead(def, pit.x - REINDEER_LOOKAHEAD_PX + 1, 1)).toBe(false);
+  });
+
+  it('is true on floor and false once the lookahead reaches the right edge of a pit', () => {
+    expect(reindeerFloorAhead(def, pitEnd + REINDEER_LOOKAHEAD_PX + 1, -1)).toBe(true);
+    expect(reindeerFloorAhead(def, pitEnd + REINDEER_LOOKAHEAD_PX - 1, -1)).toBe(false);
+  });
+
+  it('looks away from the pit when heading away from it', () => {
+    expect(reindeerFloorAhead(def, pit.x - 5, -1)).toBe(true);
+    expect(reindeerFloorAhead(def, pitEnd + 5, 1)).toBe(true);
+  });
+
+  it('turns a reindeer back at both edges through reindeerHeading', () => {
+    const atLeft = pit.x - 10;
+    const atRight = pitEnd + 10;
+
+    expect(reindeerHeading(1, reindeerFloorAhead(def, atLeft, 1))).toBe(-1);
+    expect(reindeerHeading(-1, reindeerFloorAhead(def, atRight, -1))).toBe(1);
   });
 });

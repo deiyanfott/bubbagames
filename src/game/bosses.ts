@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { BOSS_PULL_PUSH, GRAVITY, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
 import { BOSS_SUMMONS, type EnemyKind } from './level';
+import { gumballLandingX } from './candy';
 import { barkAgainstWall } from './forest';
 import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { swimLaneY } from './swim';
@@ -777,7 +778,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const g = this.game2;
     const xs: number[] = [g.player.x];
     for (let i = 1; i < rainCount(this.rage); i++) xs.push(60 + Math.random() * (W - 120));
-    xs.forEach((x, i) => {
+    xs.forEach((spawnX, i) => {
+      const x = gumballLandingX(spawnX);
       const { warnMs, releaseMs } = rainTiming(i);
       g.gumballWarning(x, warnMs);
       g.time.delayedCall(

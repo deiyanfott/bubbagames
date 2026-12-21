@@ -7,7 +7,7 @@
  */
 import { GRAVITY } from '../constants';
 import { stepsTimedOut } from './steps';
-import { PIT_SURFACE } from './level';
+import { PIT_SURFACE, solidAt, type LevelDef } from './level';
 
 /** Falling gumball (spec): the ground warning lasts 600 ms, then it drops from y -20. */
 export const GUMBALL_WARN_MS = 600;
@@ -22,6 +22,23 @@ export const GUMBALL_ALIVE_WARN_MS = 5000;
 export const GUMBALL_BOUNCES_TO_POP = 2;
 /** A gumball whose centre is this low has sunk into the caramel. */
 export const GUMBALL_PIT_Y = PIT_SURFACE;
+
+/**
+ * The x a gumball lands on. It drops straight down from where it spawned, so this is the spawn x
+ * the ground warning marks. Warning and drop both call it, so they can't disagree.
+ */
+export function gumballLandingX(spawnX: number): number {
+  return spawnX;
+}
+
+/**
+ * A gumball's horizontal speed in px/s. It falls straight down onto its warning, so it is 0 until
+ * the first bounce, then it rolls at `GUMBALL_ROLL_SPEED` toward `dir` (-1 or 1), scaled by the
+ * difficulty's enemy speed.
+ */
+export function gumballVelocityX(bounces: number, dir: number, enemySpeed: number): number {
+  return bounces > 0 ? dir * GUMBALL_ROLL_SPEED * enemySpeed : 0;
+}
 
 export type GumballRemoval = 'blocker' | 'pit' | 'popped';
 
@@ -65,12 +82,20 @@ export const REINDEER_REST_MS = 800;
 export const REINDEER_GAP_MS = 2600;
 export const REINDEER_RANGE_PX = 360;
 export const REINDEER_LEVEL_PX = 80;
-/** How far past its centre a charging reindeer looks for floor (half its width plus a step). */
+/** How far past its centre a reindeer looks for floor (half its width plus a step). */
 export const REINDEER_LOOKAHEAD_PX = 36;
 
 /**
- * A charging reindeer's heading, -1 or 1. It turns back when there is no floor ahead, so it never
- * charges into a caramel pit.
+ * Is there floor `REINDEER_LOOKAHEAD_PX` ahead of a reindeer at `x` heading `dir` (-1 or 1)?
+ * A plain call with no closure, because every reindeer asks it every frame.
+ */
+export function reindeerFloorAhead(def: LevelDef, x: number, dir: number): boolean {
+  return solidAt(def, x + dir * REINDEER_LOOKAHEAD_PX);
+}
+
+/**
+ * A reindeer's heading, -1 or 1, walking or charging. It turns back when there is no floor ahead,
+ * so it never goes into a caramel pit.
  */
 export function reindeerHeading(heading: number, floorAhead: boolean): number {
   return floorAhead ? heading : -heading;

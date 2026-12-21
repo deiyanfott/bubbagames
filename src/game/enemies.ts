@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { GROUND_Y, H, JELLY_BEAT_MS, JELLY_DRIFT_SPEED, JELLY_PULSE_MS } from '../constants';
 import { jellyPulsesAtBeat, jellyVelocityY } from './swim';
 import type { EnemyKind } from './level';
-import { ENEMY_TEX, isWind, solidAt } from './level';
+import { ENEMY_TEX, PIT_SURFACE, isWind, solidAt } from './level';
 import { URCHIN_IN_MS, URCHIN_OUT_MS, crabHeading, urchinCycle } from './reef';
 import {
   BRANCH_SHAKE_MS,
@@ -30,8 +30,6 @@ import {
   ELF_THROW_MS,
   GUMBALL_ALIVE_WARN_MS,
   GUMBALL_BOUNCE_KEEP,
-  GUMBALL_PIT_Y,
-  GUMBALL_ROLL_SPEED,
   GUMBALL_WARN_MS,
   HOP_MIN_STEPS,
   MARSHMALLOW_GAP_MS,
@@ -48,15 +46,17 @@ import {
   REINDEER_CHARGE_SPEED,
   REINDEER_GAP_MS,
   REINDEER_LEVEL_PX,
-  REINDEER_LOOKAHEAD_PX,
   REINDEER_PAW_MS,
   REINDEER_RANGE_PX,
   REINDEER_REST_MS,
   REINDEER_WALK_SPEED,
   creamLob,
   gumballBounced,
+  gumballLandingX,
+  gumballVelocityX,
   gumballRemoval,
   peppermintLob,
+  reindeerFloorAhead,
   reindeerHeading,
 } from './candy';
 import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
@@ -343,6 +343,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
    * count, because a 120 Hz screen runs fewer steps than updates (steps.ts).
    */
   steps = 0;
+  /** Every physics step since the enemy spawned. `steps` is cleared by state changes, this isn't. */
+  private totalSteps = 0;
   private readonly stepMeter: StepMeter;
   nextAction = 0;
   stunnedUntil = 0;
@@ -437,7 +439,9 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const p = g.player;
     const ms = g.diff.enemySpeed;
     const b = this.body as Phaser.Physics.Arcade.Body;
-    this.steps += this.stepMeter.take(g.physicsSteps);
+    const fresh = this.stepMeter.take(g.physicsSteps);
+    this.steps += fresh;
+    this.totalSteps += fresh;
     // A gumball can't be hurt, so a stun would only freeze it in the air.
     const stunned = t < this.stunnedUntil && this.kind !== 'gumball';
     if (stunned) {
@@ -1082,12 +1086,21 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private fireCream(t: number, dx: number, ms: number) {
     const { vx, vy } = creamLob(dx, ms);
     this.data2.squeezeUntil = t + CREAM_SQUEEZE_MS;
-    this.game2.enemyShot('creamblob', this.x + Math.sign(dx) * 14, this.y - 16, vx, vy, true);
+    this.game2.enemyShot(
+      'creamblob',
+      this.x + Math.sign(dx) * 14,
+      this.y - 16,
+      vx,
+      vy,
+      true,
+      1,
+      true,
+    );
   }
 
   /**
    * A warning shows where the ball will land (600 ms), then it drops, bounces twice keeping 55%
-   * of its speed each time and rolls toward where the hero stood when it spawned. It pops
+   * of its speed each time and from its first bounce rolls toward where the hero stood when it spawned. It pops
    * 1200 ms of physics time after the second bounce, or goes sooner on a blocker or in a pit.
    */
   private updateGumball(t: number, dx: number, ms: number) {
@@ -1098,7 +1111,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.data2.dir = Math.sign(dx) || 1;
         this.setTint(GUMBALL_TINTS[Math.floor(Math.random() * GUMBALL_TINTS.length)]);
         this.setVisible(false);
-        this.game2.gumballWarning(this.x, GUMBALL_WARN_MS);
+        this.game2.gumballWarning(gumballLandingX(this.x), GUMBALL_WARN_MS);
       }
       b.setVelocity(0, 0);
       if (t - this.stateAt >= GUMBALL_WARN_MS) {
@@ -1107,16 +1120,20 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         b.setAllowGravity(true);
         this.data2.prevVy = 0;
         this.data2.bounces = 0;
+        this.data2.dropSteps = this.totalSteps;
       }
       return;
     }
-    b.setVelocityX(this.data2.dir * GUMBALL_ROLL_SPEED * ms);
+    b.setVelocityX(gumballVelocityX(this.data2.bounces, this.data2.dir, ms));
     if (gumballBounced(this.data2.prevVy, b.velocity.y)) {
       this.data2.bounces += 1;
       if (this.data2.bounces === 2) this.steps = 0;
       this.game2.sfxBoing();
     }
-    if (!this.data2.warned && t - this.stateAt > GUMBALL_ALIVE_WARN_MS) {
+    if (
+      !this.data2.warned &&
+      stepsTimedOut(this.totalSteps - this.data2.dropSteps, GUMBALL_ALIVE_WARN_MS)
+    ) {
       this.data2.warned = 1;
       log.warn('candy', 'gumball alive', {
         x: Math.round(this.x),
@@ -1143,7 +1160,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /**
    * Walks at the hero. Level with it and within 360 px it paws for 450 ms (the warning), charges
-   * for 1000 ms of physics time, then rests. Charging, it turns back at a caramel pit edge.
+   * for 1000 ms of physics time, then rests. Walking or charging, it turns back at a caramel pit edge.
    */
   private updateReindeer(t: number, dx: number, dy: number, onGround: boolean, ms: number) {
     const b = this.body as Phaser.Physics.Arcade.Body;
@@ -1158,18 +1175,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         }
         break;
       case 'charge': {
-        // A plain call with a boolean, so the per-frame check allocates nothing.
-        const heading = this.dir;
-        this.dir = reindeerHeading(
-          heading,
-          solidAt(this.game2.def, this.x + heading * REINDEER_LOOKAHEAD_PX),
-        );
-        if (this.dir !== heading && log.on('debug')) {
-          log.debug('candy', 'reindeer pit edge', { outcome: 'turned', x: Math.round(this.x) });
-        } else if (this.y > GUMBALL_PIT_Y && !this.data2.fellLogged) {
-          this.data2.fellLogged = 1;
-          if (log.on('debug')) log.debug('candy', 'reindeer pit edge', { outcome: 'fell' });
-        }
+        this.dir = this.reindeerTurn(this.dir);
         b.setVelocityX(this.dir * REINDEER_CHARGE_SPEED * ms);
         this.setFrame2(REINDEER_FRAMES, 0);
         if (stepsTimedOut(this.steps, REINDEER_CHARGE_MS)) this.setState2('rest', t);
@@ -1181,7 +1187,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         if (t - this.stateAt > REINDEER_REST_MS / ms) this.setState2('walk', t);
         break;
       default:
-        this.dir = toward;
+        // At a pit edge it backs off, so it stays out of the caramel (user decision, 2026-12-21).
+        this.dir = this.reindeerTurn(toward);
         b.setVelocityX(this.dir * REINDEER_WALK_SPEED * ms);
         this.setFrame2(REINDEER_FRAMES, 0);
         if (
@@ -1194,7 +1201,30 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
           this.nextAction = t + REINDEER_GAP_MS / ms;
         }
     }
-    this.setFlipX(this.dir < 0);
+    // A walker backing off a pit edge keeps facing the hero, so it doesn't flip every frame.
+    this.setFlipX((this.state === 'charge' ? this.dir : toward) < 0);
+  }
+
+  /**
+   * The heading a reindeer takes this frame: `heading`, or its opposite at a caramel pit edge. It
+   * logs the first frame of a turn and the first frame it is sunk in the caramel.
+   */
+  private reindeerTurn(heading: number): number {
+    const dir = reindeerHeading(heading, reindeerFloorAhead(this.game2.def, this.x, heading));
+    const turned = dir !== heading;
+    if (turned && !this.data2.edgeTurned && log.on('debug')) {
+      log.debug('candy', 'reindeer pit edge', {
+        outcome: 'turned',
+        state: this.state,
+        x: Math.round(this.x),
+      });
+    }
+    this.data2.edgeTurned = turned ? 1 : 0;
+    if (this.y > PIT_SURFACE && !this.data2.fellLogged) {
+      this.data2.fellLogged = 1;
+      if (log.on('debug')) log.debug('candy', 'reindeer pit edge', { outcome: 'fell' });
+    }
+    return dir;
   }
 
   /**
@@ -1237,7 +1267,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       if (t - this.stateAt >= ELF_THROW_MS) {
         this.setState2('run', t);
         const { vx, vy } = peppermintLob(dx, ms);
-        this.game2.enemyShot('peppermint', this.x + toward * 12, this.y - 16, vx, vy, true);
+        this.game2.enemyShot(
+          'peppermint',
+          this.x + toward * 12,
+          this.y - 16,
+          vx,
+          vy,
+          true,
+          1,
+          true,
+        );
       }
     } else {
       this.dir = toward;

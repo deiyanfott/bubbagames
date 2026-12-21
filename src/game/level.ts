@@ -645,8 +645,12 @@ function buildBossArena(map: MapId): LevelDef {
 }
 
 /** True when there is walkable ground (not a pit or lake) at x. */
-export function solidAt(def: LevelDef, x: number) {
-  return def.segs.some((s) => x >= s.x && x < s.x + s.w);
+export function solidAt(def: LevelDef, x: number): boolean {
+  // A plain loop, because enemies call this every frame and `some` would build a closure each time.
+  for (const s of def.segs) {
+    if (x >= s.x && x < s.x + s.w) return true;
+  }
+  return false;
 }
 
 export const WORLD_BOTTOM = H;

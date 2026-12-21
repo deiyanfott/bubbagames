@@ -97,7 +97,8 @@ type Shot = Phaser.Physics.Arcade.Sprite & {
   follow?: number;
   grow?: boolean;
   hits?: number;
-  lava?: boolean;
+  /** Blue resists this shot (spec, Power-ups): lava, rocks, shock orbs, walnuts, rain and sweets. */
+  resistedByBlue?: boolean;
   born: number;
 };
 type TimedPower = 'pink' | 'blue' | 'rainbow';
@@ -178,8 +179,6 @@ const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
   'quake',
   'branchfall',
 ]);
-/** Sweets shots: blue resists them (spec, Sugarplum Peaks, Power-ups). */
-const SWEET_SHOTS: ReadonlySet<string> = new Set(['creamblob', 'peppermint']);
 /** A cream splat on the floor fades within 1 s (user decision 7). It is art only. */
 const SPLAT_FADE_MS = 800;
 /** The gumball landing marker floats this far above the floor, clear of the touch pads. */
@@ -1214,14 +1213,14 @@ export class GameScene extends Phaser.Scene {
     vy: number,
     gravity: boolean,
     hits = 1,
-    lava = false,
+    resistedByBlue = false,
   ) {
     const s = this.physics.add.sprite(x, y, tex) as Shot;
     this.enemyShots.add(s);
     (s.body as Body).setAllowGravity(gravity);
     s.setVelocity(vx, vy).setDepth(6);
     s.hits = hits;
-    s.lava = lava;
+    s.resistedByBlue = resistedByBlue;
     s.expireAt = this.time.now + 6000;
     s.born = this.time.now;
     return s;
@@ -1522,7 +1521,7 @@ export class GameScene extends Phaser.Scene {
     if (!s.active || this.dying) return;
     const t = this.time.now;
     if (t < this.burrowUntil) return;
-    const resisted = this.has('blue') && (s.lava === true || SWEET_SHOTS.has(s.texture.key));
+    const resisted = this.has('blue') && s.resistedByBlue === true;
     if (this.has('rainbow') || resisted) {
       if (this.map === 'coral' && log.on('debug')) log.debug('reef', 'shock resisted', {});
       this.burst('poof', s.x, s.y, 0.6);
