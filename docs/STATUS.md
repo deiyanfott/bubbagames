@@ -244,7 +244,8 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
 - [ ] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
       base SHA (ADR 0011, second amendment 2026-12-21, accepted). `game-dev`, branch
-      `ci/skip-e2e-on-docs-only-pushes`.
+      `ci/skip-e2e-on-docs-only-pushes`, PR #40. Acceptance steps 1 and 2 passed on 2026-12-21: a
+      code push ran the shards, a docs-only push skipped them and the gate linked the earlier run.
 - [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
       each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
       reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR
