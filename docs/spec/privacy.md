@@ -63,8 +63,9 @@ to 60 characters). The values may only be:
 - game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, enemy kind, boss
   kind, move and hp, puzzle kind and result, power-up, level seed (levels 1 to 5), obstacle
   counts, and the index or tile position of an obstacle or zone (for example an undertow zone)
-- hero positions and velocities, and enemy, boss, summon and obstacle positions, in game
-  coordinates (rounded pixels in the 960 by 540 game, never screen or finger positions)
+- hero positions and velocities, enemy, boss, summon and obstacle positions, and enemy
+  velocities, in game coordinates (rounded pixels, or pixels per second, in the 960 by 540
+  game, never screen or finger positions)
 - counts of browser and Phaser touch and pointer events, `touches.length` and
   `changedTouches.length`, the pointer type, and whether the target was the canvas, the body or
   something else

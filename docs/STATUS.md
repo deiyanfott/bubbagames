@@ -6,7 +6,8 @@ Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 panel (ADR 0010, PR #18).
 **Merged:** Mossvine Wilds (world 5) as #32 and the pen-test container as #33 (main at ee0d225).
 **This phase: Sugarplum Peaks (world 6) on `feat/sugarplum-peaks`**, following the Sugarplum
-Peaks build plan in ADR 0012 (steps 0 to 9, with the user's decisions 1 to 7 still open).
+Peaks build plan in ADR 0012 (steps 0 to 9, the user's decisions 1 to 7 accepted on 2026-12-20).
+PR #39 (draft) is in review fixes P1 to P6 (docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md).
 
 ## Open questions (user)
 
@@ -173,21 +174,32 @@ Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 Design: docs/spec/game-design.md (Sugarplum Peaks) and ADR 0012 (tasks S1 to S6). Order, owners
 and acceptance checks: the Sugarplum Peaks build plan in ADR 0012 (steps 0 to 9), which also
 takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `MapId` stays
-`'candy'`. The user's decisions 1 to 7 in that plan are open.
+`'candy'`. The user accepted the plan's decisions 1 to 7 on 2026-12-20.
 
-- [ ] Step 0: a fourth CI shard in its own PR `ci/four-shards` (shard 1 reached 17 to 19 minutes
-      of the 20 minute timeout). Waits on the user (decision 5).
+- [x] Step 0: a fourth CI shard (PR #36).
+- [ ] Review fixes P1 to P6 in docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md. P2 checks
+      whether one `update` equals one physics step at 120 Hz (it also covers `poundTimedOut`).
+- [x] User decisions (2026-12-21): a walking reindeer also turns back at a caramel pit edge (in
+      P1 and P5), and the 120 Hz physics-step fix (P2) goes in this PR.
+- [ ] `pen-tester` in the container before the merge (it did not run in the 2026-12-21 review
+      because the container runtime was off). Its findings get their own triage.
+- [ ] Hazard journeys, second batch: 5 cracks and 6 rain gumballs below half health, the
+      marshmallow hop, the elf's peppermint throw and the mini hop (tests #4, #5).
+- [ ] Touch candy journey: the jump button clears a candy cane (tests #12). With S6.
+- [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (perf #3).
+- [ ] A manual or nightly CI job running candy and forest journeys with `E2E_CPU_THROTTLE=80`
+      (tests #9).
 
-- [ ] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
+- [x] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
       (caramel pits, candy cane statues, cream shooters), seed 6000 + level x 37.
-- [ ] Spec sync (2026-12-20): `COMMON_POWERS.candy` is `['pink', 'blue']` but the spec says
+- [x] Spec sync (2026-12-20): `COMMON_POWERS.candy` is `['pink', 'blue']` but the spec says
       `['blue', 'pink']` (pink on level 1, blue in the arena). Fix it with S1.
-- [ ] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy
+- [x] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy
       cane statue, evil elf and gingerbread mini (levels 4 and 5).
-- [ ] S3 the Gingerbread Nutcracker (`BossKind` `'nutcracker'`): run, crack, hop, rain, minis
+- [x] S3 the Gingerbread Nutcracker (`BossKind` `'nutcracker'`): run, crack, hop, rain, minis
       and elves summons in turns. Check the 26-character name fits on a phone.
-- [ ] S4 hangman words, `boing` sound, `candy` log points, README rows.
-- [ ] S5 journeys: Victory moves to the Gingerbread Nutcracker, Baboon King to Sugarplum Peaks
+- [x] S4 hangman words, `boing` sound, `candy` log points, README rows.
+- [x] S5 journeys: Victory moves to the Gingerbread Nutcracker, Baboon King to Sugarplum Peaks
       level 1, a touch run.
 - [ ] S6 real-device check (gumball warnings beside the touch pads, jumping the Nutcracker's
       run).
