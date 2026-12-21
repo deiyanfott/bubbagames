@@ -1,14 +1,10 @@
 name: CI
 
-# Records the base each run started against. pr-title.yml reads it to tell whether CI has run
-# since a PR's base changed, and `changes` below reads it to find an earlier run on the same base.
-# The base SHA is there because the run object doesn't carry it. In this repository it is a
-# 64 character SHA-256 name. PR runs show
-# `CI, base main at <sha>`. Pushes to main show `CI, base main`.
-run-name: >-
-  ${{ github.event_name == 'pull_request'
-  && format('CI, base {0} at {1}', github.base_ref, github.event.pull_request.base.sha)
-  || format('CI, base {0}', github.ref_name) }}
+# Records the base ref each run started against. pr-title.yml reads it to tell whether CI has run
+# since a PR's base changed. The title carries the ref only. The base tip lives in the
+# `ci-base-<sha>` artifact that `changes` uploads, because the event's base SHA goes stale when the
+# base branch moves. Earlier runs of PR #40 carry an `at <sha>` suffix, which pr-title.yml accepts.
+run-name: CI, base ${{ github.base_ref || github.ref_name }}
 
 # Checks every pull request so a broken change can't reach main. Deployment itself is done by
 # Cloudflare Workers Builds (see wrangler.jsonc and docs/spec/deployment.md).
@@ -112,9 +108,9 @@ jobs:
           # which keeps code=true. Explicit `|| return 1` because -e is off inside an `if`.
           incremental() {
             # SHA-1 (40) or SHA-256 (64) hex: this repository uses SHA-256 object names.
-            local hex='^([0-9a-f]{40}|[0-9a-f]{64})$' want id url title conclusion inc_files
+            local hex='^([0-9a-f]{40}|[0-9a-f]{64})$' id url conclusion inc_files names tip="$BASE_TIP"
             [ "$EVENT" = "pull_request" ] && [ "$ACTION" = "synchronize" ] || { echo "Not a push to a PR, so no incremental check."; return 1; }
-            [[ "$BEFORE" =~ $hex && "$AFTER" =~ $hex && "$PR_BASE" =~ $hex ]] || { echo "Incremental check: a SHA is missing or malformed."; return 1; }
+            [[ "$BEFORE" =~ $hex && "$AFTER" =~ $hex && "$tip" =~ $hex ]] || { echo "Incremental check: a SHA is missing or malformed."; return 1; }
             ! [[ "$BEFORE" =~ ^0+$ ]] || { echo "Incremental check: before is all zeros."; return 1; }
             git merge-base --is-ancestor "$BEFORE" "$AFTER" || { echo "Incremental check: $BEFORE is not an ancestor of the new head (force-push or missing history)."; return 1; }
             local merges
@@ -123,23 +119,42 @@ jobs:
             inc_files=$(git diff --name-only "$BEFORE" "$AFTER") || { echo "Incremental check: could not diff the push."; return 1; }
             [ "$(printf '%s\n' "$inc_files" | code_files | grep -c . || true)" -eq 0 ] || { echo "Incremental check: the push changes more than docs."; return 1; }
 
-            want="CI, base $BASE_REF at $PR_BASE"
             local runs
             runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$BEFORE&status=success&per_page=20" \
-              --jq '.workflow_runs[] | "\(.id)\t\(.html_url)\t\(.display_title)"') || { echo "Incremental check: could not list earlier runs."; return 1; }
-            while IFS=$'\t' read -r id url title; do
-              [ "$title" = "$want" ] || continue
+              --jq '.workflow_runs[] | "\(.id)\t\(.html_url)"') || { echo "Incremental check: could not list earlier runs."; return 1; }
+            while IFS=$'\t' read -r id url; do
               [[ "$id" =~ ^[0-9]+$ ]] || continue
               conclusion=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
                 --jq '.jobs[] | select(.name == "e2e") | .conclusion') || continue
-              if [ "$conclusion" = "success" ]; then
+              [ "$conclusion" = "success" ] || continue
+              names=$(gh api "repos/$REPO/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[].name') || continue
+              if printf '%s\n' "$names" | grep -qxF "ci-base-$tip"; then
                 echo "run_url=$url" >> "$GITHUB_OUTPUT"
                 return 0
               fi
             done <<< "$runs"
-            echo "Incremental check: no earlier green run with e2e passed for $BEFORE on this base ($want)."
+            echo "Incremental check: no earlier green run with e2e passed for $BEFORE on base tip $tip."
             return 1
           }
+
+          # On a pull request, checkout gives the test merge commit of the PR head and the base tip.
+          # Its first parent is the base the journeys test. The event's base SHA is not used: GitHub
+          # leaves it stale when the base branch moves. Any doubt leaves BASE_TIP empty, and the
+          # incremental check then fails toward running the journeys.
+          BASE_TIP=""
+          if [ "$EVENT" = "pull_request" ]; then
+            hex='^([0-9a-f]{40}|[0-9a-f]{64})$'
+            if tip=$(git rev-parse --verify -q "HEAD^1^{commit}") \
+              && second=$(git rev-parse --verify -q "HEAD^2^{commit}") \
+              && [ "$second" = "$PR_HEAD" ] \
+              && ! git rev-parse --verify -q "HEAD^3^{commit}" > /dev/null \
+              && [[ "$tip" =~ $hex ]]; then
+              BASE_TIP="$tip"
+              echo "base_tip=$tip" >> "$GITHUB_OUTPUT"
+            else
+              echo "The merge commit does not have the expected parents, so there is no base tip."
+            fi
+          fi
 
           if [ "$EVENT" = "pull_request" ]; then
             base="$PR_BASE" head="$PR_HEAD" range="..."
@@ -159,12 +174,26 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
             echo "reason=whole-pr" >> "$GITHUB_OUTPUT"
           elif incremental; then
-            echo "Only docs changed since $BEFORE, which passed the journeys on the same base, so they are skipped."
+            echo "Only docs changed since $BEFORE, which passed the journeys on the same base tip, so they are skipped."
             echo "code=false" >> "$GITHUB_OUTPUT"
             echo "reason=incremental" >> "$GITHUB_OUTPUT"
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
           fi
+      # Records the base tip this run tested against. A later docs-only push skips the journeys only
+      # when the earlier run has the same name. Skipped runs upload it too, so chains keep working.
+      - name: Record the base tip
+        if: github.event_name == 'pull_request' && steps.diff.outputs.base_tip != ''
+        env:
+          BASE_TIP: ${{ steps.diff.outputs.base_tip }}
+        run: printf '%s\n' "$BASE_TIP" > "$RUNNER_TEMP/base-tip.txt"
+      - name: Keep the base tip record
+        if: github.event_name == 'pull_request' && steps.diff.outputs.base_tip != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-base-${{ steps.diff.outputs.base_tip }}
+          path: ${{ runner.temp }}/base-tip.txt
+          retention-days: 30
 
   # The journeys run in four shards, each on its own runner with one worker, so every shard has the
   # same timing as the whole suite had on one runner (the margins from the PR #18 review still
@@ -259,7 +288,7 @@ jobs:
         run: |
           if [ "$SHARD_RESULT" = "skipped" ] && [ "$CODE" = "false" ]; then
             if [ "$REASON" = "incremental" ]; then
-              echo "Only docs changed in this push, and the earlier run passed the journeys on the same base, so they were skipped."
+              echo "Only docs changed in this push, and the earlier run passed the journeys on the same base tip, so they were skipped."
               echo "Earlier run: $RUN_URL"
             else
               echo "No code changed in this PR, so the journeys were skipped."
