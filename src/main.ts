@@ -4,6 +4,7 @@ import { H, W } from './constants';
 import { GameScene } from './scenes/GameScene';
 import { PuzzleScene } from './scenes/PuzzleScene';
 import { ControlsScene } from './scenes/ControlsScene';
+import { MapSelectScene } from './scenes/MapSelectScene';
 import { touchOnly } from './touch';
 import { setupLandscape } from './orientation';
 import { isDiagRequested, startDiagnostics } from './diag';
@@ -40,6 +41,7 @@ const game = new Phaser.Game({
     BootScene,
     TitleScene,
     SelectScene,
+    MapSelectScene,
     GameScene,
     PuzzleScene,
     PauseScene,

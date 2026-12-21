@@ -18,7 +18,6 @@ import {
   JELLY_SPAWN_Y,
   LIVES,
   MAP_NAMES,
-  MAP_ORDER,
   NORMAL_LEVELS,
   POWERS,
   SEA_SURFACE_Y,
@@ -61,7 +60,7 @@ import {
   MOSQUITO_SPAWN_Y,
 } from '../game/forest';
 import { Boss } from '../game/bosses';
-import { addCleared, saveProgress, clearProgress, loadProgress } from '../save';
+import { addCleared, allCleared, saveProgress, clearProgress, loadProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
 import { useWorldArt } from '../art';
 import { log } from '../log';
@@ -1281,40 +1280,39 @@ export class GameScene extends Phaser.Scene {
     this.showBanner(`${BOSS_NAMES[this.map]}\nDEFEATED!`, 2600);
     log.info('boss', 'defeated', { kind: b.bossKind, levelDone: true });
     this.time.delayedCall(3400, () => {
-      // at() returns undefined after the last map, which means the player has won.
-      const next = MAP_ORDER.at(MAP_ORDER.indexOf(this.map) + 1);
+      const cleared = addCleared(loadProgress()?.cleared ?? [], this.map);
+      // Until King Karrot (PR B), the sixth clear goes to Victory.
+      const won = allCleared(cleared);
       log.info('scene', 'boss end', {
-        next: next ?? 'Victory',
+        next: won ? 'Victory' : 'MapSelect',
+        cleared: cleared.length,
         lives: this.lives,
         map: this.map,
         level: this.level,
       });
-      if (next) {
-        // Map select (ADR 0014, A2) will open here. Until then the next world starts at once
-        // and its level start writes the position.
-        saveProgress({
-          character: this.charDef.id,
-          difficulty: this.difficulty,
-          cleared: addCleared(loadProgress()?.cleared ?? [], this.map),
-          map: null,
-          level: null,
-        });
-        this.scene.start('Game', {
-          map: next,
-          level: 1,
-          character: this.charDef.id,
-          difficulty: this.difficulty,
-          lives: this.lives,
-          score: this.score,
-        });
-      } else {
+      if (won) {
         clearProgress();
         this.scene.start('Victory', {
           character: this.charDef.id,
           score: this.score,
           difficulty: this.difficulty,
         });
+        return;
       }
+      saveProgress({
+        character: this.charDef.id,
+        difficulty: this.difficulty,
+        cleared,
+        map: null,
+        level: null,
+      });
+      this.scene.start('MapSelect', {
+        mode: 'return',
+        character: this.charDef.id,
+        difficulty: this.difficulty,
+        cleared,
+        score: this.score,
+      });
     });
   }
 

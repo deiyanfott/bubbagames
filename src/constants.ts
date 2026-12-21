@@ -264,6 +264,15 @@ export const MAP_TITLES: Record<MapId, string> = {
   forest: 'Mossvine Wilds',
   candy: 'Sugarplum Peaks',
 };
+/** Swatch colour of each world's sky on map select, which draws no world art (ADR 0013). */
+export const MAP_SWATCH: Record<MapId, number> = {
+  desert: 0xf4b860,
+  tundra: 0x9ad1f0,
+  cloud: 0xb9a6ff,
+  coral: 0x2a9fc4,
+  forest: 0x4f9a5a,
+  candy: 0xf59ad0,
+};
 export const BOSS_NAMES: Record<MapId, string> = {
   desert: 'THE LAVA MONSTER',
   tundra: 'THE EVIL PIRATE QUEEN',
