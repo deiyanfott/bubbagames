@@ -1,0 +1,702 @@
+// Sugarplum Peaks journeys (docs/spec/game-design.md, "Sugarplum Peaks (world 6)", ADR 0012
+// Sugarplum Peaks build plan, step 6). Nothing here depends on the frame rate: each check waits
+// for a log entry or a game state, with `polling: 'raf'`, and every time limit is at least 4x the
+// event's game time.
+//
+// `hazardSetUp`, the hero placement, the power shortcuts and `invulnUntil` are set-up shortcuts.
+// They stop the level's own spawns from acting mid-test and put the hero where the rule under
+// test applies. The keys pressed are real. Set `E2E_CPU_THROTTLE=4` to run the file on a slowed
+// page.
+import { expect, test, type Page } from '@playwright/test';
+import { GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
+import {
+  BOSS_CYCLE_WAIT_MS,
+  bgKeys,
+  clearStorage,
+  defeatBoss,
+  expectArt,
+  GAME_WAIT_MS,
+  gameSnapshot,
+  holdUntil,
+  logEntries,
+  openGame,
+  SCENE_WAIT_MS,
+  throttleCpuFromEnv,
+  waitForMap,
+  waitForScene,
+  worldArtLog,
+  worldTextureCount,
+  type LogEntry,
+} from './helpers';
+
+/** How long a gumball's ground warning shows (spec: 600 ms), read in game time. */
+const GUMBALL_WARN_MS = 600;
+
+/** How far right of the hero a gumball is spawned, so its roll brings it onto him (px). */
+const GUMBALL_OFFSET_PX = 50;
+
+/** A whole first pass of the Nutcracker's queue, at the slowest frame rate CI reaches. */
+const BOSS_PASS_TIMEOUT_MS = 150_000;
+
+/** How far from the Nutcracker the hero is held while the Victory attack lands (px). */
+const ATTACK_STANDOFF_PX = 160;
+
+/** The most a placed hero may differ from a rain warning's x (px). */
+const WARNING_X_SLACK_PX = 40;
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+interface CandyEnemy {
+  kind: string;
+  active: boolean;
+  visible: boolean;
+  state: string;
+  x: number;
+  y: number;
+  setState2: (s: string, t: number) => void;
+  destroy: () => void;
+  body: Box;
+}
+
+/** The private parts of the Game scene these journeys read or set. */
+interface CandyScene {
+  events: { on: (event: string, fn: () => void) => unknown };
+  player: {
+    x: number;
+    y: number;
+    setPosition: (x: number, y: number) => void;
+    body: Box & {
+      velocity: { x: number; y: number };
+      touching: { right: boolean };
+      blocked: { right: boolean };
+    };
+  };
+  enemies: { getChildren: () => CandyEnemy[] };
+  boss: {
+    x: number;
+    y: number;
+    hp: number;
+    state: string;
+    queue: string[];
+    body: { blocked: { down: boolean }; touching: { down: boolean } };
+  };
+  powers: { pink: number; blue: number };
+  hp: number;
+  facing: number;
+  def: { pits: { x: number; w: number }[]; statics: { kind: string; x: number }[] };
+  spawnEnemy: (kind: string, x: number, y: number) => CandyEnemy;
+  gumballWarning: (x: number, ms: number) => void;
+  enemyShot: (...args: unknown[]) => unknown;
+  invulnUntil: number;
+  nextSpawn: number;
+  time: { now: number };
+}
+
+/**
+ * The Game scene, typed for these journeys. The function bodies passed to `page.evaluate` and
+ * `page.waitForFunction` run in the page, where this file's functions do not exist, so the
+ * `beforeEach` below installs a page global of the same name that does the same lookup.
+ */
+declare function scene(): CandyScene;
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { scene: () => unknown }).scene = () =>
+      window.__game.scene.getScene('Game');
+  });
+  await clearStorage(page);
+  await throttleCpuFromEnv(page);
+});
+
+/**
+ * Clears the enemies except those of `keep`, stops the level's spawns, makes the hero hittable (or
+ * safe) and puts it on the floor, with blue on or off.
+ */
+async function hazardSetUp(page: Page, opts: { blue?: boolean; keep?: string } = {}) {
+  await page.evaluate(
+    ([blue, keep, ground]) => {
+      const g = scene();
+      for (const e of g.enemies.getChildren()) if (e.kind !== keep) e.destroy();
+      g.nextSpawn = Number.POSITIVE_INFINITY;
+      g.invulnUntil = 0;
+      g.powers.blue = blue ? g.time.now + 99_999 : 0;
+      g.player.setPosition(g.player.x, ground - 60);
+    },
+    [opts.blue ?? false, opts.keep ?? '', GROUND_Y] as const,
+  );
+}
+
+/** Makes the hero unhittable, so only the thing under test acts on the hero. */
+async function keepSafe(page: Page) {
+  await page.evaluate(() => {
+    const g = scene();
+    g.invulnUntil = g.time.now + 99_999;
+  });
+}
+
+async function heroHp(page: Page): Promise<number> {
+  return page.evaluate(() => scene().hp);
+}
+
+/** Entries logged by the game since the log held `from` entries. */
+async function logSince(page: Page, from: number): Promise<LogEntry[]> {
+  return (await logEntries(page)).slice(from);
+}
+
+async function logLength(page: Page): Promise<number> {
+  return page.evaluate(() => window.__log.entries().length);
+}
+
+/** The first hit the hero took, as `watchFirstHit` records it. */
+interface FirstHit {
+  hp: number;
+  atMs: number;
+}
+
+/**
+ * Notes the hero's health and the game time in the update where it first drops, and makes the hero
+ * unhittable from then on. The game's own update does it, so a slow page can't let a second hit
+ * land before the test reads the first.
+ */
+async function watchFirstHit(page: Page) {
+  await page.evaluate(() => {
+    const g = scene();
+    const w = window as unknown as { __firstHit?: FirstHit };
+    delete w.__firstHit;
+    g.events.on('update', () => {
+      if (w.__firstHit !== undefined || g.hp >= 14) return;
+      w.__firstHit = { hp: g.hp, atMs: g.time.now };
+      g.invulnUntil = g.time.now + 99_999;
+    });
+  });
+}
+
+/** Waits for the hit `watchFirstHit` is watching for. */
+async function firstHit(page: Page, timeout = GAME_WAIT_MS): Promise<FirstHit> {
+  const handle = await page.waitForFunction(
+    () => (window as unknown as { __firstHit?: FirstHit }).__firstHit ?? false,
+    undefined,
+    { timeout, polling: 'raf' },
+  );
+  const hit = await handle.jsonValue();
+  if (!hit) throw new Error('No hit was recorded');
+  return hit;
+}
+
+/** What `watchGumballs` records for each ground warning. */
+interface WarningRecord {
+  x: number;
+  heroX: number;
+  /** Was the ball still hidden when its warning was drawn? */
+  hidden: boolean;
+  atMs: number;
+}
+
+/**
+ * Records every gumball warning by wrapping `gumballWarning`, and whether the hero's body and a
+ * gumball's body ever overlapped. The wrapper only notes the call.
+ */
+async function watchGumballs(page: Page) {
+  await page.evaluate(() => {
+    const g = scene();
+    const warnings: WarningRecord[] = [];
+    const w = window as unknown as { __warnings: WarningRecord[]; __overlapped: boolean };
+    w.__warnings = warnings;
+    w.__overlapped = false;
+    const warn = g.gumballWarning.bind(g);
+    g.gumballWarning = (x: number, ms: number) => {
+      const ball = g.enemies.getChildren().find((e) => e.kind === 'gumball' && e.active);
+      warnings.push({ x, heroX: g.player.x, hidden: ball?.visible === false, atMs: g.time.now });
+      warn(x, ms);
+    };
+    g.events.on('update', () => {
+      const h = g.player.body;
+      for (const e of g.enemies.getChildren()) {
+        if (e.kind !== 'gumball' || !e.active) continue;
+        const b = e.body;
+        if (h.left < b.right && h.right > b.left && h.top < b.bottom && h.bottom > b.top)
+          w.__overlapped = true;
+      }
+    });
+  });
+}
+
+/**
+ * Spawns one gumball above the floor `GUMBALL_OFFSET_PX` to the hero's right, as the level's
+ * spawner does (it starts with its warning). A ball rolls toward the hero while it falls, so one
+ * spawned straight above would land behind him.
+ */
+async function dropGumballOnHero(page: Page) {
+  await page.evaluate((offset) => {
+    const g = scene();
+    g.spawnEnemy('gumball', g.player.x + offset, -20);
+  }, GUMBALL_OFFSET_PX);
+}
+
+async function noGumballLeft(page: Page) {
+  await page.waitForFunction(
+    () =>
+      !scene()
+        .enemies.getChildren()
+        .some((e) => e.kind === 'gumball' && e.active),
+    undefined,
+    {
+      timeout: GAME_WAIT_MS,
+      polling: 'raf',
+    },
+  );
+}
+
+test('a gumball shows its warning, then drops and costs a hero without blue 1 hit', async ({
+  page,
+}) => {
+  await openGame(page, '?map=candy&level=1&char=penguin&diff=easy&log=debug');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page);
+  await watchGumballs(page);
+  await watchFirstHit(page);
+  await dropGumballOnHero(page);
+
+  const hit = await firstHit(page);
+  const warnings = await page.evaluate(
+    () => (window as unknown as { __warnings: WarningRecord[] }).__warnings,
+  );
+
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0].hidden).toBe(true);
+  expect(warnings[0].x - warnings[0].heroX).toBeCloseTo(GUMBALL_OFFSET_PX, 0);
+  expect(hit.atMs - warnings[0].atMs).toBeGreaterThanOrEqual(GUMBALL_WARN_MS);
+  expect(hit.hp).toBe(HP_MAX - HIT);
+});
+
+test('blue stops a gumball that lands on the hero costing hp', async ({ page }) => {
+  await openGame(page, '?map=candy&level=1&char=penguin&diff=easy&log=debug');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page, { blue: true });
+  await watchGumballs(page);
+  const logFrom = await logLength(page);
+  await dropGumballOnHero(page);
+
+  await noGumballLeft(page);
+
+  const overlapped = await page.evaluate(
+    () => (window as unknown as { __overlapped: boolean }).__overlapped,
+  );
+  const removed = (await logSince(page, logFrom)).filter((e) => e.msg === 'gumball removed');
+  // The ball did reach the hero, and still cost nothing.
+  expect(overlapped).toBe(true);
+  expect(removed).toHaveLength(1);
+  expect(await heroHp(page)).toBe(HP_MAX);
+});
+
+test('a reindeer charging at a caramel pit turns back at its edge and stays out', async ({
+  page,
+}) => {
+  await openGame(page, '?map=candy&level=1&char=penguin&diff=easy&log=debug');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page);
+  await keepSafe(page);
+  const logFrom = await logLength(page);
+  // Set-up shortcut: a reindeer 150 px before the pit and the hero beyond it. The reindeer is set
+  // to paw at once, so its charge points at the pit without waiting for its own range check.
+  await page.evaluate(
+    ([ground]) => {
+      const g = scene();
+      const pit = g.def.pits[0];
+      g.player.setPosition(pit.x + pit.w + 100, ground - 60);
+      const deer = g.spawnEnemy('reindeer', pit.x - 150, ground - 50);
+      deer.setState2('paw', g.time.now);
+      const w = window as unknown as { __enteredPit: boolean };
+      w.__enteredPit = false;
+      g.events.on('update', () => {
+        if (deer.active && deer.x > pit.x + 8 && deer.x < pit.x + pit.w - 8) w.__enteredPit = true;
+      });
+    },
+    [GROUND_Y] as const,
+  );
+
+  // The charge ends at the edge one way or the other: a turn back, or a fall.
+  await page.waitForFunction(
+    (from) =>
+      window.__log
+        .entries()
+        .slice(from)
+        .some((e) => e.msg === 'reindeer pit edge'),
+    logFrom,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+
+  const edges = (await logSince(page, logFrom)).filter((e) => e.msg === 'reindeer pit edge');
+  const enteredPit = await page.evaluate(
+    () => (window as unknown as { __enteredPit: boolean }).__enteredPit,
+  );
+  expect(edges[0].data?.outcome).toBe('turned');
+  expect(edges.some((e) => e.data?.outcome === 'fell')).toBe(false);
+  expect(enteredPit).toBe(false);
+});
+
+test('a whipped cream blob that lands on the hero costs 1 hit', async ({ page }) => {
+  await openGame(page, '?map=candy&level=1&char=penguin&diff=easy&log=debug');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page);
+  await watchFirstHit(page);
+  await page.evaluate(
+    ([ground]) => {
+      const g = scene();
+      const textures: string[] = [];
+      (window as unknown as { __shots: string[] }).__shots = textures;
+      const shot = g.enemyShot.bind(g);
+      g.enemyShot = (...a: unknown[]) => {
+        textures.push(String(a[0]));
+        return shot(...a);
+      };
+      g.spawnEnemy('creamshooter', g.player.x + 260, ground - 50);
+    },
+    [GROUND_Y] as const,
+  );
+
+  const hit = await firstHit(page);
+  const shots = await page.evaluate(() => (window as unknown as { __shots: string[] }).__shots);
+
+  expect(shots[0]).toBe('creamblob');
+  expect(hit.hp).toBe(HP_MAX - HIT);
+});
+
+/** Tracks how far the hero's box overlaps the candy cane's, and how many updates it sat against it. */
+async function trackCane(page: Page) {
+  await page.evaluate(() => {
+    const g = scene();
+    const w = window as unknown as { __cane: { maxOverlap: number; pressedUpdates: number } };
+    w.__cane = { maxOverlap: 0, pressedUpdates: 0 };
+    g.events.on('update', () => {
+      const cane = g.enemies.getChildren().find((e) => e.kind === 'candycane' && e.active);
+      if (!cane) return;
+      const h = g.player.body;
+      const overlap = Math.min(h.right, cane.body.right) - Math.max(h.left, cane.body.left);
+      w.__cane.maxOverlap = Math.max(w.__cane.maxOverlap, overlap);
+      if (Math.abs(h.right - cane.body.left) <= 2) w.__cane.pressedUpdates++;
+    });
+  });
+}
+
+/** Puts the hero 150 px left of the level's candy cane and clears everything else. */
+async function standBeforeCane(page: Page, pink: boolean) {
+  await hazardSetUp(page, { keep: 'candycane' });
+  await page.evaluate(
+    ([isPink, ground]) => {
+      const g = scene();
+      const cane = g.enemies.getChildren().find((e) => e.kind === 'candycane' && e.active);
+      if (!cane) throw new Error('Level 1 has no candy cane');
+      g.invulnUntil = g.time.now + 99_999;
+      g.powers.pink = isPink ? g.time.now + 99_999 : 0;
+      g.player.setPosition(cane.x - 150, ground - 60);
+      g.player.body.velocity.y = 0;
+    },
+    [pink, GROUND_Y] as const,
+  );
+}
+
+test('a candy cane blocks a walking hero', async ({ page }) => {
+  await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  await standBeforeCane(page, false);
+  await trackCane(page);
+
+  // Held against the cane: the hero's edge sits on the cane's for several updates in a row.
+  await holdUntil(
+    page,
+    'd',
+    () => (window as unknown as { __cane: { pressedUpdates: number } }).__cane.pressedUpdates >= 10,
+    GAME_WAIT_MS,
+  );
+
+  const cane = await page.evaluate(
+    () => (window as unknown as { __cane: { maxOverlap: number } }).__cane,
+  );
+  expect(cane.maxOverlap).toBeLessThanOrEqual(2);
+});
+
+test('pink lets a hero walk through a candy cane', async ({ page }) => {
+  await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  await standBeforeCane(page, true);
+  await trackCane(page);
+
+  await holdUntil(
+    page,
+    'd',
+    () => {
+      const g = scene();
+      const cane = g.enemies.getChildren().find((e) => e.kind === 'candycane' && e.active);
+      return cane !== undefined && g.player.x > cane.x + 60;
+    },
+    GAME_WAIT_MS,
+  );
+
+  const cane = await page.evaluate(
+    () => (window as unknown as { __cane: { maxOverlap: number } }).__cane,
+  );
+  // The hero was inside the cane's box on the way through.
+  expect(cane.maxOverlap).toBeGreaterThan(10);
+});
+
+// Gingerbread Nutcracker (spec, Boss moves). His queue is run, crack, minis, hop, rain, run, crack,
+// elves, hop.
+
+/** What `watchBossShots` records, in the order the game made them. */
+interface BossShotRecord {
+  kind: 'warning' | 'shot';
+  /** The boss's move when it happened. */
+  move: string;
+  /** The hero's x when it happened, since the hero moves on while the test reads. */
+  heroX: number;
+  /** The warning's x, or the shot's x. */
+  x: number;
+  tex: string;
+}
+
+/**
+ * Records every gumball warning and boss shot the game makes, by wrapping the Game scene methods
+ * that create them, plus whether the boss was on the floor when the rain began and the least height
+ * he reached during his hop. The wrappers only note the call.
+ */
+async function watchBoss(page: Page) {
+  await page.evaluate(() => {
+    const g = scene();
+    const seen: BossShotRecord[] = [];
+    const w = window as unknown as {
+      __bossSeen: BossShotRecord[];
+      __hop: { startY: number; minY: number; rainOnFloor: boolean | null };
+    };
+    w.__bossSeen = seen;
+    w.__hop = { startY: Number.NaN, minY: Number.POSITIVE_INFINITY, rainOnFloor: null };
+    const warn = g.gumballWarning.bind(g);
+    g.gumballWarning = (x: number, ms: number) => {
+      seen.push({ kind: 'warning', move: g.boss.state, heroX: g.player.x, x, tex: '' });
+      warn(x, ms);
+    };
+    const shot = g.enemyShot.bind(g);
+    g.enemyShot = (...a: unknown[]) => {
+      seen.push({
+        kind: 'shot',
+        move: g.boss.state,
+        heroX: g.player.x,
+        x: Number(a[1]),
+        tex: String(a[0]),
+      });
+      return shot(...a);
+    };
+    g.events.on('update', () => {
+      const boss = g.boss;
+      const floor = boss.body.blocked.down || boss.body.touching.down;
+      if (boss.state === 'hop') {
+        if (Number.isNaN(w.__hop.startY)) w.__hop.startY = boss.y;
+        w.__hop.minY = Math.min(w.__hop.minY, boss.y);
+      }
+      if (boss.state === 'rain' && w.__hop.rainOnFloor === null) w.__hop.rainOnFloor = floor;
+    });
+  });
+}
+
+/** Waits until the diagnostics log holds `count` boss `move` entries for `move` since `from`. */
+async function waitForMove(page: Page, move: string, from = 0, count = 1) {
+  await page.waitForFunction(
+    ([m, start, n]) =>
+      window.__log
+        .entries()
+        .slice(start)
+        .filter((e) => e.msg === 'move' && e.data?.kind === 'nutcracker' && e.data.move === m)
+        .length >= n,
+    [move, from, count] as const,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+}
+
+test('the Nutcracker runs at the hero, cracks 3 shells, hops, then rains gumballs on the hero first', async ({
+  page,
+}) => {
+  test.setTimeout(BOSS_PASS_TIMEOUT_MS);
+  await openGame(page, '?map=candy&level=6&char=penguin&diff=easy&log=debug');
+  await waitForScene(page, 'Game');
+  // Set-up shortcut: the hero stands in the middle of the floor from the start, hittable, before the
+  // intro ends. He is far from the boss until the sprint, and the first hit is read in the update it
+  // lands, so nothing depends on how fast the page answers the test.
+  await page.evaluate(
+    ([ground, arena]) => {
+      const g = scene();
+      g.nextSpawn = Number.POSITIVE_INFINITY;
+      g.invulnUntil = 0;
+      g.player.setPosition(arena / 2, ground - 60);
+    },
+    [GROUND_Y, W] as const,
+  );
+  await watchFirstHit(page);
+  await watchBoss(page);
+  // A fresh page, so every boss entry in the log belongs to this scene, even a first move logged
+  // while a slow page was still answering the set-up above.
+  const logFrom = 0;
+
+  // Run: the hero is hit when he sprints through.
+  const hpAfterRun = (await firstHit(page, BOSS_CYCLE_WAIT_MS)).hp;
+  await page.waitForFunction(
+    (from) =>
+      window.__log
+        .entries()
+        .slice(from)
+        .some((e) => e.msg === 'nutcracker run end'),
+    logFrom,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+
+  // Crack, minis, hop and rain, then the second run shows the rain is over.
+  await waitForMove(page, 'run', logFrom, 2);
+  const entries = await logSince(page, logFrom);
+  const seen = await page.evaluate(
+    () => (window as unknown as { __bossSeen: BossShotRecord[] }).__bossSeen,
+  );
+  const hop = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __hop: { startY: number; minY: number; rainOnFloor: boolean | null };
+        }
+      ).__hop,
+  );
+
+  const runEnd = entries.find((e) => e.msg === 'nutcracker run end');
+  expect(runEnd?.data?.reason).toBe('wall');
+  expect(runEnd?.data?.pinned).toBe(false);
+  expect(hpAfterRun).toBe(HP_MAX - HIT);
+
+  const moves = entries
+    .filter((e) => e.msg === 'move' && e.data?.kind === 'nutcracker')
+    .map((e) => String(e.data?.move));
+  expect(moves.slice(0, 6)).toEqual(['run', 'crack', 'minis', 'hop', 'rain', 'run']);
+  expect(seen.filter((r) => r.tex === 'walnut' && r.move === 'crack')).toHaveLength(3);
+
+  // The hop leaves the floor, and he is back on it when the rain starts.
+  expect(hop.startY - hop.minY).toBeGreaterThan(40);
+  expect(hop.rainOnFloor).toBe(true);
+
+  // Four warnings, the first at the hero, and each gumball falls at one of the warnings' x.
+  const rain = seen.filter((r) => r.move === 'rain');
+  const warnings = rain.filter((r) => r.kind === 'warning');
+  const gumballs = rain.filter((r) => r.tex === 'gumball_0');
+  expect(warnings).toHaveLength(4);
+  expect(gumballs).toHaveLength(4);
+  expect(rain[0].kind).toBe('warning');
+  expect(Math.abs(warnings[0].x - warnings[0].heroX)).toBeLessThan(WARNING_X_SLACK_PX);
+  expect(rain.findIndex((r) => r.kind === 'shot')).toBeGreaterThan(0);
+  for (const ball of gumballs) expect(warnings.map((x) => x.x)).toContain(ball.x);
+});
+
+test('the Nutcracker calls Minis, then Elves, each move adding exactly 2 of its own kind', async ({
+  page,
+}) => {
+  test.setTimeout(BOSS_PASS_TIMEOUT_MS);
+  await openGame(page, '?map=candy&level=6&char=penguin&diff=easy&log=debug');
+  await waitForScene(page, 'Game');
+  // Set-up shortcut: the two summon moves come right after the intro, instead of after a run, a
+  // crack and a hop. The summons themselves are the real moves.
+  await page.evaluate(() => {
+    const g = scene();
+    g.nextSpawn = Number.POSITIVE_INFINITY;
+    g.invulnUntil = g.time.now + 99_999;
+    g.boss.queue = ['minis', 'elves'];
+  });
+
+  // Read the live enemies in the same frame the game logs a summon, so a slow page can't miss one.
+  const aliveAfterSummon = async (nth: number) => {
+    const handle = await page.waitForFunction(
+      (n) => {
+        const summons = window.__log
+          .entries()
+          .filter((e) => e.msg === 'summon' && e.data?.boss === 'nutcracker');
+        if (summons.length < n) return false;
+        const alive = scene()
+          .enemies.getChildren()
+          .filter((e) => e.active);
+        return {
+          minis: alive.filter((e) => e.kind === 'gingermini').length,
+          elves: alive.filter((e) => e.kind === 'evilelf').length,
+        };
+      },
+      nth,
+      { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+    );
+    const counts = await handle.jsonValue();
+    // The wait only resolves with the counts object, never with false.
+    if (!counts) throw new Error('No summon counts');
+    return counts;
+  };
+
+  const afterMinis = await aliveAfterSummon(1);
+  const afterElves = await aliveAfterSummon(2);
+  const entries = await logEntries(page);
+
+  expect(afterMinis).toEqual({ minis: 2, elves: 0 });
+  expect(afterElves.elves).toBe(2);
+  const summons = entries.filter((e) => e.msg === 'summon' && e.data?.boss === 'nutcracker');
+  expect(summons.slice(0, 2).map((e) => [e.data?.kind, e.data?.count])).toEqual([
+    ['gingermini', 2],
+    ['evilelf', 2],
+  ]);
+});
+
+test('a real attack that takes the last boss hp ends the game with Victory', async ({ page }) => {
+  await openGame(page, '?map=candy&level=6&char=penguin&diff=easy');
+  await waitForScene(page, 'Game');
+  await keepSafe(page);
+  await page.evaluate(() => {
+    scene().nextSpawn = Number.POSITIVE_INFINITY;
+  });
+  // Set-up shortcut: his intro makes him unhurtable, so wait for it, then leave him 1 hp. He runs
+  // and hops about, so on every update the hero is put in front of him, facing him, on the side
+  // with more room. The attack is the real key.
+  await page.waitForFunction(() => scene().boss.state !== 'intro', undefined, {
+    timeout: GAME_WAIT_MS,
+    polling: 'raf',
+  });
+  await page.evaluate(
+    ([ground, standoff, arena]) => {
+      const g = scene();
+      g.boss.hp = 1;
+      g.events.on('update', () => {
+        const side = g.boss.x >= arena / 2 ? -1 : 1;
+        g.player.setPosition(g.boss.x + side * standoff, ground - 60);
+        g.facing = -side;
+      });
+    },
+    [GROUND_Y, ATTACK_STANDOFF_PX, W] as const,
+  );
+
+  await holdUntil(page, 'q', () => window.__game.scene.isActive('Victory'), SCENE_WAIT_MS * 2);
+
+  await waitForScene(page, 'Victory');
+});
+
+test('the Baboon King leads to Sugarplum Peaks level 1 with only candy art', async ({ page }) => {
+  await openGame(page, '?map=forest&level=6&char=penguin');
+  await waitForScene(page, 'Game');
+  await expectArt(page, bgKeys('forest'));
+  const forestTextures = await worldTextureCount(page, 'forest');
+
+  await defeatBoss(page);
+  await waitForMap(page, 'candy');
+
+  await expectArt(page, bgKeys('candy'));
+  const g = await gameSnapshot(page);
+  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
+  expect([g.map, g.level]).toEqual(['candy', 1]);
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'candy', level: 1 });
+  expect((await worldArtLog(page)).at(-1)).toEqual({
+    maps: 'candy',
+    drawn: await worldTextureCount(page, 'candy'),
+    removed: forestTextures,
+  });
+});

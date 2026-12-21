@@ -573,3 +573,15 @@ export async function waitForMap(page: Page, map: string) {
     { timeout: GAME_WAIT_MS },
   );
 }
+
+/**
+ * Slows the page's CPU when `E2E_CPU_THROTTLE` is set (for example 4), to check by hand that a
+ * journey does not depend on a fast frame rate. Does nothing when the variable is unset. The
+ * setting stays for the page's later navigations.
+ */
+export async function throttleCpuFromEnv(page: Page) {
+  const rate = Number(process.env.E2E_CPU_THROTTLE ?? 1);
+  if (!(rate > 1)) return;
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setCPUThrottlingRate', { rate });
+}
