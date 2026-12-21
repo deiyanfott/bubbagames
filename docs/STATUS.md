@@ -191,11 +191,12 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       level 1, a touch run.
 - [ ] S6 real-device check (gumball warnings beside the touch pads, jumping the Nutcracker's
       run).
-- [ ] IP Australia register search for "Sugarplum Peaks", "Sugar Plum Peaks", "Gingerbread
-      Nutcracker" and "The Gingerbread Nutcracker" before release. The web search (2026-12-18)
-      found no game using them. "Gingerbread nutcracker" is a common decoration description, so
-      the boss art must not copy those decorations. Never show "candy" in a player-facing name
-      (King holds CANDY for video games).
+- [x] Web and IP Australia register search for "Sugarplum Peaks", "Sugar Plum Peaks",
+      "Gingerbread Nutcracker" and "The Gingerbread Nutcracker" before release (2026-12-21). No
+      live mark or game with these names. The user decided on 2026-12-21 to keep both names.
+      Results in the Sugarplum Peaks Names section of docs/spec/game-design.md. "Gingerbread
+      nutcracker" is a common decoration description, so the boss art must not copy those
+      decorations. Never show "candy" in a player-facing name (King holds CANDY for video games).
 - [x] Rename "Candyland" in `src/constants.ts` (`MAP_NAMES`, `MAP_TITLES`). Already Sugarplum
       Peaks on main (checked 2026-12-20). The docs, README and the `game-rules` skill are renamed.
 

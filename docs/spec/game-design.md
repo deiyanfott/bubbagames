@@ -779,13 +779,20 @@ above the pads (a marker high enough to be seen). The real-device check covers i
 
 ### Names
 
-The coordinator ran a web search on 2026-12-18. Nobody has searched IP Australia's trademark
-register yet, and that search stays open before release (docs/STATUS.md).
+The descriptive names were checked from general knowledge only. The world and boss names also
+had a web search (2026-12-18 and 2026-12-21) and an IP Australia trademark search (2026-12-21),
+as their entries say:
 
 - Sugarplum Peaks (the world, chosen by the user 2026-12-18 in place of "Candyland"). "Sugar plum"
   is an old word for a sweet and the Sugar Plum Fairy comes from the public domain Nutcracker
   ballet. The web search found no game or product with that name. The nearest is a real
-  mountain, Sugarplum Spire in Canada.
+  mountain, Sugarplum Spire in Canada. The web search on 2026-12-21 found no game called
+  Sugarplum Peaks. The nearest are Sugarplum Chronicles (a 2017 board game) and Sugarplum Summit
+  (a free itch.io game). It found no mark for SUGAR PLUM PEAKS. SUGAR PLUM marks exist, one of
+  them in US class 41. A quick search of IP Australia's trademark register the same day returned
+  no results for SUGARPLUM PEAKS or SUGAR PLUM PEAKS. SUGARPLUM alone has two live marks, neither
+  for games or toys: 1351528 SUGARPLUM FANTASIES (S. C. Johnson, class 4) and 1806938 SUGARPLUM
+  (Single Origin, class 30). The user decided on 2026-12-21 to keep the name.
 - "Candy" is never part of a name players see. King (Candy Crush) has registered CANDY for video
   games and has sent notices to other games. The internal `MapId` `'candy'` and the log category
   `candy` are fine because players never see them.
@@ -794,7 +801,14 @@ register yet, and that search stays open before release (docs/STATUS.md).
   Hoffmann's 1816 story and the 1892 ballet. The web search found that "gingerbread nutcracker"
   is a common description for Christmas decorations (for example Kurt Adler's gingerbread
   nutcracker figures), not a brand, and no game uses it. The boss design must not copy those
-  decorations.
+  decorations. The web search on 2026-12-21 found no game or boss called Gingerbread Nutcracker.
+  Related US marks: NUTCRACKER, registered for online computer games, a pending NUTCRACKER!
+  MAGICAL and an expired GINGERBREAD GAME. The boss name is never shortened to "Nutcracker"
+  anywhere players see it. A quick search of IP Australia's trademark register the same day
+  returned no results for GINGERBREAD NUTCRACKER or THE GINGERBREAD NUTCRACKER. NUTCRACKER alone
+  has four live marks, none for games or toys: 1960915 (ALDI Foods, class 30), 2199953 and
+  2200002 (Medici Therapeutics, pharmaceutical, classes 1, 5, 9, 35, 42 and 44) and 2254634
+  HOODY'S (Nutcracker Brands, class 29). The user decided on 2026-12-21 to keep the name.
 - Whipped cream shooter, gumball, reindeer, marshmallow monster, evil elf, gingerbread mini,
   candy cane and caramel pit are plain descriptive words. "Gumball" is also the name of a Cartoon
   Network show character, and "Marshmallow" names Frozen's snow giant, but here they name a sweet
