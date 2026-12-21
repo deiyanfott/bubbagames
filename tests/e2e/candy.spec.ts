@@ -5,7 +5,7 @@
 //
 // `hazardSetUp`, the hero placement, the power shortcuts and `invulnUntil` are set-up shortcuts.
 // They stop the level's own spawns from acting mid-test and put the hero where the rule under
-// test applies. The keys pressed are real. Set `E2E_CPU_THROTTLE=4` to run the file on a slowed
+// test applies. The keys pressed are real. Set `E2E_CPU_THROTTLE=80` to run the file on a slowed
 // page.
 import { expect, test, type Page } from '@playwright/test';
 import { GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
@@ -39,11 +39,11 @@ const GUMBALL_OFFSET_PX = 0;
 /** How far a gumball may land from its warning: the hero's half-width (px, body 30 px wide). */
 const LANDING_SLACK_PX = 15;
 
+/** How long a run leaves the hero safe past each update, short of the rain's first landing (ms). */
+const RUN_SAFE_MS = 100;
+
 /** How far a rain gumball may land from its warning (px). Its x never changes in flight. */
 const RAIN_LANDING_SLACK_PX = 3;
-
-/** How far a rain gumball is from the floor when it counts as landed (px). */
-const RAIN_LANDED_ABOVE_FLOOR_PX = 40;
 
 /** A whole first pass of the Nutcracker's queue, at the slowest frame rate CI reaches. */
 const BOSS_PASS_TIMEOUT_MS = 150_000;
@@ -787,19 +787,30 @@ test('the Nutcracker runs at the hero, cracks 3 shells, hops, then rains gumball
 test('each rain gumball lands on its warning, and costs a hero on warning 0 without blue 1 hit', async ({
   page,
 }) => {
-  test.setTimeout(BOSS_PASS_TIMEOUT_MS);
+  test.setTimeout(BOSS_PASS_TIMEOUT_MS * 2);
   await openGame(page, '?map=candy&level=6&char=penguin&diff=easy&log=debug');
   await waitForScene(page, 'Game');
-  // Set-up shortcut: the rain comes right after the intro, with blue off and the hero hittable, in
-  // the middle of the floor where warning 0 falls.
+  // Set-up shortcut: the rain comes next, with blue off and the hero hittable, in the middle of the
+  // floor where warning 0 falls. A slow page can pass the intro before this runs, so the boss's
+  // first run (a contact hit, not under test) finds the hero safe, and only that run.
   await page.evaluate(
-    ([ground, arena, nearFloor]) => {
+    ([ground, arena, runSafeMs, max]) => {
       const g = scene();
       g.nextSpawn = Number.POSITIVE_INFINITY;
-      g.invulnUntil = 0;
+      g.invulnUntil = g.boss.state === 'run' ? g.time.now + runSafeMs : 0;
       g.powers.blue = 0;
+      g.hp = max;
       g.player.setPosition(arena / 2, ground - 60);
       g.boss.queue = ['rain'];
+      // `watchFirstHit`, here in the set-up call: a second call is slow on a slowed page, and the
+      // hero must be whole when the watch starts.
+      const first = window as unknown as { __firstHit?: FirstHit };
+      delete first.__firstHit;
+      g.events.on('update', () => {
+        if (first.__firstHit !== undefined || g.hp >= max) return;
+        first.__firstHit = { hp: g.hp, atMs: g.time.now };
+        g.invulnUntil = g.time.now + 99_999;
+      });
       const w = window as unknown as { __rainWarnings: number[]; __rainLanded: number[] };
       w.__rainWarnings = [];
       w.__rainLanded = [];
@@ -808,26 +819,30 @@ test('each rain gumball lands on its warning, and costs a hero on warning 0 with
         w.__rainWarnings.push(x);
         warn(x, ms);
       };
-      // Each ball's x the first update it is close to the floor. A shot keeps its x in flight.
-      const landed = new Set<object>();
+      // Each ball's x as it leaves the shot group on reaching the floor or the hero. A shot keeps
+      // its x in flight, so the last x seen is where it landed, however few updates a slow page
+      // gets while it falls.
+      const lastX = new Map<object, number>();
       g.events.on('update', () => {
-        for (const s of g.enemyShots.getChildren()) {
-          if (s.texture.key !== 'gumball_0' || landed.has(s)) continue;
-          if (s.y < ground - nearFloor) continue;
-          landed.add(s);
-          w.__rainLanded.push(s.x);
+        if (g.boss.state === 'run') g.invulnUntil = g.time.now + runSafeMs;
+        const alive = new Set<object>(g.enemyShots.getChildren());
+        for (const s of g.enemyShots.getChildren())
+          if (s.texture.key === 'gumball_0') lastX.set(s, s.x);
+        for (const [s, x] of lastX) {
+          if (alive.has(s)) continue;
+          lastX.delete(s);
+          w.__rainLanded.push(x);
         }
       });
     },
-    [GROUND_Y, W, RAIN_LANDED_ABOVE_FLOOR_PX] as const,
+    [GROUND_Y, W, RUN_SAFE_MS, HP_MAX] as const,
   );
-  await watchFirstHit(page);
 
-  const hit = await firstHit(page, BOSS_CYCLE_WAIT_MS);
+  const hit = await firstHit(page, BOSS_PASS_TIMEOUT_MS / 2);
   await page.waitForFunction(
     (n) => (window as unknown as { __rainLanded: number[] }).__rainLanded.length >= n,
     4,
-    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+    { timeout: BOSS_PASS_TIMEOUT_MS / 2, polling: 'raf' },
   );
   const { warnings, landed } = await page.evaluate(() => ({
     warnings: (window as unknown as { __rainWarnings: number[] }).__rainWarnings,
@@ -835,8 +850,7 @@ test('each rain gumball lands on its warning, and costs a hero on warning 0 with
   }));
 
   expect(hit.hp).toBe(HP_MAX - HIT);
-  // The ball on warning 0 hits the hero before it nears the floor, so it is not in `landed`. The
-  // rain repeats, so a ball may belong to a later pass: any warning counts.
+  // The rain repeats, so a ball may belong to a later pass: any warning counts.
   expect(warnings.length).toBeGreaterThanOrEqual(4);
   expect(landed.length).toBeGreaterThanOrEqual(4);
   for (const x of landed) {
