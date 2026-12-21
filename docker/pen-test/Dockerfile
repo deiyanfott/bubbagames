@@ -6,7 +6,7 @@
 #
 # The tag must equal the locked @playwright/test version so its Chromium is the one the tests
 # expect. pnpm check:docker fails CI when it doesn't.
-FROM mcr.microsoft.com/playwright:v1.66.0-noble
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
 
 # pnpm is installed globally at the packageManager version in package.json (checked by pnpm
 # check:docker). One pinned install at build time works on whatever Node the base image ships,
