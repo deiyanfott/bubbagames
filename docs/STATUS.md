@@ -217,11 +217,11 @@ stays `'candy'`.
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (perf #4 of the W2 review).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
-- [ ] In progress on `ci/parallel-tests` (PR #19): CI e2e headroom. Decided by the user (run the
-      tests in parallel): three Playwright shards on separate runners, one worker each, split by
-      test (`fullyParallel: true`, 30 tests a shard), with an `e2e` gate job that merges the blob
-      reports on failure (ADR 0011, accepted). `check` stays one job. Acceptance check passed
-      (10.5 minute run). Review fixes in docs/reviews/2026-12-17-parallel-ci-tests.md.
+- [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
+      each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
+      reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR
+      0012 Sugarplum Peaks plan step 0, done): its last run took 4.5 to 6.6 minutes a shard
+      (ADR 0011, note 2026-12-21).
 
 ### Deferred from the Mossvine Wilds review (docs/reviews/2026-12-20-feat-mossvine-wilds-fixes.md)
 
@@ -293,7 +293,7 @@ stays `'candy'`.
 
 - [ ] Before `e2e` becomes a required check: a gate skipped because the whole run was cancelled
       counts as passing in GitHub. Make the gate fail or rerun in that case (ADR 0011).
-- [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
+- [ ] Editing a PR description (the `edited` trigger) starts all four shards. Only `pr-title` needs
       that trigger. Planned on `ci/skip-ci-on-description-edits`: `pr-title` moves to its own
       workflow as one job with a title step and a base-change guard step, and `CI` drops
       `edited` (ADR 0011, amendment 2026-12-21). Review fixes S1 and S2 are done (5069238).

@@ -5,8 +5,8 @@ tests (and other tests that qualify) as parallel." This ADR settles how. The use
 shards and their extra CI minutes on 2026-12-17. Amended the same day to shard by test
 (`fullyParallel: true`) after the file-based split came out at 40, 29 and 21 tests. Amended
 2026-12-19 by the user's decision to skip the journeys when a change touches no code, and
-2026-12-21 by the user's request to skip them when only the PR description changes (see the
-amendments at the end).
+2026-12-21 by the user's request to skip them when only the PR description changes. Four shards
+since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). See the amendments and notes at the end.
 
 ## Context
 
@@ -79,7 +79,7 @@ That is safe because every spec file was checked for state shared between tests 
 
 No file needs to stay whole. A future file that must run in order should first be rewritten so
 each test sets up its own state. If that isn't possible, mark only that group with
-`test.describe.configure({ mode: 'serial' })` and check with `--list --shard=N/3` that the group
+`test.describe.configure({ mode: 'serial' })` and check with `--list --shard=N/4` that the group
 lands on one shard. Don't turn `fullyParallel` off for the whole suite again.
 
 ### Shard count
@@ -93,6 +93,9 @@ would save only about 2 to 3 more minutes of wall time while adding a fourth set
 Revisit the count when the slowest shard goes over about 12 minutes of tests or the whole run
 over 15 minutes, and check both in the PR that adds a new map's journeys. Don't use the ratio
 between shards as the trigger.
+
+Note (2026-12-21): CI now runs four shards (PR #36). See "Note 2026-12-21: four shards" at the
+end.
 
 ### The production build: each shard builds its own
 
@@ -150,7 +153,7 @@ are checked in one run of `pnpm test:coverage`.
 ### Local runs
 
 `pnpm test:e2e` is unchanged: one worker, all projects, `list` reporter. A builder can run one
-shard locally with `pnpm test:e2e --shard=2/3` to reproduce a CI shard. It holds the same tests as
+shard locally with `pnpm test:e2e --shard=2/4` to reproduce a CI shard. It holds the same tests as
 CI shard 2 as long as the test list is the same.
 
 ### Branch protection
@@ -508,3 +511,25 @@ Acceptance check, written into the PR description with the run links:
    with the title step shown as skipped and the guard step run.
 7. After the merge, the push to `main` runs `CI` as before (`changes` with the push range) and
    `PR title` doesn't run. A later docs-only PR still skips the shards with `e2e` green.
+
+## Note 2026-12-21: four shards
+
+PR #36 moved the journeys from three shards to four (`shardIndex: [1, 2, 3, 4]`,
+`shardTotal: [4]`). It is step 0 of the Sugarplum Peaks build plan in ADR 0012 and the user's
+decision 5 in that plan. With three shards, shard 1 took 17 to 19 minutes against the 20 minute
+limit, too close to add the Sugarplum Peaks journeys.
+
+Measured shard job times with four shards, in minutes, set-up included:
+
+| Run                                       | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
+| ----------------------------------------- | ------- | ------- | ------- | ------- |
+| PR #36 first run, repo private            | 10.2    | 10.7    | 10.2    | 10.9    |
+| PR #36 last run, repo public (2026-12-21) | 6.6     | 6.3     | 5.4     | 4.5     |
+
+Shard 1 of the first run failed only on the flaky branch journey that PR #37 fixed. The
+acceptance check (slowest shard under 15 minutes) passes on both runs. The 20 minute limit stays.
+
+The repo is now public, so standard runners are free and the fourth set-up no longer costs
+billed minutes. The original text above (three shards, `e2e-shard (1, 3)`, the PR #19 build
+brief and result) is history. Instructions that name a shard count now use four:
+`--list --shard=N/4` and `pnpm test:e2e --shard=2/4`.

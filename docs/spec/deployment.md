@@ -46,14 +46,15 @@ the older run. The two workflows use separate concurrency groups, so one never c
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
 | `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE`                                                                                                                          | 5 min  |
 | `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), the pen-test image check (`pnpm check:docker`), `pnpm audit`, the em and en dash check                                     | 15 min |
-| `e2e-shard` (1 to 3) | One third of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                        | 20 min |
+| `e2e-shard` (1 to 4) | A quarter of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                        | 20 min |
 | `e2e`                | Gate. Fails unless every shard passed, or they were skipped because no code changed. When one failed, merges the blob reports into one HTML `playwright-report`                                                                                              | 5 min  |
 | `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI) | 2 min  |
 
 The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
-test rather than by file, so each gets 30 tests, and every journey must stand alone. On the PR #19
-run the shards took 5.8 to 9.5 minutes of tests and the whole run 10.5 minutes. Revisit the shard
+test rather than by file, so each gets a quarter of the tests, and every journey must stand alone.
+Four shards since PR #36 (ADR 0011, note 2026-12-21): its last run took 4.5 to 6.6 minutes a shard
+job, set-up included. Revisit the shard
 count when the slowest shard goes over about 12 minutes of tests or the run over 15 minutes.
 
 The shards run only when a change touches code (ADR 0011, amendment 2026-12-19). `changes` sets
@@ -76,10 +77,10 @@ guard step runs on every event, for Dependabot's PRs too, and needs `actions: re
 set-up minutes without shortening a run. Unit tests run once, so the coverage thresholds are
 checked against the whole suite.
 
-Artifacts: `blob-report-1` to `blob-report-3` for one day on every run that isn't cancelled, and
+Artifacts: `blob-report-1` to `blob-report-4` for one day on every run that isn't cancelled, and
 the merged `playwright-report` for seven days when a shard did not pass (a failed journey, a time-out or a set-up failure).
 
-Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/3` runs the
+Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/4` runs the
 same tests as CI shard 2.
 
 If a ruleset is set up later, require `check`, `e2e` and `pr-title`. `e2e`
