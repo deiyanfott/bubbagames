@@ -190,6 +190,9 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 - [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (perf #3).
 - [ ] A manual or nightly CI job running candy and forest journeys with `E2E_CPU_THROTTLE=80`
       (tests #9).
+- [ ] A freshly spawned walking reindeer logs `state: 'idle'`, not `'walk'`, on its first pit-edge
+      turn, because `idle` also runs the walk branch. The turn itself is right. Set `walk` at spawn
+      or log the walk branch as `walk` (found while writing P5, 2026-12-21).
 
 - [x] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
       (caramel pits, candy cane statues, cream shooters), seed 6000 + level x 37.

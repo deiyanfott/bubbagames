@@ -4,7 +4,7 @@ Triage of the release review of `feat/sugarplum-peaks` (PR #39, draft) at 10124b
 `origin/main`. Design: docs/spec/game-design.md (Sugarplum Peaks) and the Sugarplum Peaks build
 plan in ADR 0012.
 
-7 FIX NOW (P1 to P7, P7 done by the architect in this triage), 9 FIX LATER, 6 REJECT. Security
+7 FIX NOW (P1 to P7, P7 done by the architect in this triage), 10 FIX LATER, 6 REJECT. Security
 PASS. Code, performance, test quality and privacy CONCERNS. No privacy or security FAIL.
 **pen-tester has not run** (the container runtime was off). It runs in the container before the
 merge and its findings get their own triage. This list does not wait for it.
@@ -195,6 +195,7 @@ tests/e2e/candy.spec.ts` passes once, and the times go in the PR description.
 | perf #1 old   | The ant and branch closures (Mossvine perf #2, #3) are still on | Existing item, deferred from the Mossvine review        |
 | S6            | Real-device check, already open                                 | Sugarplum Peaks, after the merge (user, 2026-12-20)     |
 | W3 phone      | The phone draw-time figure is the only open performance check   | Existing item, with S6                                  |
+| P5 finding    | A new walking reindeer logs `idle` on its first pit-edge turn   | Sugarplum Peaks, after the merge                        |
 
 ## REJECT
 
