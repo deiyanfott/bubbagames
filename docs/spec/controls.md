@@ -39,6 +39,16 @@ moving sideways, and their bosses are fought with the usual move, jump, attack (
 special, on the keyboard and on touch (see each world's Controls section in
 docs/spec/game-design.md).
 
+Map select (ADR 0014, decided 2026-12-21, not built yet): the arrows or WASD move between the six world cards (3 by 2,
+wrapping on each row), Enter or Space starts the chosen world and Esc goes back (to hero select
+during a new game, to the Title otherwise). The first card selected is the first world not yet
+cleared. The rebindable game actions don't apply on menus, as on every other menu.
+
+Game Over (ADR 0014, decided 2026-12-21, not built yet): UP and DOWN (or W and S) choose TRY
+AGAIN, MAP SELECT or BACK TO TITLE, and Enter or Space confirms. Enter on its own still means TRY
+AGAIN, because it is selected first, and Esc still means BACK TO TITLE. In King Karrot's arena
+there is no MAP SELECT.
+
 RESET PROGRESS on the title screen opens a YES/NO prompt with NO selected, on keyboard and touch.
 Only YES erases the save. On the keyboard, LEFT or RIGHT moves to YES and Enter confirms. Esc
 keeps the save.
@@ -105,6 +115,10 @@ In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode
   margin outside the game, because erasing the save can't be
   undone and a palm or second finger is more likely a slip than a choice. The prompt also needs a
   fresh tap on YES after it opens, so a finger already down when it opened can't confirm it.
+- Map select (ADR 0014, decided, not built yet) works like hero select: tap a world card to pick
+  it, tap it again to start. A BACK tap button sits in the top left corner. Each card is at least
+  260 by 150 game pixels, well over `TAP_MIN`. Game Over shows TRY AGAIN, MAP SELECT (not in King
+  Karrot's arena) and BACK TO TITLE as tap buttons.
 - The hero select shows the attack and special names without keyboard keys.
 - The Controls screen is hidden in touch mode, because it rebinds keyboard keys.
 

@@ -19,6 +19,36 @@ out-of-range or tampered values fall back to the defaults. If the browser blocks
 still plays and keeps settings for the current visit only. Reset Progress on the title screen
 removes the progress key once the player confirms.
 
+### Progress version 2 (ADR 0014, approved by the user 2026-12-21, not built yet)
+
+Map select needs the list of cleared worlds. When it is built, `bubbagames.biomebound.v1` is
+replaced by `bubbagames.biomebound.v2`:
+
+| Key                        | Holds                                                                                                  | Written when                           | Read when        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------- | ---------------- |
+| `bubbagames.biomebound.v2` | Version (`2`), hero id, difficulty, the list of cleared world ids, and the world and level in progress | A level starts, a world boss is beaten | The title screen |
+
+Example: `{"v":2,"character":"santa","difficulty":"normal","cleared":["coral","desert"],"map":"tundra","level":3}`.
+At most about 130 characters. It holds no time, count of plays, score, name or anything else.
+
+Checks on load, each falling back without a crash:
+
+- Not JSON, not an object or `v` not `2`: no save.
+- `character` not a hero id: no save (as v1).
+- `difficulty` unknown: `normal` (as v1).
+- `cleared` not an array, longer than 6, or holding a value that is not in `MAP_ORDER` or a
+  duplicate: `[]`. `'king'` is never valid in the list.
+- `map` and `level`: both `null` means "on map select". Otherwise `map` must be in `MAP_ORDER`
+  with `level` 1 to `LEVELS_PER_MAP`, or `map` `'king'` with `level` 6 and all six worlds in
+  `cleared`. Anything else falls back to "on map select".
+
+Migration, once: if there is no valid v2 save and the v1 key holds a valid v1 save, the game
+writes a v2 save with the same hero, difficulty, world and level, and a `cleared` list of every
+world before the saved one in `MAP_ORDER` (the old fixed order). Then it removes the v1 key. An
+invalid v1 save is removed. If both keys exist, v2 is used and v1 removed. Reset Progress removes
+both keys. As today, a player who writes a valid save by hand can mark worlds cleared or start King
+Karrot's fight. The data stays in their own browser and there is nothing to protect.
+
 The checks cover shape, not history. A player who writes a valid save by hand can start any
 released world or its boss, and a bindings entry that passes the checks can put one key on
 several actions. Both are accepted (review of `feat/mossvine-wilds`, 2026-12-20, pen #1 and #2):
@@ -84,6 +114,9 @@ to 60 characters). The values may only be:
 - in the `save cleared` entry (Reset Progress), the map and level of the save being removed, only
   after both pass the checks in `parse` (`src/save.ts`). If any check fails, the entry has no
   values
+- in the `save migrated` entry (ADR 0014), the versions (`1` to `2`) and the number of cleared
+  worlds, only after the v1 save passed its checks. The map chosen on map select, and King Karrot
+  phase, shield, heal and rainbow entries (game state, game-design.md, King Karrot, Log points)
 - the name of the game's own script file, shown on the panel to identify the build
 - art timing, in the `boot art` and `world art` entries (ADR 0013): how long drawing the game's
   art took in whole milliseconds from `performance.now()`, the number of textures, the map ids

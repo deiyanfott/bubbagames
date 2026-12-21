@@ -7,9 +7,30 @@ panel (ADR 0010, PR #18).
 **Merged:** Mossvine Wilds (world 5) as #32, the pen-test container as #33 and Sugarplum Peaks
 (world 6) as #39 (main at 2a57376). Sugarplum's real-device check (S6) and its FIX LATER items
 are still open.
-**This phase: skip the journeys on docs-only pushes to a PR** (ADR 0011, second amendment) on
-`ci/skip-e2e-on-docs-only-pushes` (PR #40): acceptance steps 1 to 8 passed, review fixes C1 to
-C3 done, awaiting merge.
+**Merged:** skip the journeys on docs-only pushes to a PR (ADR 0011, second amendment) as #40
+(main at 28235b5).
+**This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21), planned on
+`feat/carrot-king`. Ready for PR A.
+
+## Map select and King Karrot (ADR 0014)
+
+Design: docs/spec/game-design.md (Map select, King Karrot), docs/spec/controls.md (Map select),
+docs/spec/privacy.md (Progress version 2). Steps, owners and acceptance checks: ADR 0014 build
+plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
+
+- [x] User decisions (2026-12-21): defaults 1 to 3 and 5 to 11 accepted as proposed. Default 4
+      changed: only rainbow (besides the heals) in his arena, lasting 5 s there and 30 s
+      everywhere else.
+- [x] B0 name search (2026-12-21): "The Carrot King" dropped (the villain of Carrot Kingdom,
+      Atari 2600). The user chose King Karrot. Results in game-design.md (King Karrot, Names).
+- [ ] Rainbow spawn points in the arena (middle shelf as the phase 2, 4 and 6 minis appear) are
+      the architect's proposal. Check them in the B7 device session.
+- [ ] PR A: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
+      README and bundle, A5 review, triage, spec sync, skills (`game-rules` rules 3 and 8,
+      `privacy-rules` key list, `codebase-overview`).
+- [ ] PR B: B1 `'king'` map id and arena, B2 `WORLD_ART.king`, B3 King Karrot, minis, heals and the 5 s rainbow, B4
+      banner, sound, log points, B5 journeys, B6 W3 figures and bundle, B7 real-device check, B8
+      review with `pen-tester` in the container.
 
 ## Open questions (user)
 
@@ -245,7 +266,7 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
 - [ ] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
       base tip (ADR 0011, second amendment 2026-12-21, revised the same day). `game-dev`, branch
-      `ci/skip-e2e-on-docs-only-pushes`, PR #40. The base tip is the merge commit's first parent,
+      `ci/skip-e2e-on-docs-only-pushes`, PR #40 (merged as 28235b5). The base tip is the merge commit's first parent,
       recorded as a `ci-base-<sha>` artifact on every PR run, and runs are titled
       `CI, base <ref>`. The first design matched the event's `base.sha`, which GitHub doesn't
       refresh when the base moves, so its step 4 failed. Acceptance steps 1 to 8 passed on the
