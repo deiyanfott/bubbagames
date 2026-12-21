@@ -41,6 +41,7 @@ import {
   solidAt,
 } from '../game/level';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
+import { GUMBALL_DROP_Y } from '../game/candy';
 import {
   isFullyUnderwater,
   pullDir,
@@ -177,6 +178,12 @@ const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
   'quake',
   'branchfall',
 ]);
+/** Sweets shots: blue resists them (spec, Sugarplum Peaks, Power-ups). */
+const SWEET_SHOTS: ReadonlySet<string> = new Set(['creamblob', 'peppermint']);
+/** A cream splat on the floor fades within 1 s (user decision 7). It is art only. */
+const SPLAT_FADE_MS = 800;
+/** The gumball landing marker floats this far above the floor, clear of the touch pads. */
+const GUMBALL_MARK_RISE_PX = 120;
 
 const themeFor = (m: MapId): Theme => THEMES[m] ?? DESERT_THEME;
 /** Falling leaves, the forest's warnings (art only). */
@@ -912,6 +919,46 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Where a gumball will land: the ground warning, plus a marker high above it so it can be seen
+   * over the touch pads in the screen corners.
+   */
+  gumballWarning(x: number, ms: number) {
+    this.groundWarning(x, ms);
+    const mark = this.add
+      .triangle(x, GROUND_Y - GUMBALL_MARK_RISE_PX, 0, 0, 20, 0, 10, 16, 0xf6757a)
+      .setStrokeStyle(2, 0xffffff)
+      .setDepth(9);
+    this.tweens.add({ targets: mark, alpha: 0.3, yoyo: true, repeat: -1, duration: 120 });
+    this.time.delayedCall(ms, () => {
+      mark.destroy();
+    });
+  }
+
+  /** Does this enemy overlap a blocker? A plain loop, because it runs every frame for a gumball. */
+  touchesBlocker(e: Enemy): boolean {
+    const box = e.body;
+    if (!box) return false;
+    for (const o of this.enemies.getChildren()) {
+      if (o === e || !(o instanceof Enemy) || !o.active || !isBlocker(o.kind) || !o.body) continue;
+      if (boxesOverlap(box, o.body)) return true;
+    }
+    return false;
+  }
+
+  /** A cream blob that landed: a flat splat that fades. Art only, it hurts nothing. */
+  private creamSplat(x: number, y: number) {
+    const splat = this.add.image(x, y, 'creamblob').setScale(1.8, 0.5).setDepth(3);
+    this.tweens.add({
+      targets: splat,
+      alpha: 0,
+      duration: SPLAT_FADE_MS,
+      onComplete: () => {
+        splat.destroy();
+      },
+    });
+  }
+
   /** One leaf shaken loose from a canopy branch. Art only, it hurts nothing. */
   leafDrop(x: number, y: number) {
     const leaf = this.add.rectangle(x, y, 6, 4, 0x63c74d).setDepth(7);
@@ -1098,9 +1145,10 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'branch':
-      case 'icicle': {
+      case 'icicle':
+      case 'gumball': {
         const x = p.x + (p.body as Body).velocity.x * 0.45 + (Math.random() * 120 - 40);
-        this.spawnEnemy(kind, x, 30);
+        this.spawnEnemy(kind, x, kind === 'gumball' ? GUMBALL_DROP_Y : 30);
         if (kind === 'branch' && log.on('debug'))
           log.debug('forest', 'branch spawned', { x: Math.round(x), solid: solidAt(d, x) });
         break;
@@ -1120,7 +1168,9 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       default: {
-        const at = edge(kind === 'snowman' ? true : Math.random() < 0.65);
+        const at = edge(
+          kind === 'snowman' || kind === 'creamshooter' ? true : Math.random() < 0.65,
+        );
         if (at) {
           const e = this.spawnEnemy(kind, at.x, GROUND_Y - 50);
           e.dir = at.dir;
@@ -1437,6 +1487,7 @@ export class GameScene extends Phaser.Scene {
   private resistsContact(e: Foe) {
     if (!this.has('blue')) return false;
     if (this.map === 'forest') return e.kind === 'branch';
+    if (this.map === 'candy') return e.kind === 'gumball';
     return this.map === 'coral' && this.isReefSting(e);
   }
 
@@ -1444,7 +1495,8 @@ export class GameScene extends Phaser.Scene {
     if (!s.active || this.dying) return;
     const t = this.time.now;
     if (t < this.burrowUntil) return;
-    if (this.has('rainbow') || (s.lava && this.has('blue'))) {
+    const resisted = this.has('blue') && (s.lava === true || SWEET_SHOTS.has(s.texture.key));
+    if (this.has('rainbow') || resisted) {
       if (this.map === 'coral' && log.on('debug')) log.debug('reef', 'shock resisted', {});
       this.burst('poof', s.x, s.y, 0.6);
       s.destroy();
@@ -1727,7 +1779,8 @@ export class GameScene extends Phaser.Scene {
       this.explode(s);
       return;
     }
-    this.burst('poof', s.x, s.y, 0.5);
+    if (s.texture.key === 'creamblob') this.creamSplat(s.x, s.y);
+    else this.burst('poof', s.x, s.y, 0.5);
     s.destroy();
   }
 

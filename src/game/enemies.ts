@@ -20,6 +20,45 @@ import {
   flytrapSees,
   mosquitoPhase,
 } from './forest';
+import {
+  CREAM_BLOB_GAP_MS,
+  CREAM_GAP_MS,
+  CREAM_RANGE_PX,
+  CREAM_SQUEEZE_MS,
+  ELF_GAP_MS,
+  ELF_RANGE_PX,
+  ELF_SPEED,
+  ELF_THROW_MS,
+  GUMBALL_BOUNCE_KEEP,
+  GUMBALL_ROLL_SPEED,
+  GUMBALL_WARN_MS,
+  HOP_MIN_STEPS,
+  MARSHMALLOW_GAP_MS,
+  MARSHMALLOW_HOP_LIFT,
+  MARSHMALLOW_HOP_SPEED,
+  MARSHMALLOW_RANGE_PX,
+  MARSHMALLOW_SQUASH_MS,
+  MARSHMALLOW_SQUAT_MS,
+  MARSHMALLOW_WALK_SPEED,
+  MINI_HOP_GAP_MS,
+  MINI_HOP_LIFT,
+  MINI_HOP_SPEED,
+  REINDEER_CHARGE_MS,
+  REINDEER_CHARGE_SPEED,
+  REINDEER_GAP_MS,
+  REINDEER_LEVEL_PX,
+  REINDEER_LOOKAHEAD_PX,
+  REINDEER_PAW_MS,
+  REINDEER_RANGE_PX,
+  REINDEER_REST_MS,
+  REINDEER_WALK_SPEED,
+  creamLob,
+  gumballBounced,
+  gumballRemoval,
+  peppermintLob,
+  reindeerHeading,
+} from './candy';
+import { stepsTimedOut } from './bosses';
 import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
 
@@ -244,11 +283,13 @@ const KINDS: Record<EnemyKind, KindDef> = {
   },
   chimp: { hp: 4, gravity: true, solid: true, body: [36, 45, 6, 3], score: 150, contact: 1 },
   evilfairy: { hp: 2, gravity: false, body: [24, 36, 6, 3], score: 150, contact: 1 },
-  // Sugarplum Peaks sizes and scores from the spec. Their behaviour comes with S2.
+  // Sugarplum Peaks sizes and scores from the spec.
   creamshooter: { hp: 3, gravity: true, solid: true, body: [36, 42, 6, 6], score: 120, contact: 1 },
+  // No gravity until its ground warning ends. Solid, so it bounces on the floor and wafers.
   gumball: {
     hp: 1,
-    gravity: true,
+    gravity: false,
+    solid: true,
     invulnerable: true,
     body: [24, 24, 0, 0],
     score: 0,
@@ -277,7 +318,7 @@ export const enemyBody = (kind: EnemyKind): readonly [number, number, number, nu
 
 /** Obstacles that block the way and can only be passed with the pink power-up. */
 export const isBlocker = (k: string) =>
-  k === 'seal' || k === 'statue' || k === 'seaweed' || k === 'boulder';
+  k === 'seal' || k === 'statue' || k === 'seaweed' || k === 'boulder' || k === 'candycane';
 /** Blockers that can't hurt: seaweed only stops the hero. */
 export const isHarmlessBlocker = (k: string) => k === 'seaweed';
 /** Reef enemies that swim with no gravity and are removed when far from the camera. */
@@ -296,6 +337,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   game2: GameScene;
   state = 'idle';
   stateAt = 0;
+  /** Updates since the state began. One update is one physics step, so it counts movement time. */
+  steps = 0;
   nextAction = 0;
   stunnedUntil = 0;
   dir = -1;
@@ -326,6 +369,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       // stand exactly on the ground (immovable bodies can't be pushed up out of it by gravity)
       this.y = GROUND_Y - (d.body[3] + d.body[1]) + this.height / 2;
     }
+    if (kind === 'gumball') b.setBounce(0, GUMBALL_BOUNCE_KEEP);
     this.setDepth(4);
     this.stateAt = scene.time.now;
     this.nextAction = scene.time.now + 800 + Math.random() * 1200;
@@ -350,6 +394,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.kind === 'flytrap') return this.state === 'snap';
     if (isWind(this.kind)) return false;
     if (this.kind === 'gargoyle') return this.state !== 'stone';
+    // A gumball is only a hazard once it has dropped, not while its warning shows.
+    if (this.kind === 'gumball') return this.state === 'drop';
     return this.def.contact > 0;
   }
 
@@ -357,6 +403,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.invulnerable || !this.active) return false;
     if (this.kind === 'sandworm' && this.state !== 'up') return false;
     this.hp -= amount;
+    if (this.kind === 'marshmallow')
+      this.data2.squashUntil = this.scene.time.now + MARSHMALLOW_SQUASH_MS;
     this.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.scene.time.delayedCall(
       70,
@@ -383,7 +431,9 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const p = g.player;
     const ms = g.diff.enemySpeed;
     const b = this.body as Phaser.Physics.Arcade.Body;
-    const stunned = t < this.stunnedUntil;
+    this.steps += 1;
+    // A gumball can't be hurt, so a stun would only freeze it in the air.
+    const stunned = t < this.stunnedUntil && this.kind !== 'gumball';
     if (stunned) {
       if (this.kind !== 'sandworm') b.setVelocityX(0);
       this.angle = Math.sin(t / 40) * 8;
@@ -582,6 +632,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.setFlipX(dx > 0);
         break;
       }
+      case 'candycane':
       case 'boulder':
         b.setVelocityX(0);
         this.anim2(t, 500);
@@ -603,6 +654,24 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         break;
       case 'evilfairy':
         this.updateEvilFairy(t, ms);
+        break;
+      case 'creamshooter':
+        this.updateCreamShooter(t, dx, ms);
+        break;
+      case 'gumball':
+        this.updateGumball(t, dx, ms);
+        break;
+      case 'reindeer':
+        this.updateReindeer(t, dx, p.y - this.y, onGround, ms);
+        break;
+      case 'marshmallow':
+        this.updateMarshmallow(t, dx, onGround, ms);
+        break;
+      case 'evilelf':
+        this.updateEvilElf(t, dx, ms);
+        break;
+      case 'gingermini':
+        this.updateGingerMini(t, dx, onGround, ms);
         break;
       case 'thundercloud': {
         // Drifts above the player, flashes, then drops a lightning bolt
@@ -984,6 +1053,193 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.setFlipX(p.x < this.x);
   }
 
+  /**
+   * A piping-bag turret. It faces the hero and, within 520 px, lobs two blobs 250 ms apart every
+   * 2400 ms (cooldown, so enemy speed divides it). The second blob is timed from the update, so
+   * no timer outlives the shooter.
+   */
+  private updateCreamShooter(t: number, dx: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    b.setVelocityX(0);
+    this.setFlipX(dx < 0);
+    if (t > this.nextAction && Math.abs(dx) < CREAM_RANGE_PX) {
+      this.nextAction = t + CREAM_GAP_MS / ms;
+      this.data2.secondAt = t + CREAM_BLOB_GAP_MS;
+      this.fireCream(t, dx, ms);
+    } else if (this.data2.secondAt && t >= this.data2.secondAt) {
+      this.data2.secondAt = 0;
+      this.fireCream(t, dx, ms);
+    }
+    this.setFrame2(CREAM_FRAMES, t < this.data2.squeezeUntil ? 1 : 0);
+  }
+
+  private fireCream(t: number, dx: number, ms: number) {
+    const { vx, vy } = creamLob(dx, ms);
+    this.data2.squeezeUntil = t + CREAM_SQUEEZE_MS;
+    this.game2.enemyShot('creamblob', this.x + Math.sign(dx) * 14, this.y - 16, vx, vy, true);
+  }
+
+  /**
+   * A warning shows where the ball will land (600 ms), then it drops, bounces twice keeping 55%
+   * of its speed each time and rolls toward where the hero stood when it spawned. It pops
+   * 1200 ms of physics time after the second bounce, or goes sooner on a blocker or in a pit.
+   */
+  private updateGumball(t: number, dx: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    if (this.state === 'idle') {
+      if (!this.data2.marked) {
+        this.data2.marked = 1;
+        this.data2.dir = Math.sign(dx) || 1;
+        this.setTint(GUMBALL_TINTS[Math.floor(Math.random() * GUMBALL_TINTS.length)]);
+        this.setVisible(false);
+        this.game2.gumballWarning(this.x, GUMBALL_WARN_MS);
+      }
+      b.setVelocity(0, 0);
+      if (t - this.stateAt >= GUMBALL_WARN_MS) {
+        this.setState2('drop', t);
+        this.setVisible(true);
+        b.setAllowGravity(true);
+        this.data2.prevVy = 0;
+        this.data2.bounces = 0;
+      }
+      return;
+    }
+    b.setVelocityX(this.data2.dir * GUMBALL_ROLL_SPEED * ms);
+    if (gumballBounced(this.data2.prevVy, b.velocity.y)) {
+      this.data2.bounces += 1;
+      if (this.data2.bounces === 2) this.steps = 0;
+    }
+    this.data2.prevVy = b.velocity.y;
+    this.setFrame2(GUMBALL_FRAMES, Math.floor(this.x / 14) % 2 === 0 ? 0 : 1);
+    this.angle = (this.x * 4) % 360;
+    const reason = gumballRemoval(
+      this.data2.bounces,
+      this.steps,
+      this.game2.touchesBlocker(this),
+      this.y,
+    );
+    if (!reason) return;
+    if (reason === 'popped') this.game2.burst('poof', this.x, this.y);
+    this.destroy();
+  }
+
+  /**
+   * Walks at the hero. Level with it and within 360 px it paws for 450 ms (the warning), charges
+   * for 1000 ms of physics time, then rests. Charging, it turns back at a caramel pit edge.
+   */
+  private updateReindeer(t: number, dx: number, dy: number, onGround: boolean, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const toward = Math.sign(dx) || 1;
+    switch (this.state) {
+      case 'paw':
+        b.setVelocityX(0);
+        this.setFrame2(REINDEER_FRAMES, Math.floor(t / 110) % 2);
+        if (t - this.stateAt >= REINDEER_PAW_MS) {
+          this.dir = toward;
+          this.setState2('charge', t);
+        }
+        break;
+      case 'charge': {
+        // A plain call with a boolean, so the per-frame check allocates nothing.
+        this.dir = reindeerHeading(
+          this.dir,
+          solidAt(this.game2.def, this.x + this.dir * REINDEER_LOOKAHEAD_PX),
+        );
+        b.setVelocityX(this.dir * REINDEER_CHARGE_SPEED * ms);
+        this.setFrame2(REINDEER_FRAMES, 0);
+        if (stepsTimedOut(this.steps, REINDEER_CHARGE_MS)) this.setState2('rest', t);
+        break;
+      }
+      case 'rest':
+        b.setVelocityX(0);
+        this.setFrame2(REINDEER_FRAMES, 0);
+        if (t - this.stateAt > REINDEER_REST_MS / ms) this.setState2('walk', t);
+        break;
+      default:
+        this.dir = toward;
+        b.setVelocityX(this.dir * REINDEER_WALK_SPEED * ms);
+        this.setFrame2(REINDEER_FRAMES, 0);
+        if (
+          onGround &&
+          t > this.nextAction &&
+          Math.abs(dx) < REINDEER_RANGE_PX &&
+          Math.abs(dy) < REINDEER_LEVEL_PX
+        ) {
+          this.setState2('paw', t);
+          this.nextAction = t + REINDEER_GAP_MS / ms;
+        }
+    }
+    this.setFlipX(this.dir < 0);
+  }
+
+  /**
+   * Walks slowly at the hero. Within 260 px it squats for 400 ms (the warning), then hops at the
+   * hero. A hit squashes it for a frame, as art only.
+   */
+  private updateMarshmallow(t: number, dx: number, onGround: boolean, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const toward = Math.sign(dx) || 1;
+    if (this.state === 'squat') {
+      b.setVelocityX(0);
+      if (t - this.stateAt >= MARSHMALLOW_SQUAT_MS) {
+        this.setState2('air', t);
+        b.setVelocity(toward * MARSHMALLOW_HOP_SPEED * ms, -MARSHMALLOW_HOP_LIFT);
+      }
+    } else if (this.state === 'air') {
+      // A few steps must pass, or the frame the hop starts on would count as the landing.
+      if (onGround && this.steps > HOP_MIN_STEPS) this.setState2('walk', t);
+    } else {
+      this.dir = toward;
+      if (onGround) b.setVelocityX(this.dir * MARSHMALLOW_WALK_SPEED * ms);
+      if (onGround && t > this.nextAction && Math.abs(dx) < MARSHMALLOW_RANGE_PX) {
+        this.setState2('squat', t);
+        this.nextAction = t + MARSHMALLOW_GAP_MS / ms;
+      }
+    }
+    const squashed = this.state === 'squat' || t < this.data2.squashUntil;
+    this.setFrame2(MARSHMALLOW_FRAMES, squashed ? 1 : 0);
+    this.setFlipX(toward < 0);
+  }
+
+  /** Runs at the hero. Within 420 px it stops for 300 ms, then lobs a peppermint at the hero. */
+  private updateEvilElf(t: number, dx: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const toward = Math.sign(dx) || 1;
+    if (this.state === 'throw') {
+      b.setVelocityX(0);
+      this.setFrame2(ELF_FRAMES, 1);
+      if (t - this.stateAt >= ELF_THROW_MS) {
+        this.setState2('run', t);
+        const { vx, vy } = peppermintLob(dx, ms);
+        this.game2.enemyShot('peppermint', this.x + toward * 12, this.y - 16, vx, vy, true);
+      }
+    } else {
+      this.dir = toward;
+      b.setVelocityX(this.dir * ELF_SPEED * ms);
+      this.setFrame2(ELF_FRAMES, Math.floor(t / 130) % 2 ? 0 : 1);
+      if (t > this.nextAction && Math.abs(dx) < ELF_RANGE_PX) {
+        this.setState2('throw', t);
+        this.nextAction = t + ELF_GAP_MS / ms;
+      }
+    }
+    this.setFlipX(toward < 0);
+  }
+
+  /** Hops at the hero every 800 ms, like the imp. */
+  private updateGingerMini(t: number, dx: number, onGround: boolean, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const toward = Math.sign(dx) || 1;
+    if (onGround) {
+      b.setVelocityX(0);
+      if (t > this.nextAction) {
+        b.setVelocity(toward * MINI_HOP_SPEED * ms, -MINI_HOP_LIFT);
+        this.nextAction = t + MINI_HOP_GAP_MS / ms;
+      }
+    }
+    this.setFrame2(MINI_FRAMES, onGround ? 0 : 1);
+    this.setFlipX(toward < 0);
+  }
+
   /** Sets a texture from a constant key list, only when the frame changes. */
   private setFrame2(keys: readonly string[], i: number) {
     if (this.texture.key !== keys[i]) this.setTexture(keys[i]);
@@ -992,6 +1248,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   setState2(s: string, t: number) {
     this.state = s;
     this.stateAt = t;
+    this.steps = 0;
   }
 }
 
@@ -1049,6 +1306,21 @@ const FAIRY_DRIFT_SPEED = 90;
 const FAIRY_STANDOFF_PX = 220;
 const FAIRY_HEIGHT_Y = GROUND_Y - 180;
 const FAIRY_BOLT_SPEED = 300;
+
+/**
+ * Sugarplum Peaks timing rule (spec, Sugarplum Peaks, Enemies): speeds are multiplied by the
+ * difficulty's enemy speed, cooldowns and rests are divided by it, and warnings and action
+ * lengths never change. Charges and the gumball pop count physics steps. The rules are in
+ * `candy.ts`.
+ */
+const CREAM_FRAMES = ['creamshooter_0', 'creamshooter_1'] as const;
+const GUMBALL_FRAMES = ['gumball_0', 'gumball_1'] as const;
+const REINDEER_FRAMES = ['reindeer_0', 'reindeer_1'] as const;
+const MARSHMALLOW_FRAMES = ['marshmallow_0', 'marshmallow_1'] as const;
+const ELF_FRAMES = ['evilelf_0', 'evilelf_1'] as const;
+const MINI_FRAMES = ['gingermini_0', 'gingermini_1'] as const;
+/** Pastel tints a gumball may take (spec: a random colour). */
+const GUMBALL_TINTS: readonly number[] = [0xff7f9e, 0x7fc8ff, 0xffe066, 0x9be37a, 0xc79bff];
 
 /** Half of gravity, used for lob calculations (vy = g*t/2 to land after t seconds). */
 const GRAV_HALF = 750;

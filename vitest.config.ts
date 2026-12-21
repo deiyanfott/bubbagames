@@ -40,10 +40,10 @@ export default defineConfig({
         'src/orientation.ts',
       ],
       thresholds: {
-        lines: 99.88,
+        lines: 99.89,
         functions: 100,
         statements: 99.9,
-        branches: 99.15,
+        branches: 99.16,
         // Thresholds only ever go up: Vitest raises them when coverage improves.
         autoUpdate: true,
         // Saves, key bindings, level generation and puzzle data decide whether the game can

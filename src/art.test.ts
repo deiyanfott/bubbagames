@@ -483,6 +483,8 @@ describe('Sugarplum Peaks art', () => {
         'caramel',
         'plat_candy',
         'exit_candy',
+        'creamblob',
+        'peppermint',
         ...backgroundKeys('candy'),
       ]),
     );

@@ -12,9 +12,10 @@ const { enemyBody, isBlocker } = await import('./enemies');
 const LOWEST_JUMP_PX = jumpPx(2) ** 2 / (2 * GRAVITY);
 
 describe('blockers', () => {
-  it('treats seals, statues, seaweed and boulders as blockers, and the flytrap as not', () => {
-    for (const kind of ['seal', 'statue', 'seaweed', 'boulder']) expect(isBlocker(kind)).toBe(true);
-    for (const kind of ['flytrap', 'fireant', 'branch', 'chimp'])
+  it('treats seals, statues, seaweed, boulders and candy canes as blockers, and others as not', () => {
+    for (const kind of ['seal', 'statue', 'seaweed', 'boulder', 'candycane'])
+      expect(isBlocker(kind)).toBe(true);
+    for (const kind of ['flytrap', 'fireant', 'branch', 'chimp', 'gumball', 'creamshooter'])
       expect(isBlocker(kind)).toBe(false);
   });
 
