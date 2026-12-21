@@ -8,7 +8,8 @@ panel (ADR 0010, PR #18).
 (world 6) as #39 (main at 2a57376). Sugarplum's real-device check (S6) and its FIX LATER items
 are still open.
 **This phase: skip the journeys on docs-only pushes to a PR** (ADR 0011, second amendment) on
-`ci/skip-e2e-on-docs-only-pushes`.
+`ci/skip-e2e-on-docs-only-pushes` (PR #40): acceptance steps 1 to 8 passed, review fixes C1 and
+C2 open.
 
 ## Open questions (user)
 
@@ -243,23 +244,19 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       or files in `public/` ever ship, add them to the check (perf #4 of the W2 review).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
 - [ ] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
-      base SHA (ADR 0011, second amendment 2026-12-21, accepted). `game-dev`, branch
-      `ci/skip-e2e-on-docs-only-pushes`, PR #40. Acceptance steps 1 and 2 passed on 2026-12-21: a
-      code push ran the shards, a docs-only push skipped them and the gate linked the earlier run.
-      Step 3 passed too: a second docs push chained off the skipped run. Step 6: a docs push
-      during a code run ran the shards, because the cancelled code run never passed. A retarget turned
-      the `pr-title` guard red until the next push ran CI against the new base. A docs push on
-      that base then skipped again. The base tip artifact uploads on PR runs (76daa66). Step 4 passed after
-      the rework: moving the base made the next docs push run the shards. Step 5: a merge of
-      the base into the PR ran them. Step 7: a docs-only force-push ran them. Step 8: retargeting back to
-      `main` turned the guard red until the next push. Step 4 failed on 2026-12-21: GitHub doesn't refresh a PR's
-      `base.sha` when the base branch moves, so a docs push skipped the journeys on an untested
-      base. The amendment is revised (same day): the base tip is the merge commit's first parent,
-      recorded as a `ci-base-<sha>` artifact, and `run-name` goes back to `CI, base <ref>`.
-      `game-dev` builds the revision on the same PR, then steps 1 to 5, 7, the description part
-      of 8, and 9 after the merge.
-- [ ] After PR #40 merges and its runs age out: drop the `CI, base <ref> at ` prefix branch from
-      the `pr-title.yml` guard (ADR 0011, second amendment, revision 2026-12-21).
+      base tip (ADR 0011, second amendment 2026-12-21, revised the same day). `game-dev`, branch
+      `ci/skip-e2e-on-docs-only-pushes`, PR #40. The base tip is the merge commit's first parent,
+      recorded as a `ci-base-<sha>` artifact on every PR run, and runs are titled
+      `CI, base <ref>`. The first design matched the event's `base.sha`, which GitHub doesn't
+      refresh when the base moves, so its step 4 failed. Acceptance steps 1 to 8 passed on the
+      revised design on 2026-12-21. Step 9 (a push to `main` runs as before) is checked after the
+      merge.
+- [ ] PR #40 review fixes (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md): C1
+      (`game-dev`, logic to `scripts/ci-changes.sh`, same-repo filter, non-fatal upload, drop the
+      `at` prefix from the guard) and C2 (`test-writer`, `scripts/ci-changes.test.mjs`). Then
+      rerun acceptance steps 1, 2 and the description part of 8 on PR #40. C3 (docs) is done.
+- [ ] Run actionlint in the `check` job, with a pinned binary or image and no new third-party
+      action (PR #40 review, tests #5).
 - [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
       each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
       reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR

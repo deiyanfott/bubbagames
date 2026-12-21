@@ -604,12 +604,12 @@ base the journeys test. In `changes` (`fetch-depth: 0`):
 - The name is 8 plus 40 or 64 characters, well inside what `upload-artifact` accepts, and hex has
   none of its forbidden characters. Step 1 below confirms a 72 character name uploads.
 - Uploading uses the runner's own artifact token, so no extra permission is needed.
-- The name alone is the record. The check matches it whether or not the artifact has expired. If
-  it is gone after 30 days the check falls back to running, which is safe.
+- The name alone is the record. An expired artifact still lists and still matches. Once GitHub
+  drops it from the list, the check falls back to running, which is safe.
 
 The output gains `reason` (`whole-pr`, `incremental` or empty). The gate already passes when the
-shards are skipped with `code=false`. It now prints the reason, for example "Only docs changed
-since <before>, whose CI run <url> passed e2e on the same base, so the journeys were skipped."
+shards are skipped with `code=false`. It now prints the reason, naming `<before>`, the earlier
+run's URL and that it passed `e2e` on the same base tip (the exact wording is in `ci.yml`).
 The `changes` log prints which condition failed when the check falls back to running.
 
 **Chains.** A run that skips this way still ends with `e2e` success and uploads its own
@@ -622,10 +622,11 @@ straight after a code push runs the journeys.
 `github.event.pull_request.base.sha`, which is stale (see the finding below), so it would mislead
 anyone reading the Actions list. `run-name` is evaluated before any job runs, so it can't carry
 the tip computed in `changes`. PR and push runs are both titled `CI, base <ref>` again, as on
-`main` before this amendment. `pr-title.yml`'s guard keeps accepting both forms ("equals
-`CI, base $BASE_REF`, or starts with `CI, base $BASE_REF at `"), because PR #40's earlier runs carry
-the suffix. Only its comment changes. Dropping the prefix branch is a STATUS item for after the
-merge.
+`main` before this amendment. `pr-title.yml`'s guard first kept accepting both forms ("equals
+`CI, base $BASE_REF`, or starts with `CI, base $BASE_REF at `") for PR #40's earlier runs. The
+review showed the prefix branch is already dead: the guard reads only the newest run for the
+current head, and every head pushed since the revision has the plain title. It is dropped before
+the merge (review fix C1), so the guard is a plain equality again.
 
 **Lookup.** In `changes`, with `GH_TOKEN`, `REPO`, `BEFORE` and the computed tip from env or shell
 variables:
@@ -658,6 +659,19 @@ PR), so trusting a green run for the same head SHA adds no new hole. The same ho
 artifact: a fork run can upload any `ci-base-*` name, but it could already turn its own `e2e`
 green, and the lookup only trusts runs whose head is `before`, a commit already in this PR. Two
 PRs with the same head and base tip test the same merge, so sharing their runs is correct.
+
+**Review fixes (2026-12-21,
+docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md).** The lookup also requires the
+earlier run's `head_repository.full_name` to equal the PR's head repository, compared in bash, so
+a run from another fork never counts even with the same head and tip. The `ci-base-<tip>` upload
+is non-fatal (`continue-on-error: true`): a missing record only makes a later docs push run the
+journeys, so it must not turn CI red. The `changes` logic moves from inline YAML to
+`scripts/ci-changes.sh` with a Vitest test that drives it against a temporary SHA-256 repository
+and a stub `gh`. Options: keep it inline (no test can run it), a Node script (the test harness is
+Node, but the logic is git and `gh` calls, which bash expresses directly), or a bash script called
+from the step with the same `env` (chosen, the smallest diff from the reviewed logic). On
+`pull_request` the script comes from the PR's merge commit, as `ci.yml` itself does, so running it
+in the job that holds `actions: read` adds no new trust.
 
 ### Finding: the base SHA in the event is stale (2026-12-21)
 
