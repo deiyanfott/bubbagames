@@ -64,12 +64,17 @@ Anything else, or a file list it can't work out, gives `code=true`. The `e2e` ga
 passes when the shards passed or were skipped for `code=false`. `check` and `pr-title` run on every
 change.
 
+A push to a PR that already has code is also skipped when the push itself changes only docs, is a
+plain fast-forward with no merge commit, and the earlier head's `CI` run passed `e2e` on the same
+base (ADR 0011, second amendment 2026-12-21). `changes` finds that run by its title, which is
+`CI, base <ref> at <base sha>` on PRs. Any doubt runs the journeys. Only `changes` has `actions: read`.
+
 Editing a PR's title or description starts only the `PR title` workflow, never `CI` (ADR 0011,
 amendment 2026-12-21). GitHub can't tell `CI` which part of a PR was edited, and an edit run with
 skipped jobs could hide or cancel a real run on the same commit. Retargeting a PR to another base
 is also an edit, so `CI` doesn't rerun by itself. On every edit the guard step reads the base
 branch of the newest `CI` run for the PR's head commit (each run records it in its title,
-`CI, base main`) and turns `pr-title` red when it isn't the current base. Later edits keep it red.
+`CI, base main`, or `CI, base main at <sha>` once PR runs carry the base SHA) and turns `pr-title` red when it isn't the current base. Later edits keep it red.
 Closing and reopening the PR (or pushing) reruns `CI` against the new base and clears it. The
 guard step runs on every event, for Dependabot's PRs too, and needs `actions: read`.
 

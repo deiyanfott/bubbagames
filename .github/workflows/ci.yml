@@ -1,8 +1,13 @@
 name: CI
 
 # Records the base each run started against. pr-title.yml reads it to tell whether CI has run
-# since a PR's base changed. Pushes to main show `CI, base main`.
-run-name: 'CI, base ${{ github.base_ref || github.ref_name }}'
+# since a PR's base changed, and `changes` below reads it to find an earlier run on the same base.
+# The base SHA is there because the run object doesn't carry it. PR runs show
+# `CI, base main at <sha>`. Pushes to main show `CI, base main`.
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+  && format('CI, base {0} at {1}', github.base_ref, github.event.pull_request.base.sha)
+  || format('CI, base {0}', github.ref_name) }}
 
 # Checks every pull request so a broken change can't reach main. Deployment itself is done by
 # Cloudflare Workers Builds (see wrangler.jsonc and docs/spec/deployment.md).
@@ -59,11 +64,20 @@ jobs:
   # minutes. `check` still runs on every change, so formatting, the dash check and the hook tests
   # cover those files. Anything this job can't work out counts as code, so it fails toward running
   # the tests. See docs/decisions/0011-parallel-ci-tests.md.
+  #
+  # On a `synchronize` push, a PR that already has code may still skip the journeys when the push
+  # itself is docs-only and the earlier head passed them on the same base (second amendment).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Job permissions replace the workflow's, so contents is repeated. Only this job reads runs.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      reason: ${{ steps.diff.outputs.reason }}
+      run_url: ${{ steps.diff.outputs.run_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,14 +85,60 @@ jobs:
           fetch-depth: 0
       - name: List the changed files
         id: diff
-        # SHAs come in through environment variables, never inlined into the script.
+        # SHAs, refs and the token come in through environment variables, never inlined into the
+        # script or a jq program. Titles are compared in bash.
         env:
           EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
+          # The one list of files that can't change how the game plays. Reads names on stdin and
+          # prints the ones that are not on the list.
+          code_files() {
+            grep -vE '^(docs/|\.claude/|docker/)|\.md$|^LICENSE$|^\.dockerignore$' || true
+          }
+
+          # Succeeds only when this push changed docs alone and an earlier run proves the same code
+          # on the same base passed the journeys. Prints why when it fails. Any error returns 1,
+          # which keeps code=true. Explicit `|| return 1` because -e is off inside an `if`.
+          incremental() {
+            local hex='^[0-9a-f]{40}$' want id url title conclusion inc_files
+            [ "$EVENT" = "pull_request" ] && [ "$ACTION" = "synchronize" ] || { echo "Not a push to a PR, so no incremental check."; return 1; }
+            [[ "$BEFORE" =~ $hex && "$AFTER" =~ $hex && "$PR_BASE" =~ $hex ]] || { echo "Incremental check: a SHA is missing or malformed."; return 1; }
+            [ "$BEFORE" != "0000000000000000000000000000000000000000" ] || { echo "Incremental check: before is all zeros."; return 1; }
+            git merge-base --is-ancestor "$BEFORE" "$AFTER" || { echo "Incremental check: $BEFORE is not an ancestor of the new head (force-push or missing history)."; return 1; }
+            local merges
+            merges=$(git rev-list --merges "$BEFORE..$AFTER") || { echo "Incremental check: could not list merges."; return 1; }
+            [ -z "$merges" ] || { echo "Incremental check: the push contains a merge commit."; return 1; }
+            inc_files=$(git diff --name-only "$BEFORE" "$AFTER") || { echo "Incremental check: could not diff the push."; return 1; }
+            [ "$(printf '%s\n' "$inc_files" | code_files | grep -c . || true)" -eq 0 ] || { echo "Incremental check: the push changes more than docs."; return 1; }
+
+            want="CI, base $BASE_REF at $PR_BASE"
+            local runs
+            runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$BEFORE&status=success&per_page=20" \
+              --jq '.workflow_runs[] | "\(.id)\t\(.html_url)\t\(.display_title)"') || { echo "Incremental check: could not list earlier runs."; return 1; }
+            while IFS=$'\t' read -r id url title; do
+              [ "$title" = "$want" ] || continue
+              [[ "$id" =~ ^[0-9]+$ ]] || continue
+              conclusion=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
+                --jq '.jobs[] | select(.name == "e2e") | .conclusion') || continue
+              if [ "$conclusion" = "success" ]; then
+                echo "run_url=$url" >> "$GITHUB_OUTPUT"
+                return 0
+              fi
+            done <<< "$runs"
+            echo "Incremental check: no earlier green run with e2e passed for $BEFORE on this base ($want)."
+            return 1
+          }
+
           if [ "$EVENT" = "pull_request" ]; then
             base="$PR_BASE" head="$PR_HEAD" range="..."
           else
@@ -91,12 +151,17 @@ jobs:
             exit 0
           fi
           printf '%s\n' "$files"
-          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|\.claude/|docker/)|\.md$|^LICENSE$|^\.dockerignore$' | grep -c . || true)
-          if [ "$code" -gt 0 ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
+          code=$(printf '%s\n' "$files" | code_files | grep -c . || true)
+          if [ "$code" -eq 0 ]; then
             echo "Only docs or Claude config changed, so the journeys are skipped."
             echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "reason=whole-pr" >> "$GITHUB_OUTPUT"
+          elif incremental; then
+            echo "Only docs changed since $BEFORE, which passed the journeys on the same base, so they are skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "reason=incremental" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
           fi
 
   # The journeys run in four shards, each on its own runner with one worker, so every shard has the
@@ -187,9 +252,16 @@ jobs:
         env:
           SHARD_RESULT: ${{ needs.e2e-shard.result }}
           CODE: ${{ needs.changes.outputs.code }}
+          REASON: ${{ needs.changes.outputs.reason }}
+          RUN_URL: ${{ needs.changes.outputs.run_url }}
         run: |
           if [ "$SHARD_RESULT" = "skipped" ] && [ "$CODE" = "false" ]; then
-            echo "No code changed, so the journeys were skipped."
+            if [ "$REASON" = "incremental" ]; then
+              echo "Only docs changed in this push, and the earlier run passed the journeys on the same base, so they were skipped."
+              echo "Earlier run: $RUN_URL"
+            else
+              echo "No code changed in this PR, so the journeys were skipped."
+            fi
             exit 0
           fi
           if [ "$SHARD_RESULT" != "success" ]; then

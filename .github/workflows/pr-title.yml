@@ -62,7 +62,9 @@ jobs:
           # Newest first. An API error stops the step (bash -e), so the guard fails closed.
           last=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=1" \
             --jq '.workflow_runs[0].display_title // ""')
-          if [ "$last" != "CI, base $BASE_REF" ]; then
+          # PR runs are titled "CI, base <ref> at <sha>". The exact old form still counts. Variables
+          # are quoted inside the patterns so a ref can't act as a glob.
+          if [ "$last" != "CI, base $BASE_REF" ] && [[ "$last" != "CI, base $BASE_REF at "* ]]; then
             echo "CI hasn't run against the current base ($BASE_REF) for this commit."
             echo "Close and reopen this PR (or push a commit) to rerun CI."
             exit 1
