@@ -61,7 +61,7 @@ faster and more are allowed on screen as the level number goes up.
 | 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
 | 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
 | 5     | Mossvine Wilds  | Merged   | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
-| 6     | Sugarplum Peaks | Built    | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, candy cane statues          | The Gingerbread Nutcracker |
+| 6     | Sugarplum Peaks | Built    | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, peppermint canes            | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
 
@@ -72,7 +72,7 @@ Level guarantees, tested in `src/game/level.test.ts` for every released world an
 - Cloud Palace wind and Coral Reef undertow always push toward a two-tile gap. Respawn points are
   never saved inside wind or undertow.
 - Coral Reef rules are listed under Coral Reef below.
-- Mossvine Wilds boulders and Sugarplum Peaks candy cane statues are lower than the lowest jump of
+- Mossvine Wilds boulders and Sugarplum Peaks peppermint canes are lower than the lowest jump of
   any hero, so every hero can jump them without the pink power-up (ADR 0012).
 - Mossvine Wilds and Sugarplum Peaks interleave their feature types like the Cloud Palace, so each
   listed type appears at least once on every level.
@@ -99,12 +99,12 @@ not based on any real person.
 
 ## Power-ups
 
-| Power-up | Lasts | Effect                                                                                                                                                                                        |
-| -------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pink     | 10 s  | Pass through blockers (seals in the Tundra, statues in the Cloud Palace, seaweed in the Coral Reef, boulders in Mossvine Wilds, peppermint canes, the candy cane statues, in Sugarplum Peaks) |
-| Blue     | 10 s  | Resist the elements (lava in the Desert, lightning in the Cloud Palace, stings and shocks in the Coral Reef, falling things in Mossvine Wilds, sweets in Sugarplum Peaks)                     |
-| Gold     | Once  | Offers a hero switch. A Yes/No prompt comes first, and NO keeps the hero                                                                                                                      |
-| Rainbow  | 30 s  | Invincible                                                                                                                                                                                    |
+| Power-up | Lasts | Effect                                                                                                                                                                    |
+| -------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pink     | 10 s  | Pass through blockers (seals in the Tundra, statues in the Cloud Palace, seaweed in the Coral Reef, boulders in Mossvine Wilds, peppermint canes in Sugarplum Peaks)      |
+| Blue     | 10 s  | Resist the elements (lava in the Desert, lightning in the Cloud Palace, stings and shocks in the Coral Reef, falling things in Mossvine Wilds, sweets in Sugarplum Peaks) |
+| Gold     | Once  | Offers a hero switch. A Yes/No prompt comes first, and NO keeps the hero                                                                                                  |
+| Rainbow  | 30 s  | Invincible                                                                                                                                                                |
 
 Placement: a starter common power-up on level 1, gold on levels 2 and 4, rainbow on levels 3 and
 5, a common power-up just after each checkpoint, a reward for each solved puzzle, and rare drops
@@ -631,25 +631,25 @@ Speeds and cooldowns follow the difficulty as elsewhere. Flying enemies are remo
 
 ### Obstacles
 
-| Obstacle          | From level | Rule                                                                                                                                                                                                                                                                                                                   |
-| ----------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Caramel pit       | 1          | A pit 2 to 3 tiles wide with hot caramel at the bottom (see Terrain). The level's hazard, worth three hits like every hazard                                                                                                                                                                                           |
-| Candy cane statue | 1          | A tall striped candy cane standing on the floor, built and behaving exactly like the Cloud Palace statue (a blocker: immovable, not pushable, no gravity, pinned to the floor, can't be hurt, the statue's contact rule). Body about 36 by 66 px, lower than every hero's lowest jump. Pink lets the hero pass through |
+| Obstacle        | From level | Rule                                                                                                                                                                                                                                                                                                                   |
+| --------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caramel pit     | 1          | A pit 2 to 3 tiles wide with hot caramel at the bottom (see Terrain). The level's hazard, worth three hits like every hazard                                                                                                                                                                                           |
+| Peppermint cane | 1          | A tall striped candy cane standing on the floor, built and behaving exactly like the Cloud Palace statue (a blocker: immovable, not pushable, no gravity, pinned to the floor, can't be hurt, the statue's contact rule). Body about 36 by 66 px, lower than every hero's lowest jump. Pink lets the hero pass through |
 
-Candy cane statues take the `deco` slots and whipped cream shooters the `deco2` slots. A wafer
+Peppermint canes take the `deco` slots and whipped cream shooters the `deco2` slots. A wafer
 platform goes above 60% of those slots (at 125 or 230 px), as elsewhere.
 
 ### Levels
 
-| Level | Tiles | Spawn every | Max on screen | Spawn weights                                                                         | Caramel pits | Candy canes | Cream shooters placed | Puzzle  |
-| ----- | ----- | ----------- | ------------- | ------------------------------------------------------------------------------------- | ------------ | ----------- | --------------------- | ------- |
-| 1     | 74    | 2600 ms     | 4             | reindeer 3, gumball 2, cream shooter 1, marshmallow 1                                 | 1            | 1           | 1                     | Riddle  |
-| 2     | 86    | 2200 ms     | 5             | reindeer 3, gumball 2, cream shooter 2, marshmallow 1                                 | 2            | 2           | 1                     | Teaser  |
-| 3     | 98    | 1900 ms     | 6             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2                                 | 2            | 2           | 2                     | Hangman |
-| 4     | 110   | 1650 ms     | 7             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2, evil elf 1, gingerbread mini 1 | 3            | 3           | 2                     | Riddle  |
-| 5     | 122   | 1450 ms     | 8             | reindeer 3, gumball 4, cream shooter 2, marshmallow 3, evil elf 2, gingerbread mini 2 | 3            | 3           | 3                     | Teaser  |
+| Level | Tiles | Spawn every | Max on screen | Spawn weights                                                                         | Caramel pits | Peppermint canes | Cream shooters placed | Puzzle  |
+| ----- | ----- | ----------- | ------------- | ------------------------------------------------------------------------------------- | ------------ | ---------------- | --------------------- | ------- |
+| 1     | 74    | 2600 ms     | 4             | reindeer 3, gumball 2, cream shooter 1, marshmallow 1                                 | 1            | 1                | 1                     | Riddle  |
+| 2     | 86    | 2200 ms     | 5             | reindeer 3, gumball 2, cream shooter 2, marshmallow 1                                 | 2            | 2                | 1                     | Teaser  |
+| 3     | 98    | 1900 ms     | 6             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2                                 | 2            | 2                | 2                     | Hangman |
+| 4     | 110   | 1650 ms     | 7             | reindeer 3, gumball 3, cream shooter 2, marshmallow 2, evil elf 1, gingerbread mini 1 | 3            | 3                | 2                     | Riddle  |
+| 5     | 122   | 1450 ms     | 8             | reindeer 3, gumball 4, cream shooter 2, marshmallow 3, evil elf 2, gingerbread mini 2 | 3            | 3                | 3                     | Teaser  |
 
-In formulas: caramel pits and candy canes are `ceil((level + 1) / 2)`, placed cream shooters
+In formulas: caramel pits and peppermint canes are `ceil((level + 1) / 2)`, placed cream shooters
 `ceil(level / 2)`. The generator interleaves the feature types like the Cloud Palace. Sugarplum
 Peaks gets its own seed, 6000 + level x 37.
 
@@ -687,7 +687,7 @@ faster, as every boss does. His boss bar is candy pink (`0xf6757a`).
 Blue decided by the user on 2026-12-18. Pink follows every other world, confirmed by the user on
 2026-12-19.
 
-- Pink: pass through candy cane statues.
+- Pink: pass through peppermint canes.
 - Blue: resist sweets. No damage from falling gumballs, whipped cream blobs, the evil elves'
   peppermints, or the Gingerbread Nutcracker's walnut shells (the "crumbs" of the first draft)
   and gumball rain. It doesn't help against reindeer, marshmallow monsters, gingerbread minis,

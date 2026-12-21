@@ -198,7 +198,7 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       or log the walk branch as `walk` (found while writing P5, 2026-12-21).
 
 - [x] S1 constants (`MAP_NAMES` and `MAP_TITLES` to Sugarplum Peaks), spawn tables, features
-      (caramel pits, candy cane statues, cream shooters), seed 6000 + level x 37.
+      (caramel pits, peppermint canes, cream shooters), seed 6000 + level x 37.
 - [x] Spec sync (2026-12-20): `COMMON_POWERS.candy` is `['pink', 'blue']` but the spec says
       `['blue', 'pink']` (pink on level 1, blue in the arena). Fix it with S1.
 - [x] S2 enemies: whipped cream shooter, falling gumball, reindeer, marshmallow monster, candy

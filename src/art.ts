@@ -1569,7 +1569,7 @@ function marshmallowFrame(c: CanvasRenderingContext2D, squashed: boolean) {
   dot(c, '#c47a9a', 11, 21, 4, 1);
 }
 
-/** The candy cane statue, 12 by 22: a striped hooked cane. Frame 1 has a glint on the stripes. */
+/** The peppermint cane, 12 by 22: a striped hooked cane. Frame 1 has a glint on the stripes. */
 function candyCaneFrame(c: CanvasRenderingContext2D, glint: boolean) {
   const stripe = (x: number, y: number) => (Math.floor((x + y) / 3) % 2 ? '#e8505b' : '#fff6fb');
   for (let y = 6; y < 22; y++) for (let x = 4; x < 8; x++) dot(c, stripe(x, y), x, y);

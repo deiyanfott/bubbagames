@@ -6,16 +6,16 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 - **Maps, played in order:**
 
-  | Map             | Levels | Boss                       | Hazards                                                                    |
-  | --------------- | ------ | -------------------------- | -------------------------------------------------------------------------- |
-  | Desert          | 5      | The Lava Monster           | Lava pits, lakes, cacti                                                    |
-  | Tundra          | 5      | The Evil Pirate Queen      | Freezing water, cracking ice, seals                                        |
-  | Cloud Palace    | 5      | The Storm King             | Sky gaps, vanishing clouds, wind gusts, statues                            |
-  | Coral Reef      | 5      | The Driftlight Empress     | Trenches, undertow, seaweed, sea urchins, stings and shocks                |
-  | Mossvine Wilds  | 5      | The Baboon King            | Ravines, boulders, falling branches, flytraps, fire ants                   |
-  | Sugarplum Peaks | 5      | The Gingerbread Nutcracker | Caramel pits, candy cane statues, falling gumballs, whipped cream shooters |
+  | Map             | Levels | Boss                       | Hazards                                                                  |
+  | --------------- | ------ | -------------------------- | ------------------------------------------------------------------------ |
+  | Desert          | 5      | The Lava Monster           | Lava pits, lakes, cacti                                                  |
+  | Tundra          | 5      | The Evil Pirate Queen      | Freezing water, cracking ice, seals                                      |
+  | Cloud Palace    | 5      | The Storm King             | Sky gaps, vanishing clouds, wind gusts, statues                          |
+  | Coral Reef      | 5      | The Driftlight Empress     | Trenches, undertow, seaweed, sea urchins, stings and shocks              |
+  | Mossvine Wilds  | 5      | The Baboon King            | Ravines, boulders, falling branches, flytraps, fire ants                 |
+  | Sugarplum Peaks | 5      | The Gingerbread Nutcracker | Caramel pits, peppermint canes, falling gumballs, whipped cream shooters |
 
-  The Coral Reef is fully underwater: you swim all the way, one stroke per press of Jump (one tap on a touch screen). Sugarplum Peaks is a sweet land of caramel pits and candy cane statues. Its enemies are whipped cream shooters, falling gumballs, reindeer, marshmallow monsters, evil elves and gingerbread minis. Levels get longer, with more enemies and hazards, as you go.
+  The Coral Reef is fully underwater: you swim all the way, one stroke per press of Jump (one tap on a touch screen). Sugarplum Peaks is a sweet land of caramel pits and peppermint canes. Its enemies are whipped cream shooters, falling gumballs, reindeer, marshmallow monsters, evil elves and gingerbread minis. Levels get longer, with more enemies and hazards, as you go.
 
 - **Six heroes**, each with its own speed, jump, attack and special move, plus two maps where it is strong (half damage) and two where it is weak (extra damage). You keep one hero for the whole game. A gold power-up offers a switch (you can say no).
 

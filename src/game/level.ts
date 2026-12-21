@@ -391,7 +391,7 @@ export function buildLevel(map: MapId, level: number): LevelDef {
     addN('deco', Math.ceil((level + 1) / 2)); // boulders
     addN('deco2', 1 + Math.ceil(level / 2)); // flytraps
   } else if (map === 'candy') {
-    // Caramel pits and candy canes: ceil((level + 1) / 2). Placed cream shooters: ceil(level / 2).
+    // Caramel pits and peppermint canes: ceil((level + 1) / 2). Placed cream shooters: ceil(level / 2).
     addN('pit', Math.ceil((level + 1) / 2));
     addN('deco', Math.ceil((level + 1) / 2));
     addN('deco2', Math.ceil(level / 2));
