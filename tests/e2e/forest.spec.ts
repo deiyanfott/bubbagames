@@ -415,7 +415,9 @@ async function hazardSetUp(page: Page, blue: boolean) {
  * the spawner is switched off again as soon as the branch exists. Records each texture and state
  * the branch shows, so a slow page can't miss the shaking frame.
  */
-async function dropBranchOnHero(page: Page) {
+async function dropBranchOnHero(page: Page): Promise<number> {
+  // Entries logged before this point (a spawn that beat the set-up) are not this test's branch.
+  const logFrom = await page.evaluate(() => window.__log.entries().length);
   await page.evaluate(() => {
     const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
     const real = Math.random;
@@ -444,6 +446,7 @@ async function dropBranchOnHero(page: Page) {
     undefined,
     { timeout: GAME_WAIT_MS, polling: 'raf' },
   );
+  return logFrom;
 }
 
 async function hp(page: Page): Promise<number> {
@@ -510,10 +513,10 @@ test('a falling branch shakes before it falls and costs a hero without blue 1 hi
   await waitForScene(page, 'Game');
   await hazardSetUp(page, false);
 
-  await dropBranchOnHero(page);
+  const logFrom = await dropBranchOnHero(page);
   await noBranchLeft(page);
 
-  const spawned = (await logEntries(page)).filter((e) => e.msg === 'branch spawned');
+  const spawned = (await logEntries(page)).slice(logFrom).filter((e) => e.msg === 'branch spawned');
   const seen = await page.evaluate(
     () => (window as unknown as { __branchSeen: string[] }).__branchSeen,
   );
@@ -527,10 +530,10 @@ test('blue stops a falling branch that lands on the hero costing hp', async ({ p
   await waitForScene(page, 'Game');
   await hazardSetUp(page, true);
 
-  await dropBranchOnHero(page);
+  const logFrom = await dropBranchOnHero(page);
   await noBranchLeft(page);
 
-  const spawned = (await logEntries(page)).filter((e) => e.msg === 'branch spawned');
+  const spawned = (await logEntries(page)).slice(logFrom).filter((e) => e.msg === 'branch spawned');
   expect(spawned).toHaveLength(1);
   expect(await hp(page)).toBe(HP_MAX);
 });
