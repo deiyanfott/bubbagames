@@ -4,11 +4,11 @@
 Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
 **On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18).
-**Merged:** Mossvine Wilds (world 5) as #32 and the pen-test container as #33 (main at ee0d225).
-**This phase: Sugarplum Peaks (world 6) on `feat/sugarplum-peaks`**, following the Sugarplum
-Peaks build plan in ADR 0012 (steps 0 to 9, the user's decisions 1 to 7 accepted on 2026-12-20).
-PR #39: review fixes P1 to P7 done (docs/reviews/2026-12-21-feat-sugarplum-peaks-fixes.md), CI
-green, awaiting merge.
+**Merged:** Mossvine Wilds (world 5) as #32, the pen-test container as #33 and Sugarplum Peaks
+(world 6) as #39 (main at 2a57376). Sugarplum's real-device check (S6) and its FIX LATER items
+are still open.
+**This phase: skip the journeys on docs-only pushes to a PR** (ADR 0011, second amendment) on
+`ci/skip-e2e-on-docs-only-pushes`.
 
 ## Open questions (user)
 
@@ -242,6 +242,9 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (perf #4 of the W2 review).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
+- [ ] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
+      base SHA (ADR 0011, second amendment 2026-12-21, accepted). `game-dev`, branch
+      `ci/skip-e2e-on-docs-only-pushes`.
 - [x] CI e2e headroom (PR #19, ADR 0011): Playwright shards on separate runners, one worker
       each, split by test (`fullyParallel: true`), with an `e2e` gate job that merges the blob
       reports on failure. `check` stays one job. Three shards at first, four since PR #36 (ADR

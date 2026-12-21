@@ -6,7 +6,9 @@ shards and their extra CI minutes on 2026-12-17. Amended the same day to shard b
 (`fullyParallel: true`) after the file-based split came out at 40, 29 and 21 tests. Amended
 2026-12-19 by the user's decision to skip the journeys when a change touches no code, and
 2026-12-21 by the user's request to skip them when only the PR description changes. Four shards
-since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). See the amendments and notes at the end.
+since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). Amended again on
+2026-12-21 (second amendment, accepted) by the user's request that a docs-only push to a PR
+doesn't rerun the journeys. See the amendments and notes at the end.
 
 ## Context
 
@@ -533,3 +535,121 @@ The repo is now public, so standard runners are free and the fourth set-up no lo
 billed minutes. The original text above (three shards, `e2e-shard (1, 3)`, the PR #19 build
 brief and result) is history. Instructions that name a shard count now use four:
 `--list --shard=N/4` and `pnpm test:e2e --shard=2/4`.
+
+## Amendment 2026-12-21 (second): skip the journeys on a docs-only push to a PR
+
+Status: accepted (2026-12-21). Asked for by the user on 2026-12-21: "incremental changes only to
+docs should not trigger e2e." The user accepted the plan, including the run title
+`CI, base <ref> at <sha>`, agreed that the first push after the base moves runs the journeys even
+when it changes only docs, and chose to build it after PR #39 merged.
+
+### Context
+
+On `pull_request`, `changes` diffs the whole PR (`base...head`). Once a PR touches code, every
+later push runs all four shards, even a push that changes only docs. PR #39 reran about 7 minutes
+of journeys for a docs-only commit. The journeys test the PR's merge commit (head merged into the
+current base), so a skip is safe only when that merge differs from one that already passed only
+in docs.
+
+### Options
+
+| Option                                                                        | For                                                     | Against                                                                                                                       |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 1. `[skip ci]` in the commit message                                          | No workflow change                                      | Skips `check` too (dash check, Prettier). No checks at all on the head commit, so a required check would hang. Easy to misuse |
+| 2. Diff only `before..after` of the push                                      | A few lines                                             | Trusts that `before` passed. A docs push after a failed or cancelled code push would go green with the journeys never run     |
+| 3. Diff `before..after` and require a verified green run at `before` (chosen) | Skips only when the same code, on the same base, passed | More shell, one API call, `actions: read` for one job, and the base SHA added to CI's `run-name`                              |
+
+### Decision
+
+Option 3. In `changes`, after the whole-PR diff says `code=true`, an incremental check may turn
+it into `code=false`. Every condition below must hold, and any failure, error or missing value
+keeps `code=true`:
+
+1. The event is `pull_request` with action `synchronize`. `opened`, `reopened` and pushes to
+   `main` keep today's behaviour. CI doesn't listen to `ready_for_review` and doesn't need to:
+   marking a draft ready changes no commit, and the head already has its CI result.
+2. `github.event.before` and `github.event.after` are both 40 hex characters and `before` is not
+   all zeros.
+3. `git merge-base --is-ancestor "$BEFORE" "$AFTER"` succeeds. A force-push or rebase fails it,
+   or `before` isn't in the clone at all, which also fails.
+4. `git rev-list --merges "$BEFORE..$AFTER"` is empty. A merge of `main` (or "Update branch")
+   counts as code, whatever files it brings.
+5. `git diff --name-only "$BEFORE" "$AFTER"` lists only files on the existing docs-only list
+   (`docs/`, `.claude/`, `docker/`, `*.md`, `LICENSE`, `.dockerignore`). Move that `grep` into one
+   shell function used by both diffs, so the list exists once.
+6. A `CI` run for head SHA `before` exists with event `pull_request`, conclusion `success`,
+   `display_title` exactly `CI, base <base ref> at <current base SHA>`, and its `e2e` job
+   concluded `success`. The current base SHA is `github.event.pull_request.base.sha` of this
+   event, so a base that moved since that run fails the match.
+
+The output gains `reason` (`whole-pr`, `incremental` or empty). The gate already passes when the
+shards are skipped with `code=false`. It now prints the reason, for example "Only docs changed
+since <before>, whose CI run <url> passed e2e on the same base, so the journeys were skipped."
+The `changes` log prints which condition failed when the check falls back to running.
+
+**Chains.** A run that skips this way still ends with `e2e` success and the same `run-name`, so a
+second docs push finds it in step 6 and can skip too. That is sound by induction: every passing
+`e2e` either ran the shards or verified, on the same base, a run that did. A run with the shards
+cancelled by a newer push never reaches success, so a docs push straight after a code push runs
+the journeys.
+
+**Base SHA in `run-name`.** The workflow run object has no base SHA, and `pull_requests[]` is
+empty for fork PRs (see "Stateful guard"). So `run-name` becomes
+`CI, base <ref> at <base sha>` on PRs and stays `CI, base main` on pushes. Ref names can't contain
+spaces, so the suffix can't be confused with a branch name. `pr-title.yml`'s guard changes from
+an exact match on `CI, base $BASE_REF` to "equals it, or starts with `CI, base $BASE_REF at `",
+compared in bash with the variable quoted inside the pattern.
+
+**Lookup.** In `changes`, with `GH_TOKEN`, `REPO`, `BEFORE`, `BASE_REF` and `PR_BASE` from env:
+
+```sh
+gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$BEFORE&status=success&per_page=20" \
+  --jq '.workflow_runs[] | "\(.id)\t\(.display_title)"'
+# then, in bash, the first id whose title equals "CI, base $BASE_REF at $PR_BASE", and
+gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "e2e") | .conclusion'
+```
+
+No event value goes into a jq program. Titles are compared in bash.
+
+**Permissions and security.** `changes` gets job-level `permissions: contents: read, actions:
+read` (job permissions replace the workflow's, so `contents: read` is repeated). Every other job
+keeps `contents: read` only. `actions: read` is granted to the read-only token fork PRs get. SHAs,
+refs and the token reach the script only through `env`, never inlined in `run:`. A fork PR can
+already make its own CI green by editing `ci.yml` (on `pull_request` the workflow comes from the
+PR), so trusting a green run for the same head SHA adds no new hole. Two PRs with the same head
+and base SHA test the same merge, so sharing their runs is correct.
+
+### Consequences
+
+- A docs-only push to a PR that has passed CI is ready in about a minute, as a docs-only PR is.
+- A docs push after a red, cancelled or still running code push runs the journeys.
+- After `main` moves, the first push to any open PR runs the journeys, even a docs push.
+- `CI` runs on PRs are titled `CI, base main at 1a2b...` in the Actions list.
+- `actions/checkout` on `pull_request` checks out the merge commit. `before` and `after` are in
+  its history with `fetch-depth: 0` when no force-push happened. Not yet checked: that GitHub
+  updates `pull_request.base.sha` to the base tip on every `synchronize`. Test step 4 below
+  checks it, and if it is stale, the build stops and comes back here.
+
+### Build brief
+
+One PR from `main`, branch `ci/skip-e2e-on-docs-only-pushes`, title
+`ci: skip e2e when a push to a pr changes only docs`. Owner `game-dev`. Files:
+`.github/workflows/ci.yml` (`run-name`, the `changes` job and its permissions, the gate's log
+line) and `.github/workflows/pr-title.yml` (guard match only, with its comment). Both are on the
+ask list in `.claude/settings.json`. Update `docs/spec/deployment.md` if it describes the skip.
+
+Acceptance check, with run links in the PR description:
+
+1. First push (code, it changes `.github/`): the shards run, `e2e` green, run titled
+   `CI, base main at <sha>`. `pr-title` green.
+2. Push a docs-only commit: shards skipped, `e2e` green, its log names the earlier run.
+3. Push a second docs-only commit: skipped again (chain).
+4. Merge a commit into `main` from another PR (or a throwaway docs commit via a PR), then push a
+   docs-only commit here: the base SHA differs, the shards run.
+5. Click "Update branch" (a merge of `main`), then push docs: the merge push runs the shards.
+6. Push a code commit and, while its shards run, a docs commit: the first run is cancelled and the
+   docs push runs the shards.
+7. Amend the last docs commit and force-push (the PR branch only, never `main`): the shards run.
+8. Edit the PR description: `pr-title` green with the new `run-name` format. Retarget to a
+   throwaway branch: the guard still fails as before. Retarget back and close and reopen.
+9. After the merge, a push to `main` runs as today (`CI, base main`, push range).
