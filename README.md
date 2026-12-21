@@ -31,10 +31,10 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 - **Lives:** the life bar has 7 segments and you have 3 lives. A hit costs one segment, half a segment on a hero's strong map and one and a half on a weak one, so a life lasts 7, 14 or 5 hits. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
 - **Power-ups (10 s unless noted):**
 
-  | Power-up | Desert | Tundra | Cloud Palace | Coral Reef | Mossvine Wilds | Sugarplum Peaks |
-  | -------- | ----------- | ------------------ | -------------------- | ------------------------ | --------------------- |
-  | Pink | - | Pass through seals | Pass through statues | Pass through seaweed | Pass through boulders | Pass through peppermint canes |
-  | Blue | Resist lava | - | Resist lightning | Resist stings and shocks | Resist falling things | Resist sweets |
+  | Power-up | Desert      | Tundra             | Cloud Palace         | Coral Reef               | Mossvine Wilds        | Sugarplum Peaks               |
+  | -------- | ----------- | ------------------ | -------------------- | ------------------------ | --------------------- | ----------------------------- |
+  | Pink     | -           | Pass through seals | Pass through statues | Pass through seaweed     | Pass through boulders | Pass through peppermint canes |
+  | Blue     | Resist lava | -                  | Resist lightning     | Resist stings and shocks | Resist falling things | Gain sweets resistance        |
 
   Gold offers a hero switch (levels 2 and 4 each hide one). Rainbow makes you invincible for 30 s (levels 3 and 5 each hide one). Enemies and puzzles can also drop power-ups.
 
