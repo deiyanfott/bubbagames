@@ -19,6 +19,7 @@ None for this PR. CODEOWNERS for `.github/` (security #5) joins the open ruleset
 
 ### S1. Stateful base-change guard in `pr-title.yml` (code #1, #2, #4, #5, security #1, #3, #4)
 
+- Status: done in 5069238. The PR-event acceptance checks run once the PR is open.
 - Owner: game-dev
 - Files: `.github/workflows/pr-title.yml` (on the ask list, so the user approves the edit)
 - Fix: write the file as in the updated build brief (ADR 0011, amendment 2026-12-21):
@@ -38,6 +39,7 @@ None for this PR. CODEOWNERS for `.github/` (security #5) joins the open ruleset
 
 ### S2. `ci.yml` names its base and explains the triggers (code #3)
 
+- Status: done in 5069238. The run title check needs the PR's `CI` run and the push to `main`.
 - Owner: game-dev
 - Files: `.github/workflows/ci.yml` (on the ask list)
 - Fix: add `run-name: "CI, base ${{ github.base_ref || github.ref_name }}"` with the brief's

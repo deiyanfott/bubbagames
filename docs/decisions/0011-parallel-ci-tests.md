@@ -261,6 +261,10 @@ a `*.md` file anywhere, or `LICENSE`. Any other file gives `code=true`, includin
 the list can't be worked out (a zero or missing before SHA, the first push of a branch, any git
 error), so a doubt always runs the journeys.
 
+Note (2026-12-20, PR #33): `docker/` and `.dockerignore` joined the skip list. The pen-test
+container is not part of the game build or any journey, and `check` runs `pnpm check:docker` on
+every change.
+
 `e2e-shard` gets `needs: changes` and runs only `if: needs.changes.outputs.code == 'true'`.
 
 The `e2e` gate still always runs, so the check name stays stable. It passes when the shards

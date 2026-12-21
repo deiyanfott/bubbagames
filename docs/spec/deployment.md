@@ -44,8 +44,8 @@ the older run. The two workflows use separate concurrency groups, so one never c
 
 | Job                  | Runs                                                                                                                                                                                                                                                         | Limit  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/` or `LICENSE`                                                                                                                                                      | 5 min  |
-| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), `pnpm audit`, the em and en dash check                                                                                     | 15 min |
+| `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE`                                                                                                                          | 5 min  |
+| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), the pen-test image check (`pnpm check:docker`), `pnpm audit`, the em and en dash check                                     | 15 min |
 | `e2e-shard` (1 to 3) | One third of the Playwright journeys each (`--shard`), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                        | 20 min |
 | `e2e`                | Gate. Fails unless every shard passed, or they were skipped because no code changed. When one failed, merges the blob reports into one HTML `playwright-report`                                                                                              | 5 min  |
 | `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI) | 2 min  |
@@ -57,7 +57,8 @@ run the shards took 5.8 to 9.5 minutes of tests and the whole run 10.5 minutes. 
 count when the slowest shard goes over about 12 minutes of tests or the run over 15 minutes.
 
 The shards run only when a change touches code (ADR 0011, amendment 2026-12-19). `changes` sets
-`code=false` when every changed file is under `docs/` or `.claude/`, a `*.md` file or `LICENSE`.
+`code=false` when every changed file is under `docs/`, `.claude/` or `docker/`, a `*.md` file,
+`.dockerignore` or `LICENSE`. The pen-test container isn't used by any journey.
 Anything else, or a file list it can't work out, gives `code=true`. The `e2e` gate always runs and
 passes when the shards passed or were skipped for `code=false`. `check` and `pr-title` run on every
 change.

@@ -296,7 +296,8 @@ stays `'candy'`.
 - [ ] Editing a PR description (the `edited` trigger) starts three shards. Only `pr-title` needs
       that trigger. Planned on `ci/skip-ci-on-description-edits`: `pr-title` moves to its own
       workflow as one job with a title step and a base-change guard step, and `CI` drops
-      `edited` (ADR 0011, amendment 2026-12-21). Review fixes S1 and S2 are open
+      `edited` (ADR 0011, amendment 2026-12-21). Review fixes S1 and S2 are done (5069238).
+      The PR-event acceptance checks still run once the PR is open
       (docs/reviews/2026-12-21-ci-skip-ci-on-description-edits-fixes.md).
 
 ### Deferred from the PR #33 review (docs/reviews/2026-12-20-build-pen-test-container-fixes.md)
