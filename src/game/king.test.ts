@@ -396,17 +396,17 @@ describe('kingLog', () => {
     ],
     [
       () => {
-        kingLog.rainbowPlaced(2, 30000, 300, 377);
+        kingLog.rainbowPlaced(2, 10000, 300, 377);
       },
       'rainbow placed',
-      { phase: 2, ms: 30000, x: 300, y: 377 },
+      { phase: 2, ms: 10000, x: 300, y: 377 },
     ],
     [
       () => {
-        kingLog.rainbowEnded(2, 30000);
+        kingLog.rainbowEnded(2, 10000);
       },
       'rainbow ended',
-      { phase: 2, ms: 30000 },
+      { phase: 2, ms: 10000 },
     ],
     [
       () => {

@@ -28,6 +28,7 @@ import {
   difficultyFor,
   jumpPx,
   powerDesc,
+  powerMs,
   speedPx,
   SPECIAL_COOLDOWN_MS,
 } from '../constants';
@@ -1022,7 +1023,7 @@ export class GameScene extends Phaser.Scene {
     if (this.map !== FINAL_MAP) return;
     const on = this.has('rainbow');
     if (this.rainbowWasOn && !on) {
-      kingLog.rainbowEnded(this.boss?.phase ?? 0, POWERS.rainbow.ms);
+      kingLog.rainbowEnded(this.boss?.phase ?? 0, powerMs('rainbow', this.map));
     }
     this.rainbowWasOn = on;
   }
@@ -1499,7 +1500,7 @@ export class GameScene extends Phaser.Scene {
 
   placeRainbow() {
     const { x, y } = this.placeArenaItem('rainbow');
-    kingLog.rainbowPlaced(this.boss?.phase ?? 0, POWERS.rainbow.ms, x, y);
+    kingLog.rainbowPlaced(this.boss?.phase ?? 0, powerMs('rainbow', this.map), x, y);
   }
 
   /**
@@ -1584,7 +1585,7 @@ export class GameScene extends Phaser.Scene {
       const before = this.hp;
       this.hp = healed ?? this.hp;
       kingLog.healPicked(kind, before, this.hp);
-    } else this.powers[kind] = this.time.now + POWERS[kind].ms;
+    } else this.powers[kind] = this.time.now + powerMs(kind, this.map);
     this.showBanner(`${POWERS[kind].label}: ${powerDesc(kind, this.map).toUpperCase()}`, 1100);
   }
 
