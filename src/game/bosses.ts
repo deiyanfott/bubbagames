@@ -10,6 +10,7 @@ import {
   KING_DAMAGE_SHARE,
   MINI_PULSE_ORBS,
   MINI_QUEUES,
+  MINI_SHOT_PREFIX,
   crossesHalf,
   farWallX,
   hitKing,
@@ -770,7 +771,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
 
   /** A mini boss's shots have King Karrot's own texture keys (ADR 0014 decision 5). */
   private shotKey(shot: string) {
-    return this.mini ? `mini_${shot}` : shot;
+    return this.mini ? `${MINI_SHOT_PREFIX}${shot}` : shot;
   }
 
   /** Lobs a shot at the hero, the way the Lava Monster throws. */

@@ -52,6 +52,7 @@ import {
   healedHp,
   kingLog,
   miniOrder,
+  stopsAtKing,
   timedGapMs,
   timedItemKind,
   type ArenaItem,
@@ -806,6 +807,15 @@ export class GameScene extends Phaser.Scene {
         this.shotLands(s as Shot);
       },
       (s) => isShot(s) && !s.noSolid,
+    );
+    // King Karrot's body stops a mini boss's shots, as it does the hero's, without harm to him.
+    this.physics.add.overlap(
+      this.enemyShots,
+      this.bosses,
+      (s) => {
+        this.shotLands(s as Shot);
+      },
+      (s, b) => b === this.boss && isShot(s) && stopsAtKing(s.texture.key),
     );
     this.physics.add.overlap(p, this.pickups, (_p, pk) => {
       this.collectPower(pk as Phaser.Physics.Arcade.Sprite);

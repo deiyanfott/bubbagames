@@ -83,6 +83,17 @@ export const MINI_QUEUES: Readonly<Record<PastBoss, readonly BossMove[]>> = {
   nutcracker: ['run', 'crack'],
 };
 
+/** What a mini boss's shot keys start with, which sets them apart from King Karrot's own. */
+export const MINI_SHOT_PREFIX = 'mini_';
+
+/**
+ * True for a shot King Karrot's body stops: any mini boss's shot, shielded or not. His own shots
+ * leave him freely.
+ */
+export function stopsAtKing(shotKey: string): boolean {
+  return shotKey.startsWith(MINI_SHOT_PREFIX);
+}
+
 /** Orbs in the mini Driftlight Empress's pulse. */
 export const MINI_PULSE_ORBS = 6;
 

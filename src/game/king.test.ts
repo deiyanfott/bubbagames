@@ -30,6 +30,7 @@ import {
   rootWarnMs,
   rootXs,
   shotCount,
+  stopsAtKing,
 } from './king';
 
 describe("King Karrot's health", () => {
@@ -160,6 +161,19 @@ describe('heals and rainbows', () => {
 
   it('places no rainbow while one is waiting', () => {
     expect(placesRainbow(2, true)).toBe(false);
+  });
+});
+
+describe("shots at King Karrot's body", () => {
+  it.each(['lavaball', 'bullet', 'bolt', 'shock', 'rock', 'quake', 'walnut'])(
+    "stops a mini boss's %s",
+    (shot) => {
+      expect(stopsAtKing(`mini_${shot}`)).toBe(true);
+    },
+  );
+
+  it.each(['babycarrot', 'root', 'soilwave'])('lets his own %s leave him', (shot) => {
+    expect(stopsAtKing(shot)).toBe(false);
   });
 });
 
