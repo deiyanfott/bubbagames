@@ -245,7 +245,7 @@ test('beating the Tundra boss returns to map select, and the Cloud Palace starts
   await expectArt(page, bgKeys('cloud'));
 });
 
-test('beating the Desert boss returns to map select, which adds the Tundra art to the Desert art', async ({
+test('beating the Desert boss returns to map select, which keeps only the Desert art', async ({
   page,
 }) => {
   await openGame(page, '?map=desert&level=6&char=ant');
@@ -255,13 +255,9 @@ test('beating the Desert boss returns to map select, which adds the Tundra art t
   await defeatBoss(page);
   await waitForScene(page, 'MapSelect');
 
-  // Map select shows the two menu worlds. The Desert art is already there, so only the Tundra is drawn.
-  await expectArt(page, bgKeys('desert', 'tundra'));
-  expect((await worldArtLog(page)).at(-1)).toEqual({
-    maps: 'desert,tundra',
-    drawn: await worldTextureCount(page, 'tundra'),
-    removed: 0,
-  });
+  // Map select after a boss win needs only the Desert backdrop, which the level already drew.
+  await expectArt(page, bgKeys('desert'));
+  expect((await worldArtLog(page)).at(-1)).toEqual({ maps: 'desert', drawn: 0, removed: 0 });
 });
 
 test('the Storm King fights back, and beating him returns to map select with the Cloud Palace cleared', async ({
