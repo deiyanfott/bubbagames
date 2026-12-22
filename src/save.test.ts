@@ -288,6 +288,38 @@ describe('save entries in the diagnostics log', () => {
     ]);
   });
 
+  it('still returns the v2 save when removing the leftover v1 key is blocked', () => {
+    storage.setItem(KEY, stored({ map: 'cloud' }));
+    storage.setItem(KEY_V1, v1());
+    vi.spyOn(storage, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+    expect(loadProgress()).toMatchObject({ map: 'cloud' });
+
+    expect(saveEntries()).toEqual([
+      expect.objectContaining({
+        level: 'warn',
+        msg: 'storage blocked',
+        data: { op: 'remove', name: 'Error' },
+      }),
+    ]);
+  });
+
+  it('names the remove operation when migration cannot remove the v1 key', () => {
+    storage.setItem(KEY_V1, v1());
+    vi.spyOn(storage, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+    expect(loadProgress()).toMatchObject({ map: 'tundra', level: 3 });
+
+    expect(saveEntries()).toEqual([
+      expect.objectContaining({ msg: 'migrated' }),
+      expect.objectContaining({ msg: 'storage blocked', data: { op: 'remove', name: 'Error' } }),
+    ]);
+  });
+
   it('logs nothing for an empty store or a valid save', () => {
     loadProgress();
     storage.setItem(KEY, stored());

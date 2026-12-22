@@ -112,21 +112,32 @@ function toStored(p: Progress): string {
   });
 }
 
+/** Removes the v1 key. A blocked removal is logged and never costs the caller its save. */
+function removeLeftoverV1(store: Storage) {
+  try {
+    store.removeItem(KEY_V1);
+  } catch (e) {
+    log.warn('save', 'storage blocked', { op: 'remove', name: errorName(e) });
+  }
+}
+
 /** Moves a v1 save to v2, once. Returns the v2 save, or null when v1 is absent or invalid. */
 function migrate(store: Storage): Progress | null {
   const raw = store.getItem(KEY_V1);
   if (raw === null) return null;
   const moved = raw ? parseV1(raw) : null;
-  try {
-    if (moved) {
+  if (moved) {
+    try {
       store.setItem(KEY, toStored(moved));
       log.info('save', 'migrated', { from: 1, to: 2, cleared: moved.cleared.length });
+    } catch (e) {
+      // The v1 key stays, so the next load tries again.
+      log.warn('save', 'storage blocked', { op: 'write', name: errorName(e) });
+      return moved;
     }
-    // An invalid v1 save is removed too, so the check is not repeated on every load.
-    store.removeItem(KEY_V1);
-  } catch (e) {
-    log.warn('save', 'storage blocked', { op: 'write', name: errorName(e) });
   }
+  // An invalid v1 save is removed too, so the check is not repeated on every load.
+  removeLeftoverV1(store);
   return moved;
 }
 
@@ -137,7 +148,7 @@ export function loadProgress(): Progress | null {
     const raw = store.getItem(KEY);
     if (raw !== null) {
       // v2 wins. A leftover v1 key is removed.
-      if (store.getItem(KEY_V1) !== null) store.removeItem(KEY_V1);
+      if (store.getItem(KEY_V1) !== null) removeLeftoverV1(store);
       return raw ? parse(raw, reject) : null;
     }
     return migrate(store);
