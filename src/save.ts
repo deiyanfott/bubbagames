@@ -73,14 +73,11 @@ function parse(raw: string, fail: (check: string) => null): Progress | null {
   const difficulty = isDifficulty(p.difficulty) ? p.difficulty : 'normal';
   const cleared = checkedCleared(p.cleared);
   // Anything but a valid world and level means "on map select".
-  const inLevel = isMapId(p.map) && isLevel(p.level);
-  return {
-    character: p.character,
-    difficulty,
-    cleared,
-    map: inLevel ? (p.map as MapId) : null,
-    level: inLevel ? (p.level as number) : null,
-  };
+  const place =
+    isMapId(p.map) && isLevel(p.level)
+      ? { map: p.map, level: p.level }
+      : { map: null, level: null };
+  return { character: p.character, difficulty, cleared, ...place };
 }
 
 /** Validates stored v1 text and gives the v2 save it migrates to. */

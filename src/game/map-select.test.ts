@@ -39,10 +39,7 @@ describe('moveCard', () => {
 });
 
 describe('gameOverChoices', () => {
-  it('offers map select on every world', () => {
-    for (const m of MAP_ORDER) expect(gameOverChoices(m)).toEqual(['again', 'select', 'title']);
-  });
-  it('leaves map select out of the King Karrot arena', () => {
-    expect(gameOverChoices('king')).toEqual(['again', 'title']);
+  it('offers try again, map select and the title', () => {
+    expect(gameOverChoices()).toEqual(['again', 'select', 'title']);
   });
 });

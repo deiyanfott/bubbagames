@@ -5,6 +5,7 @@ import type { MapId } from '../constants';
 /** Cards per row on map select. The six worlds make two rows of three. */
 export const MAP_SELECT_COLUMNS = 3;
 
+/** A direction the card selection can move on map select. */
 export type CardMove = 'left' | 'right' | 'up' | 'down';
 
 /** The card selected first: the first world not yet cleared, or the first card when all are. */
@@ -32,10 +33,10 @@ export function moveCard(index: number, move: CardMove): number {
   }
 }
 
-/** The Game Over choices. King Karrot's arena has no MAP SELECT (decision 2). */
+/** The Game Over choices. */
 export type GameOverChoice = 'again' | 'select' | 'title';
 
-/** The Game Over choices for a map, in menu order. */
-export function gameOverChoices(map: MapId | 'king'): GameOverChoice[] {
-  return map === 'king' ? ['again', 'title'] : ['again', 'select', 'title'];
+/** The Game Over choices, in menu order. */
+export function gameOverChoices(): GameOverChoice[] {
+  return ['again', 'select', 'title'];
 }

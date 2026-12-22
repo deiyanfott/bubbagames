@@ -9,7 +9,6 @@ import {
   FONT,
   H,
   MAP_NAMES,
-  MAP_ORDER,
   W,
   charById,
 } from '../constants';
@@ -208,13 +207,11 @@ export class TitleScene extends Phaser.Scene {
     this.items = [];
     const opts: [string, string][] = [];
     if (save) {
-      // Map select (A2) will show its own CONTINUE text. Until then the next world is named.
-      const map = save.map ?? MAP_ORDER.find((m) => !save.cleared.includes(m)) ?? MAP_ORDER[0];
-      const level = save.level ?? 1;
-      opts.push([
-        'continue',
-        `CONTINUE  (${MAP_NAMES[map]} ${level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${level}`}, ${charById(save.character).name})`,
-      ]);
+      const where =
+        save.map && save.level
+          ? `${MAP_NAMES[save.map]} ${save.level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${save.level}`}`
+          : 'MAP SELECT';
+      opts.push(['continue', `CONTINUE  (${where}, ${charById(save.character).name})`]);
     }
     opts.push(['new', 'NEW GAME'], ['diff', '']);
     if (!touchOnly) opts.push(['controls', 'CONTROLS']); // key rebinding only matters with a keyboard
@@ -893,7 +890,7 @@ export class GameOverScene extends Phaser.Scene {
   }
   create(data: GameOverData) {
     this.info = data;
-    this.choices = gameOverChoices(data.map);
+    this.choices = gameOverChoices();
     this.index = 0;
     this.rows = [];
     useWorldArt(this, [data.map]);
@@ -907,8 +904,8 @@ export class GameOverScene extends Phaser.Scene {
     this.choices.forEach((c, i) => {
       const label =
         c === 'again' ? `TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1` : GAME_OVER_LABELS[c];
-      if (touchOnly)
-        tapButton(
+      if (touchOnly) {
+        const button = tapButton(
           this,
           W / 2,
           310 + i * 70,
@@ -918,7 +915,9 @@ export class GameOverScene extends Phaser.Scene {
           },
           520,
         );
-      else this.rows.push(this.add.text(W / 2, 300 + i * 40, label, style(22)).setOrigin(0.5));
+        // A physical keyboard's Up and Down still move the choice, so the button shows it.
+        this.rows.push(button.text);
+      } else this.rows.push(this.add.text(W / 2, 300 + i * 40, label, style(22)).setOrigin(0.5));
     });
     this.drawRows();
     this.pressed = menuKeys(this);
@@ -931,14 +930,16 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   private choose(choice: GameOverChoice) {
-    const { map, character, difficulty, score, cleared } = this.info;
+    const { map, character, difficulty, cleared } = this.info;
     log.info('scene', 'game over choice', { choice });
     if (choice === 'title') this.scene.start('Title');
-    else if (choice === 'again') this.scene.start('Game', { map, level: 1, character, difficulty, cleared });
+    else if (choice === 'again')
+      this.scene.start('Game', { map, level: 1, character, difficulty, cleared });
     else {
       // The save moves to map select, so CONTINUE comes back here and not into the lost level.
       saveProgress({ character, difficulty, cleared: [...cleared], map: null, level: null });
-      this.scene.start('MapSelect', { mode: 'return', character, difficulty, cleared, score });
+      // Game Over resets the score on every choice, so none is passed on.
+      this.scene.start('MapSelect', { mode: 'return', character, difficulty, cleared });
     }
   }
 }

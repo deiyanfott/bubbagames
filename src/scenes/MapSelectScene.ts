@@ -27,7 +27,8 @@ const FRAME = 0x5a6988;
 const GOLD = 0xfee761;
 
 export class MapSelectScene extends Phaser.Scene {
-  private data2!: MapSelectData;
+  /** Set by `init`, which always runs before `create`. */
+  private run!: MapSelectData;
   private index = 0;
   private frames: Phaser.GameObjects.Rectangle[] = [];
   private pressed!: ReturnType<typeof menuKeys>;
@@ -37,15 +38,17 @@ export class MapSelectScene extends Phaser.Scene {
   }
 
   init(data: MapSelectData) {
-    this.data2 = data;
+    this.run = data;
     this.index = firstOpenIndex(data.cleared);
     this.frames = [];
   }
 
   create() {
-    useWorldArt(this, MENU_WORLDS);
+    // Only the Desert backdrop is drawn here. A new game keeps the menu worlds because hero
+    // select goes back through them, and the Title redraws its own when it opens.
+    useWorldArt(this, this.run.mode === 'new' ? MENU_WORLDS : ['desert']);
     backdrop(this, 'desert');
-    const { character, difficulty, cleared } = this.data2;
+    const { character, difficulty, cleared } = this.run;
     const hero = charById(character);
     this.add.text(W / 2, 40, 'CHOOSE A WORLD', style(30, '#fee761')).setOrigin(0.5);
     this.add
@@ -77,7 +80,7 @@ export class MapSelectScene extends Phaser.Scene {
       );
     this.pressed = menuKeys(this);
     this.refresh();
-    log.info('scene', 'map select open', { cleared: cleared.length, mode: this.data2.mode });
+    log.info('scene', 'map select open', { cleared: cleared.length, mode: this.run.mode });
   }
 
   private buildCard(
@@ -151,7 +154,7 @@ export class MapSelectScene extends Phaser.Scene {
 
   private start() {
     const map = MAP_ORDER[this.index];
-    const { character, difficulty, cleared, score } = this.data2;
+    const { character, difficulty, cleared, score } = this.run;
     sfx.confirm();
     log.info('scene', 'map select', { map });
     this.scene.start('Game', { map, level: 1, character, difficulty, score, cleared });
@@ -159,8 +162,8 @@ export class MapSelectScene extends Phaser.Scene {
 
   private goBack() {
     this.scene.start(
-      this.data2.mode === 'new' ? 'Select' : 'Title',
-      this.data2.mode === 'new' ? { mode: 'new', difficulty: this.data2.difficulty } : undefined,
+      this.run.mode === 'new' ? 'Select' : 'Title',
+      this.run.mode === 'new' ? { mode: 'new', difficulty: this.run.difficulty } : undefined,
     );
   }
 }
