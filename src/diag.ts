@@ -335,10 +335,9 @@ export function formatPanel(
     if (state.active[name]) lines.push(`WARN ${name}: ${state.detail[name]}`);
   }
   const room = PANEL_MAX_LINES - lines.length - 1;
-  if (room > 0) {
-    lines.push(`--- last ${Math.min(room, entries.length)} ---`);
-    for (const e of entries.slice(-room)) lines.push(entryText(e));
-  }
+  // room is always positive: 10 status lines plus at most 8 watchdog lines leave space in 24.
+  lines.push(`--- last ${Math.min(room, entries.length)} ---`);
+  for (const e of entries.slice(-room)) lines.push(entryText(e));
   return lines.slice(0, PANEL_MAX_LINES).map((l) => l.slice(0, PANEL_MAX_CHARS));
 }
 
@@ -357,7 +356,7 @@ function hasDiagState(
 
 /** The file name of the running bundle, without its path. */
 function buildName(): string {
-  return import.meta.url.split('/').pop()?.split('?')[0] ?? 'unknown';
+  return import.meta.url.slice(import.meta.url.lastIndexOf('/') + 1).split('?')[0];
 }
 
 /** Cuts an error's text to ERROR_TEXT_MAX characters and splits it over two log fields. */
@@ -451,7 +450,7 @@ function installPageListeners() {
   window.addEventListener('error', (e) => {
     log.error('error', 'window error', {
       ...errorText(e.message),
-      file: e.filename.split('/').pop() ?? '',
+      file: e.filename.slice(e.filename.lastIndexOf('/') + 1),
       line: e.lineno,
       col: e.colno,
     });
