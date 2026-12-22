@@ -11,7 +11,8 @@ import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
 import type { Enemy } from './enemies';
 
-export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress' | 'baboon' | 'nutcracker';
+export type BossKind =
+  'lavaboss' | 'queen' | 'stormking' | 'empress' | 'baboon' | 'nutcracker' | 'karrot';
 
 /** Every move any boss can be in. A typo in a queue is a type error. */
 export type BossMove =
@@ -53,6 +54,9 @@ export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
   empress: ['drift', 'pulse', 'sting', 'pull', 'drift', 'summon', 'pulse', 'sting'],
   baboon: ['toss', 'bark', 'chimps', 'pound', 'drum', 'toss', 'bark', 'fairies', 'pound'],
   nutcracker: ['run', 'crack', 'minis', 'hop', 'rain', 'run', 'crack', 'elves', 'hop'],
+  // Stand-in until ADR 0014 step B3 gives King Karrot his own moves and mini bosses. He only
+  // jumps, handled with the Evil Pirate Queen's moves.
+  karrot: ['jump'],
 };
 
 /** Bosses that float with no gravity. */
@@ -270,7 +274,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     if (kind === 'lavaboss') {
       b.setSize(110, 120);
       b.setOffset(17, 18);
-    } else if (kind === 'queen') {
+    } else if (kind === 'queen' || kind === 'karrot') {
       b.setSize(80, 118);
       b.setOffset(28, 20);
     } else if (kind === 'baboon') {

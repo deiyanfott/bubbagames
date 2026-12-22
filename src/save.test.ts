@@ -142,7 +142,7 @@ describe('loadProgress with edited or corrupted storage', () => {
 
   it.each([
     ['an unknown map', { map: 'moon', level: 3 }],
-    ['king', { map: 'king', level: 6 }],
+    ['King Karrot with worlds left', { map: 'king', level: 6 }],
     ['level 0', { level: 0 }],
     ['a level past the boss', { level: 7 }],
     ['a fractional level', { level: 2.5 }],
@@ -155,6 +155,21 @@ describe('loadProgress with edited or corrupted storage', () => {
 
     expect(p).toMatchObject({ map: null, level: null, character: 'penguin' });
     expect(p?.cleared).toEqual(['desert']);
+  });
+
+  it("accepts King Karrot's arena once all six worlds are cleared", () => {
+    const king = { map: 'king', level: 6, cleared: [...MAP_ORDER].reverse() };
+
+    expect(load(stored(king))).toMatchObject(king);
+  });
+
+  it.each([
+    ['five worlds cleared', { level: 6, cleared: MAP_ORDER.slice(1) }],
+    ['a normal level', { level: 3, cleared: [...MAP_ORDER] }],
+    ['a null level', { level: null, cleared: [...MAP_ORDER] }],
+    ['a cleared list that holds him', { level: 6, cleared: [...MAP_ORDER.slice(1), 'king'] }],
+  ])('rejects a King Karrot position with %s', (_name, over) => {
+    expect(load(stored({ map: 'king', ...over }))).toMatchObject({ map: null, level: null });
   });
 
   it('accepts the boss level of each world', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAP_ORDER } from '../constants';
-import { firstOpenIndex, gameOverChoices, moveCard } from './map-select';
+import { afterBoss, firstOpenIndex, gameOverChoices, moveCard } from './map-select';
 
 describe('firstOpenIndex', () => {
   it('starts on the first world when nothing is cleared', () => {
@@ -39,7 +39,23 @@ describe('moveCard', () => {
 });
 
 describe('gameOverChoices', () => {
-  it('offers try again, map select and the title', () => {
-    expect(gameOverChoices()).toEqual(['again', 'select', 'title']);
+  it.each(MAP_ORDER)('offers try again, map select and the title on %s', (map) => {
+    expect(gameOverChoices(map)).toEqual(['again', 'select', 'title']);
+  });
+  it("offers no map select in King Karrot's arena", () => {
+    expect(gameOverChoices('king')).toEqual(['again', 'title']);
+  });
+});
+
+describe('afterBoss', () => {
+  it('returns to map select while a world is left', () => {
+    expect(afterBoss('desert', MAP_ORDER.slice(0, 5))).toBe('select');
+  });
+  it('leads to King Karrot once all six are cleared', () => {
+    expect(afterBoss('desert', [...MAP_ORDER].reverse())).toBe('king');
+  });
+  it('leads to Victory after King Karrot, whatever is cleared', () => {
+    expect(afterBoss('king', MAP_ORDER)).toBe('victory');
+    expect(afterBoss('king', [])).toBe('victory');
   });
 });

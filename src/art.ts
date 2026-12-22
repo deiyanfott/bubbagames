@@ -2605,6 +2605,82 @@ function drawCoralBackground(scene: Phaser.Scene) {
   );
 }
 
+/**
+ * Stand-in art for King Karrot's arena: plain shapes, so it loads and can be played. ADR 0014
+ * step B2 replaces all of it and adds the mini bosses, shots and heals.
+ */
+function kingArt(scene: Phaser.Scene) {
+  for (const frame of [0, 1]) {
+    add(
+      scene,
+      `karrot_${frame}`,
+      // The Evil Pirate Queen's frame size, so her body box fits.
+      pixelCanvas(
+        22,
+        23,
+        (c) => {
+          dot(c, PAL.g, 7, frame, 8, 5);
+          for (let y = 5; y < 23; y++) {
+            const half = 9 - Math.floor((y - 5) / 3);
+            dot(c, PAL.o, 11 - half, y, half * 2, 1);
+          }
+          dot(c, PAL.k, 7, 9, 2, 2);
+          dot(c, PAL.k, 13, 9, 2, 2);
+        },
+        PX * 2,
+      ),
+    );
+  }
+  add(
+    scene,
+    'king_top',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, PAL.N, 0, 0, 16, 16);
+      dot(c, PAL.g, 0, 0, 16, 2);
+    }),
+  );
+  add(
+    scene,
+    'king_fill',
+    pixelCanvas(16, 16, (c) => {
+      dot(c, PAL.N, 0, 0, 16, 16);
+      dot(c, PAL.k, 3, 5, 2, 2);
+      dot(c, PAL.k, 11, 12, 2, 2);
+    }),
+  );
+  add(
+    scene,
+    'plat_king',
+    pixelCanvas(16, 8, (c) => {
+      dot(c, PAL.n, 0, 0, 16, 8);
+      dot(c, PAL.k, 0, 7, 16, 1);
+    }),
+  );
+  const aw = W / PX,
+    ah = H / PX;
+  add(
+    scene,
+    'bg_king_sky',
+    pixelCanvas(aw, ah, (c) => {
+      dot(c, '#3b2a4f', 0, 0, aw, ah);
+    }),
+  );
+  add(
+    scene,
+    'bg_king_far',
+    pixelCanvas(aw, ah, (c) => {
+      dot(c, '#2a1f3a', 0, 100, aw, ah - 100);
+    }),
+  );
+  add(
+    scene,
+    'bg_king_near',
+    pixelCanvas(aw, ah, (c) => {
+      for (let x = 0; x < aw; x += 40) dot(c, '#1f4a33', x, 118, 24, ah - 118);
+    }),
+  );
+}
+
 const BACKGROUND_LAYERS = ['sky', 'far', 'near'] as const;
 
 /**
@@ -2618,6 +2694,7 @@ const WORLD_ART: Partial<Record<MapId, (scene: Phaser.Scene) => void>> = {
   coral: coralWorldArt,
   forest: forestWorldArt,
   candy: candyWorldArt,
+  king: kingArt,
 };
 
 /** The two worlds the Title, menu and Controls screens show. */

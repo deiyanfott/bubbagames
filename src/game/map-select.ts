@@ -1,6 +1,7 @@
 // Pure rules for the map select screen (ADR 0014), so unit tests can reach them.
-import { MAP_ORDER } from '../constants';
+import { FINAL_MAP, MAP_ORDER } from '../constants';
 import type { MapId } from '../constants';
+import { allCleared } from '../save';
 
 /** Cards per row on map select. The six worlds make two rows of three. */
 export const MAP_SELECT_COLUMNS = 3;
@@ -36,7 +37,16 @@ export function moveCard(index: number, move: CardMove): number {
 /** The Game Over choices. */
 export type GameOverChoice = 'again' | 'select' | 'title';
 
-/** The Game Over choices, in menu order. */
-export function gameOverChoices(): GameOverChoice[] {
-  return ['again', 'select', 'title'];
+/** The Game Over choices, in menu order. King Karrot's arena has no way back to map select. */
+export function gameOverChoices(map: MapId): GameOverChoice[] {
+  return map === FINAL_MAP ? ['again', 'title'] : ['again', 'select', 'title'];
+}
+
+/**
+ * Where a beaten boss leads. `cleared` includes the world just beaten. King Karrot leads to
+ * Victory, the sixth world to King Karrot and any other world back to map select.
+ */
+export function afterBoss(map: MapId, cleared: readonly MapId[]): 'victory' | 'king' | 'select' {
+  if (map === FINAL_MAP) return 'victory';
+  return allCleared(cleared) ? 'king' : 'select';
 }

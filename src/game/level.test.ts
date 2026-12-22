@@ -584,3 +584,30 @@ describe('Sugarplum Peaks levels', () => {
     expect(candy(3).segs).not.toEqual(buildLevel('forest', 3).segs);
   });
 });
+
+describe("King Karrot's arena", () => {
+  it('is flat with three shelves, no pits and no placed power-ups', () => {
+    const def = buildLevel('king', BOSS_LEVEL);
+
+    expect(def.boss).toBe(true);
+    expect(def.length).toBe(W);
+    expect(def.segs).toEqual([{ x: 0, w: W }]);
+    expect(def.plats).toHaveLength(3);
+    expect([def.pits, def.lakes, def.cracks, def.statics, def.pickups]).toEqual([
+      [],
+      [],
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it.each(NORMAL)('is what level %i builds too, as his map has only the boss', (level) => {
+    expect(buildLevel('king', level)).toEqual(buildLevel('king', BOSS_LEVEL));
+  });
+
+  it('spawns and summons no enemy kinds', () => {
+    expect(worldEnemyKinds('king')).toEqual([]);
+    expect(WORLD_BOSS.king).toBe('karrot');
+  });
+});

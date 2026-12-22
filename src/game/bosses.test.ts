@@ -109,7 +109,7 @@ describe('boss move queues', () => {
       expect(
         q.filter((m) => summons.has(m)),
         boss,
-      ).toHaveLength(boss === 'baboon' || boss === 'nutcracker' ? 2 : 1);
+      ).toHaveLength(boss === 'karrot' ? 0 : boss === 'baboon' || boss === 'nutcracker' ? 2 : 1);
     }
     expect(BOSS_QUEUES.baboon.filter((m) => m === 'chimps')).toHaveLength(1);
     expect(BOSS_QUEUES.baboon.filter((m) => m === 'fairies')).toHaveLength(1);

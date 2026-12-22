@@ -1,7 +1,7 @@
 // Builds the layout of each level from a fixed seed, so every level is the same each time it is played.
 import type { MapId, PowerId } from '../constants';
 import type { BossKind } from './bosses';
-import { BOSS_LEVEL, COMMON_POWERS, GROUND_Y, H, T, W } from '../constants';
+import { BOSS_LEVEL, COMMON_POWERS, FINAL_MAP, GROUND_Y, H, T, W } from '../constants';
 
 export interface Seg {
   x: number;
@@ -312,6 +312,8 @@ const SPAWNS: Record<MapId, SpawnTable> = {
       ['gingermini', 2],
     ],
   ],
+  // King Karrot's arena has no normal levels and no spawned enemies.
+  king: [],
 };
 
 /** Layout seed base for each map. The reef, the forest and Sugarplum Peaks have their own so they don't mirror the Tundra or Cloud Palace. */
@@ -328,7 +330,8 @@ export function levelSeed(map: MapId, level: number): number {
 }
 
 export function buildLevel(map: MapId, level: number): LevelDef {
-  if (level === BOSS_LEVEL) return buildBossArena(map);
+  // King Karrot's map is only a boss arena, whatever level was asked for.
+  if (level === BOSS_LEVEL || map === FINAL_MAP) return buildBossArena(map);
   const r = rng(levelSeed(map, level));
   const tiles = 62 + level * 12; // 74, 86, 98, 110, 122 tiles long
   const length = tiles * T;
@@ -532,6 +535,7 @@ export const WORLD_BOSS: Readonly<Record<MapId, BossKind>> = {
   coral: 'empress',
   forest: 'baboon',
   candy: 'nutcracker',
+  king: 'karrot',
 };
 
 /** The enemy kinds each boss summons, so the art of a world covers them. */
@@ -544,6 +548,8 @@ export const BOSS_SUMMONS: Readonly<Record<BossKind, readonly EnemyKind[]>> = {
   baboon: ['chimp', 'evilfairy'],
   // Minis summons the first kind and Elves the second (docs/spec/game-design.md, Boss moves).
   nutcracker: ['gingermini', 'evilelf'],
+  // His mini bosses are bosses, not enemy kinds.
+  karrot: [],
 };
 
 /**
@@ -609,6 +615,8 @@ export const enemyTextureKeys = (kinds: readonly EnemyKind[]) =>
  * obstacle slots and the boss's summons. Art for these belongs to the map's world draw.
  */
 export function worldEnemyKinds(map: MapId): EnemyKind[] {
+  // His arena has no spawns, obstacles or summons.
+  if (map === FINAL_MAP) return [];
   const kinds = new Set<EnemyKind>();
   for (const table of SPAWNS[map]) {
     for (const [kind] of table) kinds.add(kind);
@@ -636,7 +644,9 @@ function buildBossArena(map: MapId): LevelDef {
       { x: W / 2 - 1.5 * T, y: GROUND_Y - 250, w: 3 * T },
     ],
     statics: [],
-    pickups: [{ x: W / 2, y: GROUND_Y - 290, kind: COMMON_POWERS[map][0] }],
+    // King Karrot's arena places only heals and rainbow (ADR 0014 B3 adds them).
+    pickups:
+      map === FINAL_MAP ? [] : [{ x: W / 2, y: GROUND_Y - 290, kind: COMMON_POWERS[map][0] }],
     checkpointX: -1,
     totemX: -1,
     gateX: -1,

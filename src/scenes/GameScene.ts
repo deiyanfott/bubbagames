@@ -7,6 +7,7 @@ import {
   BOSS_WIND_PUSH,
   COMMON_POWERS,
   DIFFICULTIES,
+  FINAL_MAP,
   FONT,
   GRAVITY,
   GROUND_Y,
@@ -24,8 +25,10 @@ import {
   T,
   W,
   charById,
+  difficultyFor,
   jumpPx,
   powerDesc,
+  powerMs,
   speedPx,
   SPECIAL_COOLDOWN_MS,
 } from '../constants';
@@ -60,7 +63,8 @@ import {
   MOSQUITO_SPAWN_Y,
 } from '../game/forest';
 import { Boss } from '../game/bosses';
-import { addCleared, allCleared, saveProgress, clearProgress } from '../save';
+import { addCleared, saveProgress, clearProgress } from '../save';
+import { afterBoss } from '../game/map-select';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
 import { useWorldArt } from '../art';
 import { log } from '../log';
@@ -108,7 +112,8 @@ type TimedPower = 'pink' | 'blue' | 'rainbow';
 interface Theme {
   top: string;
   fill: string;
-  pit: string;
+  /** Texture of a pit. Only maps whose levels have pits or cracks set it. */
+  pit?: string;
   plat: string;
   /** Texture of a crumbling tile. Only maps whose levels have cracks set it. */
   crack?: string;
@@ -169,6 +174,13 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     plat: 'plat_candy',
     sky: '#f7d6e4',
     bossBar: 0xf6757a,
+  },
+  king: {
+    top: 'king_top',
+    fill: 'king_fill',
+    plat: 'plat_king',
+    sky: '#3b2a4f',
+    bossBar: 0xf77622,
   },
 };
 /** Enemy shots that keep their angle. Everything else tumbles as it flies. */
@@ -324,7 +336,8 @@ export class GameScene extends Phaser.Scene {
     this.map = data.map;
     this.level = data.level;
     this.difficulty = data.difficulty;
-    this.diff = DIFFICULTIES[data.difficulty];
+    // `difficulty` stays the chosen one, which is what gets saved and shown.
+    this.diff = DIFFICULTIES[difficultyFor(data.map, data.difficulty)];
     this.charDef = charById(data.character);
     this.lives = data.lives ?? LIVES;
     this.physicsSteps = 0;
@@ -450,9 +463,10 @@ export class GameScene extends Phaser.Scene {
           },
         )
       : undefined;
-    const label = this.def.boss
-      ? `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`
-      : `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
+    let label = `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
+    // Stand-in for King Karrot until ADR 0014 step B4 adds his reveal banner.
+    if (this.map === FINAL_MAP) label = BOSS_NAMES[this.map];
+    else if (this.def.boss) label = `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`;
     this.showBanner(label, 2000);
     this.nextSpawn = this.time.now + 2500;
 
@@ -555,6 +569,7 @@ export class GameScene extends Phaser.Scene {
     }
     const pitTex = theme.pit;
     const addPit = (x: number, w: number) => {
+      if (!pitTex) throw new Error(`The ${this.map} theme has no pit texture`);
       this.animated.push(
         this.add
           .tileSprite(x, PIT_SURFACE, w, H - PIT_SURFACE, pitTex)
@@ -797,15 +812,13 @@ export class GameScene extends Phaser.Scene {
     }
     this.hudText.name.setText(this.charDef.name);
     this.hudText.lives.setText(`LIVES x${this.lives}`);
-    this.hudText.stage.setText(
-      this.def.boss
-        ? `${MAP_NAMES[this.map]} - BOSS`
-        : `${MAP_NAMES[this.map]}  LEVEL ${this.level}/${NORMAL_LEVELS}`,
-    );
+    let stage = `${MAP_NAMES[this.map]}  LEVEL ${this.level}/${NORMAL_LEVELS}`;
+    if (this.map === FINAL_MAP) stage = MAP_NAMES[this.map];
+    else if (this.def.boss) stage = `${MAP_NAMES[this.map]} - BOSS`;
+    this.hudText.stage.setText(stage);
     this.hudText.score.setText(`SCORE ${String(this.score).padStart(6, '0')}`);
-    this.hudText.diff.setText(
-      touchOnly ? this.diff.label : `${this.diff.label}   [${this.pauseLabel}] PAUSE`,
-    );
+    const chosen = DIFFICULTIES[this.difficulty].label;
+    this.hudText.diff.setText(touchOnly ? chosen : `${chosen}   [${this.pauseLabel}] PAUSE`);
     const pw: string[] = [];
     (['pink', 'blue', 'rainbow'] as TimedPower[]).forEach((k) => {
       const left = this.powers[k] - t;
@@ -1283,17 +1296,29 @@ export class GameScene extends Phaser.Scene {
     this.showBanner(`${BOSS_NAMES[this.map]}\nDEFEATED!`, 2600);
     log.info('boss', 'defeated', { kind: b.bossKind, levelDone: true });
     this.time.delayedCall(3400, () => {
-      const cleared = addCleared(this.cleared, this.map);
-      // Until King Karrot (PR B), the sixth clear goes to Victory.
-      const won = allCleared(cleared);
+      // King Karrot's arena is not a world, so it never joins the list.
+      const cleared = this.map === FINAL_MAP ? this.cleared : addCleared(this.cleared, this.map);
+      const next = afterBoss(this.map, cleared);
       log.info('scene', 'boss end', {
-        next: won ? 'Victory' : 'MapSelect',
+        next: { victory: 'Victory', king: 'Game', select: 'MapSelect' }[next],
         cleared: cleared.length,
         lives: this.lives,
         map: this.map,
         level: this.level,
       });
-      if (won) {
+      if (next === 'king') {
+        // Level start writes the save. The hero starts with full lives, the score carries.
+        this.scene.start('Game', {
+          map: FINAL_MAP,
+          level: BOSS_LEVEL,
+          character: this.charDef.id,
+          difficulty: this.difficulty,
+          score: this.score,
+          cleared,
+        });
+        return;
+      }
+      if (next === 'victory') {
         clearProgress();
         this.scene.start('Victory', {
           character: this.charDef.id,
@@ -1305,7 +1330,7 @@ export class GameScene extends Phaser.Scene {
       saveProgress({
         character: this.charDef.id,
         difficulty: this.difficulty,
-        cleared,
+        cleared: [...cleared],
         map: null,
         level: null,
       });
@@ -1358,7 +1383,7 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
-    this.powers[kind] = this.time.now + POWERS[kind].ms;
+    this.powers[kind] = this.time.now + powerMs(kind, this.map);
     this.showBanner(`${POWERS[kind].label}: ${powerDesc(kind, this.map).toUpperCase()}`, 1100);
   }
 

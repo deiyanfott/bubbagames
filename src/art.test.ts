@@ -491,3 +491,26 @@ describe('Sugarplum Peaks art', () => {
     );
   });
 });
+
+describe("King Karrot's world art", () => {
+  it('draws his frames, tiles and backgrounds within the world budget', () => {
+    useWorldArt(scene, ['king']);
+
+    const keys = worldKeys(scene, 'king');
+    expect(keys).toEqual([
+      'bg_king_far',
+      'bg_king_near',
+      'bg_king_sky',
+      'karrot_0',
+      'karrot_1',
+      'king_fill',
+      'king_top',
+      'plat_king',
+    ]);
+    expect(missingWorldTextures(scene, 'king')).toEqual([]);
+    const pixels = keys
+      .filter((k) => !k.startsWith('bg_'))
+      .reduce((sum, k) => sum + textures.get(k).source.width * textures.get(k).source.height, 0);
+    expect(pixels).toBeLessThanOrEqual(WORLD_ART_PIXELS);
+  });
+});
