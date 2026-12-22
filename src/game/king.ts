@@ -178,10 +178,11 @@ function along(spans: readonly Span[], at: number): number {
 }
 
 /**
- * Where the next rainbow or heal appears in the arena: a random surface (the floor or a shelf)
- * that has room, then a random x on it, clear of the hero and of the `waiting` items. The arena
- * has room for every item a fight can leave waiting, so the last fallback, which ignores them,
- * is only there to make sure a spot always comes back.
+ * Where the next rainbow or heal appears in the arena: a random surface that has room (the floor
+ * or one of the two low side shelves), then a random x on it, clear of the hero and of the
+ * `waiting` items. The top shelf is left out, because the hero with the lowest jump and speed can
+ * only just reach it. These surfaces have room for every item a fight can leave waiting, so the
+ * last fallback, which ignores them, is only there to make sure a spot always comes back.
  */
 export function arenaItemSpot(
   plats: readonly Plat[],
@@ -189,12 +190,12 @@ export function arenaItemSpot(
   waiting: readonly Point[],
   random: () => number = Math.random,
 ): Point {
+  const lowestShelfY = Math.max(...plats.map((p) => p.y));
   const surfaces = [
     { y: GROUND_Y, span: [FLOOR_EDGE_PX, W - FLOOR_EDGE_PX] as Span },
-    ...plats.map((p) => ({
-      y: p.y,
-      span: [p.x + ITEM_HALF_PX, p.x + p.w - ITEM_HALF_PX] as Span,
-    })),
+    ...plats
+      .filter((p) => p.y === lowestShelfY)
+      .map((p) => ({ y: p.y, span: [p.x + ITEM_HALF_PX, p.x + p.w - ITEM_HALF_PX] as Span })),
   ];
   const clearOfHero = surfaces.map(({ y: top, span }) => {
     const y = top - ITEM_RISE_PX;

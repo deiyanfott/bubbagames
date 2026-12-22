@@ -160,7 +160,10 @@ describe('heals and rainbows', () => {
 describe('arenaItemSpot', () => {
   const { plats } = buildLevel('king', BOSS_LEVEL);
   const hero = { x: 3 * T, y: GROUND_Y - 24 };
-  const tops = [GROUND_Y, ...plats.map((p) => p.y)];
+  const sideShelves = plats.filter((p) => p.y === GROUND_Y - 135);
+  const tops = [GROUND_Y, GROUND_Y - 135];
+  /** The starting heal, one heal per mini boss, the full heal and one rainbow. */
+  const MOST_ITEMS = 1 + KING_PHASE_PERCENTS.length + 1 + 1;
 
   /** Plays back the given numbers in turn. */
   const rolls = (...values: number[]) => {
@@ -183,9 +186,9 @@ describe('arenaItemSpot', () => {
     expect(right.x).toBeCloseTo(W - FLOOR_EDGE_PX, 2);
   });
 
-  it.each([0, 1, 2])('can pick shelf %i, keeping the item wholly on it', (i) => {
-    const shelf = plats[i];
-    const surface = (i + 1.5) / 4;
+  it.each([0, 1])('can pick side shelf %i, keeping the item wholly on it', (i) => {
+    const shelf = sideShelves[i];
+    const surface = (i + 1.5) / 3;
 
     const left = arenaItemSpot(plats, hero, [], rolls(surface, 0));
     const right = arenaItemSpot(plats, hero, [], rolls(surface, 0.999999));
@@ -194,11 +197,21 @@ describe('arenaItemSpot', () => {
     expect(right.x).toBeCloseTo(shelf.x + shelf.w - 18, 2);
   });
 
+  it('never picks the top shelf, which the lowest jump can only just reach', () => {
+    const random = seeded(3);
+
+    const heights = new Set(
+      Array.from({ length: 2000 }, () => arenaItemSpot(plats, hero, [], random).y),
+    );
+
+    expect([...heights].sort((a, b) => a - b)).toEqual([GROUND_Y - 154, GROUND_Y - 19]);
+  });
+
   it('never puts an item on top of the hero', () => {
     const random = seeded(7);
 
     for (const top of tops) {
-      const on = { x: top === GROUND_Y ? W / 2 : plats[2].x + 50, y: top - 24 };
+      const on = { x: top === GROUND_Y ? W / 2 : sideShelves[0].x + 72, y: top - 24 };
       for (let i = 0; i < 300; i++) {
         const spot = arenaItemSpot(plats, on, [], random);
 
@@ -213,8 +226,7 @@ describe('arenaItemSpot', () => {
     for (let seed = 1; seed <= 500; seed++) {
       const random = seeded(seed);
       const waiting: { x: number; y: number }[] = [];
-      // One starting heal, six from the mini bosses, the full heal and one rainbow.
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < MOST_ITEMS; i++) {
         const at = { x: random() * W, y: GROUND_Y - random() * 300 };
         const spot = arenaItemSpot(plats, at, waiting, random);
         const clash = waiting.some(
@@ -225,6 +237,25 @@ describe('arenaItemSpot', () => {
         expect([clash, onHero], `seed ${String(seed)} item ${String(i)}`).toEqual([false, false]);
         waiting.push(spot);
       }
+    }
+  });
+
+  // The worst layout for the last item: six spaced to close both floor stretches beside a hero
+  // in the middle of it, and one in the middle of each side shelf.
+  it('still has a free spot for the last item when the others waste the most room', () => {
+    const middle = { x: W / 2, y: GROUND_Y - 24 };
+    const waiting = [
+      ...[260, 340, 419, 541, 620, 700].map((x) => ({ x, y: GROUND_Y - 19 })),
+      ...sideShelves.map((p) => ({ x: p.x + p.w / 2, y: p.y - 19 })),
+    ];
+    expect(waiting).toHaveLength(MOST_ITEMS - 1);
+
+    for (const roll of [0, 0.25, 0.5, 0.75, 0.999999]) {
+      const spot = arenaItemSpot(plats, middle, waiting, rolls(roll, roll));
+
+      const clash = waiting.some((w) => w.y === spot.y && Math.abs(w.x - spot.x) < ITEM_GAP_PX);
+      expect(clash).toBe(false);
+      expect(spot.y).toBe(GROUND_Y - 154);
     }
   });
 
