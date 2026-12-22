@@ -159,6 +159,25 @@ the save is read. No coverage threshold may go down.
   - STATUS: game code 58.50 kB gzip, total 465.46 of 511 kB.
 - Check: `/spec-sync` reports no drift on these points.
 
+### M8. Local journey runs leave the production server running (user request, 2026-12-22)
+
+- Owner: qa-tester, after M5 and M6 are committed.
+- Found in the session, not by a lens: an agent's journey run was wrapped in `timeout`, which
+  killed Playwright before it could stop its web servers. `serve-dist.mjs` on port 4173 was
+  left orphaned for about 10 hours, held the background task's output open, and was reused by
+  later runs (`reuseExistingServer: !process.env.CI`). A reused 4173 server also skips
+  `pnpm build`, so the local `production` project tests whatever `dist/` holds.
+- Files: `playwright.config.ts`, `.claude/rules/testing.md`
+- Fix:
+  - The 4173 web server never reuses an existing server, so every local run builds and serves
+    fresh, and a leftover fails the run with "port in use". Port 5173 keeps reuse so
+    `pnpm dev` can run alongside.
+  - testing.md (Journeys) says to limit a run with Playwright's `--global-timeout`, not a shell
+    `timeout` or a kill, so Playwright always stops its servers.
+- Check: `pnpm test:e2e --project=production` passes twice in a row and no `serve-dist.mjs` or
+  vite process is left afterwards. With a server started by hand on 4173, the run fails with a
+  port-in-use error.
+
 ## Not on this list
 
 - privacy #4 and the `game-rules` skill (rules 3 and 8): the main session updates both skills at
