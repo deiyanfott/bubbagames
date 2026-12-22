@@ -64,6 +64,7 @@ import {
   MOSQUITO_SPAWN_Y,
 } from '../game/forest';
 import { Boss } from '../game/bosses';
+import { GameClock } from '../game/clock';
 import { addCleared, saveProgress, clearProgress } from '../save';
 import { afterBoss } from '../game/map-select';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
@@ -344,7 +345,30 @@ export class GameScene extends Phaser.Scene {
     this.physicsSteps += 1;
   };
 
+  /** It outlives level restarts, so `time.now` stays on one timeline. */
+  private readonly clock = new GameClock();
+  private clockHooked = false;
+
+  /**
+   * Feeds this scene's step from `clock`, once, so every deadline kept as a time (`time.now` and
+   * the `t` of `update`) stands still while the game is paused or the tab is hidden. Timers and
+   * physics count frame deltas, which already do.
+   */
+  private hookClock() {
+    if (this.clockHooked) return;
+    this.clockHooked = true;
+    const step = this.sys.step.bind(this.sys);
+    this.sys.step = (time: number, delta: number) => {
+      step(this.clock.read(time, delta), delta);
+    };
+    this.game.events.on(Phaser.Core.Events.VISIBLE, () => {
+      log.info('scene', 'clock held', { cause: 'tab hidden' });
+      this.clock.resumed();
+    });
+  }
+
   init(data: GameData) {
+    this.hookClock();
     this.map = data.map;
     this.level = data.level;
     this.difficulty = data.difficulty;
@@ -509,6 +533,7 @@ export class GameScene extends Phaser.Scene {
 
   // An arrow function, so it can be passed to events.on and off without losing `this`.
   private onResume = () => {
+    this.clock.resumed();
     this.puzzleOpen = false;
     this.input.keyboard?.resetKeys();
     log.info('scene', 'onResume', {
