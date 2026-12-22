@@ -68,7 +68,9 @@ export default defineConfig({
     {
       command: `pnpm build && node tests/e2e/serve-dist.mjs ${PROD_PORT}`,
       port: PROD_PORT,
-      reuseExistingServer: !process.env.CI,
+      // Never reuse: a leftover server would skip the build and serve a stale dist/. A leftover
+      // fails the run with port in use instead.
+      reuseExistingServer: false,
       timeout: 120_000,
     },
   ],
