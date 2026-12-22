@@ -1770,12 +1770,15 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(1300, () => {
       // A paused scene never fires this timer, which would leave the hero dying forever.
       log.info('life', 'death timer', {
-        next: this.lives > 0 ? 'respawn' : 'GameOver',
+        next: this.levelDone ? 'boss end' : this.lives > 0 ? 'respawn' : 'GameOver',
         running: this.scene.isActive(),
         lives: this.lives,
         map: this.map,
         level: this.level,
       });
+      // A shot still in flight can beat the boss while the hero is dying. The win stands, so the
+      // boss end runs on and the hero stays off screen. The next scene starts with full lives.
+      if (this.levelDone) return;
       if (this.lives > 0) this.respawn();
       else
         this.scene.start('GameOver', {
