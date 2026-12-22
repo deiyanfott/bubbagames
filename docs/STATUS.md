@@ -28,11 +28,20 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
 - [ ] PR A: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
       README and bundle, A5 review, triage, spec sync, skills (`game-rules` rules 3 and 8,
       `privacy-rules` key list, `codebase-overview`).
+  - [ ] Review fixes M1 to M7 in docs/reviews/2026-12-22-map-select-fixes.md (PR #41). M4 and
+        M5 wait for the user's answer on the score at Game Over.
+  - [ ] FIX LATER for PR B: rebalance the e2e shards before B5 (slowest went from about 7 to
+        9.0 min), a B5 journey for the sixth clear on a world other than candy, B1 save check
+        for a King Karrot position, B6 bundle budget raise, B8 pen test in the container.
 - [ ] PR B: B1 `'king'` map id and arena, B2 `WORLD_ART.king`, B3 King Karrot, minis, heals and the 5 s rainbow, B4
       banner, sound, log points, B5 journeys, B6 W3 figures and bundle, B7 real-device check, B8
       review with `pen-tester` in the container.
 
 ## Open questions (user)
+
+- Map select review (docs/reviews/2026-12-22-map-select-fixes.md): should CONTINUE use the
+  difficulty changed on the Title (recommended, as today) or always the saved one? Should Game
+  Over reset the score on every choice (recommended) or carry it on every choice?
 
 - Branch protection: the repo went public on 2026-12-21, so rulesets are now available on GitHub
   Free. Which ruleset to add is the user's decision. Proposed: squash only, require `check`, `e2e`
