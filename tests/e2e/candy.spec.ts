@@ -20,10 +20,13 @@ import {
   hasSave,
   holdUntil,
   logEntries,
+  mapSelectView,
   openGame,
   SCENE_WAIT_MS,
+  seedSaveV2,
+  startWorld,
+  storedSaveV2,
   throttleCpuFromEnv,
-  waitForMap,
   waitForScene,
   worldArtLog,
   worldTextureCount,
@@ -913,6 +916,15 @@ test('the Nutcracker calls Minis, then Elves, each move adding exactly 2 of its 
 });
 
 test('a real attack that takes the last boss hp ends the game with Victory', async ({ page }) => {
+  // Five worlds are cleared, so the Nutcracker is the sixth clear. From a fresh dev URL start he
+  // would be the first, and the win would go back to map select.
+  await seedSaveV2(page, {
+    character: 'penguin',
+    difficulty: 'easy',
+    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
+    map: 'candy',
+    level: 6,
+  });
   await openGame(page, '?map=candy&level=6&char=penguin&diff=easy');
   await waitForScene(page, 'Game');
   await keepSafe(page);
@@ -948,23 +960,28 @@ test('a real attack that takes the last boss hp ends the game with Victory', asy
   await expect.poll(() => hasSave(page)).toBe(false);
 });
 
-test('the Baboon King leads to Sugarplum Peaks level 1 with only candy art', async ({ page }) => {
+test('the Baboon King returns to map select, and Sugarplum Peaks starts with only candy art', async ({
+  page,
+}) => {
   await openGame(page, '?map=forest&level=6&char=penguin');
   await waitForScene(page, 'Game');
   await expectArt(page, bgKeys('forest'));
-  const forestTextures = await worldTextureCount(page, 'forest');
 
   await defeatBoss(page);
-  await waitForMap(page, 'candy');
+  await waitForScene(page, 'MapSelect');
+  expect((await mapSelectView(page)).cleared).toEqual(['forest']);
 
+  // Taken here, because starting the world removes the menu art.
+  const menuTextures = await worldTextureCount(page, 'desert', 'tundra');
+
+  await startWorld(page, 'candy');
   await expectArt(page, bgKeys('candy'));
   const g = await gameSnapshot(page);
-  const saved = await page.evaluate(() => localStorage.getItem('bubbagames.biomebound.v1'));
   expect([g.map, g.level]).toEqual(['candy', 1]);
-  expect(JSON.parse(saved ?? '{}')).toMatchObject({ map: 'candy', level: 1 });
+  expect(await storedSaveV2(page)).toMatchObject({ map: 'candy', level: 1, cleared: ['forest'] });
   expect((await worldArtLog(page)).at(-1)).toEqual({
     maps: 'candy',
     drawn: await worldTextureCount(page, 'candy'),
-    removed: forestTextures,
+    removed: menuTextures,
   });
 });

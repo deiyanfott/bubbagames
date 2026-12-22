@@ -43,14 +43,14 @@ export default defineConfig({
         lines: 100,
         functions: 100,
         statements: 100,
-        branches: 99.33,
+        branches: 100,
         // Thresholds only ever go up: Vitest raises them when coverage improves.
         autoUpdate: true,
         // Saves, key bindings, level generation and puzzle data decide whether the game can
         // be played at all, so they get the higher tier.
         'src/save.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/controls.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
-        'src/game/level.ts': { lines: 100, functions: 100, statements: 100, branches: 99 },
+        'src/game/level.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/puzzles.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
       },
     },

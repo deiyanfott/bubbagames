@@ -18,7 +18,6 @@ import {
   JELLY_SPAWN_Y,
   LIVES,
   MAP_NAMES,
-  MAP_ORDER,
   NORMAL_LEVELS,
   POWERS,
   SEA_SURFACE_Y,
@@ -61,7 +60,7 @@ import {
   MOSQUITO_SPAWN_Y,
 } from '../game/forest';
 import { Boss } from '../game/bosses';
-import { saveProgress, clearProgress } from '../save';
+import { addCleared, allCleared, saveProgress, clearProgress } from '../save';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
 import { useWorldArt } from '../art';
 import { log } from '../log';
@@ -77,6 +76,8 @@ export interface GameData {
   difficulty: Difficulty;
   lives?: number;
   score?: number;
+  /** Worlds cleared this run. It travels in scene data so a blocked save can't lose it. */
+  cleared: readonly MapId[];
 }
 
 type Body = Phaser.Physics.Arcade.Body;
@@ -240,6 +241,7 @@ export class GameScene extends Phaser.Scene {
   hp = HP_MAX;
   lives = LIVES;
   score = 0;
+  private cleared: readonly MapId[] = [];
 
   solids!: Phaser.GameObjects.Group;
   plats!: Phaser.GameObjects.Group;
@@ -327,6 +329,7 @@ export class GameScene extends Phaser.Scene {
     this.lives = data.lives ?? LIVES;
     this.physicsSteps = 0;
     this.score = data.score ?? 0;
+    this.cleared = data.cleared;
     this.hp = HP_MAX; // life bar refills at the start of every level
     this.cracks = [];
     this.powers = { pink: 0, blue: 0, rainbow: 0 };
@@ -397,6 +400,7 @@ export class GameScene extends Phaser.Scene {
       level: this.level,
       character: this.charDef.id,
       difficulty: this.difficulty,
+      cleared: [...this.cleared],
     });
 
     // The world is new for each level start, so this listener goes with it.
@@ -1279,31 +1283,39 @@ export class GameScene extends Phaser.Scene {
     this.showBanner(`${BOSS_NAMES[this.map]}\nDEFEATED!`, 2600);
     log.info('boss', 'defeated', { kind: b.bossKind, levelDone: true });
     this.time.delayedCall(3400, () => {
-      // at() returns undefined after the last map, which means the player has won.
-      const next = MAP_ORDER.at(MAP_ORDER.indexOf(this.map) + 1);
+      const cleared = addCleared(this.cleared, this.map);
+      // Until King Karrot (PR B), the sixth clear goes to Victory.
+      const won = allCleared(cleared);
       log.info('scene', 'boss end', {
-        next: next ?? 'Victory',
+        next: won ? 'Victory' : 'MapSelect',
+        cleared: cleared.length,
         lives: this.lives,
         map: this.map,
         level: this.level,
       });
-      if (next) {
-        this.scene.start('Game', {
-          map: next,
-          level: 1,
-          character: this.charDef.id,
-          difficulty: this.difficulty,
-          lives: this.lives,
-          score: this.score,
-        });
-      } else {
+      if (won) {
         clearProgress();
         this.scene.start('Victory', {
           character: this.charDef.id,
           score: this.score,
           difficulty: this.difficulty,
         });
+        return;
       }
+      saveProgress({
+        character: this.charDef.id,
+        difficulty: this.difficulty,
+        cleared,
+        map: null,
+        level: null,
+      });
+      this.scene.start('MapSelect', {
+        mode: 'return',
+        character: this.charDef.id,
+        difficulty: this.difficulty,
+        cleared,
+        score: this.score,
+      });
     });
   }
 
@@ -1572,6 +1584,7 @@ export class GameScene extends Phaser.Scene {
           character: this.charDef.id,
           difficulty: this.difficulty,
           score: this.score,
+          cleared: this.cleared,
         });
     });
   }
@@ -1637,6 +1650,7 @@ export class GameScene extends Phaser.Scene {
         difficulty: this.difficulty,
         lives: this.lives,
         score: this.score,
+        cleared: this.cleared,
       });
     });
   }

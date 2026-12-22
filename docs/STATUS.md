@@ -1,15 +1,49 @@
 # Status
 
-**Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra, Cloud Palace and Coral
-Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
-**On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
-panel (ADR 0010, PR #18).
-**Merged:** Mossvine Wilds (world 5) as #32, the pen-test container as #33 and Sugarplum Peaks
-(world 6) as #39 (main at 2a57376). Sugarplum's real-device check (S6) and its FIX LATER items
-are still open.
-**This phase: skip the journeys on docs-only pushes to a PR** (ADR 0011, second amendment) on
-`ci/skip-e2e-on-docs-only-pushes` (PR #40): acceptance steps 1 to 8 passed, review fixes C1 to
-C3 done, awaiting merge.
+**Live:** https://bubbagames.deiyanfott.workers.dev with all six worlds in the fixed order
+(Desert, Tundra, Cloud Palace, Coral Reef, Mossvine Wilds, Sugarplum Peaks), on keyboard and
+touch. Every merge to `main` deploys (docs/spec/deployment.md): Coral Reef in #21, Mossvine Wilds
+in #32, Sugarplum Peaks in #39. The real-device checks F6 and S6 are still open.
+**On `main`:** the 7-segment life bar (`HP_MAX` 14), the diagnostics log with the `?diag=1`
+panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e skip (ADR 0011,
+second amendment, #40, main at 28235b5).
+**This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
+`feat/map-select` (PR #41) is built and its review fixes are done. PR B `feat/carrot-king`
+follows.
+
+## Map select and King Karrot (ADR 0014)
+
+Design: docs/spec/game-design.md (Map select, King Karrot), docs/spec/controls.md (Map select),
+docs/spec/privacy.md (Progress version 2). Steps, owners and acceptance checks: ADR 0014 build
+plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
+
+- [x] User decisions (2026-12-21): defaults 1 to 3 and 5 to 11 accepted as proposed. Default 4
+      changed: only rainbow (besides the heals) in his arena, lasting 5 s there and 30 s
+      everywhere else.
+- [x] B0 name search (2026-12-21): "The Carrot King" dropped (the villain of Carrot Kingdom,
+      Atari 2600). The user chose King Karrot. Results in game-design.md (King Karrot, Names).
+- [ ] Rainbow spawn points in the arena (middle shelf as the phase 2, 4 and 6 minis appear) are
+      the architect's proposal. Check them in the B7 device session.
+- [ ] PR A: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
+      README and bundle, A5 review, triage, spec sync, skills (`game-rules` rules 3 and 8,
+      `privacy-rules` key list, `codebase-overview`).
+  - [x] A1 to A3 built: save v2 and migration, `MapSelectScene` and the new flow, journeys.
+  - [x] Review fixes M1 to M9 in docs/reviews/2026-12-22-map-select-fixes.md (PR #41). M1 to M6,
+        M8 and M9 by the builders, M7 (this spec sync) by the architect. After M9 global branch
+        coverage is 100% and the threshold in `vitest.config.ts` is 100, so any new uncovered
+        branch fails the run.
+  - [x] User decisions (2026-12-22, map select review): CONTINUE uses the difficulty shown on the
+        Title, which starts at the saved one and can be changed before CONTINUE. Every Game Over
+        choice resets the score to 0. Recorded in ADR 0014 decision 2 and game-design.md (Map
+        select, Difficulty).
+  - [ ] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
+        Goes in the PR description (A4).
+  - [ ] FIX LATER for PR B: rebalance the e2e shards before B5 (slowest went from about 7 to
+        9.0 min), a B5 journey for the sixth clear on a world other than candy, B1 save check
+        for a King Karrot position, B6 bundle budget raise, B8 pen test in the container.
+- [ ] PR B: B1 `'king'` map id and arena, B2 `WORLD_ART.king`, B3 King Karrot, minis, heals and the 5 s rainbow, B4
+      banner, sound, log points, B5 journeys, B6 W3 figures and bundle, B7 real-device check, B8
+      review with `pen-tester` in the container.
 
 ## Open questions (user)
 
@@ -171,7 +205,7 @@ Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 - [x] F13 reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
 - [x] F14 send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
 
-### Sugarplum Peaks (world 6, `feat/sugarplum-peaks`, this phase)
+### Sugarplum Peaks (world 6, PR #39, merged)
 
 Design: docs/spec/game-design.md (Sugarplum Peaks) and ADR 0012 (tasks S1 to S6). Order, owners
 and acceptance checks: the Sugarplum Peaks build plan in ADR 0012 (steps 0 to 9), which also
@@ -243,14 +277,19 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (perf #4 of the W2 review).
 - [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the lockfile.
-- [ ] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
-      base tip (ADR 0011, second amendment 2026-12-21, revised the same day). `game-dev`, branch
-      `ci/skip-e2e-on-docs-only-pushes`, PR #40. The base tip is the merge commit's first parent,
-      recorded as a `ci-base-<sha>` artifact on every PR run, and runs are titled
-      `CI, base <ref>`. The first design matched the event's `base.sha`, which GitHub doesn't
-      refresh when the base moves, so its step 4 failed. Acceptance steps 1 to 8 passed on the
-      revised design on 2026-12-21. Step 9 (a push to `main` runs as before) is checked after the
-      merge.
+- [ ] Run the local journeys in a container (the user's decision, 2026-12-21). Chrome can't start
+      inside the Claude Code sandbox (its single-instance lock fails with "Operation not
+      permitted"), so local e2e runs now go outside the sandbox. Plan: `architect` writes an ADR
+      entry for Playwright's official Linux image with the dev server inside the container, like
+      the pen-test container (#33). The hook that allows only the pen-test container commands
+      needs one more allowed command, which the user adds. Its own small PR after map select.
+- [x] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
+      base tip (ADR 0011, second amendment 2026-12-21, revised the same day). PR #40, merged as
+      28235b5. The base tip is the merge commit's first parent, recorded as a `ci-base-<sha>`
+      artifact on every PR run, and runs are titled `CI, base <ref>`. Acceptance steps 1 to 8
+      passed on 2026-12-21.
+- [x] PR #40 acceptance step 9: a push to `main` still runs every shard. Checked 2026-12-22 on
+      run 50816880980 for 28235b5: `check`, all four `e2e-shard` jobs and `e2e` ran and passed.
 - [x] PR #40 review fixes (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md): C1
       (`game-dev`, logic to `scripts/ci-changes.sh`, same-repo filter, non-fatal upload, drop the
       `at` prefix from the guard, 1f6e4e8) and C2 (`test-writer`, `scripts/ci-changes.test.mjs`,

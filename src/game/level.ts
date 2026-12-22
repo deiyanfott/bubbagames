@@ -419,8 +419,11 @@ export function buildLevel(map: MapId, level: number): LevelDef {
   }
 
   let segStart = 0;
+  // Every call has end > segStart: the first feature starts at tile 11 or later, and each later one
+  // starts at least 3 tiles after the previous segment end (t advances by width + 3 or more). The
+  // last break check keeps segStart below `tiles`.
   const closeSeg = (end: number) => {
-    if (end > segStart) def.segs.push({ x: segStart * T, w: (end - segStart) * T });
+    def.segs.push({ x: segStart * T, w: (end - segStart) * T });
   };
   const width = (f: Feature) =>
     f === 'pit'

@@ -6,6 +6,7 @@ import {
   GAME_WAIT_MS,
   gameSnapshot,
   heroCard,
+  mapCard,
   openTouchGame,
   selectState,
   waitForMoveRight,
@@ -47,7 +48,7 @@ test('the game fills the screen sideways and shows the touch controls', async ({
   expect(layout.touchUi).toBe(true);
 });
 
-test('a new game starts by tapping the menu and a hero', async ({ page }) => {
+test('a new game starts by tapping the menu, a hero and a world', async ({ page }) => {
   await openTouchGame(page);
   await waitForScene(page, 'Title');
   const fingers = await Fingers.on(page);
@@ -61,6 +62,10 @@ test('a new game starts by tapping the menu and a hero', async ({ page }) => {
   expect(await activeScenes(page)).toEqual(['Select']);
   expect((await selectState(page)).index).toBe(1);
   await fingers.tap(penguin.x, penguin.y); // the second tap starts
+  await waitForScene(page, 'MapSelect');
+  // The Desert is highlighted first, so one tap on it starts it.
+  const desert = await mapCard(page, 'desert');
+  await fingers.tap(desert.x, desert.y);
   await waitForScene(page, 'Game');
 
   const g = await gameSnapshot(page);

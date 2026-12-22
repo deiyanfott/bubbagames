@@ -8,6 +8,7 @@ import {
   openGame,
   press,
   seedSave,
+  seedSaveV2,
   waitForScene,
 } from './helpers';
 
@@ -15,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await clearStorage(page);
 });
 
-test('a new game starts in the desert with the chosen hero', async ({ page }) => {
+test('a new game starts in the chosen world with the chosen hero', async ({ page }) => {
   await openGame(page);
   await waitForScene(page, 'Title');
 
@@ -23,6 +24,8 @@ test('a new game starts in the desert with the chosen hero', async ({ page }) =>
   await waitForScene(page, 'Select');
   await press(page, 'ArrowRight'); // Penguin
   await press(page, 'Enter');
+  await waitForScene(page, 'MapSelect');
+  await press(page, 'Enter'); // the first world not cleared is selected: the Desert
   await waitForScene(page, 'Game');
 
   const g = await gameSnapshot(page);
@@ -223,6 +226,13 @@ test('GAME OVER: ENTER tries again from level 1 and ESC goes to the title', asyn
 });
 
 test('VICTORY: ENTER goes back to the title', async ({ page }) => {
+  // Five worlds are cleared, so this boss is the sixth clear. Fewer would return to map select.
+  await seedSaveV2(page, {
+    character: 'fairy',
+    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
+    map: 'candy',
+    level: 6,
+  });
   await openGame(page, '?map=candy&level=6&char=fairy');
   await waitForScene(page, 'Game');
   // Set-up shortcut: beating the last map's boss is what leads to VICTORY.

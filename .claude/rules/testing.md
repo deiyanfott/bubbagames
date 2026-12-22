@@ -37,6 +37,8 @@ paths:
   runners in any order (ADR 0011). No state shared between tests, no reliance on an earlier test,
   no `beforeAll` setup that a later test needs. If a group truly must run in order, mark it with
   `test.describe.configure({ mode: 'serial' })` and check it lands on one shard.
+- Limit a run with Playwright's `--global-timeout`, never a shell `timeout` or a kill, so
+  Playwright always stops its web servers.
 
 ## Coverage
 

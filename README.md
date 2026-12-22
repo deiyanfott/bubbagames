@@ -4,7 +4,9 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 ## The game
 
-- **Maps, played in order:**
+- **Maps, played in any order.** After you pick a hero, a map select screen shows the six worlds as cards. Each card shows STRONG or WEAK for your hero and a CLEARED badge once you have beaten that world's boss. Pick any world to start at its level 1, and replay a cleared world whenever you like. Beating a boss returns you to map select. Clear every world to find out what waits at the end.
+
+  The cards are listed here in their on-screen order:
 
   | Map             | Levels | Boss                       | Hazards                                                                  |
   | --------------- | ------ | -------------------------- | ------------------------------------------------------------------------ |
@@ -28,7 +30,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
   | Santa   | 2                        | 2    | 5      | Gift bomb        | Sleigh dash               | Tundra, Sugarplum Peaks       | Cloud Palace, Mossvine Wilds |
   | Mermaid | 2 (5 in water)           | 3    | 3      | Bubble shot      | Tidal wave                | Tundra, Coral Reef            | Desert, Sugarplum Peaks      |
 
-- **Lives:** the life bar has 7 segments and you have 3 lives. A hit costs one segment, half a segment on a hero's strong map and one and a half on a weak one, so a life lasts 7, 14 or 5 hits. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, you restart at level 1 of the **current** map.
+- **Lives:** the life bar has 7 segments and you have 3 lives. A hit costs one segment, half a segment on a hero's strong map and one and a half on a weak one, so a life lasts 7, 14 or 5 hits. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, Game Over offers TRY AGAIN (level 1 of the **current** map), MAP SELECT or BACK TO TITLE.
 - **Power-ups (10 s unless noted):**
 
   | Power-up | Desert      | Tundra             | Cloud Palace         | Coral Reef               | Mossvine Wilds        | Sugarplum Peaks               |
@@ -40,7 +42,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 - **Puzzles:** a puzzle gate in every level cycles through riddle, brain teaser and hangman (levels 1-5: riddle, teaser, hangman, riddle, teaser).
 - **Difficulty:** Easy, Normal or Hard.
-- **Saving:** the game remembers only your map, level, hero and difficulty. They are stored in this browser's `localStorage` on your device and never sent anywhere.
+- **Saving:** the game remembers only your map, level, hero, difficulty and which worlds you have cleared. CONTINUE on the title screen resumes the level you were on, or opens map select if you were choosing a world. These are stored in this browser's `localStorage` on your device and never sent anywhere.
 
 ## Controls (keyboard)
 
@@ -56,6 +58,8 @@ Defaults are below. Players can change any of them (two keys per action) on the 
 | Pause                      | P (Esc always pauses too. While paused, X quits to title, or Backspace if X is your pause or sound key) |
 | Sound on/off               | N                                                                                                       |
 
+Map select: the arrow keys or WASD move between the cards, Enter or Space starts the chosen world and Esc goes back (to hero select during a new game, to the title otherwise). On Game Over, Up and Down (or W and S) choose TRY AGAIN, MAP SELECT or BACK TO TITLE, and Enter or Space confirms.
+
 ## Controls (touch screens)
 
 Phones and tablets get on-screen controls automatically. That includes iPads with an Apple Pencil, keyboard case or trackpad, and phones with a stylus. Laptops and desktops keep the keyboard controls, including touchscreen laptops and a Surface with its Type Cover attached. A keyboard still works in touch mode.
@@ -69,7 +73,7 @@ Phones and tablets get on-screen controls automatically. That includes iPads wit
 | Special move                | SPECIAL button. Its ring fills while it recharges and glows when it is ready |
 | Pause, sound, back to title | Menu button, top right                                                       |
 
-Menus, hero select, the gold power-up prompt and puzzles are all tappable. Hangman has an on-screen A to Z keyboard.
+Menus, hero select, map select (tap a card to pick it, tap it again to start, BACK in the top left), the Game Over choices, the gold power-up prompt and puzzles are all tappable. Hangman has an on-screen A to Z keyboard.
 
 The game always plays in landscape. Where the browser allows it (Chrome, Samsung Internet and Firefox on Android), the first tap makes the game fullscreen and locks the screen sideways. Elsewhere (Safari on iPhone and iPad), the game turns itself sideways when the device is held upright.
 
