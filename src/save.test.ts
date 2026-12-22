@@ -222,22 +222,37 @@ describe('migration from version 1', () => {
     expect(storage.getItem(KEY_V1)).toBeNull();
   });
 
-  it('migrates only once', () => {
+  it('migrates only once: v1 is gone after the first load and the second load logs nothing', () => {
+    log.clear();
     storage.setItem(KEY_V1, v1());
-    loadProgress();
-    saveProgress({ ...valid, level: 5 });
+    const first = loadProgress();
+    expect(storage.getItem(KEY_V1)).toBeNull();
+    const migrations = () =>
+      log.entries().filter((e) => e.cat === 'save' && e.msg === 'migrated').length;
+    expect(migrations()).toBe(1);
 
-    expect(loadProgress()?.level).toBe(5);
+    const second = loadProgress();
+
+    expect(second).toEqual(first);
+    expect(migrations()).toBe(1);
+    log.clear();
   });
 
-  it('still returns the save when the write of v2 is blocked', () => {
+  it('still returns the save, keeps v1 and logs a blocked write when the write of v2 is blocked', () => {
+    log.clear();
     storage.setItem(KEY_V1, v1());
     const setItem = vi.spyOn(storage, 'setItem').mockImplementation(() => {
       throw new Error('full');
     });
 
     expect(loadProgress()).toMatchObject({ map: 'tundra', level: 3 });
+
+    expect(storage.getItem(KEY_V1)).not.toBeNull();
+    expect(log.entries().filter((e) => e.cat === 'save' && e.msg === 'storage blocked')).toEqual([
+      expect.objectContaining({ data: { op: 'write', name: 'Error' } }),
+    ]);
     setItem.mockRestore();
+    log.clear();
   });
 });
 
