@@ -407,3 +407,59 @@ describe('a defeat mid-run', () => {
     expect(endRun).not.toHaveBeenCalled();
   });
 });
+
+describe("King Karrot's hits", () => {
+  function karrot(over: Record<string, unknown>) {
+    const g = { onBossDefeated: vi.fn(), placeFullHeal: vi.fn() };
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    const startPhase = vi.fn();
+    Object.assign(boss, {
+      bossKind: 'karrot',
+      hp: 195,
+      maxHp: 195,
+      phase: 0,
+      state: 'volley',
+      invulnerable: false,
+      game2: g,
+      startPhase,
+      setTint: () => ({ setTintMode: vi.fn() }),
+      scene: { time: { delayedCall: vi.fn() } },
+      ...over,
+    });
+    return { boss, g, startPhase };
+  }
+
+  it('takes three quarters of each hit', () => {
+    const { boss, startPhase } = karrot({});
+
+    boss.takeDamage(10);
+
+    expect(boss.hp).toBe(187.5);
+    expect(startPhase).not.toHaveBeenCalled();
+  });
+
+  it('stops a huge hit at the next threshold and starts that phase', () => {
+    const { boss, startPhase } = karrot({});
+
+    boss.takeDamage(999);
+
+    expect(boss.hp).toBe(166);
+    expect(startPhase).toHaveBeenCalledOnce();
+  });
+
+  it('takes no damage while shielded', () => {
+    const { boss } = karrot({ invulnerable: true });
+
+    boss.takeDamage(999);
+
+    expect(boss.hp).toBe(195);
+  });
+
+  it('places the full heal when he first falls below half', () => {
+    const { boss, g } = karrot({ hp: 108, phase: 3 });
+
+    boss.takeDamage(20);
+
+    expect(g.placeFullHeal).toHaveBeenCalledOnce();
+  });
+});

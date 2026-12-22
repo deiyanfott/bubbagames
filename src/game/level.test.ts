@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_LEVEL, COMMON_POWERS, GROUND_Y, MAP_ORDER, NORMAL_LEVELS, T, W } from '../constants';
-import type { MapId } from '../constants';
+import type { MapId, PowerId } from '../constants';
 import {
+  ARENA_SPOTS,
   BOSS_SUMMONS,
   ENEMY_TEX,
   WORLD_BOSS,
@@ -593,13 +594,32 @@ describe("King Karrot's arena", () => {
     expect(def.length).toBe(W);
     expect(def.segs).toEqual([{ x: 0, w: W }]);
     expect(def.plats).toHaveLength(3);
-    expect([def.pits, def.lakes, def.cracks, def.statics, def.pickups]).toEqual([
-      [],
-      [],
-      [],
-      [],
-      [],
-    ]);
+    expect([def.pits, def.lakes, def.cracks, def.statics]).toEqual([[], [], [], []]);
+  });
+
+  it('starts with one small heal on the top shelf and no pink, blue, gold or rainbow', () => {
+    expect(buildLevel('king', BOSS_LEVEL).pickups).toEqual([{ ...ARENA_SPOTS.heal, kind: 'heal' }]);
+  });
+
+  it('keeps every arena power-up over the middle shelf', () => {
+    const shelf = buildLevel('king', BOSS_LEVEL).plats[2];
+
+    for (const spot of Object.values(ARENA_SPOTS)) {
+      expect(spot.x).toBeGreaterThan(shelf.x);
+      expect(spot.x).toBeLessThan(shelf.x + shelf.w);
+      expect(spot.y).toBeLessThan(shelf.y);
+    }
+  });
+
+  it('is the only map that places or drops a heal', () => {
+    for (const map of MAP_ORDER) {
+      const kinds: PowerId[] = [...COMMON_POWERS[map]];
+      for (let level = 1; level <= BOSS_LEVEL; level++)
+        kinds.push(...buildLevel(map, level).pickups.map((p) => p.kind));
+
+      expect(kinds, map).not.toContain('heal');
+      expect(kinds, map).not.toContain('fullheal');
+    }
   });
 
   it.each(NORMAL)('is what level %i builds too, as his map has only the boss', (level) => {

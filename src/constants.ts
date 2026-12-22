@@ -229,12 +229,15 @@ export function difficultyFor(map: MapId, chosen: Difficulty): Difficulty {
   return map === FINAL_MAP ? 'hard' : chosen;
 }
 
-export type PowerId = 'pink' | 'blue' | 'gold' | 'rainbow';
+/** `heal` and `fullheal` appear only in King Karrot's arena. */
+export type PowerId = 'pink' | 'blue' | 'gold' | 'rainbow' | 'heal' | 'fullheal';
 export const POWERS: Record<PowerId, { label: string; ms: number; color: number; desc: string }> = {
   pink: { label: 'PINK', ms: 10000, color: 0xf6757a, desc: 'Pass through blockers' },
   blue: { label: 'BLUE', ms: 10000, color: 0x0099db, desc: 'Resist the elements' },
   gold: { label: 'GOLD', ms: 0, color: 0xfeae34, desc: 'Switch character (once)' },
   rainbow: { label: 'RAINBOW', ms: 30000, color: 0xffffff, desc: 'Invincible' },
+  heal: { label: 'HEAL', ms: 0, color: 0x63c74d, desc: '3 segments back' },
+  fullheal: { label: 'FULL HEAL', ms: 0, color: 0xf7a41d, desc: 'Life bar refilled' },
 };
 
 /** Maps where rainbow lasts a different time from `POWERS.rainbow.ms`. */

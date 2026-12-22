@@ -627,6 +627,17 @@ export function worldEnemyKinds(map: MapId): EnemyKind[] {
   return [...kinds];
 }
 
+/**
+ * Where King Karrot's arena puts its power-ups: all on the middle shelf, which is also the top
+ * one, side by side so each can be seen. They sit low on the shelf to stay clear of the mini
+ * boss's bar above.
+ */
+export const ARENA_SPOTS = {
+  heal: { x: W / 2 - 48, y: GROUND_Y - 268 },
+  fullheal: { x: W / 2, y: GROUND_Y - 268 },
+  rainbow: { x: W / 2 + 48, y: GROUND_Y - 268 },
+} as const;
+
 function buildBossArena(map: MapId): LevelDef {
   return {
     map,
@@ -644,9 +655,12 @@ function buildBossArena(map: MapId): LevelDef {
       { x: W / 2 - 1.5 * T, y: GROUND_Y - 250, w: 3 * T },
     ],
     statics: [],
-    // King Karrot's arena places only heals and rainbow (ADR 0014 B3 adds them).
+    // King Karrot's arena starts with one small heal. His phases place the full heal and the
+    // rainbows.
     pickups:
-      map === FINAL_MAP ? [] : [{ x: W / 2, y: GROUND_Y - 290, kind: COMMON_POWERS[map][0] }],
+      map === FINAL_MAP
+        ? [{ ...ARENA_SPOTS.heal, kind: 'heal' }]
+        : [{ x: W / 2, y: GROUND_Y - 290, kind: COMMON_POWERS[map][0] }],
     checkpointX: -1,
     totemX: -1,
     gateX: -1,

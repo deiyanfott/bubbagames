@@ -2,8 +2,8 @@
 // files. Shared art is drawn at boot. Each world's own art is drawn when the world starts,
 // through `useWorldArt` (ADR 0013).
 import type Phaser from 'phaser';
-import { PX, W, H, type MapId } from './constants';
-import type { BossKind } from './game/bosses';
+import { FINAL_MAP, PX, W, H, type MapId } from './constants';
+import { miniOrder, type PastBoss } from './game/king';
 import { WORLD_BOSS, enemyTextureKeys, worldEnemyKinds } from './game/level';
 import { log } from './log';
 
@@ -578,8 +578,6 @@ const KING: Rows = [
 ];
 
 // ---------- Bosses and shots that King Karrot's minis reuse (ADR 0014 decision 5) ----------
-
-type PastBoss = Exclude<BossKind, 'karrot'>;
 
 /** Both frames of each world boss at a given scale. */
 const BOSS_FRAMES: Record<PastBoss, (scale: number) => [HTMLCanvasElement, HTMLCanvasElement]> = {
@@ -2845,15 +2843,7 @@ function kingSpriteArt(scene: Phaser.Scene) {
   [KARROT_LEAVES, KARROT_LEAVES_LOWERED].forEach((leaves, i) => {
     add(scene, `karrot_${i}`, mapCanvas([...leaves, ...KARROT_BODY], KARROT_LEGEND, PX * 2));
   });
-  const minis: readonly PastBoss[] = [
-    'lavaboss',
-    'queen',
-    'stormking',
-    'empress',
-    'baboon',
-    'nutcracker',
-  ];
-  for (const boss of minis) addBossFrames(scene, `mini_${boss}`, boss, PX);
+  for (const boss of miniOrder([])) addBossFrames(scene, `mini_${boss}`, boss, PX);
   const shots: readonly BossShot[] = [
     'lavaball',
     'bullet',
@@ -3085,6 +3075,7 @@ function removeTexture(scene: Phaser.Scene, key: string) {
 export function missingWorldTextures(scene: Phaser.Scene, map: MapId): string[] {
   const boss = WORLD_BOSS[map];
   const keys = [...enemyTextureKeys(worldEnemyKinds(map)), `${boss}_0`, `${boss}_1`];
+  if (map === FINAL_MAP) keys.push(...miniOrder([]).flatMap((m) => [`mini_${m}_0`, `mini_${m}_1`]));
   return keys.filter((key) => !scene.textures.exists(key));
 }
 

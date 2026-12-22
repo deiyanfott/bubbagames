@@ -40,8 +40,10 @@ import {
   LAKE_SURFACE,
   PIT_SURFACE,
   WORLD_BOSS,
+  ARENA_SPOTS,
   solidAt,
 } from '../game/level';
+import { KING_HP, MINI_HP, bossWorld, healedHp, miniOrder } from '../game/king';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
 import { GUMBALL_DROP_Y } from '../game/candy';
 import {
@@ -191,7 +193,14 @@ const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
   'thornbolt',
   'quake',
   'branchfall',
+  'mini_bullet',
+  'mini_bolt',
+  'mini_quake',
+  'soilwave',
+  'root',
 ]);
+/** Ground shockwaves, which stop at the arena walls. */
+const WAVE_SHOTS: ReadonlySet<string> = new Set(['quake', 'mini_quake', 'soilwave']);
 /** A cream splat on the floor fades within 1 s (user decision 7). It is art only. */
 const SPLAT_FADE_MS = 800;
 /** The gumball landing marker floats this far above the floor, clear of the touch pads. */
@@ -263,6 +272,10 @@ export class GameScene extends Phaser.Scene {
   playerShots!: Phaser.GameObjects.Group;
   pickups!: Phaser.GameObjects.Group;
   boss?: Boss;
+  /** The mini boss King Karrot has on the field. */
+  mini?: Boss;
+  /** The boss and the mini boss, so one set of colliders covers both. */
+  private bosses!: Phaser.GameObjects.Group;
   cracks: Crack[] = [];
 
   ctl!: ActionKeys;
@@ -353,7 +366,7 @@ export class GameScene extends Phaser.Scene {
     this.puzzleOpen = false;
     this.levelDone = false;
     this.dying = false;
-    this.boss = undefined;
+    this.boss = this.mini = undefined;
     this.flag = this.totem = this.exitDoor = undefined;
     this.totemZone = this.exitZone = undefined;
     this.inWater = false;
@@ -429,6 +442,7 @@ export class GameScene extends Phaser.Scene {
     this.enemyShots = this.add.group();
     this.playerShots = this.add.group();
     this.pickups = this.add.group();
+    this.bosses = this.add.group();
 
     this.buildBackground();
     this.buildTerrain();
@@ -645,8 +659,9 @@ export class GameScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(2);
     } else {
-      const hpTotal = Math.round(60 * this.diff.bossHp);
+      const hpTotal = this.map === FINAL_MAP ? KING_HP : Math.round(60 * this.diff.bossHp);
       this.boss = new Boss(this, WORLD_BOSS[this.map], hpTotal);
+      this.bosses.add(this.boss);
     }
   }
 
@@ -720,23 +735,25 @@ export class GameScene extends Phaser.Scene {
       },
       (s) => isShot(s) && !s.noSolid && !s.follow,
     );
-    this.physics.add.collider(this.enemyShots, this.solids, (s) => {
-      this.shotLands(s as Shot);
-    });
+    this.physics.add.collider(
+      this.enemyShots,
+      this.solids,
+      (s) => {
+        this.shotLands(s as Shot);
+      },
+      (s) => isShot(s) && !s.noSolid,
+    );
     this.physics.add.overlap(p, this.pickups, (_p, pk) => {
       this.collectPower(pk as Phaser.Physics.Arcade.Sprite);
     });
 
-    const boss = this.boss;
-    if (boss) {
-      this.physics.add.collider(boss, this.solids);
-      this.physics.add.overlap(p, boss, () => {
-        this.touchEnemy(boss);
-      });
-      this.physics.add.overlap(boss, this.playerShots, (_b, s) => {
-        this.shotHits(s as Shot, boss);
-      });
-    }
+    this.physics.add.collider(this.bosses, this.solids);
+    this.physics.add.overlap(p, this.bosses, (_p, b) => {
+      this.touchEnemy(b as Foe);
+    });
+    this.physics.add.overlap(this.playerShots, this.bosses, (s, b) => {
+      this.shotHits(s as Shot, b as Foe);
+    });
     const totemTrigger = this.totemZone ?? this.totem;
     if (totemTrigger)
       this.physics.add.overlap(p, totemTrigger, () => {
@@ -779,6 +796,7 @@ export class GameScene extends Phaser.Scene {
     t('powers', 16, 76, 14, '#ffffff');
     t('special', 16, 98, 13, '#c0cbdc');
     t('boss', W / 2, 40, 14, '#ffffff', 0.5);
+    t('mini', W / 2, 75, 14, '#ffffff', 0.5);
     this.banner = this.add
       .text(W / 2, H / 2 - 60, '', { ...this.textStyle(40, '#fee761'), align: 'center' })
       .setOrigin(0.5)
@@ -849,6 +867,24 @@ export class GameScene extends Phaser.Scene {
       );
       this.hudText.boss.setText(BOSS_NAMES[this.map]);
     } else this.hudText.boss.setText('');
+    this.drawMiniBar(g);
+  }
+
+  /** The mini boss's name and health under King Karrot's, in its world's colour. */
+  private drawMiniBar(g: Phaser.GameObjects.Graphics) {
+    const mini = this.mini;
+    if (!mini?.active) {
+      this.hudText.mini.setText('');
+      return;
+    }
+    const world = bossWorld(mini.bossKind);
+    const bw = 280,
+      x = W / 2 - bw / 2,
+      y = 95;
+    g.fillStyle(0x1a1a2e).fillRect(x - 3, y - 3, bw + 6, 12);
+    g.fillStyle(0x3a4466).fillRect(x, y, bw, 6);
+    g.fillStyle(themeFor(world).bossBar).fillRect(x, y, bw * Math.max(0, mini.hp / mini.maxHp), 6);
+    this.hudText.mini.setText(BOSS_NAMES[world]);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -1266,6 +1302,14 @@ export class GameScene extends Phaser.Scene {
     return out;
   }
 
+  /**
+   * The boss, then the mini boss. In that order, a blast that beats the mini boss finds King
+   * Karrot still shielded.
+   */
+  private bossList(): Boss[] {
+    return [this.boss, this.mini].filter((b): b is Boss => !!b?.active);
+  }
+
   onEnemyKilled(e: Enemy) {
     this.score += e.def.score;
     sfx.kill();
@@ -1345,6 +1389,38 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  // ---------------------------------------------------------------- King Karrot
+  /** Brings on the mini boss of King Karrot's phase `phase` (1 to 6). */
+  spawnMini(phase: number, x: number) {
+    const mini = new Boss(this, miniOrder(this.cleared)[phase - 1], MINI_HP, x);
+    this.mini = mini;
+    this.bosses.add(mini);
+    this.burst('poof', mini.x, mini.y, 2);
+    mini.begin();
+  }
+
+  /** A beaten mini boss drops a small heal on the floor below where it fell. */
+  onMiniDefeated(mini: Boss) {
+    sfx.kill();
+    this.burst('boom', mini.x, mini.y, 1.6);
+    this.dropPower('heal', Phaser.Math.Clamp(mini.x, T, W - T), GROUND_Y - 30, true);
+    mini.destroy();
+    this.mini = undefined;
+  }
+
+  placeFullHeal() {
+    this.dropPower('fullheal', ARENA_SPOTS.fullheal.x, ARENA_SPOTS.fullheal.y, true);
+  }
+
+  placeRainbow() {
+    this.dropPower('rainbow', ARENA_SPOTS.rainbow.x, ARENA_SPOTS.rainbow.y, true);
+  }
+
+  /** Is a power-up of this kind lying about? */
+  pickupWaiting(kind: PowerId) {
+    return this.pickups.getChildren().some((s) => s.getData('kind') === kind);
+  }
+
   // ---------------------------------------------------------------- power-ups
   dropPower(kind: PowerId, x: number, y: number, placed = false) {
     const s = this.physics.add.sprite(x, y, `pw_${kind}`);
@@ -1368,6 +1444,10 @@ export class GameScene extends Phaser.Scene {
   private collectPower(s: Phaser.Physics.Arcade.Sprite) {
     if (this.dying || this.levelDone) return;
     const kind = s.getData('kind') as PowerId;
+    const heals = kind === 'heal' || kind === 'fullheal';
+    const healed = heals ? healedHp(kind, this.hp) : null;
+    // At a full bar the hero passes through a heal and it stays for later.
+    if (heals && healed === null) return;
     log.info('level', 'power-up', { kind, hero: this.charDef.id });
     s.destroy();
     sfx.power();
@@ -1384,7 +1464,8 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
-    this.powers[kind] = this.time.now + powerMs(kind, this.map);
+    if (kind === 'heal' || kind === 'fullheal') this.hp = healed ?? this.hp;
+    else this.powers[kind] = this.time.now + powerMs(kind, this.map);
     this.showBanner(`${POWERS[kind].label}: ${powerDesc(kind, this.map).toUpperCase()}`, 1100);
   }
 
@@ -1622,6 +1703,9 @@ export class GameScene extends Phaser.Scene {
     });
     this.enemyShots.clear(true, true);
     this.playerShots.clear(true, true);
+    // The mini boss stays on the field, but shots it or King Karrot had lined up don't fire.
+    if (this.map === FINAL_MAP) this.boss?.cancelPending();
+    this.mini?.cancelPending();
     const x = this.def.boss ? 2 * T : this.checkpointReached ? this.def.checkpointX : 3 * T;
     p.setPosition(x, GROUND_Y - 40)
       .setAngle(0)
@@ -1791,8 +1875,7 @@ export class GameScene extends Phaser.Scene {
           },
         });
         // A copy, because a defeat in this loop refills the shared enemy array.
-        const foes: Foe[] = [...this.enemyList()];
-        if (this.boss?.active) foes.push(this.boss);
+        const foes: Foe[] = [...this.enemyList(), ...this.bossList()];
         foes.forEach((e) => {
           if (e.active && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 230) {
             e.stunnedUntil = t + (e.isBoss ? 900 : 2000);
@@ -1858,8 +1941,7 @@ export class GameScene extends Phaser.Scene {
     sfx.boom();
     this.burst('boom', x, y, 1.6);
     // A copy, because a defeat in this loop refills the shared enemy array.
-    const foes: Foe[] = [...this.enemyList()];
-    if (this.boss?.active) foes.push(this.boss);
+    const foes: Foe[] = [...this.enemyList(), ...this.bossList()];
     foes.forEach((e) => {
       if (e.active && Phaser.Math.Distance.Between(x, y, e.x, e.y) < 90) e.takeDamage(dmg);
     });
@@ -1890,13 +1972,14 @@ export class GameScene extends Phaser.Scene {
     });
     for (const s of this.enemyShotList()) {
       if (s.y > H + 60 || t > s.expireAt) s.destroy();
-      else if (s.texture.key === 'quake' && (s.x < 0 || s.x > W)) {
-        // The Baboon King's shockwaves run to the walls and stop there.
+      else if (WAVE_SHOTS.has(s.texture.key) && (s.x < 0 || s.x > W)) {
+        // Shockwaves run to the walls and stop there.
         s.destroy();
       } else if (NON_SPINNING_SHOTS.has(s.texture.key)) continue;
       else s.angle += dt * 360;
     }
     if (this.boss?.active) this.boss.update(t);
+    if (this.mini?.active) this.mini.update(t);
 
     if (!this.dying && !this.levelDone) {
       this.updatePlayer(t, dt);
