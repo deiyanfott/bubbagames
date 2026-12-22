@@ -324,7 +324,7 @@ export async function waitFrames(page: Page, frames = 10) {
  * `minFrames` frames. Use it when the rule under test works on time (a log written at most every
  * 2 s, say), where a frame count covers a different span of game time at every frame rate.
  */
-export async function waitGameMs(page: Page, ms: number, minFrames = 10) {
+export async function waitGameMs(page: Page, ms: number, minFrames = 10, timeout = GAME_WAIT_MS) {
   const start = await page.evaluate(() => ({
     time: window.__game.loop.time,
     frame: window.__game.loop.frame,
@@ -333,7 +333,7 @@ export async function waitGameMs(page: Page, ms: number, minFrames = 10) {
     ([t, f, span, frames]) =>
       window.__game.loop.time >= t + span && window.__game.loop.frame >= f + frames,
     [start.time, start.frame, ms, minFrames] as const,
-    { timeout: GAME_WAIT_MS },
+    { timeout },
   );
 }
 

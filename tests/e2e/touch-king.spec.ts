@@ -1,0 +1,124 @@
+// King Karrot on a phone in touch mode (docs/decisions/0014-map-select-and-king-karrot.md, B5
+// journey 12): one minion phase played with the pads, and an item on a side shelf reached with a
+// held tap. Setting his health and holding the hero next to its target are set-up shortcuts. The
+// attacks and the jump are real touches.
+import { expect, test, type Page } from '@playwright/test';
+import { GROUND_Y, W } from '../../src/constants';
+import {
+  clearStorage,
+  GAME_WAIT_MS,
+  openTouchGame,
+  SCENE_WAIT_MS,
+  throttleCpuFromEnv,
+  waitForScene,
+} from './helpers';
+import {
+  installScene,
+  keepSafe,
+  logged,
+  seedKing,
+  takeItem,
+  waitForLog,
+  waitIntro,
+  waitingItem,
+  type KingScene,
+} from './king-helpers';
+import { Fingers, PAD } from './touch-helpers';
+
+/** Runs in the page (see `installScene`). */
+declare function scene(): KingScene;
+
+/** The height of an item on a low side shelf. */
+const SHELF_ITEM_Y = GROUND_Y - 135 - 19;
+
+/** How far from its target the hero is held while the attack pad is down (px). */
+const STANDOFF_PX = 120;
+
+test.beforeEach(async ({ page }) => {
+  await installScene(page);
+  await clearStorage(page);
+  await throttleCpuFromEnv(page);
+});
+
+async function openArena(page: Page) {
+  // The Desert first, so phase one brings the Lava Monster, which walks on the floor.
+  await seedKing(page, { character: 'penguin' });
+  await openTouchGame(page, '?map=king&char=penguin&diff=easy');
+  await waitForScene(page, 'Game');
+  await keepSafe(page);
+  await waitIntro(page);
+}
+
+test('a minion phase is played with the pads', async ({ page }) => {
+  await openArena(page);
+  const fingers = await Fingers.on(page);
+  // One hit above the first threshold. The mini boss is left one hit from defeat once it appears.
+  await page.evaluate(
+    ([standoff, arena]) => {
+      const g = scene();
+      if (g.boss) g.boss.hp = 167;
+      let weakened = false;
+      g.events.on('update', () => {
+        const target = g.mini ?? (g.boss?.invulnerable === false ? g.boss : undefined);
+        if (!target) return;
+        if (g.mini && !weakened) {
+          g.mini.hp = 1;
+          weakened = true;
+        }
+        const side = target.x >= arena / 2 ? -1 : 1;
+        g.player.setPosition(target.x + side * standoff, g.player.y);
+        g.facing = -side;
+      });
+    },
+    [STANDOFF_PX, W] as const,
+  );
+
+  await fingers.down(1, PAD.attack.x, PAD.attack.y);
+  await waitForLog(page, 'king', 'phase start', { phase: 1 });
+  await waitForLog(page, 'king', 'shield off', { phase: 1 }, SCENE_WAIT_MS);
+  await fingers.up(1);
+
+  expect((await logged(page, 'mini defeated')).map((e) => e.data?.kind)).toEqual(['lavaboss']);
+  expect(await page.evaluate(() => scene().boss?.hp)).toBeLessThanOrEqual(166);
+});
+
+test('a held tap reaches an item on a side shelf', async ({ page }) => {
+  await openArena(page);
+  const fingers = await Fingers.on(page);
+  // Spots are random, so floor items are cleared away until one lands on a shelf.
+  let item = await waitingItem(page);
+  for (let i = 0; i < 30 && item.y !== SHELF_ITEM_Y; i++) {
+    await takeItem(page);
+    await page.evaluate(() => {
+      scene().placeRainbow();
+    });
+    item = await waitingItem(page);
+  }
+  expect(item.y).toBe(SHELF_ITEM_Y);
+  // Under the shelf, on the floor, with an empty bar so a heal can be taken.
+  await page.evaluate(
+    ([x, ground]) => {
+      const g = scene();
+      g.hp = 1;
+      g.player.setPosition(x, ground - 30);
+      g.player.body.setVelocity(0, 0);
+    },
+    [Number(item.x), GROUND_Y] as const,
+  );
+  await page.waitForFunction(() => scene().player.body.blocked.down, undefined, {
+    timeout: GAME_WAIT_MS,
+    polling: 'raf',
+  });
+  expect(await page.evaluate(() => scene().arenaPickup !== undefined)).toBe(true);
+  const taken = (await logged(page, 'power-up')).length;
+
+  await fingers.down(1, PAD.openSky.x, PAD.openSky.y);
+  await page.waitForFunction(
+    (n) => window.__log.entries().filter((e) => e.msg === 'power-up').length > n,
+    taken,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+  await fingers.up(1);
+
+  expect((await logged(page, 'power-up')).at(-1)?.data?.kind).toBe(item.kind);
+});

@@ -18,7 +18,6 @@ import {
   openGame,
   press,
   seedSave,
-  seedSaveV2,
   texturePixels,
   waitForScene,
   waitFrames,
@@ -26,6 +25,7 @@ import {
   worldTextureCount,
   WORLD_BACKGROUND_PIXELS,
 } from './helpers';
+import { defeatKing, installScene, seedKing } from './king-helpers';
 
 /** Desert and Tundra, which the Title, new-game Select, Controls and Victory screens show. */
 const MENU_KEYS = bgKeys('desert', 'tundra');
@@ -225,35 +225,23 @@ test('the Controls screen shows the menu worlds and the desert sky', async ({ pa
   expect(skies).toContain('bg_desert_sky');
 });
 
-test('VICTORY after the Gingerbread Nutcracker shows the menu worlds, and ENTER returns to the Title', async ({
+test('VICTORY after King Karrot shows the menu worlds, and ENTER returns to the Title', async ({
   page,
 }) => {
-  // Five worlds are cleared, so this boss is the sixth clear and leads to Victory.
-  await seedSaveV2(page, {
-    character: 'fairy',
-    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
-    map: 'candy',
-    level: 6,
-  });
-  await openGame(page, '?map=candy&level=6&char=fairy');
+  await installScene(page);
+  await seedKing(page);
+  await openGame(page, '?map=king&char=fairy');
   await waitForScene(page, 'Game');
-  const candyTextures = await worldTextureCount(page, 'candy');
-  expect(await worldArtLog(page)).toEqual([{ maps: 'candy', drawn: candyTextures, removed: 0 }]);
-  await page.evaluate(() => {
-    const g = window.__game.scene.getScene('Game') as unknown as {
-      boss?: object;
-      onBossDefeated: (b: object) => void;
-    };
-    if (!g.boss) throw new Error('Level 6 has no boss');
-    g.onBossDefeated(g.boss);
-  });
+  const kingTextures = await worldTextureCount(page, 'king');
+  expect(await worldArtLog(page)).toEqual([{ maps: 'king', drawn: kingTextures, removed: 0 }]);
+  await defeatKing(page);
   await waitForScene(page, 'Victory');
   await expectArt(page, MENU_KEYS);
   expect((await worldArtLog(page)).slice(1)).toEqual([
     {
       maps: 'desert,tundra',
       drawn: await worldTextureCount(page, 'desert', 'tundra'),
-      removed: candyTextures,
+      removed: kingTextures,
     },
   ]);
 

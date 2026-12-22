@@ -16,7 +16,6 @@ import {
   puzzleOption,
   puzzleState,
   seedSave,
-  seedSaveV2,
   selectState,
   tapTargetProblems,
   textAt,
@@ -24,6 +23,7 @@ import {
   waitForScene,
   waitFrames,
 } from './helpers';
+import { defeatKing, installScene, seedKing } from './king-helpers';
 import { Fingers, PAD } from './touch-helpers';
 
 const SAVE = { map: 'tundra', level: 3, character: 'penguin', difficulty: 'normal' };
@@ -276,26 +276,13 @@ test('GAME OVER: a held finger does nothing, TRY AGAIN restarts and BACK goes to
 });
 
 test('VICTORY: BACK TO TITLE is tapped', async ({ page }) => {
-  // Five worlds are cleared, so this boss is the sixth clear. Fewer would return to map select.
-  await seedSaveV2(page, {
-    character: 'fairy',
-    difficulty: 'easy',
-    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
-    map: 'candy',
-    level: 6,
-  });
-  await startGame(page, '?map=candy&level=6&char=fairy&diff=easy');
+  await installScene(page);
+  await seedKing(page);
+  await startGame(page, '?map=king&char=fairy&diff=easy');
   const fingers = await Fingers.on(page);
   expect(await hasSave(page)).toBe(true);
-  // Beating the last map's boss is what leads to the Victory screen.
-  await page.evaluate(() => {
-    const g = window.__game.scene.getScene('Game') as unknown as {
-      boss?: object;
-      onBossDefeated: (b: object) => void;
-    };
-    if (!g.boss) throw new Error('Level 6 has no boss');
-    g.onBossDefeated(g.boss);
-  });
+  // Beating King Karrot is what leads to the Victory screen.
+  await defeatKing(page);
   await waitForScene(page, 'Victory');
   // The tap journey ends the run too, so the save is gone.
   await expect.poll(() => hasSave(page)).toBe(false);

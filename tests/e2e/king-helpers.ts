@@ -1,0 +1,224 @@
+// Shared set-up for the King Karrot journeys (docs/decisions/0014-map-select-and-king-karrot.md,
+// B5 journeys). Waits are on log entries or game state, checked every frame, so nothing here
+// depends on the frame rate.
+//
+// Setting his health or phase, beating a mini boss with one hit, keeping the hero safe and placing
+// the hero on an item are set-up shortcuts. The rule under test then runs in the real game.
+import { type Page } from '@playwright/test';
+import type { LogEntry } from '../../src/log';
+import { GROUND_Y, MAP_ORDER } from '../../src/constants';
+import { GAME_WAIT_MS, SCENE_WAIT_MS, seedSaveV2 } from './helpers';
+
+/** The private parts of the Game scene the King Karrot journeys read or set. */
+export interface KingScene {
+  map: string;
+  level: number;
+  hp: number;
+  lives: number;
+  score: number;
+  facing: number;
+  invulnUntil: number;
+  time: { now: number };
+  powers: { rainbow: number };
+  events: { on: (event: string, fn: () => void) => unknown };
+  player: {
+    x: number;
+    y: number;
+    setPosition: (x: number, y: number) => void;
+    body: { blocked: { down: boolean }; setVelocity: (x: number, y: number) => void };
+  };
+  boss?: KingBoss;
+  mini?: KingBoss;
+  arenaPickup?: { x: number; y: number };
+  arena?: { random: () => number };
+  pickups: { getLength: () => number };
+  enemyShot: (
+    key: string,
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    gravity: boolean,
+  ) => { x: number; active: boolean };
+  hudText: { diff: { text: string } };
+  loseLife: (cause: string) => void;
+  placeFullHeal: () => void;
+  placeRainbow: () => void;
+}
+
+export interface KingBoss {
+  x: number;
+  y: number;
+  hp: number;
+  phase: number;
+  state: string;
+  invulnerable: boolean;
+  stunnedUntil: number;
+  takeDamage: (n: number) => void;
+}
+
+/** Runs in the page, where `installScene` has defined it. */
+declare function scene(): KingScene;
+
+/** Gives page functions a `scene()` that returns the Game scene. Call before the page loads. */
+export async function installScene(page: Page) {
+  await page.addInitScript(() => {
+    (window as unknown as { scene: () => unknown }).scene = () =>
+      window.__game.scene.getScene('Game');
+  });
+}
+
+/** Writes a save at King Karrot, which needs all six worlds cleared. */
+export async function seedKing(
+  page: Page,
+  opts: { character?: string; cleared?: readonly string[] } = {},
+) {
+  await seedSaveV2(page, {
+    character: opts.character ?? 'fairy',
+    difficulty: 'easy',
+    cleared: [...(opts.cleared ?? MAP_ORDER)],
+    map: 'king',
+    level: 6,
+  });
+}
+
+/** Waits for a log entry with this category, message and data. Checked on every frame. */
+export async function waitForLog(
+  page: Page,
+  cat: string,
+  msg: string,
+  data: Record<string, unknown> = {},
+  timeout = GAME_WAIT_MS,
+) {
+  await page.waitForFunction(
+    ([c, m, d]) =>
+      window.__log
+        .entries()
+        .some(
+          (e) =>
+            e.cat === c && e.msg === m && Object.entries(d).every(([k, v]) => e.data?.[k] === v),
+        ),
+    [cat, msg, data] as const,
+    { timeout, polling: 'raf' },
+  );
+}
+
+/** Log entries with this message, oldest first. */
+export async function logged(page: Page, msg: string): Promise<LogEntry[]> {
+  return page.evaluate(
+    (m) =>
+      window.__log
+        .entries()
+        .filter((e) => e.msg === m)
+        .map((e) => ({ ...e })),
+    msg,
+  );
+}
+
+/** Makes the hero unhittable, so only the thing under test acts on the hero. */
+export async function keepSafe(page: Page) {
+  await page.evaluate(() => {
+    scene().invulnUntil = scene().time.now + 999_999;
+  });
+}
+
+/** Waits until King Karrot has risen and can be hurt. */
+export async function waitIntro(page: Page) {
+  await page.waitForFunction(
+    () => scene().boss !== undefined && scene().boss?.state !== 'intro',
+    undefined,
+    { timeout: SCENE_WAIT_MS, polling: 'raf' },
+  );
+}
+
+/** Deals one hit to King Karrot and returns his health before and after. */
+export async function hitKing(page: Page, amount: number) {
+  return page.evaluate((n) => {
+    const boss = scene().boss;
+    if (!boss) throw new Error('No King Karrot');
+    const before = boss.hp;
+    boss.takeDamage(n);
+    return { before, after: boss.hp };
+  }, amount);
+}
+
+/** Starts phase `phase` with one heavy hit, and waits for its mini boss. */
+export async function startPhase(page: Page, phase: number) {
+  await hitKing(page, 999);
+  await waitForLog(page, 'king', 'phase start', { phase });
+}
+
+/** Beats the mini boss on the field and waits for King Karrot's shield to drop. */
+export async function beatMini(page: Page, phase: number) {
+  await page.evaluate(() => {
+    scene().mini?.takeDamage(999);
+  });
+  await waitForLog(page, 'king', 'shield off', { phase });
+}
+
+/**
+ * Beats King Karrot from any point: waits out his intro, then lands a last hit with all six phases
+ * counted as done.
+ */
+export async function defeatKing(page: Page) {
+  await waitIntro(page);
+  await page.evaluate(() => {
+    const boss = scene().boss;
+    if (!boss) throw new Error('No King Karrot');
+    boss.phase = 6;
+    boss.invulnerable = false;
+    boss.hp = 1;
+    boss.takeDamage(999);
+  });
+}
+
+/** Where the hero waits between pickups: the floor by the left wall, clear of every item spot. */
+const HOME = { x: 96, y: GROUND_Y - 40 };
+
+/**
+ * Puts the hero on the waiting item and waits until it is picked up. A heal can't be taken at a
+ * full bar, so the bar is emptied to `hp` first.
+ */
+export async function takeItem(page: Page, hp = 1) {
+  await page.evaluate((h) => {
+    const g = scene();
+    const item = g.arenaPickup;
+    if (!item) throw new Error('No item is waiting');
+    g.hp = h;
+    (window as unknown as { __item: unknown }).__item = item;
+    g.player.setPosition(item.x, item.y);
+    g.player.body.setVelocity(0, 0);
+  }, hp);
+  await page.waitForFunction(
+    () => scene().arenaPickup !== (window as unknown as { __item: unknown }).__item,
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+  await page.evaluate((home) => {
+    scene().player.setPosition(home.x, home.y);
+  }, HOME);
+}
+
+/** Waits until an item is waiting and returns the log data of its placing. */
+export async function waitingItem(page: Page) {
+  await page.waitForFunction(() => scene().arenaPickup !== undefined, undefined, {
+    timeout: GAME_WAIT_MS,
+    polling: 'raf',
+  });
+  const placed = (await logged(page, 'item placed')).at(-1)?.data;
+  if (!placed) throw new Error('No "item placed" entry');
+  return placed;
+}
+
+/**
+ * Takes whatever is waiting until the item from `source` is the one in the arena, and returns its
+ * log data. Timed items are random, so one may be in the way.
+ */
+export async function takeUntil(page: Page, source: string) {
+  for (let i = 0; i < 6; i++) {
+    const item = await waitingItem(page);
+    if (item.source === source) return item;
+    await takeItem(page);
+  }
+  throw new Error(`No item from "${source}" after 6 pickups`);
+}

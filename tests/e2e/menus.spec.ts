@@ -8,9 +8,9 @@ import {
   openGame,
   press,
   seedSave,
-  seedSaveV2,
   waitForScene,
 } from './helpers';
+import { defeatKing, installScene, seedKing } from './king-helpers';
 
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
@@ -225,26 +225,19 @@ test('GAME OVER: ENTER tries again from level 1 and ESC goes to the title', asyn
   await waitForScene(page, 'Title');
 });
 
-test('VICTORY: ENTER goes back to the title', async ({ page }) => {
-  // Five worlds are cleared, so this boss is the sixth clear. Fewer would return to map select.
-  await seedSaveV2(page, {
-    character: 'fairy',
-    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
-    map: 'candy',
-    level: 6,
-  });
-  await openGame(page, '?map=candy&level=6&char=fairy');
+test('beating King Karrot shows VICTORY and erases the save, and ENTER goes to the title', async ({
+  page,
+}) => {
+  await installScene(page);
+  await seedKing(page);
+  await openGame(page, '?map=king&char=fairy');
   await waitForScene(page, 'Game');
-  // Set-up shortcut: beating the last map's boss is what leads to VICTORY.
-  await page.evaluate(() => {
-    const g = window.__game.scene.getScene('Game') as unknown as {
-      boss?: object;
-      onBossDefeated: (b: object) => void;
-    };
-    if (!g.boss) throw new Error('Level 6 has no boss');
-    g.onBossDefeated(g.boss);
-  });
+  expect(await hasSave(page)).toBe(true);
+
+  await defeatKing(page);
+
   await waitForScene(page, 'Victory');
+  await expect.poll(() => hasSave(page)).toBe(false);
   await press(page, 'Enter');
   await waitForScene(page, 'Title');
 });
