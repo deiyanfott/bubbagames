@@ -802,6 +802,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.setCrop();
     b.enable = true;
     b.reset(this.x, KARROT_STAND_Y);
+    // The spec: he can't be stunned during his intro. A stun left over from it would hold the
+    // first volley, then release the carrots that fell due in a bunch.
+    this.stunnedUntil = 0;
     this.next(t);
   }
 

@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 // Phaser needs a browser. The boss module only extends a sprite class at load time.
 vi.mock('phaser', () => ({
-  default: { Physics: { Arcade: { Sprite: vi.fn() } }, TintModes: { FILL: 1, MULTIPLY: 0 } },
+  default: {
+    Math: { Clamp: (v: number, min: number, max: number) => Math.min(max, Math.max(min, v)) },
+    Physics: { Arcade: { Sprite: vi.fn() } },
+    TintModes: { FILL: 1, MULTIPLY: 0 },
+  },
 }));
 
 const {
@@ -461,5 +465,48 @@ describe("King Karrot's hits", () => {
     boss.takeDamage(20);
 
     expect(g.placeFullHeal).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a hip shake in King Karrot's intro", () => {
+  const RISE_MS = 2000;
+  const VOLLEY_GAP_MS = 400;
+  const FRAME_MS = 16;
+
+  it('does not stun him, so his first volley keeps its gaps', () => {
+    const enemyShot = vi.fn();
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    Object.assign(boss, {
+      bossKind: 'karrot',
+      mini: false,
+      state: 'intro',
+      stateAt: 0,
+      step: 0,
+      hp: 195,
+      maxHp: 195,
+      x: 790,
+      queue: [],
+      // As Elfvis's special leaves it: still running 900 ms after the rise ends.
+      stunnedUntil: RISE_MS + 900,
+      stepMeter: { take: () => 0 },
+      texture: { key: 'karrot_0' },
+      body: { reset: vi.fn(), setVelocityX: vi.fn() },
+      game2: { player: { x: 200 }, diff: { enemySpeed: 1 }, physicsSteps: 0, enemyShot },
+      setTexture: vi.fn(),
+      setCrop: vi.fn(),
+      setFlipX: vi.fn(),
+    });
+    const risenAt = RISE_MS + 1;
+    boss.update(risenAt);
+
+    boss.update(risenAt + FRAME_MS);
+    expect(enemyShot).toHaveBeenCalledOnce();
+    expect(enemyShot.mock.calls[0]?.[0]).toBe('babycarrot');
+
+    boss.update(risenAt + VOLLEY_GAP_MS);
+    expect(enemyShot).toHaveBeenCalledOnce();
+
+    boss.update(risenAt + VOLLEY_GAP_MS + 1);
+    expect(enemyShot).toHaveBeenCalledTimes(2);
   });
 });
