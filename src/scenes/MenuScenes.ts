@@ -139,6 +139,7 @@ export class BootScene extends Phaser.Scene {
         level: Number(params.get('level')),
         character: (params.get('char') ?? 'ant') as CharId,
         difficulty: (params.get('diff') ?? 'normal') as Difficulty,
+        cleared: loadProgress()?.cleared ?? [],
       });
       return;
     }
@@ -334,6 +335,7 @@ export class TitleScene extends Phaser.Scene {
             level: save.level,
             character: save.character,
             difficulty: this.difficulty,
+            cleared: save.cleared,
           });
         // A save on map select (or a version 1 save migrated to one) opens map select.
         else if (save)
@@ -858,9 +860,17 @@ const GAME_OVER_LABELS: Record<GameOverChoice, string> = {
   title: 'BACK TO TITLE',
 };
 
+interface GameOverData {
+  map: MapId;
+  character: CharId;
+  difficulty: Difficulty;
+  score: number;
+  cleared: readonly MapId[];
+}
+
 export class GameOverScene extends Phaser.Scene {
   private pressed!: ReturnType<typeof menuKeys>;
-  private info!: { map: MapId; character: CharId; difficulty: Difficulty; score: number };
+  private info!: GameOverData;
   private choices: GameOverChoice[] = [];
   private rows: Phaser.GameObjects.Text[] = [];
   private index = 0;
@@ -881,7 +891,7 @@ export class GameOverScene extends Phaser.Scene {
     if (back) this.choose('title');
     else if (ok) this.choose(this.choices[this.index]);
   }
-  create(data: { map: MapId; character: CharId; difficulty: Difficulty; score: number }) {
+  create(data: GameOverData) {
     this.info = data;
     this.choices = gameOverChoices(data.map);
     this.index = 0;
@@ -921,14 +931,13 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   private choose(choice: GameOverChoice) {
-    const { map, character, difficulty, score } = this.info;
+    const { map, character, difficulty, score, cleared } = this.info;
     log.info('scene', 'game over choice', { choice });
     if (choice === 'title') this.scene.start('Title');
-    else if (choice === 'again') this.scene.start('Game', { map, level: 1, character, difficulty });
+    else if (choice === 'again') this.scene.start('Game', { map, level: 1, character, difficulty, cleared });
     else {
       // The save moves to map select, so CONTINUE comes back here and not into the lost level.
-      const cleared = loadProgress()?.cleared ?? [];
-      saveProgress({ character, difficulty, cleared, map: null, level: null });
+      saveProgress({ character, difficulty, cleared: [...cleared], map: null, level: null });
       this.scene.start('MapSelect', { mode: 'return', character, difficulty, cleared, score });
     }
   }

@@ -5,7 +5,6 @@ import { DIFFICULTIES, H, MAP_NAMES, MAP_ORDER, MAP_SWATCH, W, charById } from '
 import { MENU_WORLDS, useWorldArt } from '../art';
 import { firstOpenIndex, moveCard } from '../game/map-select';
 import { log } from '../log';
-import { saveProgress } from '../save';
 import { sfx } from '../sfx';
 import { touchOnly } from '../touch';
 import { tapZone } from '../ui/tap';
@@ -155,10 +154,7 @@ export class MapSelectScene extends Phaser.Scene {
     const { character, difficulty, cleared, score } = this.data2;
     sfx.confirm();
     log.info('scene', 'map select', { map });
-    // The list is written here so a new game replaces the old save's list, and the level start
-    // that follows keeps it.
-    saveProgress({ character, difficulty, cleared: [...cleared], map: null, level: null });
-    this.scene.start('Game', { map, level: 1, character, difficulty, score });
+    this.scene.start('Game', { map, level: 1, character, difficulty, score, cleared });
   }
 
   private goBack() {
