@@ -7,6 +7,12 @@ import {
   HERO_GAP_X_PX,
   HERO_GAP_Y_PX,
   ITEM_GAP_PX,
+  TIMED_ITEM_FIRST_MS,
+  TIMED_ITEM_GAP_MAX_MS,
+  TIMED_ITEM_GAP_MIN_MS,
+  TIMED_ITEM_MAX_WAITING,
+  timedGapMs,
+  timedItemKind,
   arenaItemSpot,
   kingLog,
   KING_HP,
@@ -157,13 +163,63 @@ describe('heals and rainbows', () => {
   });
 });
 
+describe("King Karrot's item timer", () => {
+  const roll = (value: number) => () => value;
+
+  it('first runs after 8 s, then every 8 to 12 s', () => {
+    expect([TIMED_ITEM_FIRST_MS, TIMED_ITEM_GAP_MIN_MS, TIMED_ITEM_GAP_MAX_MS]).toEqual([
+      8000, 8000, 12000,
+    ]);
+    expect(timedGapMs(roll(0))).toBe(8000);
+    expect(timedGapMs(roll(0.5))).toBe(10000);
+    expect(timedGapMs(roll(0.999999))).toBeCloseTo(12000, 0);
+  });
+
+  it.each([
+    [0, 'heal'],
+    [0.649, 'heal'],
+    [0.651, 'rainbow'],
+    [0.849, 'rainbow'],
+    [0.851, 'fullheal'],
+    [0.999999, 'fullheal'],
+  ])('picks by its shares: roll %f is %s', (value, kind) => {
+    expect(timedItemKind(0, false, roll(value))).toBe(kind);
+  });
+
+  it.each([
+    [0, 'heal'],
+    [0.81, 'heal'],
+    [0.82, 'fullheal'],
+    [0.999999, 'fullheal'],
+  ])('picks only heals when a rainbow is blocked: roll %f is %s', (value, kind) => {
+    expect(timedItemKind(0, true, roll(value))).toBe(kind);
+  });
+
+  it('places nothing once three items are waiting', () => {
+    expect(timedItemKind(TIMED_ITEM_MAX_WAITING - 1, false, roll(0))).toBe('heal');
+    expect(timedItemKind(3, false, roll(0))).toBeNull();
+    expect(timedItemKind(9, false, roll(0))).toBeNull();
+  });
+
+  it('uses Math.random when no roll is given', () => {
+    const gap = timedGapMs();
+
+    expect(gap).toBeGreaterThanOrEqual(TIMED_ITEM_GAP_MIN_MS);
+    expect(gap).toBeLessThan(TIMED_ITEM_GAP_MAX_MS);
+    expect(['heal', 'fullheal', 'rainbow']).toContain(timedItemKind(0, false));
+  });
+});
+
 describe('arenaItemSpot', () => {
   const { plats } = buildLevel('king', BOSS_LEVEL);
   const hero = { x: 3 * T, y: GROUND_Y - 24 };
   const sideShelves = plats.filter((p) => p.y === GROUND_Y - 135);
   const tops = [GROUND_Y, GROUND_Y - 135];
-  /** The starting heal, one heal per mini boss, the full heal and one rainbow. */
-  const MOST_ITEMS = 1 + KING_PHASE_PERCENTS.length + 1 + 1;
+  /**
+   * The most that can be waiting at once: the timer's three, then every heal and rainbow still to
+   * come from the fight (one heal per mini boss, the full heal and one rainbow).
+   */
+  const MOST_ITEMS = TIMED_ITEM_MAX_WAITING + KING_PHASE_PERCENTS.length + 1 + 1;
 
   /** Plays back the given numbers in turn. */
   const rolls = (...values: number[]) => {
@@ -222,7 +278,8 @@ describe('arenaItemSpot', () => {
     }
   });
 
-  it('keeps every item a fight can leave waiting apart and clear of the hero', () => {
+  it('keeps every item a fight can leave waiting partly clear and off the hero', () => {
+    expect(MOST_ITEMS).toBe(11);
     for (let seed = 1; seed <= 500; seed++) {
       const random = seeded(seed);
       const waiting: { x: number; y: number }[] = [];
@@ -230,7 +287,7 @@ describe('arenaItemSpot', () => {
         const at = { x: random() * W, y: GROUND_Y - random() * 300 };
         const spot = arenaItemSpot(plats, at, waiting, random);
         const clash = waiting.some(
-          (w) => w.y === spot.y && Math.abs(w.x - spot.x) < ITEM_GAP_PX - 1e-6,
+          (w) => w.y === spot.y && Math.abs(w.x - spot.x) < ITEM_GAP_PX / 2 - 1e-6,
         );
         const onHero =
           Math.abs(spot.x - at.x) < HERO_GAP_X_PX - 1e-6 && Math.abs(spot.y - at.y) < HERO_GAP_Y_PX;
@@ -240,22 +297,21 @@ describe('arenaItemSpot', () => {
     }
   });
 
-  // The worst layout for the last item: six spaced to close both floor stretches beside a hero
-  // in the middle of it, and one in the middle of each side shelf.
-  it('still has a free spot for the last item when the others waste the most room', () => {
-    const middle = { x: W / 2, y: GROUND_Y - 24 };
-    const waiting = [
-      ...[260, 340, 419, 541, 620, 700].map((x) => ({ x, y: GROUND_Y - 19 })),
-      ...sideShelves.map((p) => ({ x: p.x + p.w / 2, y: p.y - 19 })),
-    ];
-    expect(waiting).toHaveLength(MOST_ITEMS - 1);
+  it('halves the gap when no spot is the full gap clear of the other items', () => {
+    const nobody = { x: -999, y: -999 };
+    // An item every 60 px leaves no point 40 px from all of them, and room 20 px from each.
+    const waiting = [GROUND_Y - 19, GROUND_Y - 154].flatMap((y) =>
+      Array.from({ length: 17 }, (_, i) => ({ x: i * 60, y })),
+    );
 
-    for (const roll of [0, 0.25, 0.5, 0.75, 0.999999]) {
-      const spot = arenaItemSpot(plats, middle, waiting, rolls(roll, roll));
+    for (const value of [0, 0.25, 0.5, 0.75, 0.999999]) {
+      const spot = arenaItemSpot(plats, nobody, waiting, rolls(value, value));
 
-      const clash = waiting.some((w) => w.y === spot.y && Math.abs(w.x - spot.x) < ITEM_GAP_PX);
-      expect(clash).toBe(false);
-      expect(spot.y).toBe(GROUND_Y - 154);
+      const nearest = Math.min(
+        ...waiting.filter((w) => w.y === spot.y).map((w) => Math.abs(w.x - spot.x)),
+      );
+      expect(nearest).toBeGreaterThanOrEqual(ITEM_GAP_PX / 2 - 1e-6);
+      expect(nearest).toBeLessThan(ITEM_GAP_PX);
     }
   });
 
@@ -337,6 +393,13 @@ describe('kingLog', () => {
       },
       'rainbow ended',
       { phase: 2, ms: 5000 },
+    ],
+    [
+      () => {
+        kingLog.timedItemPlaced('fullheal', 3, 300, 377);
+      },
+      'timed item placed',
+      { kind: 'fullheal', phase: 3, x: 300, y: 377 },
     ],
     [
       () => {

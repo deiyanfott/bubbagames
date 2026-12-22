@@ -45,12 +45,16 @@ import {
 import {
   KING_HP,
   MINI_HP,
+  TIMED_ITEM_FIRST_MS,
   REVEAL_MS,
   arenaItemSpot,
   bossWorld,
   healedHp,
   kingLog,
   miniOrder,
+  timedGapMs,
+  timedItemKind,
+  type ArenaItem,
 } from '../game/king';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
 import { GUMBALL_DROP_Y } from '../game/candy';
@@ -332,6 +336,8 @@ export class GameScene extends Phaser.Scene {
   private pinkWarned = false;
   /** A rainbow ran in King Karrot's arena on the last frame, so its end can be logged. */
   private rainbowWasOn = false;
+  /** When King Karrot's item timer next places something, in game time. */
+  private nextItemAt = 0;
   private lastSaveLogAt = 0;
   private totemZone?: Phaser.GameObjects.Rectangle;
   private exitZone?: Phaser.GameObjects.Rectangle;
@@ -489,7 +495,10 @@ export class GameScene extends Phaser.Scene {
     this.buildPlayer();
     this.buildColliders();
     // After the player, so it isn't placed on top of the hero.
-    if (this.map === FINAL_MAP) this.placeArenaItem('heal');
+    if (this.map === FINAL_MAP) {
+      this.placeArenaItem('heal');
+      this.nextItemAt = this.time.now + TIMED_ITEM_FIRST_MS;
+    }
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.def.length, H);
@@ -1484,8 +1493,22 @@ export class GameScene extends Phaser.Scene {
     kingLog.rainbowPlaced(this.boss?.phase ?? 0, powerMs('rainbow', this.map), x, y);
   }
 
+  /**
+   * King Karrot's item timer. It runs while a life is being lost too, and stops with the fight.
+   * A turn with too much already waiting is missed, and the next comes after another gap.
+   */
+  private tickArenaItems(t: number) {
+    if (this.map !== FINAL_MAP || this.levelDone || t < this.nextItemAt) return;
+    this.nextItemAt = t + timedGapMs();
+    const rainbowBlocked = this.has('rainbow') || this.pickupWaiting('rainbow');
+    const kind = timedItemKind(this.pickups.getLength(), rainbowBlocked);
+    if (!kind) return;
+    const { x, y } = this.placeArenaItem(kind);
+    kingLog.timedItemPlaced(kind, this.boss?.phase ?? 0, x, y);
+  }
+
   /** Puts a rainbow or heal at a random spot in King Karrot's arena, where it stays. */
-  private placeArenaItem(kind: 'heal' | 'fullheal' | 'rainbow') {
+  private placeArenaItem(kind: ArenaItem) {
     const items = this.pickups
       .getChildren()
       .filter((s): s is Phaser.Physics.Arcade.Sprite => s instanceof Phaser.Physics.Arcade.Sprite);
@@ -2065,6 +2088,7 @@ export class GameScene extends Phaser.Scene {
 
     this.checkPinkEnd();
     this.checkRainbowEnd();
+    this.tickArenaItems(t);
     this.updateShots(t);
     this.enemyList().forEach((e) => {
       if (e.active) e.update(t, dtMs);
