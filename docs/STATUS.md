@@ -9,7 +9,7 @@ panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e ski
 second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
 `feat/map-select` (PR #41) is built and its review fixes are done. PR B `feat/carrot-king` has B1
-to B4 built. Next is B5 (journeys).
+to B6 built. Next is B8 (review).
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -22,7 +22,7 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
       rainbow, random spots, a timer, one item at a time (ADR 0014, Amendments).
 - [x] B0 name search (2026-12-21): "The Carrot King" dropped (the villain of Carrot Kingdom,
       Atari 2600). The user chose King Karrot. Results in game-design.md (King Karrot, Names).
-- [ ] PR A: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
+- [x] PR A, merged as #41: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
       README and bundle, A5 review, triage, spec sync, skills (`game-rules` rules 3 and 8,
       `privacy-rules` key list, `codebase-overview`).
   - [x] A1 to A3 built: save v2 and migration, `MapSelectScene` and the new flow, journeys.
@@ -34,15 +34,15 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         Title, which starts at the saved one and can be changed before CONTINUE. Every Game Over
         choice resets the score to 0. Recorded in ADR 0014 decision 2 and game-design.md (Map
         select, Difficulty).
-  - [ ] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
+  - [x] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
         Goes in the PR description (A4).
 - [ ] PR B (`feat/carrot-king`):
   - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
         him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
-  - [ ] B5 journeys (ADR 0014, B5 journeys). Rebalance the e2e shards first: the slowest went from
-        about 7 to 9.0 min.
-  - [ ] B6 W3 figures and the bundle budget. Game code is 64.74 kB of 63.00 kB gzip, over budget,
-        so no push before B6.
+  - [x] B5 journeys (ADR 0014, B5 journeys). The full local suite passes.
+  - [ ] Rebalance the e2e shards from this branch's first CI run. Timings on a Mac don't match CI
+        (ADR 0014, B5 and B6 results). Check the time added against the 3 minute limit too.
+  - [x] B6 W3 figures and the bundle budget (ADR 0014, B5 and B6 results).
   - [ ] B7 real-device check on a phone and a tablet. Not played on either yet.
   - [ ] B8 review with `pen-tester` in the container.
   - [ ] FIX LATER, with B7: check that shots fired by a mini boss standing inside King Karrot,
@@ -52,6 +52,9 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
 
 ## Open questions (user)
 
+- The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
+  (283,258). It is mostly text and predates map select. No journey checks that screen. Leave it, or
+  leave text out of the count.
 - Branch protection: the repo went public on 2026-12-21, so rulesets are now available on GitHub
   Free. Which ruleset to add is the user's decision. Proposed: squash only, require `check`, `e2e`
   and `pr-title`, block force pushes and deletions. `e2e` is the gate job from ADR 0011. With it,

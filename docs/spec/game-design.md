@@ -883,8 +883,8 @@ as their entries say:
 
 ## King Karrot (final boss)
 
-Status: built on `feat/carrot-king` (ADR 0014, PR B, steps B1 to B4), not merged. Journeys (B5) and
-the real-device check (B7) are open. Named King Karrot by the user on 2026-12-21 (see Names).
+Status: built on `feat/carrot-king` (ADR 0014, PR B, steps B1 to B6), not merged. The real-device
+check (B7) is open. Named King Karrot by the user on 2026-12-21 (see Names).
 Decided by the user on 2026-12-21: King Karrot appears straight after the sixth world boss is
 beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy, normal
 or hard choice. He has no weaknesses and passive damage reduction. His arena has heal power-ups,
