@@ -288,8 +288,8 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       28235b5. The base tip is the merge commit's first parent, recorded as a `ci-base-<sha>`
       artifact on every PR run, and runs are titled `CI, base <ref>`. Acceptance steps 1 to 8
       passed on 2026-12-21.
-- [ ] PR #40 acceptance step 9: confirm a push to `main` still runs every shard (check the `main`
-      CI runs since 28235b5 with `gh run list --branch main`). Not yet recorded as done.
+- [x] PR #40 acceptance step 9: a push to `main` still runs every shard. Checked 2026-12-22 on
+      run 50816880980 for 28235b5: `check`, all four `e2e-shard` jobs and `e2e` ran and passed.
 - [x] PR #40 review fixes (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md): C1
       (`game-dev`, logic to `scripts/ci-changes.sh`, same-repo filter, non-fatal upload, drop the
       `at` prefix from the guard, 1f6e4e8) and C2 (`test-writer`, `scripts/ci-changes.test.mjs`,
