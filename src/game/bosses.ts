@@ -936,7 +936,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const g = this.game2;
     this.enter('shield', t);
     g.spawnMini(this.phase, farWallX(g.player.x));
-    if (placesRainbow(this.phase, g.pickupWaiting('rainbow'))) g.placeRainbow();
+    if (placesRainbow(this.phase)) g.placeRainbow();
   }
 
   /** Logs the end of a run: where he stopped, why, and whether the hero was against that wall. */

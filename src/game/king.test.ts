@@ -6,11 +6,13 @@ import {
   FLOOR_EDGE_PX,
   HERO_GAP_X_PX,
   HERO_GAP_Y_PX,
-  ITEM_GAP_PX,
+  ArenaSlot,
+  ITEM_BLINK_MS,
+  ITEM_LIFE_MS,
+  itemShows,
   TIMED_ITEM_FIRST_MS,
   TIMED_ITEM_GAP_MAX_MS,
   TIMED_ITEM_GAP_MIN_MS,
-  TIMED_ITEM_MAX_WAITING,
   timedGapMs,
   timedItemKind,
   arenaItemSpot,
@@ -154,13 +156,9 @@ describe('heals and rainbows', () => {
   });
 
   it('places a rainbow as the mini bosses of phases 2, 4 and 6 appear', () => {
-    const phases = [1, 2, 3, 4, 5, 6].filter((phase) => placesRainbow(phase, false));
+    const phases = [1, 2, 3, 4, 5, 6].filter((phase) => placesRainbow(phase));
 
     expect(phases).toEqual([2, 4, 6]);
-  });
-
-  it('places no rainbow while one is waiting', () => {
-    expect(placesRainbow(2, true)).toBe(false);
   });
 });
 
@@ -180,13 +178,13 @@ describe("shots at King Karrot's body", () => {
 describe("King Karrot's item timer", () => {
   const roll = (value: number) => () => value;
 
-  it('first runs after 8 s, then every 8 to 12 s', () => {
+  it('waits 4 to 8 s after an item has gone', () => {
     expect([TIMED_ITEM_FIRST_MS, TIMED_ITEM_GAP_MIN_MS, TIMED_ITEM_GAP_MAX_MS]).toEqual([
-      8000, 8000, 12000,
+      8000, 4000, 8000,
     ]);
-    expect(timedGapMs(roll(0))).toBe(8000);
-    expect(timedGapMs(roll(0.5))).toBe(10000);
-    expect(timedGapMs(roll(0.999999))).toBeCloseTo(12000, 0);
+    expect(timedGapMs(roll(0))).toBe(4000);
+    expect(timedGapMs(roll(0.5))).toBe(6000);
+    expect(timedGapMs(roll(0.999999))).toBeCloseTo(8000, 0);
   });
 
   it.each([
@@ -197,7 +195,7 @@ describe("King Karrot's item timer", () => {
     [0.851, 'fullheal'],
     [0.999999, 'fullheal'],
   ])('picks by its shares: roll %f is %s', (value, kind) => {
-    expect(timedItemKind(0, false, roll(value))).toBe(kind);
+    expect(timedItemKind(false, roll(value))).toBe(kind);
   });
 
   it.each([
@@ -205,14 +203,8 @@ describe("King Karrot's item timer", () => {
     [0.81, 'heal'],
     [0.82, 'fullheal'],
     [0.999999, 'fullheal'],
-  ])('picks only heals when a rainbow is blocked: roll %f is %s', (value, kind) => {
-    expect(timedItemKind(0, true, roll(value))).toBe(kind);
-  });
-
-  it('places nothing once three items are waiting', () => {
-    expect(timedItemKind(TIMED_ITEM_MAX_WAITING - 1, false, roll(0))).toBe('heal');
-    expect(timedItemKind(3, false, roll(0))).toBeNull();
-    expect(timedItemKind(9, false, roll(0))).toBeNull();
+  ])('picks only heals while a rainbow is active: roll %f is %s', (value, kind) => {
+    expect(timedItemKind(true, roll(value))).toBe(kind);
   });
 
   it('uses Math.random when no roll is given', () => {
@@ -220,7 +212,128 @@ describe("King Karrot's item timer", () => {
 
     expect(gap).toBeGreaterThanOrEqual(TIMED_ITEM_GAP_MIN_MS);
     expect(gap).toBeLessThan(TIMED_ITEM_GAP_MAX_MS);
-    expect(['heal', 'fullheal', 'rainbow']).toContain(timedItemKind(0, false));
+    expect(['heal', 'fullheal', 'rainbow']).toContain(timedItemKind(false));
+  });
+});
+
+describe("the arena's one item slot", () => {
+  const start = { kind: 'heal', source: 'start' } as const;
+  const half = { kind: 'fullheal', source: 'half' } as const;
+  const mini = { kind: 'heal', source: 'mini' } as const;
+  const phase = { kind: 'rainbow', source: 'phase' } as const;
+  const timedHeal = { kind: 'heal', source: 'timed' };
+  /** A slot whose timer always picks a small heal after the shortest wait. */
+  const slot = () => new ArenaSlot(0, () => 0);
+
+  it('keeps an item for 10 s, then removes it', () => {
+    const s = slot();
+    s.bring(mini, 9000);
+
+    expect(s.update(9000 + ITEM_LIFE_MS - 1, false)).toEqual({});
+    expect(s.update(9000 + ITEM_LIFE_MS, false).expired).toBe('heal');
+  });
+
+  it('places the first timed item at 8 s when nothing waits', () => {
+    const s = slot();
+
+    expect(s.update(7999, false).placed).toBeUndefined();
+    expect(s.update(8000, false).placed).toEqual(timedHeal);
+  });
+
+  it('places the first timed item at 8 s when the starting heal went early', () => {
+    const s = slot();
+    s.bring(start, 0);
+    s.empty(2000);
+
+    expect(s.update(7999, false).placed).toBeUndefined();
+    expect(s.update(8000, false).placed).toEqual(timedHeal);
+  });
+
+  it('holds the first timed item until the starting heal is gone', () => {
+    const s = slot();
+    s.bring(start, 0);
+
+    expect(s.update(8000, false)).toEqual({});
+    expect(s.update(ITEM_LIFE_MS, false)).toEqual({ expired: 'heal', placed: timedHeal });
+  });
+
+  it.each([
+    ['picked up', 12000],
+    ['expired', 18000],
+  ])('waits again after a timed item is %s', (how, gone) => {
+    const s = slot();
+    s.update(8000, false);
+    if (how === 'expired') s.update(gone, false);
+    else s.empty(gone);
+
+    expect(s.update(gone + 3999, false).placed).toBeUndefined();
+    expect(s.update(gone + 4000, false).placed).toEqual(timedHeal);
+  });
+
+  it('gives a waiting item up to an event item, which gets a fresh 10 s', () => {
+    const s = slot();
+    s.bring(start, 0);
+
+    expect(s.bring(phase, 6000)).toEqual({ placed: true, replaced: 'heal' });
+    expect(s.msLeft(6000)).toBe(ITEM_LIFE_MS);
+  });
+
+  it('replaces nothing when the slot is empty', () => {
+    expect(slot().bring(mini, 0)).toEqual({ placed: true, replaced: undefined });
+  });
+
+  it('gives a waiting rainbow up to a full heal', () => {
+    const s = slot();
+    s.bring(phase, 0);
+
+    expect(s.bring(half, 100)).toEqual({ placed: true, replaced: 'rainbow' });
+  });
+
+  it('queues lesser items behind a full heal and places them one at a time', () => {
+    const s = slot();
+    s.bring(half, 0);
+
+    expect([s.bring(mini, 100), s.bring(phase, 200)]).toEqual([
+      { placed: false },
+      { placed: false },
+    ]);
+    s.empty(1000);
+    expect(s.update(1000, false).placed).toEqual(mini);
+    expect(s.update(1001, false).placed).toBeUndefined();
+    s.empty(2000);
+    expect(s.update(2000, false).placed).toEqual(phase);
+  });
+
+  it('places a queued item as soon as the full heal runs out', () => {
+    const s = slot();
+    s.bring(half, 0);
+    s.bring(mini, 100);
+
+    expect(s.update(ITEM_LIFE_MS, false)).toEqual({ expired: 'fullheal', placed: mini });
+  });
+
+  it('picks no timed rainbow while one is active on the hero', () => {
+    const s = new ArenaSlot(0, () => 0.7);
+
+    expect(s.update(8000, true).placed?.kind).toBe('heal');
+  });
+
+  it('has nothing left to live when empty', () => {
+    expect(slot().msLeft(500)).toBe(0);
+  });
+
+  it('uses Math.random when none is given', () => {
+    expect(new ArenaSlot(0).update(8000, false).placed?.source).toBe('timed');
+  });
+
+  it('blinks an item for its last 3 s', () => {
+    expect(ITEM_BLINK_MS).toBe(3000);
+    expect([itemShows(3001, 0), itemShows(3001, 120)]).toEqual([true, true]);
+    expect([itemShows(3000, 0), itemShows(3000, 120), itemShows(3000, 240)]).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 });
 
@@ -229,12 +342,6 @@ describe('arenaItemSpot', () => {
   const hero = { x: 3 * T, y: GROUND_Y - 24 };
   const sideShelves = plats.filter((p) => p.y === GROUND_Y - 135);
   const tops = [GROUND_Y, GROUND_Y - 135];
-  /**
-   * The most that can be waiting at once: the timer's three, then every heal and rainbow still to
-   * come from the fight (one heal per mini boss, the full heal and one rainbow).
-   */
-  const MOST_ITEMS = TIMED_ITEM_MAX_WAITING + KING_PHASE_PERCENTS.length + 1 + 1;
-
   /** Plays back the given numbers in turn. */
   const rolls = (...values: number[]) => {
     let i = 0;
@@ -249,8 +356,8 @@ describe('arenaItemSpot', () => {
   it('picks the floor first, away from both edges', () => {
     const nobody = { x: -999, y: -999 };
 
-    const left = arenaItemSpot(plats, nobody, [], rolls(0, 0));
-    const right = arenaItemSpot(plats, nobody, [], rolls(0, 0.999999));
+    const left = arenaItemSpot(plats, nobody, rolls(0, 0));
+    const right = arenaItemSpot(plats, nobody, rolls(0, 0.999999));
 
     expect(left).toEqual({ x: FLOOR_EDGE_PX, y: GROUND_Y - 19 });
     expect(right.x).toBeCloseTo(W - FLOOR_EDGE_PX, 2);
@@ -260,8 +367,8 @@ describe('arenaItemSpot', () => {
     const shelf = sideShelves[i];
     const surface = (i + 1.5) / 3;
 
-    const left = arenaItemSpot(plats, hero, [], rolls(surface, 0));
-    const right = arenaItemSpot(plats, hero, [], rolls(surface, 0.999999));
+    const left = arenaItemSpot(plats, hero, rolls(surface, 0));
+    const right = arenaItemSpot(plats, hero, rolls(surface, 0.999999));
 
     expect(left).toEqual({ x: shelf.x + 18, y: shelf.y - 19 });
     expect(right.x).toBeCloseTo(shelf.x + shelf.w - 18, 2);
@@ -271,7 +378,7 @@ describe('arenaItemSpot', () => {
     const random = seeded(3);
 
     const heights = new Set(
-      Array.from({ length: 2000 }, () => arenaItemSpot(plats, hero, [], random).y),
+      Array.from({ length: 2000 }, () => arenaItemSpot(plats, hero, random).y),
     );
 
     expect([...heights].sort((a, b) => a - b)).toEqual([GROUND_Y - 154, GROUND_Y - 19]);
@@ -283,61 +390,13 @@ describe('arenaItemSpot', () => {
     for (const top of tops) {
       const on = { x: top === GROUND_Y ? W / 2 : sideShelves[0].x + 72, y: top - 24 };
       for (let i = 0; i < 300; i++) {
-        const spot = arenaItemSpot(plats, on, [], random);
+        const spot = arenaItemSpot(plats, on, random);
 
         const near =
           Math.abs(spot.x - on.x) < HERO_GAP_X_PX && Math.abs(spot.y - on.y) < HERO_GAP_Y_PX;
         expect(near).toBe(false);
       }
     }
-  });
-
-  it('keeps every item a fight can leave waiting partly clear and off the hero', () => {
-    expect(MOST_ITEMS).toBe(11);
-    for (let seed = 1; seed <= 500; seed++) {
-      const random = seeded(seed);
-      const waiting: { x: number; y: number }[] = [];
-      for (let i = 0; i < MOST_ITEMS; i++) {
-        const at = { x: random() * W, y: GROUND_Y - random() * 300 };
-        const spot = arenaItemSpot(plats, at, waiting, random);
-        const clash = waiting.some(
-          (w) => w.y === spot.y && Math.abs(w.x - spot.x) < ITEM_GAP_PX / 2 - 1e-6,
-        );
-        const onHero =
-          Math.abs(spot.x - at.x) < HERO_GAP_X_PX - 1e-6 && Math.abs(spot.y - at.y) < HERO_GAP_Y_PX;
-        expect([clash, onHero], `seed ${String(seed)} item ${String(i)}`).toEqual([false, false]);
-        waiting.push(spot);
-      }
-    }
-  });
-
-  it('halves the gap when no spot is the full gap clear of the other items', () => {
-    const nobody = { x: -999, y: -999 };
-    // An item every 60 px leaves no point 40 px from all of them, and room 20 px from each.
-    const waiting = [GROUND_Y - 19, GROUND_Y - 154].flatMap((y) =>
-      Array.from({ length: 17 }, (_, i) => ({ x: i * 60, y })),
-    );
-
-    for (const value of [0, 0.25, 0.5, 0.75, 0.999999]) {
-      const spot = arenaItemSpot(plats, nobody, waiting, rolls(value, value));
-
-      const nearest = Math.min(
-        ...waiting.filter((w) => w.y === spot.y).map((w) => Math.abs(w.x - spot.x)),
-      );
-      expect(nearest).toBeGreaterThanOrEqual(ITEM_GAP_PX / 2 - 1e-6);
-      expect(nearest).toBeLessThan(ITEM_GAP_PX);
-    }
-  });
-
-  it('still returns a spot when every surface is crowded', () => {
-    const crowd = tops.flatMap((top) =>
-      Array.from({ length: 30 }, (_, i) => ({ x: i * 32, y: top - 19 })),
-    );
-
-    const spot = arenaItemSpot(plats, hero, crowd, rolls(0, 0.5));
-
-    expect(spot.y).toBe(GROUND_Y - 19);
-    expect(spot.x).toBeGreaterThanOrEqual(FLOOR_EDGE_PX);
   });
 });
 
@@ -410,17 +469,31 @@ describe('kingLog', () => {
     ],
     [
       () => {
-        kingLog.timedItemPlaced('fullheal', 3, 300, 377);
+        kingLog.itemPlaced({ kind: 'fullheal', source: 'half' }, 3, 300, 377);
       },
-      'timed item placed',
-      { kind: 'fullheal', phase: 3, x: 300, y: 377 },
+      'item placed',
+      { kind: 'fullheal', source: 'half', phase: 3, x: 300, y: 377 },
     ],
     [
       () => {
-        kingLog.miniDefeated('baboon', 500, 127);
+        kingLog.itemQueued({ kind: 'heal', source: 'mini' });
+      },
+      'item queued',
+      { kind: 'heal', source: 'mini' },
+    ],
+    [
+      () => {
+        kingLog.itemGone('rainbow', 'expired');
+      },
+      'item gone',
+      { kind: 'rainbow', reason: 'expired' },
+    ],
+    [
+      () => {
+        kingLog.miniDefeated('baboon', 'queued');
       },
       'mini defeated',
-      { kind: 'baboon', heal: 'dropped', healX: 500, healY: 127 },
+      { kind: 'baboon', heal: 'queued' },
     ],
   ])('records %#: %s', (write, msg, data) => {
     write();

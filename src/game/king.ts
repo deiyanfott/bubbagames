@@ -125,9 +125,9 @@ export function rootWarnMs(i: number): number {
   return 800 + i * 150;
 }
 
-/** True when a rainbow goes on the shelf as the mini boss of this phase (1 to 6) appears. */
-export function placesRainbow(phase: number, rainbowWaiting: boolean): boolean {
-  return phase % 2 === 0 && !rainbowWaiting;
+/** True when a rainbow appears as the mini boss of this phase (1 to 6) does. */
+export function placesRainbow(phase: number): boolean {
+  return phase % 2 === 0;
 }
 
 /** Health a small heal restores: three segments. */
@@ -142,52 +142,135 @@ export function healedHp(kind: 'heal' | 'fullheal', hp: number): number | null {
   return kind === 'fullheal' ? HP_MAX : Math.min(HP_MAX, hp + SMALL_HEAL_HP);
 }
 
-/** What the arena's item timer can place. */
+/** A power-up of King Karrot's arena. */
 export type ArenaItem = 'heal' | 'fullheal' | 'rainbow';
 
-/** When the item timer first places something, in ms of game time from the start of the arena. */
+/** What brought an item: the start of the fight, one of its events or the timer. */
+export type ArenaSource = 'start' | 'mini' | 'half' | 'phase' | 'timed';
+
+/** An item and what brought it. */
+export interface ArenaEntry {
+  readonly kind: ArenaItem;
+  readonly source: ArenaSource;
+}
+
+/** An item not picked up in this long, in ms of game time, disappears. */
+export const ITEM_LIFE_MS = 10000;
+/** An item blinks for this long before it disappears, in ms. */
+export const ITEM_BLINK_MS = 3000;
+/** The earliest the timer places something, in ms of game time from the start of the arena. */
 export const TIMED_ITEM_FIRST_MS = 8000;
-/** The shortest gap between two timed items, in ms. */
-export const TIMED_ITEM_GAP_MIN_MS = 8000;
-/** The longest gap between two timed items, in ms. */
-export const TIMED_ITEM_GAP_MAX_MS = 12000;
-/** The timer places nothing while this many items or more are waiting. */
-export const TIMED_ITEM_MAX_WAITING = 3;
-/** How often each kind is picked, as shares of 100. */
+/** The shortest wait for a timed item after the last one has gone, in ms. */
+export const TIMED_ITEM_GAP_MIN_MS = 4000;
+/** The longest wait for a timed item after the last one has gone, in ms. */
+export const TIMED_ITEM_GAP_MAX_MS = 8000;
+/** How often the timer picks each kind, as shares of 100. */
 export const TIMED_ITEM_SHARES: Readonly<Record<ArenaItem, number>> = {
   heal: 65,
   rainbow: 20,
   fullheal: 15,
 };
 
-/** A random gap before the next timed item, in ms. */
+/** A random wait before the next timed item, in ms. */
 export function timedGapMs(random: () => number = Math.random): number {
   return TIMED_ITEM_GAP_MIN_MS + random() * (TIMED_ITEM_GAP_MAX_MS - TIMED_ITEM_GAP_MIN_MS);
 }
 
 /**
- * The kind of item the timer places, or null when enough are waiting already. With
- * `rainbowBlocked` (one is waiting or running on the hero) only the two heals are picked from.
+ * The kind of item the timer places. With `rainbowActive` (one is running on the hero) only the
+ * two heals are picked from.
  */
 export function timedItemKind(
-  waiting: number,
-  rainbowBlocked: boolean,
+  rainbowActive: boolean,
   random: () => number = Math.random,
-): ArenaItem | null {
-  if (waiting >= TIMED_ITEM_MAX_WAITING) return null;
+): ArenaItem {
   const { heal, rainbow, fullheal } = TIMED_ITEM_SHARES;
-  const rainbowShare = rainbowBlocked ? 0 : rainbow;
+  const rainbowShare = rainbowActive ? 0 : rainbow;
   const roll = random() * (heal + rainbowShare + fullheal);
   if (roll < heal) return 'heal';
   return roll < heal + rainbowShare ? 'rainbow' : 'fullheal';
+}
+
+/** A waiting item is hidden on every other beat of this length while it blinks, in ms. */
+const ITEM_BLINK_BEAT_MS = 120;
+
+/** Whether a waiting item with `msLeft` to live is drawn at game time `now`. */
+export function itemShows(msLeft: number, now: number): boolean {
+  return msLeft > ITEM_BLINK_MS || Math.floor(now / ITEM_BLINK_BEAT_MS) % 2 === 1;
+}
+
+/**
+ * The arena's one power-up slot: what is waiting, what is queued behind it and when the timer
+ * next fills it. Only one item waits at a time. Times are game time, so a pause doesn't count.
+ * A new fight needs a new slot.
+ */
+export class ArenaSlot {
+  private waiting: (ArenaEntry & { readonly expiresAt: number }) | undefined;
+  private readonly queue: ArenaEntry[] = [];
+  private timedAt: number;
+  private timerStarted = false;
+
+  constructor(
+    startedAt: number,
+    private readonly random: () => number = Math.random,
+  ) {
+    this.timedAt = startedAt + TIMED_ITEM_FIRST_MS;
+  }
+
+  /**
+   * An item the fight brings. It replaces whatever waits, except that a waiting full heal is not
+   * given up for a lesser item, which queues behind it instead.
+   */
+  bring(entry: ArenaEntry, now: number): { placed: boolean; replaced?: ArenaItem } {
+    const replaced = this.waiting?.kind;
+    if (replaced === 'fullheal' && entry.kind !== 'fullheal') {
+      this.queue.push(entry);
+      return { placed: false };
+    }
+    this.place(entry, now);
+    return { placed: true, replaced };
+  }
+
+  /** The waiting item was picked up or ran out of time. */
+  empty(now: number) {
+    this.waiting = undefined;
+    if (this.timerStarted) this.timedAt = now + timedGapMs(this.random);
+  }
+
+  /**
+   * Call once a frame. Removes an item whose time is up, then fills an empty slot from the queue
+   * or, when it is due, from the timer.
+   */
+  update(now: number, rainbowActive: boolean): { expired?: ArenaItem; placed?: ArenaEntry } {
+    let expired: ArenaItem | undefined;
+    if (this.waiting && now >= this.waiting.expiresAt) {
+      expired = this.waiting.kind;
+      this.empty(now);
+    }
+    if (this.waiting) return { expired };
+    let next = this.queue.shift();
+    if (!next && now >= this.timedAt) {
+      next = { kind: timedItemKind(rainbowActive, this.random), source: 'timed' };
+      this.timerStarted = true;
+    }
+    if (next) this.place(next, now);
+    return { expired, placed: next };
+  }
+
+  /** How long the waiting item has left, or 0 when none waits. */
+  msLeft(now: number): number {
+    return this.waiting ? this.waiting.expiresAt - now : 0;
+  }
+
+  private place(entry: ArenaEntry, now: number) {
+    this.waiting = { ...entry, expiresAt: now + ITEM_LIFE_MS };
+  }
 }
 
 /** How far a waiting item's centre sits above its floor or shelf. */
 const ITEM_RISE_PX = 19;
 /** Half the width of the widest power-up, so an item never hangs off a shelf end. */
 const ITEM_HALF_PX = 18;
-/** Least sideways distance between two items on one surface, so neither hides the other. */
-export const ITEM_GAP_PX = 40;
 /** An item is not placed this close to the hero, sideways and up or down, so it isn't taken by accident. */
 export const HERO_GAP_X_PX = 60;
 export const HERO_GAP_Y_PX = 55;
@@ -205,15 +288,13 @@ interface Point {
 /** A stretch of x, from `from` up to `to`. */
 type Span = readonly [from: number, to: number];
 
-/** `spans` with everything closer than `gap` to `x` cut out. */
-function cut(spans: readonly Span[], x: number, gap: number): Span[] {
-  return spans.flatMap(([from, to]): Span[] => {
-    const parts: Span[] = [
-      [from, Math.min(to, x - gap)],
-      [Math.max(from, x + gap), to],
-    ];
-    return parts.filter(([a, b]) => b > a);
-  });
+/** `span` with everything closer than `gap` to `x` cut out. */
+function cut([from, to]: Span, x: number, gap: number): Span[] {
+  const parts: Span[] = [
+    [from, Math.min(to, x - gap)],
+    [Math.max(from, x + gap), to],
+  ];
+  return parts.filter(([a, b]) => b > a);
 }
 
 const length = (spans: readonly Span[]) => spans.reduce((sum, [a, b]) => sum + b - a, 0);
@@ -229,17 +310,14 @@ function along(spans: readonly Span[], at: number): number {
 }
 
 /**
- * Where the next rainbow or heal appears in the arena: a random surface that has room (the floor
- * or one of the two low side shelves), then a random x on it, clear of the hero and of the
- * `waiting` items. The top shelf is left out, because the hero with the lowest jump and speed can
- * only just reach it. A fight can leave up to 11 items waiting. Where they leave no spot
- * `ITEM_GAP_PX` clear, half that gap is used, which always has room for them, so none is hidden
- * under another. Ignoring the items altogether only makes sure a spot always comes back.
+ * Where a rainbow or heal appears in the arena: a random surface (the floor or one of the two low
+ * side shelves), then a random x on it, clear of the hero. The top shelf is left out, because the
+ * hero with the lowest jump and speed can only just reach it. The hero is too narrow to block the
+ * whole floor, so there is always a spot.
  */
 export function arenaItemSpot(
   plats: readonly Plat[],
   hero: Point,
-  waiting: readonly Point[],
   random: () => number = Math.random,
 ): Point {
   const lowestShelfY = Math.max(...plats.map((p) => p.y));
@@ -249,21 +327,13 @@ export function arenaItemSpot(
       .filter((p) => p.y === lowestShelfY)
       .map((p) => ({ y: p.y, span: [p.x + ITEM_HALF_PX, p.x + p.w - ITEM_HALF_PX] as Span })),
   ];
-  const clearOfHero = surfaces.map(({ y: top, span }) => {
-    const y = top - ITEM_RISE_PX;
-    const near = Math.abs(hero.y - y) < HERO_GAP_Y_PX;
-    return { y, free: near ? cut([span], hero.x, HERO_GAP_X_PX) : [span] };
-  });
-  const openAt = (gap: number) =>
-    clearOfHero
-      .map(({ y, free }) => ({
-        y,
-        free: waiting.filter((w) => w.y === y).reduce((spans, w) => cut(spans, w.x, gap), free),
-      }))
-      .filter((s) => s.free.length > 0);
-  let choices = openAt(ITEM_GAP_PX);
-  if (choices.length === 0) choices = openAt(ITEM_GAP_PX / 2);
-  if (choices.length === 0) choices = openAt(0);
+  const choices = surfaces
+    .map(({ y: top, span }) => {
+      const y = top - ITEM_RISE_PX;
+      const near = Math.abs(hero.y - y) < HERO_GAP_Y_PX;
+      return { y, free: near ? cut(span, hero.x, HERO_GAP_X_PX) : [span] };
+    })
+    .filter((s) => s.free.length > 0);
   const { y, free } = choices[Math.floor(random() * choices.length)];
   return { x: along(free, random() * length(free)), y };
 }
@@ -295,10 +365,16 @@ export const kingLog = {
   rainbowEnded(phase: number, ms: number) {
     log.info('king', 'rainbow ended', { phase, ms });
   },
-  timedItemPlaced(kind: ArenaItem, phase: number, x: number, y: number) {
-    log.info('king', 'timed item placed', { kind, phase, x, y });
+  itemPlaced({ kind, source }: ArenaEntry, phase: number, x: number, y: number) {
+    log.info('king', 'item placed', { kind, source, phase, x, y });
   },
-  miniDefeated(kind: BossKind, x: number, y: number) {
-    log.info('king', 'mini defeated', { kind, heal: 'dropped', healX: x, healY: y });
+  itemQueued({ kind, source }: ArenaEntry) {
+    log.info('king', 'item queued', { kind, source });
+  },
+  itemGone(kind: ArenaItem, reason: 'expired' | 'replaced') {
+    log.info('king', 'item gone', { kind, reason });
+  },
+  miniDefeated(kind: BossKind, heal: 'placed' | 'queued') {
+    log.info('king', 'mini defeated', { kind, heal });
   },
 };

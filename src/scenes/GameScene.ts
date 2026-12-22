@@ -45,17 +45,18 @@ import {
 import {
   KING_HP,
   MINI_HP,
-  TIMED_ITEM_FIRST_MS,
   REVEAL_MS,
+  ArenaSlot,
   arenaItemSpot,
+  itemShows,
   bossWorld,
   healedHp,
   kingLog,
   miniOrder,
   stopsAtKing,
-  timedGapMs,
-  timedItemKind,
+  type ArenaEntry,
   type ArenaItem,
+  type ArenaSource,
 } from '../game/king';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
 import { GUMBALL_DROP_Y } from '../game/candy';
@@ -337,8 +338,9 @@ export class GameScene extends Phaser.Scene {
   private pinkWarned = false;
   /** A rainbow ran in King Karrot's arena on the last frame, so its end can be logged. */
   private rainbowWasOn = false;
-  /** When King Karrot's item timer next places something, in game time. */
-  private nextItemAt = 0;
+  /** King Karrot's one power-up slot, and the pickup that is in it. */
+  private arena?: ArenaSlot;
+  private arenaPickup?: Phaser.Physics.Arcade.Sprite;
   private lastSaveLogAt = 0;
   private totemZone?: Phaser.GameObjects.Rectangle;
   private exitZone?: Phaser.GameObjects.Rectangle;
@@ -414,6 +416,7 @@ export class GameScene extends Phaser.Scene {
     this.levelDone = false;
     this.dying = false;
     this.boss = this.mini = undefined;
+    this.arena = this.arenaPickup = undefined;
     this.flag = this.totem = this.exitDoor = undefined;
     this.totemZone = this.exitZone = undefined;
     this.inWater = false;
@@ -497,8 +500,8 @@ export class GameScene extends Phaser.Scene {
     this.buildColliders();
     // After the player, so it isn't placed on top of the hero.
     if (this.map === FINAL_MAP) {
-      this.placeArenaItem('heal');
-      this.nextItemAt = this.time.now + TIMED_ITEM_FIRST_MS;
+      this.arena = new ArenaSlot(this.time.now);
+      this.bringArenaItem('heal', 'start');
     }
 
     const cam = this.cameras.main;
@@ -1418,6 +1421,9 @@ export class GameScene extends Phaser.Scene {
       e.destroy();
     });
     this.enemyShots.clear(true, true);
+    // King Karrot's waiting item goes with him, and so does anything queued behind it.
+    this.removeArenaPickup();
+    this.arena = undefined;
     this.time.delayedCall(1300, () => {
       b.destroy();
     });
@@ -1484,57 +1490,75 @@ export class GameScene extends Phaser.Scene {
     mini.begin();
   }
 
-  /** A beaten mini boss drops a small heal somewhere in the arena. */
+  /** A beaten mini boss brings a small heal. */
   onMiniDefeated(mini: Boss) {
     sfx.kill();
     this.burst('boom', mini.x, mini.y, 1.6);
-    const spot = this.placeArenaItem('heal');
-    kingLog.miniDefeated(mini.bossKind, spot.x, spot.y);
+    kingLog.miniDefeated(mini.bossKind, this.bringArenaItem('heal', 'mini'));
     mini.destroy();
     this.mini = undefined;
   }
 
   placeFullHeal() {
-    this.placeArenaItem('fullheal');
+    this.bringArenaItem('fullheal', 'half');
   }
 
   placeRainbow() {
-    const { x, y } = this.placeArenaItem('rainbow');
-    kingLog.rainbowPlaced(this.boss?.phase ?? 0, powerMs('rainbow', this.map), x, y);
+    this.bringArenaItem('rainbow', 'phase');
+  }
+
+  /** An item the fight brings. It may have to wait its turn behind a full heal. */
+  private bringArenaItem(kind: ArenaItem, source: ArenaSource): 'placed' | 'queued' {
+    const entry = { kind, source };
+    const result = this.arena?.bring(entry, this.time.now);
+    if (!result?.placed) {
+      kingLog.itemQueued(entry);
+      return 'queued';
+    }
+    if (result.replaced) {
+      this.removeArenaPickup();
+      kingLog.itemGone(result.replaced, 'replaced');
+    }
+    this.showArenaItem(entry);
+    return 'placed';
+  }
+
+  /** Puts the slot's item at a random spot in the arena. */
+  private showArenaItem(entry: ArenaEntry) {
+    const spot = arenaItemSpot(this.def.plats, this.player);
+    this.arenaPickup = this.dropPower(entry.kind, spot.x, spot.y, true);
+    const phase = this.boss?.phase ?? 0;
+    const x = Math.round(spot.x);
+    kingLog.itemPlaced(entry, phase, x, spot.y);
+    if (entry.kind === 'rainbow')
+      kingLog.rainbowPlaced(phase, powerMs('rainbow', this.map), x, spot.y);
+  }
+
+  private removeArenaPickup() {
+    const s = this.arenaPickup;
+    if (!s) return;
+    this.tweens.killTweensOf(s);
+    s.destroy();
+    this.arenaPickup = undefined;
   }
 
   /**
-   * King Karrot's item timer. It runs while a life is being lost too, and stops with the fight.
-   * A turn with too much already waiting is missed, and the next comes after another gap.
+   * King Karrot's item slot: expiry, the next item and the blink. It runs while a life is being
+   * lost too, and stops with the fight.
    */
   private tickArenaItems(t: number) {
-    if (this.map !== FINAL_MAP || this.levelDone || t < this.nextItemAt) return;
-    this.nextItemAt = t + timedGapMs();
-    const rainbowBlocked = this.has('rainbow') || this.pickupWaiting('rainbow');
-    const kind = timedItemKind(this.pickups.getLength(), rainbowBlocked);
-    if (!kind) return;
-    const { x, y } = this.placeArenaItem(kind);
-    kingLog.timedItemPlaced(kind, this.boss?.phase ?? 0, x, y);
-  }
-
-  /** Puts a rainbow or heal at a random spot in King Karrot's arena, where it stays. */
-  private placeArenaItem(kind: ArenaItem) {
-    const items = this.pickups
-      .getChildren()
-      .filter((s): s is Phaser.Physics.Arcade.Sprite => s instanceof Phaser.Physics.Arcade.Sprite);
-    // `y` bobs, so the spot the item was given is the one to compare.
-    const waiting = items.map((s) => ({ x: s.x, y: s.getData('baseY') as number }));
-    const spot = arenaItemSpot(this.def.plats, this.player, waiting);
-    this.dropPower(kind, spot.x, spot.y, true);
-    return { x: Math.round(spot.x), y: spot.y };
-  }
-
-  /** Is a power-up of this kind lying about? */
-  pickupWaiting(kind: PowerId) {
-    return this.pickups.getChildren().some((s) => s.getData('kind') === kind);
+    if (!this.arena) return;
+    const { expired, placed } = this.arena.update(t, this.has('rainbow'));
+    if (expired) {
+      this.removeArenaPickup();
+      kingLog.itemGone(expired, 'expired');
+    }
+    if (placed) this.showArenaItem(placed);
+    this.arenaPickup?.setVisible(itemShows(this.arena.msLeft(t), t));
   }
 
   // ---------------------------------------------------------------- power-ups
+  /** A `placed` power-up stays until something else removes it. */
   dropPower(kind: PowerId, x: number, y: number, placed = false) {
     const s = this.physics.add.sprite(x, y, `pw_${kind}`);
     this.pickups.add(s);
@@ -1552,6 +1576,7 @@ export class GameScene extends Phaser.Scene {
       duration: 600,
       ease: 'Sine.inOut',
     });
+    return s;
   }
 
   private collectPower(s: Phaser.Physics.Arcade.Sprite) {
@@ -1566,6 +1591,10 @@ export class GameScene extends Phaser.Scene {
     }
     log.info('level', 'power-up', { kind, hero: this.charDef.id });
     s.destroy();
+    if (s === this.arenaPickup) {
+      this.arenaPickup = undefined;
+      this.arena?.empty(this.time.now);
+    }
     if (heals) sfx.heal();
     else sfx.power();
     this.score += 50;
