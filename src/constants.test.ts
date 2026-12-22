@@ -9,7 +9,6 @@ import {
   MAP_ORDER,
   FINAL_MAP,
   difficultyFor,
-  powerMs,
   MAP_TITLES,
   NORMAL_LEVELS,
   SPECIAL_COOLDOWN_MS,
@@ -192,13 +191,7 @@ describe("King Karrot's map", () => {
     for (const map of MAP_ORDER) expect(difficultyFor(map, difficulty)).toBe(difficulty);
   });
 
-  it('cuts rainbow to 5 seconds in his arena only', () => {
-    expect(powerMs('rainbow', FINAL_MAP)).toBe(5000);
-    for (const map of MAP_ORDER) expect(powerMs('rainbow', map), map).toBe(30000);
-  });
-
-  it('leaves the other power-ups at their usual length', () => {
-    expect(powerMs('pink', FINAL_MAP)).toBe(10000);
-    expect(powerMs('blue', 'desert')).toBe(10000);
+  it('keeps rainbow at 30 seconds, as in every world', () => {
+    expect(POWERS.rainbow.ms).toBe(30000);
   });
 });

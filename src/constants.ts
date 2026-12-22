@@ -240,12 +240,6 @@ export const POWERS: Record<PowerId, { label: string; ms: number; color: number;
   fullheal: { label: 'FULL HEAL', ms: 0, color: 0xf7a41d, desc: 'Life bar refilled' },
 };
 
-/** Maps where rainbow lasts a different time from `POWERS.rainbow.ms`. */
-const RAINBOW_MS: Partial<Record<MapId, number>> = { king: 5000 };
-/** How long a power-up lasts on a map. */
-export const powerMs = (kind: PowerId, map: MapId) =>
-  (kind === 'rainbow' ? RAINBOW_MS[map] : undefined) ?? POWERS[kind].ms;
-
 /** What the pink and blue power-ups do on each map. */
 export const POWER_DESC: Partial<Record<MapId, Partial<Record<PowerId, string>>>> = {
   desert: { blue: 'Resist lava' },
