@@ -3,6 +3,7 @@
 // through `useWorldArt` (ADR 0013).
 import type Phaser from 'phaser';
 import { PX, W, H, type MapId } from './constants';
+import type { BossKind } from './game/bosses';
 import { WORLD_BOSS, enemyTextureKeys, worldEnemyKinds } from './game/level';
 import { log } from './log';
 
@@ -576,6 +577,135 @@ const KING: Rows = [
   '..iii..iii..iii...iii...',
 ];
 
+// ---------- Bosses and shots that King Karrot's minis reuse (ADR 0014 decision 5) ----------
+
+type PastBoss = Exclude<BossKind, 'karrot'>;
+
+/** Both frames of each world boss at a given scale. */
+const BOSS_FRAMES: Record<PastBoss, (scale: number) => [HTMLCanvasElement, HTMLCanvasElement]> = {
+  lavaboss: (scale) => [canvasFrom(LAVA_BOSS, scale), canvasFrom(LAVA_BOSS, scale, walk(3))],
+  queen: (scale) => [canvasFrom(QUEEN, scale), canvasFrom(QUEEN, scale, walk(2))],
+  stormking: (scale) => [
+    canvasFrom(KING, scale),
+    canvasFrom(KING, scale, (r) => r.map((row, i) => (i >= 19 ? '.' + row.slice(0, -1) : row))),
+  ],
+  // Second frame: the tentacles sway one way then the other, and the bell dims a shade.
+  empress: (scale) => [
+    canvasFrom(EMPRESS, scale),
+    canvasFrom(EMPRESS, scale, (r) =>
+      r.map((row, i) =>
+        i >= 14 ? (i % 2 ? '.' + row.slice(0, -1) : row.slice(1) + '.') : row.replace(/w/g, 'c'),
+      ),
+    ),
+  ],
+  baboon: (scale) => [canvasFrom(BABOON, scale), canvasFrom(BABOON_BARK, scale)],
+  nutcracker: (scale) => {
+    const frame = (open: boolean) =>
+      pixelCanvas(
+        20,
+        24,
+        (c) => {
+          nutcrackerFrame(c, open);
+        },
+        scale,
+      );
+    return [frame(false), frame(true)];
+  },
+};
+
+/** Adds `<key>_0` and `<key>_1` of a world boss. */
+function addBossFrames(scene: Phaser.Scene, key: string, boss: PastBoss, scale: number) {
+  BOSS_FRAMES[boss](scale).forEach((frame, i) => {
+    add(scene, `${key}_${i}`, frame);
+  });
+}
+
+type BossShot = 'lavaball' | 'bullet' | 'bolt' | 'shock' | 'rock' | 'quake' | 'walnut';
+
+interface ShotArt {
+  w: number;
+  h: number;
+  draw: (c: CanvasRenderingContext2D) => void;
+}
+
+/** The world boss shots, in art pixels. */
+const SHOT_ART: Record<BossShot, ShotArt> = {
+  lavaball: {
+    w: 8,
+    h: 8,
+    draw: (c) => {
+      circle(c, 4, 4, 3, PAL.r);
+      circle(c, 4, 4, 2, PAL.o);
+      dot(c, PAL.Y, 3, 3, 2, 2);
+    },
+  },
+  bullet: {
+    w: 4,
+    h: 3,
+    draw: (c) => {
+      dot(c, PAL.y, 0, 0, 4, 3);
+      dot(c, PAL.Y, 1, 1, 2, 1);
+    },
+  },
+  bolt: {
+    w: 6,
+    h: 18,
+    draw: (c) => {
+      const xs = [3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 3];
+      xs.forEach((x, y) => {
+        dot(c, PAL.Y, x - 1, y, 3, 1);
+        dot(c, PAL.w, x, y, 1, 1);
+      });
+    },
+  },
+  shock: {
+    w: 9,
+    h: 9,
+    draw: (c) => {
+      circle(c, 4, 4, 4, PAL.b);
+      circle(c, 4, 4, 3, PAL.c);
+      circle(c, 4, 4, 1, PAL.w);
+      dot(c, PAL.Y, 4, 0, 1, 1);
+      dot(c, PAL.Y, 0, 4, 1, 1);
+      dot(c, PAL.Y, 8, 4, 1, 1);
+      dot(c, PAL.Y, 4, 8, 1, 1);
+    },
+  },
+  rock: {
+    w: 8,
+    h: 8,
+    draw: (c) => {
+      circle(c, 4, 4, 3, PAL.E);
+      circle(c, 4, 4, 2, PAL.e);
+      dot(c, PAL.i, 2, 2, 2, 1);
+      dot(c, PAL.k, 5, 5, 1, 1);
+    },
+  },
+  quake: {
+    w: 12,
+    h: 12,
+    draw: (c) => {
+      [2, 4, 6, 8, 10, 12, 11, 9, 7, 5, 3, 1].forEach((h, x) => {
+        dot(c, PAL.U, x, 12 - h, 1, h);
+        dot(c, PAL.u, x, 12 - h, 1, Math.min(2, h));
+        dot(c, PAL.n, x, 10, 1, 2);
+      });
+    },
+  },
+  walnut: {
+    w: 8,
+    h: 8,
+    draw: (c) => {
+      paintRows(c, WALNUT, WALNUT_LEGEND);
+    },
+  },
+};
+
+function addShot(scene: Phaser.Scene, key: string, shot: BossShot) {
+  const { w, h, draw } = SHOT_ART[shot];
+  add(scene, key, pixelCanvas(w, h, draw));
+}
+
 /** Everything the Cloud Palace levels and boss use that no other world or menu shows. */
 function cloudWorldArt(scene: Phaser.Scene) {
   add(scene, 'thundercloud_0', canvasFrom(THUNDERCLOUD));
@@ -605,24 +735,9 @@ function cloudWorldArt(scene: Phaser.Scene) {
   add(scene, 'statue_1', canvasFrom(GARGOYLE, PX, statue));
   add(scene, 'stormimp_0', canvasFrom(STORMIMP));
   add(scene, 'stormimp_1', canvasFrom(STORMIMP, PX, walk(1)));
-  add(scene, 'stormking_0', canvasFrom(KING, PX * 2));
-  add(
-    scene,
-    'stormking_1',
-    canvasFrom(KING, PX * 2, (r) => r.map((row, i) => (i >= 19 ? '.' + row.slice(0, -1) : row))),
-  );
+  addBossFrames(scene, 'stormking', 'stormking', PX * 2);
 
-  add(
-    scene,
-    'bolt',
-    pixelCanvas(6, 18, (c) => {
-      const xs = [3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 3];
-      xs.forEach((x, y) => {
-        dot(c, PAL.Y, x - 1, y, 3, 1);
-        dot(c, PAL.w, x, y, 1, 1);
-      });
-    }),
-  );
+  addShot(scene, 'bolt', 'bolt');
   add(
     scene,
     'hail',
@@ -729,7 +844,7 @@ function desertArt(scene: Phaser.Scene) {
     ),
   );
   twoFrames(scene, 'imp', IMP, 1);
-  twoFrames(scene, 'lavaboss', LAVA_BOSS, 3, PX * 2);
+  addBossFrames(scene, 'lavaboss', 'lavaboss', PX * 2);
   desertShapes(scene);
   desertTiles(scene);
   drawDoor(scene, 'exit_desert', PAL.U, PAL.y);
@@ -749,7 +864,7 @@ function tundraArt(scene: Phaser.Scene) {
     canvasFrom(SEAL, PX, (r) => r.map((row, i) => (i === 7 ? row.replace('EEe', 'eEE') : row))),
   );
   twoFrames(scene, 'deckhand', DECKHAND);
-  twoFrames(scene, 'queen', QUEEN, 2, PX * 2);
+  addBossFrames(scene, 'queen', 'queen', PX * 2);
   tundraShapes(scene);
   tundraTiles(scene);
   drawDoor(scene, 'exit_tundra', PAL.i, PAL.c);
@@ -950,30 +1065,8 @@ function coralWorldArt(scene: Phaser.Scene) {
         seaweedFrame(c, 12, 63, phase);
       }),
     );
-  add(scene, 'empress_0', canvasFrom(EMPRESS, PX * 2));
-  // Second frame: the tentacles sway one way then the other, and the bell dims a shade.
-  add(
-    scene,
-    'empress_1',
-    canvasFrom(EMPRESS, PX * 2, (r) =>
-      r.map((row, i) =>
-        i >= 14 ? (i % 2 ? '.' + row.slice(0, -1) : row.slice(1) + '.') : row.replace(/w/g, 'c'),
-      ),
-    ),
-  );
-  add(
-    scene,
-    'shock',
-    pixelCanvas(9, 9, (c) => {
-      circle(c, 4, 4, 4, PAL.b);
-      circle(c, 4, 4, 3, PAL.c);
-      circle(c, 4, 4, 1, PAL.w);
-      dot(c, PAL.Y, 4, 0, 1, 1);
-      dot(c, PAL.Y, 0, 4, 1, 1);
-      dot(c, PAL.Y, 8, 4, 1, 1);
-      dot(c, PAL.Y, 4, 8, 1, 1);
-    }),
-  );
+  addBossFrames(scene, 'empress', 'empress', PX * 2);
+  addShot(scene, 'shock', 'shock');
 
   // Tiles
   const SAND = '#d9b98a',
@@ -1263,30 +1356,10 @@ function forestWorldArt(scene: Phaser.Scene) {
   );
   add(scene, 'evilfairy_0', canvasFrom(EVILFAIRY_UP));
   add(scene, 'evilfairy_1', canvasFrom(EVILFAIRY_DOWN));
-  add(scene, 'baboon_0', canvasFrom(BABOON, PX * 2));
-  add(scene, 'baboon_1', canvasFrom(BABOON_BARK, PX * 2));
+  addBossFrames(scene, 'baboon', 'baboon', PX * 2);
 
-  add(
-    scene,
-    'rock',
-    pixelCanvas(8, 8, (c) => {
-      circle(c, 4, 4, 3, PAL.E);
-      circle(c, 4, 4, 2, PAL.e);
-      dot(c, PAL.i, 2, 2, 2, 1);
-      dot(c, PAL.k, 5, 5, 1, 1);
-    }),
-  );
-  add(
-    scene,
-    'quake',
-    pixelCanvas(12, 12, (c) => {
-      [2, 4, 6, 8, 10, 12, 11, 9, 7, 5, 3, 1].forEach((h, x) => {
-        dot(c, PAL.U, x, 12 - h, 1, h);
-        dot(c, PAL.u, x, 12 - h, 1, Math.min(2, h));
-        dot(c, PAL.n, x, 10, 1, 2);
-      });
-    }),
-  );
+  addShot(scene, 'rock', 'rock');
+  addShot(scene, 'quake', 'quake');
   add(
     scene,
     'thornbolt',
@@ -1773,26 +1846,8 @@ const WALNUT_LEGEND: Record<string, string> = {
 
 /** The boss and his shell, drawn at `PX` x 2 like the Storm King and the Baboon King. */
 function candyBossArt(scene: Phaser.Scene) {
-  for (const [i, open] of [false, true].entries())
-    add(
-      scene,
-      `nutcracker_${i}`,
-      pixelCanvas(
-        20,
-        24,
-        (c) => {
-          nutcrackerFrame(c, open);
-        },
-        PX * 2,
-      ),
-    );
-  add(
-    scene,
-    'walnut',
-    pixelCanvas(8, 8, (c) => {
-      paintRows(c, WALNUT, WALNUT_LEGEND);
-    }),
-  );
+  addBossFrames(scene, 'nutcracker', 'nutcracker', PX * 2);
+  addShot(scene, 'walnut', 'walnut');
 }
 
 /** Everything the Sugarplum Peaks floor, platforms, exit and backgrounds need. */
@@ -1958,15 +2013,7 @@ function desertShapes(scene: Phaser.Scene) {
       dot(c, PAL.Y, 2, 2);
     }),
   );
-  add(
-    scene,
-    'lavaball',
-    pixelCanvas(8, 8, (c) => {
-      circle(c, 4, 4, 3, PAL.r);
-      circle(c, 4, 4, 2, PAL.o);
-      dot(c, PAL.Y, 3, 3, 2, 2);
-    }),
-  );
+  addShot(scene, 'lavaball', 'lavaball');
 }
 
 /** Tundra projectiles, the icicle and the pirate ship. */
@@ -1996,14 +2043,7 @@ function tundraShapes(scene: Phaser.Scene) {
       dot(c, PAL.E, 3, 2, 2, 1);
     }),
   );
-  add(
-    scene,
-    'bullet',
-    pixelCanvas(4, 3, (c) => {
-      dot(c, PAL.y, 0, 0, 4, 3);
-      dot(c, PAL.Y, 1, 1, 2, 1);
-    }),
-  );
+  addShot(scene, 'bullet', 'bullet');
   const icicle = pixelCanvas(6, 16, (c) => {
     dot(c, PAL.k, 0, 0, 6, 1);
     for (let y = 1; y < 16; y++) {
@@ -2605,80 +2645,382 @@ function drawCoralBackground(scene: Phaser.Scene) {
   );
 }
 
+// ---------- King Karrot (final boss) ----------
+const KARROT_LEGEND: Record<string, string> = {
+  k: '#3a1a12',
+  o: '#f77622',
+  O: '#be4a1e',
+  h: '#feae34',
+  g: '#3e8948',
+  G: '#63c74d',
+  d: '#265c42',
+  L: '#c8e88a',
+  l: '#7fb850',
+  D: '#4f7a30',
+  e: '#1a1a2e',
+  r: '#e4a672',
+};
+
 /**
- * Stand-in art for King Karrot's arena: plain shapes, so it loads and can be played. ADR 0014
- * step B2 replaces all of it and adds the mini bosses, shots and heals.
+ * King Karrot's face and body below his leaves, facing right: a woven leaf crown, stern brows over
+ * small eyes, a short lettuce cape and two stubby root feet.
  */
-function kingArt(scene: Phaser.Scene) {
-  for (const frame of [0, 1]) {
-    add(
-      scene,
-      `karrot_${frame}`,
-      // The Evil Pirate Queen's frame size, so her body box fits.
-      pixelCanvas(
-        22,
-        23,
-        (c) => {
-          dot(c, PAL.g, 7, frame, 8, 5);
-          for (let y = 5; y < 23; y++) {
-            const half = 9 - Math.floor((y - 5) / 3);
-            dot(c, PAL.o, 11 - half, y, half * 2, 1);
-          }
-          dot(c, PAL.k, 7, 9, 2, 2);
-          dot(c, PAL.k, 13, 9, 2, 2);
-        },
-        PX * 2,
-      ),
-    );
+const KARROT_BODY: Rows = [
+  '.....kGGddGGddGGk.....',
+  '.....kddGGddGGddk.....',
+  '.....khhooooooOOk.....',
+  '.....khkkooookkOk.....',
+  '.....khookookooOk.....',
+  '.....khooeooeooOk.....',
+  '.....khooooooooOk.....',
+  '.....khookkkkooOk.....',
+  '...DDkhokooookoOkDD...',
+  '..DLLLDkhooooOkDLLLD..',
+  '..DLlLLLDDooDDLLLlLD..',
+  '.DLLlLDkhOOooOOkDLlLD.',
+  '.DLlLLDkhooooOOkDLLlD.',
+  '.DLLlLD.khOOooOkDLlLD.',
+  '.DLlLLD.khoooOOkDLLlD.',
+  '..DD.DD..khooOk..DD.D.',
+  '........krrkkrrk......',
+  '......krrrk..krrrk....',
+  '......kkkkk..kkkkk....',
+];
+/** Frame 0: the leaves stand tall. */
+const KARROT_LEAVES: Rows = [
+  '..........GG..........',
+  '....GG....Gg....GG....',
+  '.....GG..gGGg..GG.....',
+  '......gg.gGgg.gg......',
+];
+/** Frame 1: the leaves are thrown forward and low, for the crown shake and the charge. */
+const KARROT_LEAVES_LOWERED: Rows = [
+  '......................',
+  '...........gGGGGg.....',
+  '......ggGGGGggGGGGGG..',
+  '.....gGGggggGGggg..GG.',
+];
+
+/** A baby carrot, the volley shot. */
+const BABY_CARROT: Rows = [
+  '.g.G.g.',
+  '..gGg..',
+  '.kkgkk.',
+  'khooOOk',
+  'khoooOk',
+  '.khoOk.',
+  '.khoOk.',
+  '..khk..',
+  '..kok..',
+  '...k...',
+];
+/** A root that bursts from the floor, 72 px tall (spec: 70 px). */
+const ROOT: Rows = [
+  '....k.....',
+  '....kk....',
+  '...kuk....',
+  '...kusk...',
+  '...kusk...',
+  '..kusnk...',
+  '..kusnk.k.',
+  '..kusnkksk',
+  '..kussnsk.',
+  '...kusnk..',
+  '...kusnk..',
+  '.k.kusnk..',
+  'kskkusnk..',
+  '.kssusnk..',
+  '..kkusnnk.',
+  '...kusnnk.',
+  '..kuussnk.',
+  '..kusnsnk.',
+  '..kussnnk.',
+  '.kuussnnk.',
+  '.kusnssnnk',
+  'kuussnnsnk',
+  'kusnssnnnk',
+  'kussnnsnnk',
+];
+const ROOT_LEGEND: Record<string, string> = {
+  k: '#2a140c',
+  u: '#ead4aa',
+  s: '#c28569',
+  n: '#8a4f38',
+};
+
+/** The stomp shockwave: a crest of flying soil, about 36 px tall. */
+function soilWaveFrame(c: CanvasRenderingContext2D) {
+  [3, 7, 5, 10, 12, 8, 11, 6, 9, 4, 6, 2].forEach((h, x) => {
+    dot(c, '#2a140c', x, 12 - h, 1, h);
+    if (h > 2) dot(c, '#b86f50', x, 13 - h, 1, h - 2);
+    if (h > 5) dot(c, '#ead4aa', x, 13 - h, 1, 2);
+  });
+  // Clods thrown ahead of the crest.
+  dot(c, '#ead4aa', 1, 4, 2, 2);
+  dot(c, '#b86f50', 10, 1, 2, 2);
+}
+
+/** The shield: a faint glowing ring with carrot leaves around it, wide enough to circle him. */
+function leafShieldFrame(c: CanvasRenderingContext2D) {
+  const mid = 29;
+  for (let a = 0; a < 360; a += 2) {
+    const rad = (a * Math.PI) / 180;
+    const at = (r: number) => [
+      Math.round(mid + Math.cos(rad) * r),
+      Math.round(mid + Math.sin(rad) * r),
+    ];
+    const [gx, gy] = at(24);
+    dot(c, 'rgba(254,231,97,0.45)', gx, gy, 2, 2);
   }
+  // Twelve carrot-leaf sprigs: a stalk pointing outward with a pair of leaflets.
+  for (let i = 0; i < 12; i++) {
+    const turn = (i * Math.PI) / 6;
+    const at = (r: number, offset: number, colour: string) => {
+      const x = Math.round(mid + Math.cos(turn + offset) * r),
+        y = Math.round(mid + Math.sin(turn + offset) * r);
+      dot(c, colour, x - 1, y - 1, 2, 2);
+    };
+    for (const r of [22, 24, 26]) at(r, 0, '#265c42');
+    for (const side of [-0.1, 0.1]) {
+      at(25, side, '#3e8948');
+      at(27, side * 1.3, '#63c74d');
+    }
+    at(28, 0, '#63c74d');
+  }
+}
+
+/** The small heal: a green orb with a white leaf. */
+const HEAL: Rows = [
+  '............',
+  '....kkkk....',
+  '..kkGGGGkk..',
+  '..kGGGGGwk..',
+  '.kGGGwwwwGk.',
+  '.kGGwwgwwGk.',
+  '.kGwwgwwwGk.',
+  '.kGwgwwwGGk.',
+  '..kgwwwGGk..',
+  '..kwGGGGkk..',
+  '....kkkk....',
+  '............',
+];
+/** The full heal: a larger golden orb with a white heart, and a sparkle outside its outline. */
+const FULL_HEAL: Rows = [
+  '...kkkkk..w.',
+  '..kyyyyykwww',
+  '.kyyyyyyyyw.',
+  'kyywwywwyyk.',
+  'kywwwwwwwyk.',
+  'kywwwwwwwyk.',
+  'kyywwwwwyyk.',
+  'kyyywwwyyyk.',
+  'kyyyywyyyyk.',
+  '.kyyyyyyyk..',
+  '..kyyyyyk...',
+  '...kkkkk....',
+];
+const HEAL_LEGEND: Record<string, string> = {
+  k: '#1a1a2e',
+  G: '#3e8948',
+  g: '#265c42',
+  y: '#f7a41d',
+  w: '#ffffff',
+};
+
+/** Draws a pixel map with its own colour legend. */
+function mapCanvas(rows: Rows, legend: Record<string, string>, scale = PX) {
+  return pixelCanvas(
+    Math.max(...rows.map((r) => r.length)),
+    rows.length,
+    (c) => {
+      paintRows(c, rows, legend);
+    },
+    scale,
+  );
+}
+
+/** King Karrot, the six mini bosses, every shot in the arena and the two heals. */
+function kingSpriteArt(scene: Phaser.Scene) {
+  [KARROT_LEAVES, KARROT_LEAVES_LOWERED].forEach((leaves, i) => {
+    add(scene, `karrot_${i}`, mapCanvas([...leaves, ...KARROT_BODY], KARROT_LEGEND, PX * 2));
+  });
+  const minis: readonly PastBoss[] = [
+    'lavaboss',
+    'queen',
+    'stormking',
+    'empress',
+    'baboon',
+    'nutcracker',
+  ];
+  for (const boss of minis) addBossFrames(scene, `mini_${boss}`, boss, PX);
+  const shots: readonly BossShot[] = [
+    'lavaball',
+    'bullet',
+    'bolt',
+    'shock',
+    'rock',
+    'quake',
+    'walnut',
+  ];
+  for (const shot of shots) addShot(scene, `mini_${shot}`, shot);
+
+  add(scene, 'babycarrot', mapCanvas(BABY_CARROT, KARROT_LEGEND));
+  add(scene, 'root', mapCanvas(ROOT, ROOT_LEGEND));
+  add(scene, 'soilwave', pixelCanvas(12, 12, soilWaveFrame));
+  add(scene, 'leafshield', pixelCanvas(59, 59, leafShieldFrame));
+  add(scene, 'pw_heal', mapCanvas(HEAL, HEAL_LEGEND));
+  add(scene, 'pw_fullheal', mapCanvas(FULL_HEAL, HEAL_LEGEND));
+}
+
+/** Tilled garden soil with sprouts, the dark soil below it and the crate shelf. */
+function kingTiles(scene: Phaser.Scene) {
+  const SOIL = '#6b4030',
+    SOIL_DARK = '#452a22',
+    SOIL_LIGHT = '#8a5a3c';
   add(
     scene,
     'king_top',
     pixelCanvas(16, 16, (c) => {
-      dot(c, PAL.N, 0, 0, 16, 16);
-      dot(c, PAL.g, 0, 0, 16, 2);
+      noiseFill(c, 16, 16, SOIL, [SOIL_DARK, SOIL_LIGHT], 41);
+      // Furrows: a light ridge and a dark trough every 8 px.
+      for (const x of [0, 8]) {
+        dot(c, SOIL_LIGHT, x, 0, 5, 3);
+        dot(c, SOIL_DARK, x + 5, 0, 3, 3);
+      }
+      for (const x of [2, 10]) {
+        dot(c, '#63c74d', x - 1, 0, 1, 1);
+        dot(c, '#63c74d', x + 1, 0, 1, 1);
+        dot(c, '#3e8948', x, 1, 1, 2);
+      }
     }),
   );
   add(
     scene,
     'king_fill',
     pixelCanvas(16, 16, (c) => {
-      dot(c, PAL.N, 0, 0, 16, 16);
-      dot(c, PAL.k, 3, 5, 2, 2);
-      dot(c, PAL.k, 11, 12, 2, 2);
+      noiseFill(c, 16, 16, SOIL_DARK, ['#33201c', SOIL], 43);
+      dot(c, '#8a5a3c', 3, 2, 1, 4);
+      dot(c, '#8a5a3c', 4, 5, 1, 3);
+      dot(c, '#8a5a3c', 2, 4, 1, 1);
+      dot(c, '#6b4030', 11, 8, 1, 4);
+      dot(c, '#6b4030', 12, 11, 2, 1);
     }),
   );
   add(
     scene,
     'plat_king',
     pixelCanvas(16, 8, (c) => {
-      dot(c, PAL.n, 0, 0, 16, 8);
-      dot(c, PAL.k, 0, 7, 16, 1);
+      dot(c, '#3a2418', 0, 0, 16, 8);
+      dot(c, '#e4a672', 0, 0, 16, 2);
+      dot(c, '#b86f50', 1, 3, 14, 2);
+      dot(c, '#b86f50', 1, 6, 14, 1);
+      // Corner posts and nails.
+      dot(c, '#e4a672', 0, 2, 2, 6);
+      dot(c, '#e4a672', 14, 2, 2, 6);
+      dot(c, '#3a2418', 1, 1);
+      dot(c, '#3a2418', 14, 1);
     }),
   );
-  const aw = W / PX,
-    ah = H / PX;
+}
+
+/** A dim crate for the throne, `w` by `h` art pixels with a plank frame and one brace. */
+function throneCrate(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  dot(c, '#2e1c24', x, y, w, h);
+  dot(c, '#6a4438', x + 1, y + 1, w - 2, h - 2);
+  dot(c, '#4f3030', x + 3, y + 3, w - 6, h - 6);
+  for (let i = 3; i < w - 3; i++)
+    dot(c, '#6a4438', x + i, y + h - 4 - Math.round(((i - 3) * (h - 7)) / (w - 6)), 1, 2);
+}
+
+/** Dusk sky, a walled vegetable garden, and giant leaves around a throne of crates. */
+function drawKingBackground(scene: Phaser.Scene) {
+  // The floor covers everything below this row, so scenery stands on it.
+  const floor = 132;
   add(
     scene,
     'bg_king_sky',
     pixelCanvas(aw, ah, (c) => {
-      dot(c, '#3b2a4f', 0, 0, aw, ah);
+      bands(c, ['#2a1d3d', '#332347', '#3b2a4f', '#4d3159', '#6b3b5e', '#8f4b5c'], 0, floor);
+      dot(c, '#8f4b5c', 0, floor, aw, ah - floor);
+      for (let i = 0; i < 40; i++)
+        dot(c, i % 3 ? '#8b7ba8' : '#ead4aa', (i * 71 + 13) % aw, (i * 37 + 5) % 60);
+      circle(c, 62, 40, 11, '#ead4aa');
+      circle(c, 67, 37, 10, '#332347');
     }),
   );
   add(
     scene,
     'bg_king_far',
     pixelCanvas(aw, ah, (c) => {
-      dot(c, '#2a1f3a', 0, 100, aw, ah - 100);
+      // The garden wall, brick by brick, with a coping stone along the top and an arched gate.
+      const top = 82;
+      dot(c, '#3f2b48', 0, top, aw, ah - top);
+      dot(c, '#5c4262', 0, top - 3, aw, 3);
+      for (let y = top + 6, row = 0; y < floor; y += 7, row++) {
+        dot(c, '#33223c', 0, y, aw, 1);
+        for (let x = row % 2 ? 0 : 8; x < aw; x += 16) dot(c, '#33223c', x, y - 6, 1, 6);
+      }
+      for (let x = 20; x < aw; x += 70) {
+        dot(c, '#5c4262', x, top - 12, 8, 12);
+        circle(c, x + 4, top - 15, 4, '#5c4262');
+      }
+      // A stone arch around the gate.
+      circle(c, 236, 100, 17, '#5c4262');
+      dot(c, '#5c4262', 219, 100, 35, floor - 100);
+      circle(c, 236, 100, 14, '#1f1630');
+      dot(c, '#1f1630', 222, 100, 29, floor - 100);
+      for (let x = 226; x < 250; x += 6) dot(c, '#5c4262', x, 90, 1, floor - 90);
+      // Bean poles with climbing vines in front of the wall.
+      for (const x of [34, 48, 62, 270, 284, 298]) {
+        dot(c, '#6a4a48', x, 92, 1, floor - 92);
+        for (let y = 96; y < floor - 6; y += 6) dot(c, '#2f5a48', x - 2 + (y % 4), y, 4, 3);
+      }
+      // A row of cabbages.
+      for (let x = 8; x < aw; x += 22) {
+        circle(c, x, floor - 4, 6, '#2f5a48');
+        circle(c, x, floor - 5, 3, '#3d6e54');
+      }
     }),
   );
   add(
     scene,
     'bg_king_near',
     pixelCanvas(aw, ah, (c) => {
-      for (let x = 0; x < aw; x += 40) dot(c, '#1f4a33', x, 118, 24, ah - 118);
+      // The throne: a high back and two arms of stacked crates.
+      throneCrate(c, 144, 68, 32, 22);
+      throneCrate(c, 148, 89, 24, 21);
+      throneCrate(c, 120, 110, 22, 22);
+      throneCrate(c, 142, 109, 36, 23);
+      throneCrate(c, 178, 110, 22, 22);
+      for (const x of [144, 160, 173]) {
+        dot(c, '#3d6e54', x, 60, 3, 8);
+        dot(c, '#3d6e54', x - 3, 62, 3, 3);
+        dot(c, '#3d6e54', x + 3, 62, 3, 3);
+      }
+      // Giant leaves rising from both edges.
+      const leaf = (x: number, len: number, lean: number) => {
+        for (let y = 0; y < len; y++) {
+          const t = y / len;
+          const half = Math.round(Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) * len * 0.2);
+          const cx = Math.round(x + lean * t * t);
+          dot(c, '#24493a', cx - half, floor - y, half * 2 + 1, 1);
+          dot(c, '#2f5a48', cx - half, floor - y, half, 1);
+          dot(c, '#4a7a58', cx, floor - y);
+        }
+      };
+      leaf(6, 92, -12);
+      leaf(30, 56, 18);
+      leaf(314, 98, 12);
+      leaf(286, 50, -20);
     }),
   );
+}
+
+/** Everything King Karrot's arena uses that no other world or menu shows. */
+function kingWorldArt(scene: Phaser.Scene) {
+  kingSpriteArt(scene);
+  kingTiles(scene);
+  drawKingBackground(scene);
 }
 
 const BACKGROUND_LAYERS = ['sky', 'far', 'near'] as const;
@@ -2694,7 +3036,7 @@ const WORLD_ART: Partial<Record<MapId, (scene: Phaser.Scene) => void>> = {
   coral: coralWorldArt,
   forest: forestWorldArt,
   candy: candyWorldArt,
-  king: kingArt,
+  king: kingWorldArt,
 };
 
 /** The two worlds the Title, menu and Controls screens show. */
