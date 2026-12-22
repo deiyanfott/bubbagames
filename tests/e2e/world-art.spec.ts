@@ -12,6 +12,7 @@ import {
   expectArt,
   GAME_WAIT_MS,
   gameSnapshot,
+  hasSave,
   holdUntil,
   logEntries,
   missingTextures,
@@ -225,7 +226,7 @@ test('the Controls screen shows the menu worlds and the desert sky', async ({ pa
   expect(skies).toContain('bg_desert_sky');
 });
 
-test('VICTORY after King Karrot shows the menu worlds, and ENTER returns to the Title', async ({
+test('beating King Karrot shows VICTORY with the menu worlds and erases the save', async ({
   page,
 }) => {
   await installScene(page);
@@ -234,8 +235,10 @@ test('VICTORY after King Karrot shows the menu worlds, and ENTER returns to the 
   await waitForScene(page, 'Game');
   const kingTextures = await worldTextureCount(page, 'king');
   expect(await worldArtLog(page)).toEqual([{ maps: 'king', drawn: kingTextures, removed: 0 }]);
+  expect(await hasSave(page)).toBe(true);
   await defeatKing(page);
   await waitForScene(page, 'Victory');
+  await expect.poll(() => hasSave(page)).toBe(false);
   await expectArt(page, MENU_KEYS);
   expect((await worldArtLog(page)).slice(1)).toEqual([
     {

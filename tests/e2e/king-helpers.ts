@@ -17,6 +17,7 @@ export interface KingScene {
   lives: number;
   score: number;
   facing: number;
+  dying: boolean;
   invulnUntil: number;
   time: { now: number };
   powers: { rainbow: number };
@@ -32,6 +33,7 @@ export interface KingScene {
   arenaPickup?: { x: number; y: number };
   arena?: { random: () => number };
   pickups: { getLength: () => number };
+  enemyShots: { getChildren: () => readonly { texture: { key: string } }[] };
   enemyShot: (
     key: string,
     x: number,
@@ -40,7 +42,7 @@ export interface KingScene {
     vy: number,
     gravity: boolean,
   ) => { x: number; active: boolean };
-  hudText: { diff: { text: string } };
+  hudText: { diff: { text: string }; boss: { text: string }; mini: { text: string } };
   loseLife: (cause: string) => void;
   placeFullHeal: () => void;
   placeRainbow: () => void;
@@ -52,6 +54,11 @@ export interface KingBoss {
   hp: number;
   phase: number;
   state: string;
+  /** Game time when the move began. */
+  stateAt: number;
+  /** How far the move has got. In a volley it is the number of carrots thrown. */
+  step: number;
+  startRoots: () => void;
   invulnerable: boolean;
   stunnedUntil: number;
   takeDamage: (n: number) => void;

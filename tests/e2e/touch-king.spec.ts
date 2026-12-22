@@ -59,6 +59,8 @@ test('a minion phase is played with the pads', async ({ page }) => {
       if (g.boss) g.boss.hp = 167;
       let weakened = false;
       g.events.on('update', () => {
+        // His health on every shielded frame, so the last one is what it was as the shield drops.
+        if (g.boss?.invulnerable) (window as unknown as { __hp: number }).__hp = g.boss.hp;
         const target = g.mini ?? (g.boss?.invulnerable === false ? g.boss : undefined);
         if (!target) return;
         if (g.mini && !weakened) {
@@ -79,46 +81,55 @@ test('a minion phase is played with the pads', async ({ page }) => {
   await fingers.up(1);
 
   expect((await logged(page, 'mini defeated')).map((e) => e.data?.kind)).toEqual(['lavaboss']);
-  expect(await page.evaluate(() => scene().boss?.hp)).toBeLessThanOrEqual(166);
+  const [start] = await logged(page, 'phase start');
+  expect(start.data?.hp).toBe(166);
+  expect(await page.evaluate(() => (window as unknown as { __hp: number }).__hp)).toBe(
+    start.data?.hp,
+  );
 });
 
-test('a held tap reaches an item on a side shelf', async ({ page }) => {
-  await openArena(page);
-  const fingers = await Fingers.on(page);
-  // Spots are random, so floor items are cleared away until one lands on a shelf.
-  let item = await waitingItem(page);
-  for (let i = 0; i < 30 && item.y !== SHELF_ITEM_Y; i++) {
-    await takeItem(page);
-    await page.evaluate(() => {
-      scene().placeRainbow();
+test.describe('the side shelf', () => {
+  // The same touches and jump as held upright, so one orientation is enough (CI time).
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < (viewport?.height ?? 0), 'landscape only');
+
+  test('a held tap reaches an item on a side shelf', async ({ page }) => {
+    await openArena(page);
+    const fingers = await Fingers.on(page);
+    // Spots are random, so floor items are cleared away until one lands on a shelf.
+    let item = await waitingItem(page);
+    for (let i = 0; i < 30 && item.y !== SHELF_ITEM_Y; i++) {
+      await takeItem(page);
+      await page.evaluate(() => {
+        scene().placeRainbow();
+      });
+      item = await waitingItem(page);
+    }
+    expect(item.y).toBe(SHELF_ITEM_Y);
+    // Under the shelf, on the floor, with an empty bar so a heal can be taken.
+    await page.evaluate(
+      ([x, ground]) => {
+        const g = scene();
+        g.hp = 1;
+        g.player.setPosition(x, ground - 30);
+        g.player.body.setVelocity(0, 0);
+      },
+      [Number(item.x), GROUND_Y] as const,
+    );
+    await page.waitForFunction(() => scene().player.body.blocked.down, undefined, {
+      timeout: GAME_WAIT_MS,
+      polling: 'raf',
     });
-    item = await waitingItem(page);
-  }
-  expect(item.y).toBe(SHELF_ITEM_Y);
-  // Under the shelf, on the floor, with an empty bar so a heal can be taken.
-  await page.evaluate(
-    ([x, ground]) => {
-      const g = scene();
-      g.hp = 1;
-      g.player.setPosition(x, ground - 30);
-      g.player.body.setVelocity(0, 0);
-    },
-    [Number(item.x), GROUND_Y] as const,
-  );
-  await page.waitForFunction(() => scene().player.body.blocked.down, undefined, {
-    timeout: GAME_WAIT_MS,
-    polling: 'raf',
+    expect(await page.evaluate(() => scene().arenaPickup !== undefined)).toBe(true);
+    const taken = (await logged(page, 'power-up')).length;
+
+    await fingers.down(1, PAD.openSky.x, PAD.openSky.y);
+    await page.waitForFunction(
+      (n) => window.__log.entries().filter((e) => e.msg === 'power-up').length > n,
+      taken,
+      { timeout: GAME_WAIT_MS, polling: 'raf' },
+    );
+    await fingers.up(1);
+
+    expect((await logged(page, 'power-up')).at(-1)?.data?.kind).toBe(item.kind);
   });
-  expect(await page.evaluate(() => scene().arenaPickup !== undefined)).toBe(true);
-  const taken = (await logged(page, 'power-up')).length;
-
-  await fingers.down(1, PAD.openSky.x, PAD.openSky.y);
-  await page.waitForFunction(
-    (n) => window.__log.entries().filter((e) => e.msg === 'power-up').length > n,
-    taken,
-    { timeout: GAME_WAIT_MS, polling: 'raf' },
-  );
-  await fingers.up(1);
-
-  expect((await logged(page, 'power-up')).at(-1)?.data?.kind).toBe(item.kind);
 });

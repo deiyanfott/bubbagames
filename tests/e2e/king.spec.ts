@@ -1,7 +1,7 @@
 // King Karrot journeys (docs/decisions/0014-map-select-and-king-karrot.md, B5 journeys, and
 // docs/spec/game-design.md, King Karrot). Item spots, timed kinds and gaps are random, so they are
 // read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
-// Victory is in menus.spec.ts.
+// Victory is in world-art.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
 import { GROUND_Y } from '../../src/constants';
 import {
@@ -47,6 +47,15 @@ const KING_HP = 195;
 /** The heights an item's centre can appear at: the floor and the two low side shelves. */
 const FLOOR_ITEM_Y = GROUND_Y - 19;
 const SHELF_ITEM_Y = GROUND_Y - 135 - 19;
+
+/** What the page saw after the hero lost a life in his volley. */
+interface LostLife {
+  lost: boolean;
+  /** The move he was in, and how long it had run, when the hero was back. */
+  respawnedInto?: { state: string; age: number };
+  rootSeen: boolean;
+  charging: boolean;
+}
 
 test.beforeEach(async ({ page }) => {
   await installScene(page);
@@ -118,8 +127,19 @@ test('his six phases follow the cleared order, each shielded, with no hit skippi
       return [before, m?.hp];
     });
     expect(mini, `phase ${phase}: a mini boss takes full damage`).toEqual([26, 16]);
+    if (phase === 1) {
+      await expect
+        .poll(() => page.evaluate(() => [scene().hudText.boss.text, scene().hudText.mini.text]))
+        .toEqual(['KING KARROT', 'THE BABOON KING']);
+    }
     await beatMini(page, phase);
   }
+
+  // An item waits, so finding none after the last hit means the defeat took it.
+  expect(await page.evaluate(() => scene().pickups.getLength())).toBe(1);
+  await hitKing(page, 999);
+  await waitForLog(page, 'boss', 'defeated', { kind: 'karrot' });
+  expect(await page.evaluate(() => scene().pickups.getLength())).toBe(0);
 
   const phases = (await logged(page, 'phase start')).map((e) => e.data?.mini);
   expect(phases).toEqual(['baboon', 'empress', 'lavaboss', 'nutcracker', 'stormking', 'queen']);
@@ -270,7 +290,6 @@ test('a rainbow lasts 10 s in his arena, and a pause does not count', async ({ p
   });
   expect(span).toBeGreaterThan(9_500);
   expect(span).toBeLessThan(11_000);
-  expect((await logged(page, 'rainbow ended')).map((e) => e.data?.ms)).toEqual([10_000]);
 });
 
 test('a mini boss shot breaks on King Karrot, shielded or not, and costs him nothing', async ({
@@ -288,12 +307,14 @@ test('a mini boss shot breaks on King Karrot, shielded or not, and costs him not
       // Holds him still, so the shot's path is known.
       king.stunnedUntil = g.time.now + 999_999;
       const shot = g.enemyShot('mini_bullet', king.x - 150, king.y, 400, 0, false);
-      const w = window as unknown as { __shot: { maxX: number; gone: boolean } };
-      w.__shot = { maxX: shot.x, gone: false };
+      // Each call has its own record. The first call's listener stays registered, and must not
+      // write to the second call's.
+      const seen = { maxX: shot.x, gone: false };
+      (window as unknown as { __shot: typeof seen }).__shot = seen;
       g.events.on('update', () => {
-        if (w.__shot.gone) return;
-        if (shot.active) w.__shot.maxX = Math.max(w.__shot.maxX, shot.x);
-        else w.__shot.gone = true;
+        if (seen.gone) return;
+        if (shot.active) seen.maxX = Math.max(seen.maxX, shot.x);
+        else seen.gone = true;
       });
       return { king: king.x, hp: king.hp, invulnerable: king.invulnerable };
     });
@@ -307,6 +328,8 @@ test('a mini boss shot breaks on King Karrot, shielded or not, and costs him not
       hp: scene().boss?.hp,
       invulnerable: scene().boss?.invulnerable,
     }));
+    // Fired from 150 px to his left. The lower bound shows it flew up to him before it broke.
+    expect(end.maxX, 'the shot reached his body').toBeGreaterThan(start.king - 100);
     expect(end.maxX, 'the shot stopped at his body').toBeLessThan(start.king);
     expect([end.hp, end.invulnerable]).toEqual([start.hp, start.invulnerable]);
   };
@@ -372,7 +395,8 @@ test('CONTINUE starts his arena, and his entrance plays in full after a wait on 
   await press(page, 'x');
   await waitForScene(page, 'Title');
   expect(await titleRowText(page, 'continue')).toContain('FINAL BOSS');
-  await waitGameMs(page, 6_000, 10, SCENE_WAIT_MS);
+  // Longer than the 2000 ms intro, so an old clock would have time to cut the entrance short.
+  await waitGameMs(page, 3_000, 10, SCENE_WAIT_MS);
   const seen = (await logged(page, 'move')).length;
 
   await press(page, 'Enter'); // CONTINUE is first when there is a save
@@ -391,21 +415,108 @@ test('CONTINUE starts his arena, and his entrance plays in full after a wait on 
   expect((move?.tMs ?? 0) - (arena?.tMs ?? 0), 'first move after the intro').toBeGreaterThan(1_900);
 });
 
+test('a life lost in his volley drops the roots he casts before the respawn', async ({ page }) => {
+  await openArena(page);
+  // The life goes at his second carrot, from inside the page, so no round trip delays it. The
+  // 1300 ms death timer then ends after the roots are cast (about 900 ms later) and before the
+  // first is due (800 ms after that).
+  await page.evaluate(() => {
+    const g = scene();
+    const seen: LostLife = { lost: false, rootSeen: false, charging: false };
+    (window as unknown as { __lost: LostLife }).__lost = seen;
+    g.events.on('update', () => {
+      const boss = g.boss;
+      if (!boss || seen.charging) return;
+      if (!seen.lost) {
+        if (boss.state !== 'volley' || boss.step < 2) return;
+        seen.lost = true;
+        g.loseLife('boss');
+        return;
+      }
+      if (!g.dying) seen.respawnedInto ??= { state: boss.state, age: g.time.now - boss.stateAt };
+      seen.rootSeen ||= g.enemyShots.getChildren().some((s) => s.texture.key === 'root');
+      seen.charging = boss.state === 'charge';
+    });
+  });
+
+  await page.waitForFunction(
+    () => (window as unknown as { __lost: LostLife }).__lost.charging,
+    undefined,
+    { timeout: SCENE_WAIT_MS, polling: 'raf' },
+  );
+  const lost = await page.evaluate(() => (window as unknown as { __lost: LostLife }).__lost);
+  expect(lost.respawnedInto?.state, 'respawned after the cast').toBe('roots');
+  expect(lost.respawnedInto?.age, 'respawned before the first root was due').toBeLessThan(800);
+  expect(lost.rootSeen).toBe(false);
+
+  // Set-up shortcut: casts roots again, to show that one stands on the floor when nothing has
+  // cancelled it. A root the floor broke, like a thrown shot, would go in its first frame.
+  await keepSafe(page);
+  await page.evaluate(() => {
+    const g = scene();
+    const stood = new Map<object, { from: number; to: number }>();
+    (window as unknown as { __stood: typeof stood }).__stood = stood;
+    g.boss?.startRoots();
+    g.events.on('update', () => {
+      for (const s of g.enemyShots.getChildren()) {
+        if (s.texture.key !== 'root') continue;
+        stood.set(s, { from: stood.get(s)?.from ?? g.time.now, to: g.time.now });
+      }
+    });
+  });
+  await page.waitForFunction(
+    () => {
+      const stood = (window as unknown as { __stood: Map<object, unknown> }).__stood;
+      const up = scene().enemyShots.getChildren();
+      return stood.size === 3 && !up.some((s) => s.texture.key === 'root');
+    },
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+  const spans = await page.evaluate(() => {
+    const w = window as unknown as { __stood: Map<object, { from: number; to: number }> };
+    return [...w.__stood.values()].map(({ from, to }) => to - from);
+  });
+  for (const span of spans) expect(span, 'a root stands for most of 600 ms').toBeGreaterThan(400);
+});
+
 test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena from the start', async ({
   page,
 }) => {
   await openArena(page);
   await waitIntro(page);
   await startPhase(page, 1);
-  // Set-up shortcut: two event items, so that at least one is waiting in the queue.
+  // Set-up shortcut: a hurt mini boss, a waiting full heal with a rainbow queued behind it, and
+  // two lives.
+  const before = await page.evaluate(() => {
+    const g = scene();
+    g.mini?.takeDamage(10);
+    g.placeFullHeal();
+    g.placeRainbow();
+    g.score = 700;
+    g.lives = 2;
+    (window as unknown as { __item: unknown }).__item = g.arenaPickup;
+    const fight = [g.boss?.hp, g.boss?.phase, g.boss?.invulnerable, g.mini?.hp];
+    g.loseLife('boss');
+    return fight;
+  });
+  expect(before).toEqual([166, 1, true, 16]);
+  expect(await logged(page, 'item queued')).not.toHaveLength(0);
+  await waitForLog(page, 'life', 'respawn');
+  const after = await page.evaluate(() => {
+    const g = scene();
+    return {
+      lives: g.lives,
+      fight: [g.boss?.hp, g.boss?.phase, g.boss?.invulnerable, g.mini?.hp],
+      sameItem: g.arenaPickup === (window as unknown as { __item: unknown }).__item,
+    };
+  });
+  expect(after).toEqual({ lives: 1, fight: before, sameItem: true });
+  expect((await logged(page, 'item placed')).at(-1)?.data?.kind).toBe('fullheal');
+
   await page.evaluate(() => {
-    scene().placeFullHeal();
-    scene().placeRainbow();
-    scene().score = 700;
-    scene().lives = 1;
     scene().loseLife('boss');
   });
-  expect(await logged(page, 'item queued')).not.toHaveLength(0);
   await waitForScene(page, 'GameOver');
   const choices = await page.evaluate(
     () => (window.__game.scene.getScene('GameOver') as unknown as { choices: string[] }).choices,

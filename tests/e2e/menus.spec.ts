@@ -10,7 +10,6 @@ import {
   seedSave,
   waitForScene,
 } from './helpers';
-import { defeatKing, installScene, seedKing } from './king-helpers';
 
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
@@ -222,23 +221,6 @@ test('GAME OVER: ENTER tries again from level 1 and ESC goes to the title', asyn
   await loseLastLife();
   await waitForScene(page, 'GameOver');
   await press(page, 'Escape');
-  await waitForScene(page, 'Title');
-});
-
-test('beating King Karrot shows VICTORY and erases the save, and ENTER goes to the title', async ({
-  page,
-}) => {
-  await installScene(page);
-  await seedKing(page);
-  await openGame(page, '?map=king&char=fairy');
-  await waitForScene(page, 'Game');
-  expect(await hasSave(page)).toBe(true);
-
-  await defeatKing(page);
-
-  await waitForScene(page, 'Victory');
-  await expect.poll(() => hasSave(page)).toBe(false);
-  await press(page, 'Enter');
   await waitForScene(page, 'Title');
 });
 
