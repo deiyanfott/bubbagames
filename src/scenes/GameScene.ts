@@ -336,7 +336,7 @@ export class GameScene extends Phaser.Scene {
     this.map = data.map;
     this.level = data.level;
     this.difficulty = data.difficulty;
-    // `difficulty` stays the chosen one, which is what gets saved and shown.
+    // `difficulty` stays the chosen one, which is what gets saved.
     this.diff = DIFFICULTIES[difficultyFor(data.map, data.difficulty)];
     this.charDef = charById(data.character);
     this.lives = data.lives ?? LIVES;
@@ -817,8 +817,9 @@ export class GameScene extends Phaser.Scene {
     else if (this.def.boss) stage = `${MAP_NAMES[this.map]} - BOSS`;
     this.hudText.stage.setText(stage);
     this.hudText.score.setText(`SCORE ${String(this.score).padStart(6, '0')}`);
-    const chosen = DIFFICULTIES[this.difficulty].label;
-    this.hudText.diff.setText(touchOnly ? chosen : `${chosen}   [${this.pauseLabel}] PAUSE`);
+    // The HUD names the difficulty being played, which is always hard in King Karrot's arena.
+    const played = DIFFICULTIES[difficultyFor(this.map, this.difficulty)].label;
+    this.hudText.diff.setText(touchOnly ? played : `${played}   [${this.pauseLabel}] PAUSE`);
     const pw: string[] = [];
     (['pink', 'blue', 'rainbow'] as TimedPower[]).forEach((k) => {
       const left = this.powers[k] - t;
