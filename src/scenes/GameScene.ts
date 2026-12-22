@@ -1017,11 +1017,7 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /**
-   * When pink ends, a hero still overlapping a blocker is stuck inside it. Warns once per life
-   * (spec, Log points). Shared with Sugarplum Peaks.
-   * It runs on every map and logs under `forest` on purpose, because the log channel is shared.
-   */
+  /** Logs the end of a rainbow in King Karrot's arena. */
   private checkRainbowEnd() {
     if (this.map !== FINAL_MAP) return;
     const on = this.has('rainbow');
@@ -1031,6 +1027,11 @@ export class GameScene extends Phaser.Scene {
     this.rainbowWasOn = on;
   }
 
+  /**
+   * When pink ends, a hero still overlapping a blocker is stuck inside it. Warns once per life
+   * (spec, Log points). Shared with Sugarplum Peaks.
+   * It runs on every map and logs under `forest` on purpose, because the log channel is shared.
+   */
   private checkPinkEnd() {
     const on = this.has('pink');
     const ended = this.pinkWasOn && !on;

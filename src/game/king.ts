@@ -278,8 +278,9 @@ export class ArenaSlot {
 const ITEM_RISE_PX = 19;
 /** Half the width of the widest power-up, so an item never hangs off a shelf end. */
 const ITEM_HALF_PX = 18;
-/** An item is not placed this close to the hero, sideways and up or down, so it isn't taken by accident. */
+/** An item is not placed this close to the hero sideways, so it isn't taken by accident. */
 export const HERO_GAP_X_PX = 60;
+/** An item is not placed this close to the hero up or down, so it isn't taken by accident. */
 export const HERO_GAP_Y_PX = 55;
 /**
  * How far floor items stay from each side edge. Further out are the touch pads and the places
