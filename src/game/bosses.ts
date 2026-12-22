@@ -274,9 +274,13 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     if (kind === 'lavaboss') {
       b.setSize(110, 120);
       b.setOffset(17, 18);
-    } else if (kind === 'queen' || kind === 'karrot') {
+    } else if (kind === 'queen') {
       b.setSize(80, 118);
       b.setOffset(28, 20);
+    } else if (kind === 'karrot') {
+      // The width of his tapered body, so shots don't hit the air beside his root tip.
+      b.setSize(72, 118);
+      b.setOffset(30, 20);
     } else if (kind === 'baboon') {
       // Ground boss with gravity, like the queen. The box stops at his feet.
       b.setSize(96, 120);

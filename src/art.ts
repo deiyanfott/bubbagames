@@ -2663,28 +2663,29 @@ const KARROT_LEGEND: Record<string, string> = {
 
 /**
  * King Karrot's face and body below his leaves, facing right: a woven leaf crown, stern brows over
- * small eyes, a short lettuce cape and two stubby root feet.
+ * small eyes, rounded broad shoulders that taper to a root tip, a short lettuce cape and two stubby
+ * root feet.
  */
 const KARROT_BODY: Rows = [
-  '.....kGGddGGddGGk.....',
-  '.....kddGGddGGddk.....',
-  '.....khhooooooOOk.....',
-  '.....khkkooookkOk.....',
-  '.....khookookooOk.....',
-  '.....khooeooeooOk.....',
-  '.....khooooooooOk.....',
-  '.....khookkkkooOk.....',
-  '...DDkhokooookoOkDD...',
-  '..DLLLDkhooooOkDLLLD..',
-  '..DLlLLLDDooDDLLLlLD..',
-  '.DLLlLDkhOOooOOkDLlLD.',
-  '.DLlLLDkhooooOOkDLLlD.',
-  '.DLLlLD.khOOooOkDLlLD.',
-  '.DLlLLD.khoooOOkDLLlD.',
-  '..DD.DD..khooOk..DD.D.',
-  '........krrkkrrk......',
-  '......krrrk..krrrk....',
-  '......kkkkk..kkkkk....',
+  '......kGGddGGddk......',
+  '....kkdGGddGGddGkk....',
+  '....khhoooooooOOOk....',
+  '...khhoooooooooooOk...',
+  '...khkkooooooookkOk...',
+  '...khookkkookkkooOk...',
+  '...khoooeooooeooOOk...',
+  '...khhooooooooOOOOk...',
+  '.DDDkhoookkkkooOOkDDD.',
+  '.DLDkhokoooookoOOkDLD.',
+  '.DLDkhOOOooooooOOkDLD.',
+  '.DlLDkhooooooOOOkDLlD.',
+  '..DLLDkhooooOOOkDLLD..',
+  '..DLlDkhooooOOOkDlLD..',
+  '...DD..khOOooOk..DD...',
+  '........khooOk........',
+  '.....krk.khOk.krk.....',
+  '.....krrk.kk.krrk.....',
+  '...krrrrkk..kkrrrrk...',
 ];
 /** Frame 0: the leaves stand tall. */
 const KARROT_LEAVES: Rows = [
