@@ -382,6 +382,9 @@ export class GameScene extends Phaser.Scene {
 
   init(data: GameData) {
     this.hookClock();
+    // Phaser only moves `time.now` on a step, so without this `create` and the bosses it builds
+    // would set deadlines that are already past.
+    this.time.now = this.clock.sceneStarted(this.game.loop.now);
     this.map = data.map;
     this.level = data.level;
     this.difficulty = data.difficulty;

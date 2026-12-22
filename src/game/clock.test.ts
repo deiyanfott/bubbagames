@@ -47,4 +47,21 @@ describe('GameClock', () => {
 
     expect(clock.read(1010, 16)).toBe(1010);
   });
+
+  it('starts the first scene at the page time', () => {
+    const clock = new GameClock();
+
+    expect(clock.sceneStarted(5000)).toBe(5000);
+    expect(clock.read(5016, 16)).toBe(5016);
+  });
+
+  it('counts a wait between two runs of the scene as no time at all', () => {
+    const clock = new GameClock();
+    clock.read(1000, 16);
+
+    const atStart = clock.sceneStarted(61_000);
+
+    expect(atStart).toBe(1000);
+    expect(clock.read(61_016, 16)).toBe(1016);
+  });
 });
