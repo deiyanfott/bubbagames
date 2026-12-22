@@ -8,8 +8,8 @@ in #32, Sugarplum Peaks in #39. The real-device checks F6 and S6 are still open.
 panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e skip (ADR 0011,
 second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
-`feat/map-select` (PR #41) is built and its review fixes are done. PR B `feat/carrot-king`
-follows.
+`feat/map-select` (PR #41) is built and its review fixes are done. PR B `feat/carrot-king` has B1
+to B4 built. Next is B5 (journeys).
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -18,12 +18,10 @@ docs/spec/privacy.md (Progress version 2). Steps, owners and acceptance checks: 
 plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
 
 - [x] User decisions (2026-12-21): defaults 1 to 3 and 5 to 11 accepted as proposed. Default 4
-      changed: only rainbow (besides the heals) in his arena, lasting 5 s there and 30 s
-      everywhere else.
+      changed: only rainbow (besides the heals) in his arena. Amended 2026-12-22 after play: 10 s
+      rainbow, random spots, a timer, one item at a time (ADR 0014, Amendments).
 - [x] B0 name search (2026-12-21): "The Carrot King" dropped (the villain of Carrot Kingdom,
       Atari 2600). The user chose King Karrot. Results in game-design.md (King Karrot, Names).
-- [ ] Rainbow spawn points in the arena (middle shelf as the phase 2, 4 and 6 minis appear) are
-      the architect's proposal. Check them in the B7 device session.
 - [ ] PR A: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
       README and bundle, A5 review, triage, spec sync, skills (`game-rules` rules 3 and 8,
       `privacy-rules` key list, `codebase-overview`).
@@ -38,12 +36,19 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         select, Difficulty).
   - [ ] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
         Goes in the PR description (A4).
-  - [ ] FIX LATER for PR B: rebalance the e2e shards before B5 (slowest went from about 7 to
-        9.0 min), a B5 journey for the sixth clear on a world other than candy, B1 save check
-        for a King Karrot position, B6 bundle budget raise, B8 pen test in the container.
-- [ ] PR B: B1 `'king'` map id and arena, B2 `WORLD_ART.king`, B3 King Karrot, minis, heals and the 5 s rainbow, B4
-      banner, sound, log points, B5 journeys, B6 W3 figures and bundle, B7 real-device check, B8
-      review with `pen-tester` in the container.
+- [ ] PR B (`feat/carrot-king`):
+  - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
+        him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
+  - [ ] B5 journeys (ADR 0014, B5 journeys). Rebalance the e2e shards first: the slowest went from
+        about 7 to 9.0 min.
+  - [ ] B6 W3 figures and the bundle budget. Game code is 64.74 kB of 63.00 kB gzip, over budget,
+        so no push before B6.
+  - [ ] B7 real-device check on a phone and a tablet. Not played on either yet.
+  - [ ] B8 review with `pen-tester` in the container.
+  - [ ] FIX LATER, with B7: check that shots fired by a mini boss standing inside King Karrot,
+        which break on him at once, don't look like a failed move.
+  - [ ] FIX LATER: the mini Evil Pirate Queen's shot (`mini_bullet`) is only 12 by 9 px. Check it
+        can be seen on a phone and make it bigger if not.
 
 ## Open questions (user)
 

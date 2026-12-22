@@ -18,8 +18,8 @@ Both are validated on load (`src/save.ts`, `loadBindings` in `src/controls.ts`).
 out-of-range or tampered values fall back to the defaults. If the browser blocks storage, the game
 still plays and keeps settings for the current visit only. The cleared list travels between scenes
 in memory, so a visit with blocked storage can still clear every world. Reset Progress on the title
-screen removes the v2 key and any leftover v1 key once the player confirms. Beating the last world
-boss also erases the progress, before Victory.
+screen removes the v2 key and any leftover v1 key once the player confirms. Beating King Karrot also
+erases the progress, before Victory.
 
 The old progress key, `bubbagames.biomebound.v1` (world, level, hero id and difficulty), is no
 longer written. It is read once to migrate, then removed (see Migration below).
@@ -43,17 +43,17 @@ Checks on load, each falling back without a crash:
 - `cleared` not an array, longer than 6, or holding a value that is not in `MAP_ORDER` or a
   duplicate: `[]`. `'king'` is never valid in the list.
 - `map` and `level`: both `null` means "on map select". Otherwise `map` must be in `MAP_ORDER`
-  with `level` 1 to `LEVELS_PER_MAP`. Anything else falls back to "on map select".
-- King Karrot (PR B, not built yet): `map` `'king'` becomes valid with `level` 6 and all six
-  worlds in `cleared`. Until PR B, a `'king'` position falls back to "on map select".
+  with `level` 1 to `LEVELS_PER_MAP`, or be King Karrot's arena (next point). Anything else falls
+  back to "on map select".
+- King Karrot's arena: `map` `'king'` is valid only with `level` 6 and all six worlds in `cleared`.
 
 Migration, once: if there is no v2 key and the v1 key holds a valid v1 save, the game writes a v2
 save with the same hero, difficulty, world and level, and a `cleared` list of every world before
 the saved one in `MAP_ORDER` (the old fixed order). Then it removes the v1 key. An invalid v1 save
 is removed. If the v2 write is blocked, the v1 key stays and the next load tries again. If both
 keys exist, v2 is used and v1 removed. A blocked removal is logged and never loses the save. As
-today, a player who writes a valid save by hand can mark worlds cleared (and, once PR B is built,
-start King Karrot's fight). The data stays in their own browser and there is nothing to protect.
+today, a player who writes a valid save by hand can mark worlds cleared and start King Karrot's
+fight. The data stays in their own browser and there is nothing to protect.
 
 The checks cover shape, not history. A player who writes a valid save by hand can start any
 released world or its boss, and a bindings entry that passes the checks can put one key on
@@ -102,8 +102,10 @@ to 60 characters). The values may only be:
 - map select and progress state (ADR 0014): the number of cleared worlds, the map select mode
   (`'new'` or `'return'`), the map chosen on map select, the Game Over choice (`'again'`,
   `'select'` or `'title'`), and in the `save saved` entry the map `'select'` with level `0` for a
-  save on map select. King Karrot phase, shield, heal and rainbow entries join this list in PR B
-  (game-design.md, King Karrot, Log points)
+  save on map select
+- King Karrot state (game-design.md, King Karrot, Log points): the chosen and used difficulty,
+  phase, shield, mini boss kind, hit amounts and threshold, and for each arena item its kind, what
+  brought it, why it went, its length in ms and its position in game coordinates
 - hero positions and velocities, enemy, boss, summon and obstacle positions, and enemy
   velocities, in game coordinates (rounded pixels, or pixels per second, in the 960 by 540
   game, never screen or finger positions)
@@ -122,7 +124,7 @@ to 60 characters). The values may only be:
   screenshot. It is drawn as plain text and never as markup
 - which save or bindings check failed, and the operation that hit blocked storage (`read`,
   `write` or `remove`)
-- in the `save cleared` entry (Reset Progress, or the last world boss beaten), the map and level
+- in the `save cleared` entry (Reset Progress, or King Karrot beaten), the map and level
   of the save being removed, only after the save passes the checks in `parse` (`src/save.ts`). A
   save on map select shows as map `'select'` and level `0`. If any check fails, the entry has no
   values
@@ -142,8 +144,8 @@ to 60 characters). The values may only be:
 - the user agent, platform, language, time zone or any other device detail not listed here
 - stored text: the saved progress string, key codes from the bindings, or any value read from
   storage that failed a check. A value read from storage may be logged only once it has passed
-  validation and is a known game value: a map id from `MAP_ORDER` or a level from 1 to
-  `LEVELS_PER_MAP`, as in the `save cleared` entry
+  validation and is a known game value: a map id from `MAP_ORDER` or `'king'`, or a level from 1
+  to `LEVELS_PER_MAP`, as in the `save cleared` entry
 - anything from the URL other than whether `diag` equals `1`
 
 Code that parses a stored value (`JSON.parse` in `src/save.ts` and `src/controls.ts`) keeps the
