@@ -42,7 +42,16 @@ import {
   WORLD_BOSS,
   solidAt,
 } from '../game/level';
-import { KING_HP, MINI_HP, arenaItemSpot, bossWorld, healedHp, miniOrder } from '../game/king';
+import {
+  KING_HP,
+  MINI_HP,
+  REVEAL_MS,
+  arenaItemSpot,
+  bossWorld,
+  healedHp,
+  kingLog,
+  miniOrder,
+} from '../game/king';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
 import { GUMBALL_DROP_Y } from '../game/candy';
 import {
@@ -205,6 +214,8 @@ const WAVE_SHOTS: ReadonlySet<string> = new Set(['quake', 'mini_quake', 'soilwav
 const SPLAT_FADE_MS = 800;
 /** The gumball landing marker floats this far above the floor, clear of the touch pads. */
 const GUMBALL_MARK_RISE_PX = 120;
+/** A heal touched again after this long counts as a new pass, for the log, in ms. */
+const HEAL_PASS_GAP_MS = 500;
 /** A boss's speech floats this far above its centre, over the plume of the tallest one. */
 const BOSS_SAY_RISE_PX = 100;
 
@@ -319,6 +330,8 @@ export class GameScene extends Phaser.Scene {
   private reefWarned = false;
   private pinkWasOn = false;
   private pinkWarned = false;
+  /** A rainbow ran in King Karrot's arena on the last frame, so its end can be logged. */
+  private rainbowWasOn = false;
   private lastSaveLogAt = 0;
   private totemZone?: Phaser.GameObjects.Rectangle;
   private exitZone?: Phaser.GameObjects.Rectangle;
@@ -384,6 +397,7 @@ export class GameScene extends Phaser.Scene {
     this.powers = { pink: 0, blue: 0, rainbow: 0 };
     this.pinkWasOn = false;
     this.pinkWarned = false;
+    this.rainbowWasOn = false;
     this.checkpointReached = false;
     this.gateSolved = false;
     this.puzzleOpen = false;
@@ -502,15 +516,27 @@ export class GameScene extends Phaser.Scene {
           },
         )
       : undefined;
-    let label = `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
-    // Stand-in for King Karrot until ADR 0014 step B4 adds his reveal banner.
-    if (this.map === FINAL_MAP) label = BOSS_NAMES[this.map];
-    else if (this.def.boss) label = `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`;
-    this.showBanner(label, 2000);
+    if (this.map === FINAL_MAP) {
+      kingLog.difficulty(this.difficulty, difficultyFor(this.map, this.difficulty));
+      this.revealKing();
+    } else {
+      const label = this.def.boss
+        ? `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`
+        : `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
+      this.showBanner(label, 2000);
+    }
     this.nextSpawn = this.time.now + 2500;
 
     this.events.off('resume', this.onResume);
     this.events.on('resume', this.onResume);
+  }
+
+  /** King Karrot's two banners, shown while he rises. */
+  private revealKing() {
+    this.showBanner('SOMETHING STIRS BELOW...', REVEAL_MS);
+    this.time.delayedCall(REVEAL_MS, () => {
+      this.showBanner(BOSS_NAMES[FINAL_MAP], REVEAL_MS);
+    });
   }
 
   /**
@@ -971,6 +997,15 @@ export class GameScene extends Phaser.Scene {
    * (spec, Log points). Shared with Sugarplum Peaks.
    * It runs on every map and logs under `forest` on purpose, because the log channel is shared.
    */
+  private checkRainbowEnd() {
+    if (this.map !== FINAL_MAP) return;
+    const on = this.has('rainbow');
+    if (this.rainbowWasOn && !on) {
+      kingLog.rainbowEnded(this.boss?.phase ?? 0, powerMs('rainbow', this.map));
+    }
+    this.rainbowWasOn = on;
+  }
+
   private checkPinkEnd() {
     const on = this.has('pink');
     const ended = this.pinkWasOn && !on;
@@ -1418,7 +1453,9 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- King Karrot
   /** Brings on the mini boss of King Karrot's phase `phase` (1 to 6). */
   spawnMini(phase: number, x: number) {
-    const mini = new Boss(this, miniOrder(this.cleared)[phase - 1], MINI_HP, x);
+    const kind = miniOrder(this.cleared)[phase - 1];
+    kingLog.phaseStart(phase, kind, this.boss?.hp ?? 0);
+    const mini = new Boss(this, kind, MINI_HP, x);
     this.mini = mini;
     this.bosses.add(mini);
     this.burst('poof', mini.x, mini.y, 2);
@@ -1429,7 +1466,8 @@ export class GameScene extends Phaser.Scene {
   onMiniDefeated(mini: Boss) {
     sfx.kill();
     this.burst('boom', mini.x, mini.y, 1.6);
-    this.placeArenaItem('heal');
+    const spot = this.placeArenaItem('heal');
+    kingLog.miniDefeated(mini.bossKind, spot.x, spot.y);
     mini.destroy();
     this.mini = undefined;
   }
@@ -1439,7 +1477,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   placeRainbow() {
-    this.placeArenaItem('rainbow');
+    const { x, y } = this.placeArenaItem('rainbow');
+    kingLog.rainbowPlaced(this.boss?.phase ?? 0, powerMs('rainbow', this.map), x, y);
   }
 
   /** Puts a rainbow or heal at a random spot in King Karrot's arena, where it stays. */
@@ -1449,8 +1488,9 @@ export class GameScene extends Phaser.Scene {
       .filter((s): s is Phaser.Physics.Arcade.Sprite => s instanceof Phaser.Physics.Arcade.Sprite);
     // `y` bobs, so the spot the item was given is the one to compare.
     const waiting = items.map((s) => ({ x: s.x, y: s.getData('baseY') as number }));
-    const { x, y } = arenaItemSpot(this.def.plats, this.player, waiting);
-    this.dropPower(kind, x, y, true);
+    const spot = arenaItemSpot(this.def.plats, this.player, waiting);
+    this.dropPower(kind, spot.x, spot.y, true);
+    return { x: Math.round(spot.x), y: spot.y };
   }
 
   /** Is a power-up of this kind lying about? */
@@ -1484,10 +1524,14 @@ export class GameScene extends Phaser.Scene {
     const heals = kind === 'heal' || kind === 'fullheal';
     const healed = heals ? healedHp(kind, this.hp) : null;
     // At a full bar the hero passes through a heal and it stays for later.
-    if (heals && healed === null) return;
+    if (heals && healed === null) {
+      this.logHealPass(s, kind);
+      return;
+    }
     log.info('level', 'power-up', { kind, hero: this.charDef.id });
     s.destroy();
-    sfx.power();
+    if (heals) sfx.heal();
+    else sfx.power();
     this.score += 50;
     if (kind === 'gold') {
       this.showBanner('GOLD POWER-UP!', 900);
@@ -1501,9 +1545,20 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
-    if (kind === 'heal' || kind === 'fullheal') this.hp = healed ?? this.hp;
-    else this.powers[kind] = this.time.now + powerMs(kind, this.map);
+    if (kind === 'heal' || kind === 'fullheal') {
+      const before = this.hp;
+      this.hp = healed ?? this.hp;
+      kingLog.healPicked(kind, before, this.hp);
+    } else this.powers[kind] = this.time.now + powerMs(kind, this.map);
     this.showBanner(`${POWERS[kind].label}: ${powerDesc(kind, this.map).toUpperCase()}`, 1100);
+  }
+
+  /** Logs a heal passed at a full bar once, not on every frame the hero overlaps it. */
+  private logHealPass(s: Phaser.Physics.Arcade.Sprite, kind: 'heal' | 'fullheal') {
+    const t = this.time.now;
+    const last = s.getData('passedAt') as number | undefined;
+    s.setData('passedAt', t);
+    if (last === undefined || t - last > HEAL_PASS_GAP_MS) kingLog.healPassed(kind, this.hp);
   }
 
   /** Called by the gold power-up overlay. No id (or the same hero) means the player kept their hero. */
@@ -2003,6 +2058,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.checkPinkEnd();
+    this.checkRainbowEnd();
     this.updateShots(t);
     this.enemyList().forEach((e) => {
       if (e.active) e.update(t, dtMs);

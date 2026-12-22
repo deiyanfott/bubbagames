@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BOSS_LEVEL, GROUND_Y, HP_MAX, MAP_ORDER, T, W, type MapId } from '../constants';
 import { buildLevel } from './level';
+import { log } from '../log';
 import {
   FLOOR_EDGE_PX,
   HERO_GAP_X_PX,
   HERO_GAP_Y_PX,
   ITEM_GAP_PX,
   arenaItemSpot,
+  kingLog,
   KING_HP,
   KING_PHASE_PERCENTS,
   MINI_HP,
@@ -235,5 +237,104 @@ describe('arenaItemSpot', () => {
 
     expect(spot.y).toBe(GROUND_Y - 19);
     expect(spot.x).toBeGreaterThanOrEqual(FLOOR_EDGE_PX);
+  });
+});
+
+describe('kingLog', () => {
+  const last = () => {
+    const entry = log.entries().at(-1);
+    return [entry?.cat, entry?.level, entry?.msg, entry?.data];
+  };
+
+  afterEach(() => {
+    log.setThreshold('info');
+  });
+
+  it.each([
+    [
+      () => {
+        kingLog.difficulty('easy', 'hard');
+      },
+      'arena difficulty',
+      { chosen: 'easy', used: 'hard' },
+    ],
+    [
+      () => {
+        kingLog.phaseStart(2, 'queen', 137);
+      },
+      'phase start',
+      { phase: 2, mini: 'queen', hp: 137 },
+    ],
+    [
+      () => {
+        kingLog.shield(true, 1, false);
+      },
+      'shield on',
+      { phase: 1, miniAlive: false },
+    ],
+    [
+      () => {
+        kingLog.shield(false, 1, false);
+      },
+      'shield off',
+      { phase: 1, miniAlive: false },
+    ],
+    [
+      () => {
+        kingLog.healPicked('heal', 4, 10);
+      },
+      'heal picked up',
+      { kind: 'heal', before: 4, after: 10 },
+    ],
+    [
+      () => {
+        kingLog.healPassed('fullheal', 14);
+      },
+      'heal passed',
+      { kind: 'fullheal', hp: 14, result: 'full' },
+    ],
+    [
+      () => {
+        kingLog.rainbowPlaced(2, 5000, 300, 377);
+      },
+      'rainbow placed',
+      { phase: 2, ms: 5000, x: 300, y: 377 },
+    ],
+    [
+      () => {
+        kingLog.rainbowEnded(2, 5000);
+      },
+      'rainbow ended',
+      { phase: 2, ms: 5000 },
+    ],
+    [
+      () => {
+        kingLog.miniDefeated('baboon', 500, 127);
+      },
+      'mini defeated',
+      { kind: 'baboon', heal: 'dropped', healX: 500, healY: 127 },
+    ],
+  ])('records %#: %s', (write, msg, data) => {
+    write();
+
+    expect(last()).toEqual(['king', 'info', msg, data]);
+  });
+
+  it('records a threshold clamp only at debug level', () => {
+    log.setThreshold('info');
+    kingLog.shield(true, 1, false);
+    kingLog.clamp(40, 29, 166);
+    const atInfo = last()[2];
+
+    log.setThreshold('debug');
+    kingLog.clamp(40, 29, 166);
+
+    expect(atInfo).toBe('shield on');
+    expect(last()).toEqual([
+      'king',
+      'debug',
+      'threshold clamp',
+      { asked: 40, taken: 29, threshold: 166 },
+    ]);
   });
 });

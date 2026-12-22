@@ -1,8 +1,20 @@
 // King Karrot's rules (docs/spec/game-design.md, King Karrot), kept apart from Phaser so unit
 // tests reach them. His moves are played by `Boss` in bosses.ts.
-import { DIFFICULTIES, GROUND_Y, HP_MAX, MAP_ORDER, W, type MapId } from '../constants';
+import {
+  DIFFICULTIES,
+  GROUND_Y,
+  HP_MAX,
+  MAP_ORDER,
+  W,
+  type Difficulty,
+  type MapId,
+} from '../constants';
+import { log } from '../log';
 import type { BossKind, BossMove } from './bosses';
 import { WORLD_BOSS, type Plat } from './level';
+
+/** How long the reveal's first banner shows before his name, in ms. */
+export const REVEAL_MS = 1400;
 
 /** A world boss, which King Karrot's arena brings back as a mini boss. */
 export type PastBoss = Exclude<BossKind, 'karrot'>;
@@ -198,3 +210,35 @@ export function arenaItemSpot(
   const { y, free } = choices[Math.floor(random() * choices.length)];
   return { x: along(free, random() * length(free)), y };
 }
+
+/** The `king` log points (docs/spec/game-design.md, King Karrot, Log points). Game state only. */
+export const kingLog = {
+  difficulty(chosen: Difficulty, used: Difficulty) {
+    log.info('king', 'arena difficulty', { chosen, used });
+  },
+  phaseStart(phase: number, mini: PastBoss, hp: number) {
+    log.info('king', 'phase start', { phase, mini, hp });
+  },
+  /** A hit cut short at a phase threshold. Recorded at debug level only. */
+  clamp(asked: number, taken: number, threshold: number) {
+    if (log.on('debug')) log.debug('king', 'threshold clamp', { asked, taken, threshold });
+  },
+  shield(on: boolean, phase: number, miniAlive: boolean) {
+    log.info('king', on ? 'shield on' : 'shield off', { phase, miniAlive });
+  },
+  healPicked(kind: 'heal' | 'fullheal', before: number, after: number) {
+    log.info('king', 'heal picked up', { kind, before, after });
+  },
+  healPassed(kind: 'heal' | 'fullheal', hp: number) {
+    log.info('king', 'heal passed', { kind, hp, result: 'full' });
+  },
+  rainbowPlaced(phase: number, ms: number, x: number, y: number) {
+    log.info('king', 'rainbow placed', { phase, ms, x, y });
+  },
+  rainbowEnded(phase: number, ms: number) {
+    log.info('king', 'rainbow ended', { phase, ms });
+  },
+  miniDefeated(kind: BossKind, x: number, y: number) {
+    log.info('king', 'mini defeated', { kind, heal: 'dropped', healX: x, healY: y });
+  },
+};

@@ -7,11 +7,13 @@ import { BOSS_SUMMONS, type EnemyKind } from './level';
 import { gumballLandingX } from './candy';
 import { barkAgainstWall } from './forest';
 import {
+  KING_DAMAGE_SHARE,
   MINI_PULSE_ORBS,
   MINI_QUEUES,
   crossesHalf,
   farWallX,
   hitKing,
+  kingLog,
   placesRainbow,
   rootWarnMs,
   rootXs,
@@ -376,6 +378,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     let startsPhase = false;
     if (this.bossKind === 'karrot') {
       ({ hp: this.hp, startsPhase } = hitKing(before, amount, this.maxHp, this.phase));
+      if (startsPhase && before - amount * KING_DAMAGE_SHARE < this.hp) {
+        kingLog.clamp(amount, before - this.hp, this.hp);
+      }
     } else this.hp -= amount;
     this.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.scene.time.delayedCall(
@@ -411,6 +416,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.cancelPending();
     log.info('boss', 'move stopped', { kind: this.bossKind, move: this.state });
     this.invulnerable = true;
+    kingLog.shield(true, this.phase, !!this.game2.mini?.active);
     this.shield = this.scene.add.image(this.x, this.y, 'leafshield').setDepth(5);
     (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
     this.enter('call', this.scene.time.now);
@@ -839,6 +845,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         b.setVelocityX(0);
         if (!this.game2.mini?.active) {
           this.invulnerable = false;
+          kingLog.shield(false, this.phase, false);
           this.shield?.destroy();
           this.shield = undefined;
           this.next(t);
