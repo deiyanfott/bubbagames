@@ -19,15 +19,6 @@ function block(reason) {
 const SECRET_PATH =
   /(^|[/\s"'=])(\.env(\.(?!example\b)[\w.-]+)?|[\w.-]+\.(pem|key|p8|p12)|id_rsa|id_ed25519)(?=$|[\s"';|&)])/;
 
-// Phaser names scenes and textures with a `key` property, so inline test scripts say `scene.key`
-// and `this.texture.key`. Only these two names are exempt, and only in Bash commands. A path
-// (`certs/scene.key`) or a quoted name (`"scene.key"`) still counts as a key file.
-const PHASER_KEY_READ = /(^|[\s=])(?:\w+\.)*(?:scene|texture)\.key(?=$|[\s"';|&)])/g;
-
-function withoutPhaserKeys(cmd) {
-  return cmd.replace(PHASER_KEY_READ, '$1phaserKey');
-}
-
 // --- Tracking / ads / analytics SDKs ------------------------------------------
 const TRACKING = [
   '@google-analytics/',
@@ -163,8 +154,13 @@ if (tool === 'Read' || tool === 'Edit' || tool === 'Write' || tool === 'MultiEdi
 if (tool === 'Bash') {
   const cmd = String(ti.command ?? '');
 
-  if (SECRET_PATH.test(withoutPhaserKeys(cmd)))
-    block('commands that touch .env files, keys or credentials are not allowed.');
+  // Phaser's `scene.key` looks like a key file here. It has no exemption, because the shell can turn
+  // any allowed name into a real file.
+  if (SECRET_PATH.test(cmd))
+    block(
+      'commands that touch .env files, keys or credentials are not allowed. ' +
+        'A script that reads a Phaser `key` property belongs in a file.',
+    );
 
   if (mentionsContainerTool(withoutMessages(cmd))) {
     const flat = cmd.trim().replace(/ +/g, ' ');
