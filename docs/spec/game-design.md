@@ -56,9 +56,12 @@ segments (4 hp) or fewer, which keeps the old warning point of about 30% of the 
 Each world has five normal levels, then a boss arena (level 6). Levels get longer, enemies come
 faster and more are allowed on screen as the level number goes up.
 
-The Order column is the order of the cards on map select and of `MAP_ORDER`. Once map select is
-built (ADR 0014, PR A) the player picks any world in any order, and the "leads to X level 1"
-lines in the world sections below describe the old fixed order only.
+The Order column is the order of the cards on map select and of `MAP_ORDER`. With map select (ADR
+0014, built in PR A) the player picks any world in any order, and the "leads to X level 1" lines
+in the world sections below describe the old fixed order only.
+
+Released means merged to `main`, which builds and deploys on every merge
+(docs/spec/deployment.md): Coral Reef in #21, Mossvine Wilds in #32 and Sugarplum Peaks in #39.
 
 | Order | World           | Status   | Enemies                                                                                                            | Obstacles                                 | Boss                       |
 | ----- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | -------------------------- |
@@ -66,8 +69,8 @@ lines in the world sections below describe the old fixed order only.
 | 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Freezing water, cracking ice, seals       | The Evil Pirate Queen      |
 | 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
 | 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
-| 5     | Mossvine Wilds  | Merged   | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
-| 6     | Sugarplum Peaks | Built    | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, peppermint canes            | The Gingerbread Nutcracker |
+| 5     | Mossvine Wilds  | Released | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
+| 6     | Sugarplum Peaks | Released | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, peppermint canes            | The Gingerbread Nutcracker |
 
 Level guarantees, tested in `src/game/level.test.ts` for every released world and level:
 
@@ -140,13 +143,16 @@ Difficulty changes only enemy spawn rate, enemies on screen, enemy speed and bos
 | Normal     | x1         | x1                | x1          | x1          |
 | Hard       | x1.45      | x1.4              | x1.25       | x1.3        |
 
-Difficulty is chosen on the Title before NEW GAME and applies to the six worlds. King Karrot's
-arena always uses Hard, whatever the player chose, and the chosen difficulty stays saved for the
-worlds.
+Difficulty is chosen on the Title before NEW GAME or CONTINUE and applies to the six worlds. The
+Title starts with the saved difficulty. CONTINUE uses the difficulty shown on the Title, so a
+player can change it before CONTINUE without losing their cleared worlds, and the new value is
+saved at the next level start (user, 2026-12-22). King Karrot's arena (PR B) always uses Hard,
+whatever the player chose, and the chosen difficulty stays saved for the worlds.
 
 ## Map select
 
-Status: designed, not built (ADR 0014, PR A). Decided by the user on 2026-12-21: map select comes
+Status: built in PR A (`feat/map-select`, PR #41, ADR 0014). King Karrot is still to come in
+PR B, so until then the sixth clear goes to Victory. Decided by the user on 2026-12-21: map select comes
 after hero select, clearing a world returns to it with that world marked cleared, cleared worlds
 can be replayed, and progress keeps a list of cleared worlds. King Karrot never appears on it.
 
@@ -158,24 +164,26 @@ that world's level 1. Controls are in docs/spec/controls.md (Map select).
 
 Rules, accepted by the user on 2026-12-21:
 
-| Rule                      | Decided                                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Difficulty                | Stays on the Title. Map select shows it but doesn't change it                                                       |
-| Lives                     | Each world started from map select starts with 3 lives. The score carries on through the session                    |
-| After a world boss        | The world joins the cleared list (once, in the order first cleared), the save moves to map select, map select opens |
-| Sixth world cleared       | Straight to King Karrot instead of map select (user, 2026-12-21)                                                    |
-| Replaying a cleared world | Allowed. Beating its boss again changes nothing in the list                                                         |
-| CONTINUE                  | A level in progress resumes that level. A save on map select opens map select. A King Karrot save starts his arena  |
-| Game Over on a world      | TRY AGAIN (that world's level 1), MAP SELECT, BACK TO TITLE                                                         |
-| Back from map select      | To hero select during a new game, to the Title otherwise                                                            |
-| Existing saves            | Migrated once: every world before the saved one in the old order counts as cleared (privacy.md)                     |
+| Rule                      | Decided                                                                                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Difficulty                | Stays on the Title. Map select shows it but doesn't change it. CONTINUE uses the one shown on the Title (user, 2026-12-22)                                                                   |
+| Lives                     | Each world started from map select starts with 3 lives. The score carries from a boss win into the next world picked on map select. Every Game Over choice resets it to 0 (user, 2026-12-22) |
+| After a world boss        | The world joins the cleared list (once, in the order first cleared), the save moves to map select, map select opens                                                                          |
+| Sixth world cleared       | Straight to King Karrot instead of map select (user, 2026-12-21). Until PR B it goes to Victory and erases the save                                                                          |
+| Replaying a cleared world | Allowed. Beating its boss again changes nothing in the list                                                                                                                                  |
+| CONTINUE                  | A level in progress resumes that level. A save on map select opens map select. Both use the difficulty shown on the Title. A King Karrot save starts his arena (PR B)                        |
+| Game Over on a world      | TRY AGAIN (that world's level 1), MAP SELECT, BACK TO TITLE                                                                                                                                  |
+| Back from map select      | To hero select during a new game, to the Title otherwise                                                                                                                                     |
+| Existing saves            | Migrated once: every world before the saved one in the old order counts as cleared (privacy.md)                                                                                              |
 
 ## Saving
 
-Progress is saved when each level starts and when a world boss is beaten. Today it holds world,
-level, hero and difficulty. With map select (ADR 0014) it also holds the list of cleared worlds,
-and the position can be "on map select" or King Karrot's arena. CONTINUE on the title screen
-resumes as Map select says. See docs/spec/privacy.md for exactly what is stored.
+Progress is saved when each level starts, when a world boss is beaten and when Game Over MAP
+SELECT is chosen. It holds the hero, the difficulty, the list of cleared worlds and the position:
+a world and level in progress, or "on map select" (ADR 0014). PR B adds King Karrot's arena as a
+position. The cleared list also travels between scenes in memory, so a visit with blocked
+storage still reaches Victory. Beating the last world boss erases the save. CONTINUE on the title
+screen resumes as Map select says. See docs/spec/privacy.md for exactly what is stored.
 
 ## Coral Reef (world 4)
 
@@ -403,7 +411,8 @@ search and an IP Australia trademark search (2026-12-18), as its entry says:
 
 ## Mossvine Wilds (world 5)
 
-Status: built and merged to `main` (PR #32). The trademark search was done before the merge (see
+Status: released, merged to `main` as PR #32 (every merge to `main` deploys). The real-device
+check (F6) stays open in docs/STATUS.md. The trademark search was done before the merge (see
 Names). Designed 2026-12-18 from the user's list of enemies, hazards and boss. The
 user chose the boss (the Baboon King), his helpers (chimpanzees and evil fairies, in turns), the
 enemies and the blue power-up. Pink was confirmed by the user on 2026-12-20 (see Power-ups).
@@ -629,8 +638,9 @@ shown to players. Players see `MAP_NAMES.forest` (`'MOSSVINE WILDS'`) and `MAP_T
 
 ## Sugarplum Peaks (world 6)
 
-Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Built on
-`feat/sugarplum-peaks` (PR #39, review fixes done, awaiting merge). The
+Status: designed 2026-12-18 from the user's list of enemies, hazards and boss. Released,
+merged to `main` as PR #39 (every merge to `main` deploys). The real-device check (S6) stays open
+in docs/STATUS.md. The
 user chose the name (replacing "Candyland", because "Candyland" and "Candy Land" are registered
 Hasbro trademarks), the boss (the Gingerbread Nutcracker), his helpers (gingerbread minis and
 evil elves, in turns), the enemies and both power-ups (pink confirmed 2026-12-19). Decisions shared with Mossvine Wilds are in ADR 0012.

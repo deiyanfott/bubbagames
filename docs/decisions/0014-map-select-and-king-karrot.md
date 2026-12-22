@@ -105,14 +105,19 @@ strong or weak there. King Karrot has no card and no hint on the screen.
 Decided (user, 2026-12-21):
 
 - Difficulty stays on the Title and is not shown as a choice on map select. Map select shows it
-  as text ("NORMAL"). A run keeps its difficulty until a new game.
+  as text ("NORMAL"). A run keeps its difficulty unless the player changes it on the Title before
+  CONTINUE (user, 2026-12-22, map select review question 1). The Title starts with the saved
+  difficulty, so ignoring a visible change would look like a bug. The new difficulty is saved at
+  the next level start.
 - A world started from map select starts with 3 lives and the score so far. Lives no longer carry
-  from one world to the next, because the next world is now a choice.
+  from one world to the next, because the next world is now a choice. The score carries from a
+  boss win into the next world picked on map select. Every Game Over choice resets it to 0 (user,
+  2026-12-22, map select review question 2). The score is never saved, so CONTINUE starts at 0.
 - After a world boss is beaten the save is written with `map` and `level` `null` and the world
   added to `cleared`, then map select opens.
 - CONTINUE on the Title: a save with a level in progress resumes that level (as today). A save on
-  map select opens map select with the saved hero, difficulty and list. A King Karrot save starts
-  his arena.
+  map select opens map select with the saved hero and list. Both use the difficulty shown on the
+  Title (amended 2026-12-22, see the first point). A King Karrot save starts his arena.
 - Game Over on a world offers TRY AGAIN (level 1 of that world, as today), MAP SELECT and BACK TO
   TITLE. In King Karrot's arena it offers TRY AGAIN (the arena again) and BACK TO TITLE.
 - Esc or BACK on map select goes to hero select during a new game, and to the Title otherwise.

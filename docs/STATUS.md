@@ -1,16 +1,15 @@
 # Status
 
-**Live:** https://bubbagames.deiyanfott.workers.dev with Desert, Tundra, Cloud Palace and Coral
-Reef, on keyboard and touch (Coral Reef in PR #21, merged 2026-12-19).
-**On `main`:** the 7-segment life bar (`HP_MAX` 14) and the diagnostics log with the `?diag=1`
-panel (ADR 0010, PR #18).
-**Merged:** Mossvine Wilds (world 5) as #32, the pen-test container as #33 and Sugarplum Peaks
-(world 6) as #39 (main at 2a57376). Sugarplum's real-device check (S6) and its FIX LATER items
-are still open.
-**Merged:** skip the journeys on docs-only pushes to a PR (ADR 0011, second amendment) as #40
-(main at 28235b5).
-**This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21), planned on
-`feat/carrot-king`. Ready for PR A.
+**Live:** https://bubbagames.deiyanfott.workers.dev with all six worlds in the fixed order
+(Desert, Tundra, Cloud Palace, Coral Reef, Mossvine Wilds, Sugarplum Peaks), on keyboard and
+touch. Every merge to `main` deploys (docs/spec/deployment.md): Coral Reef in #21, Mossvine Wilds
+in #32, Sugarplum Peaks in #39. The real-device checks F6 and S6 are still open.
+**On `main`:** the 7-segment life bar (`HP_MAX` 14), the diagnostics log with the `?diag=1`
+panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e skip (ADR 0011,
+second amendment, #40, main at 28235b5).
+**This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
+`feat/map-select` (PR #41) is built and its review fixes are done. PR B `feat/carrot-king`
+follows.
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -28,8 +27,17 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
 - [ ] PR A: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
       README and bundle, A5 review, triage, spec sync, skills (`game-rules` rules 3 and 8,
       `privacy-rules` key list, `codebase-overview`).
-  - [ ] Review fixes M1 to M7 in docs/reviews/2026-12-22-map-select-fixes.md (PR #41). M4 and
-        M5 wait for the user's answer on the score at Game Over.
+  - [x] A1 to A3 built: save v2 and migration, `MapSelectScene` and the new flow, journeys.
+  - [x] Review fixes M1 to M9 in docs/reviews/2026-12-22-map-select-fixes.md (PR #41). M1 to M6,
+        M8 and M9 by the builders, M7 (this spec sync) by the architect. After M9 global branch
+        coverage is 100% and the threshold in `vitest.config.ts` is 100, so any new uncovered
+        branch fails the run.
+  - [x] User decisions (2026-12-22, map select review): CONTINUE uses the difficulty shown on the
+        Title, which starts at the saved one and can be changed before CONTINUE. Every Game Over
+        choice resets the score to 0. Recorded in ADR 0014 decision 2 and game-design.md (Map
+        select, Difficulty).
+  - [ ] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
+        Goes in the PR description (A4).
   - [ ] FIX LATER for PR B: rebalance the e2e shards before B5 (slowest went from about 7 to
         9.0 min), a B5 journey for the sixth clear on a world other than candy, B1 save check
         for a King Karrot position, B6 bundle budget raise, B8 pen test in the container.
@@ -38,10 +46,6 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
       review with `pen-tester` in the container.
 
 ## Open questions (user)
-
-- Map select review (docs/reviews/2026-12-22-map-select-fixes.md): should CONTINUE use the
-  difficulty changed on the Title (recommended, as today) or always the saved one? Should Game
-  Over reset the score on every choice (recommended) or carry it on every choice?
 
 - Branch protection: the repo went public on 2026-12-21, so rulesets are now available on GitHub
   Free. Which ruleset to add is the user's decision. Proposed: squash only, require `check`, `e2e`
@@ -201,7 +205,7 @@ Small items moved into this build (the user, 2026-12-19), F7 to F14 in ADR 0012:
 - [x] F13 reuse scratch arrays for `enemyList()` and the enemy shots copy in GameScene (perf #7).
 - [x] F14 send the `/*` security headers on 404s from `tests/e2e/serve-dist.mjs` too (pen #1).
 
-### Sugarplum Peaks (world 6, `feat/sugarplum-peaks`, this phase)
+### Sugarplum Peaks (world 6, PR #39, merged)
 
 Design: docs/spec/game-design.md (Sugarplum Peaks) and ADR 0012 (tasks S1 to S6). Order, owners
 and acceptance checks: the Sugarplum Peaks build plan in ADR 0012 (steps 0 to 9), which also
@@ -279,14 +283,13 @@ takes Mossvine perf #1 and code #9 from the deferred list below (step 1). The `M
       entry for Playwright's official Linux image with the dev server inside the container, like
       the pen-test container (#33). The hook that allows only the pen-test container commands
       needs one more allowed command, which the user adds. Its own small PR after map select.
-- [ ] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
-      base tip (ADR 0011, second amendment 2026-12-21, revised the same day). `game-dev`, branch
-      `ci/skip-e2e-on-docs-only-pushes`, PR #40 (merged as 28235b5). The base tip is the merge commit's first parent,
-      recorded as a `ci-base-<sha>` artifact on every PR run, and runs are titled
-      `CI, base <ref>`. The first design matched the event's `base.sha`, which GitHub doesn't
-      refresh when the base moves, so its step 4 failed. Acceptance steps 1 to 8 passed on the
-      revised design on 2026-12-21. Step 9 (a push to `main` runs as before) is checked after the
-      merge.
+- [x] Skip the journeys on a docs-only push to a PR whose previous head passed `e2e` on the same
+      base tip (ADR 0011, second amendment 2026-12-21, revised the same day). PR #40, merged as
+      28235b5. The base tip is the merge commit's first parent, recorded as a `ci-base-<sha>`
+      artifact on every PR run, and runs are titled `CI, base <ref>`. Acceptance steps 1 to 8
+      passed on 2026-12-21.
+- [ ] PR #40 acceptance step 9: confirm a push to `main` still runs every shard (check the `main`
+      CI runs since 28235b5 with `gh run list --branch main`). Not yet recorded as done.
 - [x] PR #40 review fixes (docs/reviews/2026-12-21-ci-skip-e2e-on-docs-only-pushes-fixes.md): C1
       (`game-dev`, logic to `scripts/ci-changes.sh`, same-repo filter, non-fatal upload, drop the
       `at` prefix from the guard, 1f6e4e8) and C2 (`test-writer`, `scripts/ci-changes.test.mjs`,
