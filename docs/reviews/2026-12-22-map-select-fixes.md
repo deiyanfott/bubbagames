@@ -178,6 +178,22 @@ the save is read. No coverage threshold may go down.
   vite process is left afterwards. With a server started by hand on 4173, the run fails with a
   port-in-use error.
 
+### M9. Remove the unreachable branches (user decision, 2026-12-22)
+
+- Owner: game-dev.
+- Found when M4 removed two covered branches and global branch coverage fell to 99.38%, under the
+  99.39% threshold. The four uncovered branches cannot be reached, so no test can cover them:
+  `src/game/level.ts` line 423 (`end > segStart` in `closeSeg`, always true because the next
+  feature starts at least 3 tiles after the previous segment ends), `src/diag.ts` line 338
+  (`room > 0`, 10 status lines plus at most 8 watchdog lines never fill 24) and lines 360 and 454
+  (`?? 'unknown'` and `?? ''` after `split(...).pop()`, which always returns a string).
+- Fix: remove the guards and rewrite the fallbacks so they have no branch and the same
+  behaviour. If removing a guard depends on an invariant, say so in a short comment. Then raise
+  the global branch threshold in `vitest.config.ts` to the new value (100 if every branch is
+  covered), so any new uncovered branch fails the run straight away.
+- Check: `pnpm typecheck`, `pnpm lint`, `pnpm test:coverage` pass. The level generation and diag
+  unit tests pass unchanged.
+
 ## Not on this list
 
 - privacy #4 and the `game-rules` skill (rules 3 and 8): the main session updates both skills at
