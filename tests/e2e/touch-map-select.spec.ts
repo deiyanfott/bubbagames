@@ -18,6 +18,7 @@ import {
   tapTargetProblems,
   textAt,
   titleRow,
+  titleRowText,
   waitFrames,
   waitForScene,
 } from './helpers';
@@ -106,6 +107,8 @@ test('a boss win returns to map select with the world CLEARED, BACK goes to the 
   const back = await textAt(page, 'MapSelect', 'BACK');
   await fingers.tap(back.x, back.y);
   await waitForScene(page, 'Title');
+  // The highlighted row has arrows around it, so check the label inside.
+  expect(await titleRowText(page, 'continue')).toContain('CONTINUE  (MAP SELECT, SANTA)');
   const row = await titleRow(page, 'continue');
   await fingers.tap(row.x, row.y);
   await waitForScene(page, 'MapSelect');

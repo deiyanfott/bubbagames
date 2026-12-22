@@ -288,6 +288,9 @@ test('the Storm King fights back, and beating him returns to map select with the
   expect((await mapSelectView(page)).cleared).toEqual(['cloud']);
   expect(saved).toMatchObject({ cleared: ['cloud'], map: null, level: null });
   expect(moves?.length).toBeGreaterThanOrEqual(3);
+
+  await startWorld(page, 'coral');
+  await expectArt(page, bgKeys('coral'));
 });
 
 test('the Driftlight Empress returns to map select, and Mossvine Wilds starts with only forest art', async ({

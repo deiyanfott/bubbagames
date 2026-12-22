@@ -51,6 +51,7 @@ export interface GameSnapshot {
   hero: string;
   hp: number;
   lives: number;
+  score: number;
   /** True from losing the last hit point until the respawn. */
   dying: boolean;
   gateSolved: boolean;
@@ -68,6 +69,7 @@ export async function gameSnapshot(page: Page): Promise<GameSnapshot> {
       hero: g.charDef.id,
       hp: g.hp,
       lives: g.lives,
+      score: g.score,
       dying: g.dying,
       gateSolved: g.gateSolved,
       playerX: Math.round(g.player.x),
@@ -704,4 +706,57 @@ export async function startWorld(page: Page, map: MapId) {
   await press(page, 'Enter');
   await waitForScene(page, 'Game');
   await waitForMap(page, map);
+}
+
+/** The text of a Title menu row, as the player reads it. */
+export async function titleRowText(page: Page, rowKey: string): Promise<string> {
+  return page.evaluate((k) => {
+    const t = window.__game.scene.getScene('Title') as unknown as {
+      items: { key: string; text: { text: string } }[];
+    };
+    const row = t.items.find((it) => it.key === k);
+    if (!row) throw new Error(`No Title row "${k}"`);
+    return row.text.text;
+  }, rowKey);
+}
+
+/** Makes localStorage reads and writes throw before the page loads, as blocked storage does. */
+export async function blockStorage(page: Page) {
+  await page.addInitScript(() => {
+    const fail = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    Storage.prototype.getItem = fail;
+    Storage.prototype.setItem = fail;
+  });
+}
+
+/** Whether the game log has an entry with this category and message and the given data. */
+export async function logHas(
+  page: Page,
+  cat: string,
+  msg: string,
+  data: Record<string, unknown>,
+): Promise<boolean> {
+  return page.evaluate(
+    ([c, m, d]) =>
+      window.__log
+        .entries()
+        .some(
+          (e) =>
+            e.cat === c &&
+            e.msg === m &&
+            Object.entries(d).every(([name, v]) => e.data?.[name] === v),
+        ),
+    [cat, msg, data] as const,
+  );
+}
+
+/** Sets the Game scene's score and lives. A set-up shortcut to give a run a known state. */
+export async function setRunState(page: Page, state: { score?: number; lives?: number }) {
+  await page.evaluate((s) => {
+    const g = window.__game.scene.getScene('Game') as unknown as { score: number; lives: number };
+    if (s.score !== undefined) g.score = s.score;
+    if (s.lives !== undefined) g.lives = s.lives;
+  }, state);
 }

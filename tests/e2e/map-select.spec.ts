@@ -5,19 +5,23 @@ import { expect, test, type Page } from '@playwright/test';
 import { MAP_NAMES, MAP_ORDER, charById, type MapId } from '../../src/constants';
 import {
   activeScenes,
+  blockStorage,
   clearStorage,
   defeatBoss,
   gameSnapshot,
   hasSave,
   hasV1Key,
+  logHas,
   mapSelectView,
   openGame,
   press,
   seedSave,
   seedSaveV2,
+  setRunState,
   startWorld,
   storedSaveV2,
   textAt,
+  titleRowText,
   waitForScene,
 } from './helpers';
 
@@ -98,6 +102,7 @@ test('picking Coral Reef starts its level 1 with three lives and saves the posit
 
   const g = await gameSnapshot(page);
   expect([g.map, g.level, g.hero, g.lives]).toEqual(['coral', 1, 'ant', 3]);
+  expect(await logHas(page, 'scene', 'map select', { map: 'coral' })).toBe(true);
   expect(await storedSaveV2(page)).toMatchObject({
     map: 'coral',
     level: 1,
@@ -281,6 +286,10 @@ test('CONTINUE from a map select save opens map select with the cleared worlds m
   });
   await openGame(page);
   await waitForScene(page, 'Title');
+  // The highlighted row has arrows around it, so check the label inside.
+  expect(await titleRowText(page, 'continue')).toContain(
+    `CONTINUE  (MAP SELECT, ${charById('fairy').name})`,
+  );
 
   await press(page, 'Enter');
 
@@ -364,4 +373,87 @@ test('a version 1 save moves to version 2 on CONTINUE and removes the version 1 
   await press(page, 'Enter');
   await waitForScene(page, 'MapSelect');
   expect((await mapSelectView(page)).cleared).toEqual(['desert', 'tundra', 'cloud']);
+});
+
+/** The score map select holds for the next world. A read of private scene data. */
+async function mapSelectScore(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      (window.__game.scene.getScene('MapSelect') as unknown as { run: { score?: number } }).run
+        .score ?? 0,
+  );
+}
+
+test('the score from a boss win carries into the next world, with lives back to three', async ({
+  page,
+}) => {
+  await openGame(page, '?map=tundra&level=6&char=santa&diff=easy');
+  await waitForScene(page, 'Game');
+  // Set-up shortcut: a known score and one life left going into the boss.
+  await setRunState(page, { score: 1234, lives: 1 });
+
+  await defeatBoss(page);
+  await waitForScene(page, 'MapSelect');
+  const carried = await mapSelectScore(page);
+  await startWorld(page, 'coral');
+
+  const g = await gameSnapshot(page);
+  expect(carried).toBeGreaterThanOrEqual(1234);
+  expect([g.map, g.level, g.lives, g.score]).toEqual(['coral', 1, 3, carried]);
+});
+
+test('two boss wins in one visit with storage blocked still show two worlds CLEARED', async ({
+  page,
+}) => {
+  await blockStorage(page);
+  await openGame(page, '?map=tundra&level=6&char=santa&diff=easy');
+  await waitForScene(page, 'Game');
+  await defeatBoss(page);
+  await waitForScene(page, 'MapSelect');
+  expect((await mapSelectView(page)).cleared).toEqual(['tundra']);
+
+  await startWorld(page, 'coral');
+  // Set-up shortcut: finish level 5 so the next level is the boss, in the same run.
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      level: number;
+      completeLevel: () => void;
+    };
+    g.level = 5;
+    g.completeLevel();
+  });
+  await page.waitForFunction(
+    () => (window.__game.scene.getScene('Game') as unknown as { level: number }).level === 6,
+    undefined,
+    { timeout: 20_000, polling: 'raf' },
+  );
+  await defeatBoss(page);
+  await waitForScene(page, 'MapSelect');
+
+  expect((await mapSelectView(page)).cleared).toEqual(['tundra', 'coral']);
+});
+
+test('Game Over TRY AGAIN resets the score to 0', async ({ page }) => {
+  await openGame(page, '?map=tundra&level=2&char=santa&diff=easy');
+  await waitForScene(page, 'Game');
+  await setRunState(page, { score: 4321 });
+  await loseLastLife(page);
+
+  await press(page, 'Enter');
+  await waitForScene(page, 'Game');
+
+  expect((await gameSnapshot(page)).score).toBe(0);
+});
+
+test('Game Over MAP SELECT resets the score to 0 for the next world', async ({ page }) => {
+  await openGame(page, '?map=tundra&level=2&char=santa&diff=easy');
+  await waitForScene(page, 'Game');
+  await setRunState(page, { score: 4321 });
+  await loseLastLife(page);
+
+  await press(page, 'ArrowDown');
+  await press(page, 'Enter');
+  await startWorld(page, 'coral');
+
+  expect((await gameSnapshot(page)).score).toBe(0);
 });
