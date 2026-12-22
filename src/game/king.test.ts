@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { HP_MAX, MAP_ORDER, W, type MapId } from '../constants';
+import { BOSS_LEVEL, GROUND_Y, HP_MAX, MAP_ORDER, T, W, type MapId } from '../constants';
+import { buildLevel } from './level';
 import {
+  FLOOR_EDGE_PX,
+  HERO_GAP_X_PX,
+  HERO_GAP_Y_PX,
+  ITEM_GAP_PX,
+  arenaItemSpot,
   KING_HP,
   KING_PHASE_PERCENTS,
   MINI_HP,
@@ -146,5 +152,88 @@ describe('heals and rainbows', () => {
 
   it('places no rainbow while one is waiting', () => {
     expect(placesRainbow(2, true)).toBe(false);
+  });
+});
+
+describe('arenaItemSpot', () => {
+  const { plats } = buildLevel('king', BOSS_LEVEL);
+  const hero = { x: 3 * T, y: GROUND_Y - 24 };
+  const tops = [GROUND_Y, ...plats.map((p) => p.y)];
+
+  /** Plays back the given numbers in turn. */
+  const rolls = (...values: number[]) => {
+    let i = 0;
+    return () => values[i++ % values.length];
+  };
+  /** A repeatable stand-in for Math.random. */
+  const seeded = (seed: number) => () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  it('picks the floor first, away from both edges', () => {
+    const nobody = { x: -999, y: -999 };
+
+    const left = arenaItemSpot(plats, nobody, [], rolls(0, 0));
+    const right = arenaItemSpot(plats, nobody, [], rolls(0, 0.999999));
+
+    expect(left).toEqual({ x: FLOOR_EDGE_PX, y: GROUND_Y - 19 });
+    expect(right.x).toBeCloseTo(W - FLOOR_EDGE_PX, 2);
+  });
+
+  it.each([0, 1, 2])('can pick shelf %i, keeping the item wholly on it', (i) => {
+    const shelf = plats[i];
+    const surface = (i + 1.5) / 4;
+
+    const left = arenaItemSpot(plats, hero, [], rolls(surface, 0));
+    const right = arenaItemSpot(plats, hero, [], rolls(surface, 0.999999));
+
+    expect(left).toEqual({ x: shelf.x + 18, y: shelf.y - 19 });
+    expect(right.x).toBeCloseTo(shelf.x + shelf.w - 18, 2);
+  });
+
+  it('never puts an item on top of the hero', () => {
+    const random = seeded(7);
+
+    for (const top of tops) {
+      const on = { x: top === GROUND_Y ? W / 2 : plats[2].x + 50, y: top - 24 };
+      for (let i = 0; i < 300; i++) {
+        const spot = arenaItemSpot(plats, on, [], random);
+
+        const near =
+          Math.abs(spot.x - on.x) < HERO_GAP_X_PX && Math.abs(spot.y - on.y) < HERO_GAP_Y_PX;
+        expect(near).toBe(false);
+      }
+    }
+  });
+
+  it('keeps every item a fight can leave waiting apart and clear of the hero', () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      const random = seeded(seed);
+      const waiting: { x: number; y: number }[] = [];
+      // One starting heal, six from the mini bosses, the full heal and one rainbow.
+      for (let i = 0; i < 9; i++) {
+        const at = { x: random() * W, y: GROUND_Y - random() * 300 };
+        const spot = arenaItemSpot(plats, at, waiting, random);
+        const clash = waiting.some(
+          (w) => w.y === spot.y && Math.abs(w.x - spot.x) < ITEM_GAP_PX - 1e-6,
+        );
+        const onHero =
+          Math.abs(spot.x - at.x) < HERO_GAP_X_PX - 1e-6 && Math.abs(spot.y - at.y) < HERO_GAP_Y_PX;
+        expect([clash, onHero], `seed ${String(seed)} item ${String(i)}`).toEqual([false, false]);
+        waiting.push(spot);
+      }
+    }
+  });
+
+  it('still returns a spot when every surface is crowded', () => {
+    const crowd = tops.flatMap((top) =>
+      Array.from({ length: 30 }, (_, i) => ({ x: i * 32, y: top - 19 })),
+    );
+
+    const spot = arenaItemSpot(plats, hero, crowd, rolls(0, 0.5));
+
+    expect(spot.y).toBe(GROUND_Y - 19);
+    expect(spot.x).toBeGreaterThanOrEqual(FLOOR_EDGE_PX);
   });
 });

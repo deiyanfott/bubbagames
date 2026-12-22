@@ -40,10 +40,9 @@ import {
   LAKE_SURFACE,
   PIT_SURFACE,
   WORLD_BOSS,
-  ARENA_SPOTS,
   solidAt,
 } from '../game/level';
-import { KING_HP, MINI_HP, bossWorld, healedHp, miniOrder } from '../game/king';
+import { KING_HP, MINI_HP, arenaItemSpot, bossWorld, healedHp, miniOrder } from '../game/king';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
 import { GUMBALL_DROP_Y } from '../game/candy';
 import {
@@ -448,6 +447,8 @@ export class GameScene extends Phaser.Scene {
     this.buildTerrain();
     this.buildPlayer();
     this.buildColliders();
+    // After the player, so it isn't placed on top of the hero.
+    if (this.map === FINAL_MAP) this.placeArenaItem('heal');
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.def.length, H);
@@ -1399,21 +1400,32 @@ export class GameScene extends Phaser.Scene {
     mini.begin();
   }
 
-  /** A beaten mini boss drops a small heal on the floor below where it fell. */
+  /** A beaten mini boss drops a small heal somewhere in the arena. */
   onMiniDefeated(mini: Boss) {
     sfx.kill();
     this.burst('boom', mini.x, mini.y, 1.6);
-    this.dropPower('heal', Phaser.Math.Clamp(mini.x, T, W - T), GROUND_Y - 30, true);
+    this.placeArenaItem('heal');
     mini.destroy();
     this.mini = undefined;
   }
 
   placeFullHeal() {
-    this.dropPower('fullheal', ARENA_SPOTS.fullheal.x, ARENA_SPOTS.fullheal.y, true);
+    this.placeArenaItem('fullheal');
   }
 
   placeRainbow() {
-    this.dropPower('rainbow', ARENA_SPOTS.rainbow.x, ARENA_SPOTS.rainbow.y, true);
+    this.placeArenaItem('rainbow');
+  }
+
+  /** Puts a rainbow or heal at a random spot in King Karrot's arena, where it stays. */
+  private placeArenaItem(kind: 'heal' | 'fullheal' | 'rainbow') {
+    const items = this.pickups
+      .getChildren()
+      .filter((s): s is Phaser.Physics.Arcade.Sprite => s instanceof Phaser.Physics.Arcade.Sprite);
+    // `y` bobs, so the spot the item was given is the one to compare.
+    const waiting = items.map((s) => ({ x: s.x, y: s.getData('baseY') as number }));
+    const { x, y } = arenaItemSpot(this.def.plats, this.player, waiting);
+    this.dropPower(kind, x, y, true);
   }
 
   /** Is a power-up of this kind lying about? */

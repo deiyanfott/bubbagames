@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { BOSS_LEVEL, COMMON_POWERS, GROUND_Y, MAP_ORDER, NORMAL_LEVELS, T, W } from '../constants';
 import type { MapId, PowerId } from '../constants';
 import {
-  ARENA_SPOTS,
   BOSS_SUMMONS,
   ENEMY_TEX,
   WORLD_BOSS,
@@ -597,18 +596,8 @@ describe("King Karrot's arena", () => {
     expect([def.pits, def.lakes, def.cracks, def.statics]).toEqual([[], [], [], []]);
   });
 
-  it('starts with one small heal on the top shelf and no pink, blue, gold or rainbow', () => {
-    expect(buildLevel('king', BOSS_LEVEL).pickups).toEqual([{ ...ARENA_SPOTS.heal, kind: 'heal' }]);
-  });
-
-  it('keeps every arena power-up over the middle shelf', () => {
-    const shelf = buildLevel('king', BOSS_LEVEL).plats[2];
-
-    for (const spot of Object.values(ARENA_SPOTS)) {
-      expect(spot.x).toBeGreaterThan(shelf.x);
-      expect(spot.x).toBeLessThan(shelf.x + shelf.w);
-      expect(spot.y).toBeLessThan(shelf.y);
-    }
+  it('lists no power-up, as the fight places them at random', () => {
+    expect(buildLevel('king', BOSS_LEVEL).pickups).toEqual([]);
   });
 
   it('is the only map that places or drops a heal', () => {

@@ -1,8 +1,8 @@
 // King Karrot's rules (docs/spec/game-design.md, King Karrot), kept apart from Phaser so unit
 // tests reach them. His moves are played by `Boss` in bosses.ts.
-import { DIFFICULTIES, HP_MAX, MAP_ORDER, W, type MapId } from '../constants';
+import { DIFFICULTIES, GROUND_Y, HP_MAX, MAP_ORDER, W, type MapId } from '../constants';
 import type { BossKind, BossMove } from './bosses';
-import { WORLD_BOSS } from './level';
+import { WORLD_BOSS, type Plat } from './level';
 
 /** A world boss, which King Karrot's arena brings back as a mini boss. */
 export type PastBoss = Exclude<BossKind, 'karrot'>;
@@ -117,4 +117,84 @@ export const SMALL_HEAL_HP = 6;
 export function healedHp(kind: 'heal' | 'fullheal', hp: number): number | null {
   if (hp >= HP_MAX) return null;
   return kind === 'fullheal' ? HP_MAX : Math.min(HP_MAX, hp + SMALL_HEAL_HP);
+}
+
+/** How far a waiting item's centre sits above its floor or shelf. */
+const ITEM_RISE_PX = 19;
+/** Half the width of the widest power-up, so an item never hangs off a shelf end. */
+const ITEM_HALF_PX = 18;
+/** Least sideways distance between two items on one surface, so neither hides the other. */
+export const ITEM_GAP_PX = 40;
+/** An item is not placed this close to the hero, sideways and up or down, so it isn't taken by accident. */
+export const HERO_GAP_X_PX = 60;
+export const HERO_GAP_Y_PX = 55;
+/**
+ * How far floor items stay from each side edge. Further out are the touch pads and the places
+ * King Karrot and his mini bosses rest.
+ */
+export const FLOOR_EDGE_PX = 220;
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A stretch of x, from `from` up to `to`. */
+type Span = readonly [from: number, to: number];
+
+/** `spans` with everything closer than `gap` to `x` cut out. */
+function cut(spans: readonly Span[], x: number, gap: number): Span[] {
+  return spans.flatMap(([from, to]): Span[] => {
+    const parts: Span[] = [
+      [from, Math.min(to, x - gap)],
+      [Math.max(from, x + gap), to],
+    ];
+    return parts.filter(([a, b]) => b > a);
+  });
+}
+
+const length = (spans: readonly Span[]) => spans.reduce((sum, [a, b]) => sum + b - a, 0);
+
+/** The x that lies `at` px along the spans, laid end to end. */
+function along(spans: readonly Span[], at: number): number {
+  let left = at;
+  for (const [from, to] of spans.slice(0, -1)) {
+    if (left < to - from) return from + left;
+    left -= to - from;
+  }
+  return spans[spans.length - 1][0] + left;
+}
+
+/**
+ * Where the next rainbow or heal appears in the arena: a random surface (the floor or a shelf)
+ * that has room, then a random x on it, clear of the hero and of the `waiting` items. The arena
+ * has room for every item a fight can leave waiting, so the last fallback, which ignores them,
+ * is only there to make sure a spot always comes back.
+ */
+export function arenaItemSpot(
+  plats: readonly Plat[],
+  hero: Point,
+  waiting: readonly Point[],
+  random: () => number = Math.random,
+): Point {
+  const surfaces = [
+    { y: GROUND_Y, span: [FLOOR_EDGE_PX, W - FLOOR_EDGE_PX] as Span },
+    ...plats.map((p) => ({
+      y: p.y,
+      span: [p.x + ITEM_HALF_PX, p.x + p.w - ITEM_HALF_PX] as Span,
+    })),
+  ];
+  const clearOfHero = surfaces.map(({ y: top, span }) => {
+    const y = top - ITEM_RISE_PX;
+    const near = Math.abs(hero.y - y) < HERO_GAP_Y_PX;
+    return { y, free: near ? cut([span], hero.x, HERO_GAP_X_PX) : [span] };
+  });
+  const clearOfItems = clearOfHero.map(({ y, free }) => ({
+    y,
+    free: waiting.filter((w) => w.y === y).reduce((spans, w) => cut(spans, w.x, ITEM_GAP_PX), free),
+  }));
+  const open = clearOfItems.filter((s) => s.free.length > 0);
+  const choices = open.length > 0 ? open : clearOfHero.filter((s) => s.free.length > 0);
+  const { y, free } = choices[Math.floor(random() * choices.length)];
+  return { x: along(free, random() * length(free)), y };
 }
