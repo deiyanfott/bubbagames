@@ -270,46 +270,73 @@ describe("the arena's one item slot", () => {
     expect(s.update(gone + 4000, false).placed).toEqual(timedHeal);
   });
 
-  it('gives a waiting item up to an event item, which gets a fresh 10 s', () => {
+  it.each([
+    ['the starting heal', (s: ArenaSlot) => s.bring(start, 0)],
+    ['a timed item', (s: ArenaSlot) => s.update(8000, false)],
+  ])('gives %s up to an event item, which gets a fresh 10 s', (_, wait) => {
     const s = slot();
-    s.bring(start, 0);
+    wait(s);
 
-    expect(s.bring(phase, 6000)).toEqual({ placed: true, replaced: 'heal' });
-    expect(s.msLeft(6000)).toBe(ITEM_LIFE_MS);
+    expect(s.bring(phase, 9000)).toEqual({ placed: true, replaced: 'heal' });
+    expect(s.msLeft(9000)).toBe(ITEM_LIFE_MS);
   });
 
   it('replaces nothing when the slot is empty', () => {
     expect(slot().bring(mini, 0)).toEqual({ placed: true, replaced: undefined });
   });
 
-  it('gives a waiting rainbow up to a full heal', () => {
+  it.each([
+    ['a mini boss heal', mini, phase],
+    ['a phase rainbow', phase, mini],
+    ['a phase rainbow, even for the full heal', phase, half],
+    ['the below-half full heal', half, mini],
+  ])('queues an event item behind %s', (_, first, second) => {
     const s = slot();
-    s.bring(phase, 0);
+    s.bring(first, 0);
 
-    expect(s.bring(half, 100)).toEqual({ placed: true, replaced: 'rainbow' });
+    expect(s.bring(second, 100)).toEqual({ placed: false });
+    expect(s.update(ITEM_LIFE_MS - 1, false)).toEqual({});
+    expect(s.update(ITEM_LIFE_MS, false)).toEqual({ expired: first.kind, placed: second });
+    expect(s.msLeft(ITEM_LIFE_MS)).toBe(ITEM_LIFE_MS);
   });
 
-  it('queues lesser items behind a full heal and places them one at a time', () => {
+  it('places queued event items in the order they happened, one at a time', () => {
     const s = slot();
-    s.bring(half, 0);
+    s.bring(mini, 0);
+    s.bring(phase, 100);
+    s.bring(half, 200);
 
-    expect([s.bring(mini, 100), s.bring(phase, 200)]).toEqual([
-      { placed: false },
-      { placed: false },
-    ]);
     s.empty(1000);
-    expect(s.update(1000, false).placed).toEqual(mini);
+    expect(s.update(1000, false).placed).toEqual(phase);
     expect(s.update(1001, false).placed).toBeUndefined();
     s.empty(2000);
-    expect(s.update(2000, false).placed).toEqual(phase);
+    expect(s.update(2000, false).placed).toEqual(half);
   });
 
-  it('places a queued item as soon as the full heal runs out', () => {
+  it('keeps the order for an event between a pickup and the next frame', () => {
     const s = slot();
-    s.bring(half, 0);
-    s.bring(mini, 100);
+    s.bring(mini, 0);
+    s.bring(phase, 100);
+    s.empty(1000);
 
-    expect(s.update(ITEM_LIFE_MS, false)).toEqual({ expired: 'fullheal', placed: mini });
+    expect(s.bring(half, 1000)).toEqual({ placed: false });
+    expect(s.update(1000, false).placed).toEqual(phase);
+  });
+
+  it('never replaces a waiting timed full heal', () => {
+    // A roll of 0.9 picks the full heal.
+    const s = new ArenaSlot(0, () => 0.9);
+    s.update(8000, false);
+
+    expect(s.bring(half, 9000)).toEqual({ placed: false });
+  });
+
+  it('puts a queued event item ahead of a timed item that is due', () => {
+    const s = slot();
+    s.bring(mini, 0);
+    s.bring(phase, 100);
+
+    expect(s.update(ITEM_LIFE_MS, false).placed).toEqual(phase);
   });
 
   it('picks no timed rainbow while one is active on the hero', () => {

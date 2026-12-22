@@ -154,6 +154,11 @@ export interface ArenaEntry {
   readonly source: ArenaSource;
 }
 
+/** True for a waiting item that a new one may not replace: a full heal or an event item. */
+function isKept({ kind, source }: ArenaEntry): boolean {
+  return kind === 'fullheal' || (source !== 'start' && source !== 'timed');
+}
+
 /** An item not picked up in this long, in ms of game time, disappears. */
 export const ITEM_LIFE_MS = 10000;
 /** An item blinks for this long before it disappears, in ms. */
@@ -218,15 +223,17 @@ export class ArenaSlot {
   }
 
   /**
-   * An item the fight brings. It replaces whatever waits, except that a waiting full heal is not
-   * given up for a lesser item, which queues behind it instead.
+   * The starting heal or an event item. It replaces a waiting starting heal or timed item. It
+   * queues behind a waiting event item or full heal, and behind anything already queued, so
+   * nothing earned is lost and events keep their order.
    */
   bring(entry: ArenaEntry, now: number): { placed: boolean; replaced?: ArenaItem } {
-    const replaced = this.waiting?.kind;
-    if (replaced === 'fullheal' && entry.kind !== 'fullheal') {
+    // The queue can hold items while the slot is empty, between a pickup and the next update.
+    if (this.queue.length > 0 || (this.waiting && isKept(this.waiting))) {
       this.queue.push(entry);
       return { placed: false };
     }
+    const replaced = this.waiting?.kind;
     this.place(entry, now);
     return { placed: true, replaced };
   }

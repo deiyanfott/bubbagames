@@ -1507,7 +1507,7 @@ export class GameScene extends Phaser.Scene {
     this.bringArenaItem('rainbow', 'phase');
   }
 
-  /** An item the fight brings. It may have to wait its turn behind a full heal. */
+  /** The starting heal or an event item. It may have to wait its turn in the slot. */
   private bringArenaItem(kind: ArenaItem, source: ArenaSource): 'placed' | 'queued' {
     const entry = { kind, source };
     const result = this.arena?.bring(entry, this.time.now);
