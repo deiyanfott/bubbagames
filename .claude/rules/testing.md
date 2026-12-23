@@ -58,7 +58,8 @@ Thresholds by area, enforced by Vitest in CI and the Stop hook. Below a threshol
   `vitest.config.ts` lists them under `coverage.exclude`.
 - These are minimums. `autoUpdate` raises the thresholds in `vitest.config.ts` whenever coverage
   goes up, so the real bar is the current coverage. Commit the raised numbers with your change.
-- The per-PR check for new code is added later (see `docs/STATUS.md`).
+- New code has no check of its own. The thresholds are at 100% and count new files too, so new code
+  outside `coverage.exclude` needs full coverage already (ADR 0011, third amendment).
 - Coverage counts lines run, not behaviour checked. A test that runs code without asserting
   anything doesn't count, and `test-quality-reviewer` flags it.
 - Never lower a threshold to make CI pass. Add tests, or ask the user.

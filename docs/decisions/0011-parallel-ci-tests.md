@@ -8,7 +8,7 @@ shards and their extra CI minutes on 2026-12-17. Amended the same day to shard b
 2026-12-21 by the user's request to skip them when only the PR description changes. Four shards
 since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). Amended again on
 2026-12-21 (second amendment, accepted) by the user's request that a docs-only push to a PR
-doesn't rerun the journeys. A third amendment (2026-12-23, proposed) balances the shards by time and
+doesn't rerun the journeys. A third amendment (2026-12-23) balances the shards by time and
 closes the cancelled-run gap in the gate. See the amendments and notes at the end.
 
 ## Context
@@ -781,8 +781,8 @@ Acceptance check, with run links in the PR description:
 
 ## Amendment 2026-12-23 (third): balanced shards and a gate that survives a cancelled run
 
-Status: proposed (2026-12-23). The user picked the "CI and build" items of docs/STATUS.md as the
-next task. Nothing is built. The workflow edits need the user's yes.
+Status: accepted (2026-12-23, by the user). The user picked the "CI and build" items of docs/STATUS.md as the
+next task, and approved the plan and its workflow edits.
 
 ### Context
 

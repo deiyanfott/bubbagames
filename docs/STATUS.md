@@ -13,10 +13,10 @@ amendment, proposed 2026-12-23), on `ci/rebalance-and-gate`.
 
 ## Balanced shards and the gate (ADR 0011, third amendment)
 
-Details, files and acceptance checks: the amendment's build brief. Nothing is built yet.
+Details, files and acceptance checks: the amendment's build brief. The user said go on 2026-12-23.
 
-- [ ] L0 look-ups, tool versions and hashes (main session), then the user's yes to the plan and
-      its workflow edits.
+- [x] L0 look-ups, tool versions and hashes (main session), and the user's yes to the plan and its
+      workflow edits (2026-12-23).
 - [ ] L1 shard weights, so the slowest shard has about 9.4 min of tests instead of 13.3
       (`game-dev`). Shard 1 took 13.9 and 14.0 min on the last two full runs.
 - [ ] L2 the `e2e` gate always reports, and its decision is in a tested script (`game-dev`, then
@@ -145,8 +145,6 @@ the timing of the rest: ADR 0011, third amendment, The other items.
 - [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy
       and forest journeys on slow frames, with `E2E_FRAME_MS=66` and not `E2E_CPU_THROTTLE`,
       which barely changes the frame time (PR #39 review, tests #9).
-- [ ] Per-PR coverage check for new code (90% lines, 85% branches). To close with L5, if the user
-      agrees: the thresholds are 100% on every file they count, new ones included.
 - [ ] CODEOWNERS for `.github/`, because a fork PR runs its own copy of the workflows. Only once
       there is a second maintainer: GitHub doesn't let an author approve their own PR. Until then,
       read any workflow change in a fork PR before merging it (PR #38 review, security #5).
