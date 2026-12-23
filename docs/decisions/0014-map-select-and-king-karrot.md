@@ -467,8 +467,9 @@ king and candy specs take about 12 s longer locally (2.9 to 3.1 min).
 After the review fixes (H1 in f123ed3 and 44a7b43, H2 in cc1dc86), the whole PR adds about 20 s of
 journeys locally, inside the 1 minute limit, and game code is 65.24 of 72 kB. Shard 1 took 14.2 min on
 run 51221315524, before the fixes and with no retries. That is over the 12 min mark in the B5 and B6
-results. The PR adds only about 14 s to that shard locally, so a slow runner is likely. Check it on
-the next full run.
+results. The PR adds only about 14 s to that shard locally, so a slow runner was likely. The next
+full run, 51229432133, fits that: shard 1 took 9.4 min with all the new journeys (220 passed, 7
+skipped, no retries).
 
 The confirm delay, measured from the first visible frame until a hero can be confirmed:
 

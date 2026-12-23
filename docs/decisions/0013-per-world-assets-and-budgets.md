@@ -129,7 +129,7 @@ when the world starts and released when it ends, through the same lifecycle as t
 | Backgrounds resident in a level   | Exactly the current world's 3 layers, 1,555,200 px (about 6.2 MB GPU plus 6.2 MB canvas)                                                                            | Journey: `bg_` keys and their pixels through `window.__game.textures` (dev)                                                                 |
 | Backgrounds resident on the menus | Exactly the 6 layers of `MENU_WORLDS`, 3,110,400 px                                                                                                                 | Journey on the Title                                                                                                                        |
 | Other per-world art (from W1)     | 300,000 px a world at most                                                                                                                                          | Unit test sums the canvases each world's draw function makes                                                                                |
-| Shared art                        | 640,154 px (every texture that is not a `bg_` layer). Set as 581,958 px at Cloud Palace level 1 plus 10%, and kept after B1e found a peak of 609,398 px (see below) | Journey: non-background pixels in a level and on the Title are at most the budget, and a level's total is at most the budget plus one world |
+| Shared art                        | 283,258 px (every texture no world owns). Set after W1 as the measured peak, 257,507 px, plus 10%. It was 640,154 px from B1 until W1 moved the sprites (see below) | Journey: non-background pixels in a level and on the Title are at most the budget, and a level's total is at most the budget plus one world |
 | Boot draws                        | Shared art plus the menu worlds' backgrounds. Adding a world adds nothing (from W1)                                                                                 | Unit test: `generateArt` makes no per-world key                                                                                             |
 | World draw time                   | 100 ms at most on desktop Chromium with 4x CPU throttling                                                                                                           | Measured and written in each world's PR from the `world art` log entry. Not gated: CI runners are too noisy                                 |
 | Bundle size (from W2)             | Total gzip JavaScript in `dist`, and the game code outside Phaser, at most the size when W2 lands plus 10%. A world adds 25 KB gzip at most, through a budget bump  | CI step after `pnpm build`, with the budget in a checked-in file                                                                            |
@@ -145,6 +145,12 @@ that comes back to the architect. So does a decision 3 trigger, and if that trig
 splitting, the user is asked. Mossvine Wilds (`feat/mossvine-wilds`) is the first PR expected to
 bump it. Other PRs that grow the bundle give a reason for the bump in the same way (fix list:
 docs/reviews/2026-12-20-ci-bundle-size-fixes.md).
+
+W1 (PR #29) reset the shared art budget to 283,258 px (`SHARED_ART_PIXELS` in
+`tests/e2e/world-art.spec.ts`): the measured peak of 257,507 px plus 10%, once each world's sprites
+had left shared art. Peaks since then are 261,038 px with Mossvine Wilds (W3 results) and 266,568 px
+with King Karrot (ADR 0014, B5 and B6 results), so it still holds. The rest of this section is the
+decision that applied between B1 and W1.
 
 The shared art budget stays at 640,154 px after B1e. B1e measured 581,958 px at Cloud Palace
 level 1, as the test assumed, but boss levels hold more: the peak across all six heroes and both

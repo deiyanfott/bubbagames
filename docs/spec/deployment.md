@@ -32,7 +32,9 @@ Every merge to `main` builds and deploys. Roll back from the Worker's Deployment
 - Strict-Transport-Security for a year
 - Hashed files under `/assets/` cached for a year
 
-The production journeys (`tests/e2e/production.spec.ts`) check these on every pull request.
+The production journeys (`tests/e2e/production.spec.ts`) check these whenever CI runs the journeys,
+with gaps: the two Cross-Origin headers aren't checked, and of the CSP only `default-src`,
+`script-src` and `frame-ancestors` are (open in docs/STATUS.md, Tests).
 
 ## Continuous integration
 
@@ -56,8 +58,9 @@ The journeys run in parallel shards, each on its own runner, so each keeps one w
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
 test rather than by file, so each gets a quarter of the tests, and every journey must stand alone.
 Four shards since PR #36 (ADR 0011, note 2026-12-21): its last run took 4.5 to 6.6 minutes a shard
-job, set-up included. Revisit the shard
-count when the slowest shard goes over about 12 minutes of tests or the run over 15 minutes.
+job, set-up included. The King Karrot journeys made them longer. Shard 1 took 9.4 to 14.2 minutes on
+the six full runs up to 043232a (2026-12-23). Look at the shard count again when a shard passes 12
+minutes on two runs in a row (ADR 0014, B5 and B6 results) or the whole run passes 15 minutes.
 
 The shards run only when a change touches code (ADR 0011, amendment 2026-12-19). `changes` sets
 `code=false` when every changed file is under `docs/`, `.claude/` or `docker/`, a `*.md` file,

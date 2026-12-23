@@ -21,7 +21,7 @@ King Karrot, waits (see Map select and King Karrot, ADR 0014).
 | Checkpoint        | One, at about 45% of every normal level                                                    |
 | Losing a life     | Back to the checkpoint (or level start) with a full bar                                    |
 | Losing every life | Game over. Try again restarts level 1 of the **current** world (the arena for King Karrot) |
-| Wrong puzzle      | Costs one segment (`HIT` 2 hp) per mistake, never the last hp, never a life                |
+| Wrong puzzle      | One segment (`HIT`) per mistake, taken when it is solved, never the last hp or a life      |
 
 The life bar was 10 segments (`HP_MAX` 20) until 2026-12-17, when the user changed it to 7 for every
 world and level. Hazards still cost three hits (user, 2026-12-17).
@@ -123,6 +123,9 @@ screen shows "Speed in water: 4" as it does for the Mermaid. The README hero not
 Mermaid has speed 5 in water (`waterSpeed` 5). Elfvis is an original rock-and-roll elf,
 not based on any real person.
 
+The Fairy can also double jump: one second jump in the air, at 85% of her jump speed, until she
+lands again. It is not her special, so it has no cooldown. It doesn't apply underwater.
+
 ## Power-ups
 
 | Power-up | Lasts | Effect                                                                                                                                                                    |
@@ -141,6 +144,10 @@ so the boss arena places blue). The Coral Reef effects are under Coral Reef, Pow
 Wilds and Sugarplum Peaks also use blue and pink, blue first. Their effects are under each
 world's Power-ups section.
 
+Each world's boss arena places one common power-up on its top shelf: the first in the world's
+list (`COMMON_POWERS` in `src/constants.ts`). That is pink in the Tundra and the Cloud Palace, and
+blue in the other four worlds.
+
 King Karrot's arena is the exception: it places only the two heal power-ups, which appear nowhere
 else, and rainbow, which lasts 10 s there and 30 s in the six worlds (see King Karrot, Power-ups).
 
@@ -149,6 +156,10 @@ else, and rainbow, which lasts 10 s there and 30 s in the six worlds (see King K
 A puzzle totem guards each normal level's gate. Types cycle by level: riddle, brain teaser,
 hangman, riddle, brain teaser. Riddles and teasers have four options with one correct answer.
 Hangman allows six wrong guesses before a new word. Puzzles are written for children.
+
+A wrong riddle or teaser answer, or six wrong letters in hangman, is one mistake. "-1 HIT" shows
+straight away, but the life bar changes only when the puzzle is solved: it then loses one segment
+(`HIT`, 2 hp) per mistake in one go, and never drops below 1 hp.
 
 ## Difficulty
 
@@ -205,8 +216,8 @@ select says. See docs/spec/privacy.md for exactly what is stored.
 ## Coral Reef (world 4)
 
 Status: released 2026-12-19 (PR #21). Every merge to `main` deploys (docs/spec/deployment.md).
-The real-device swim playtest stays open after the merge in
-docs/STATUS.md. The trademark search for "Driftlight" was done before the merge (see Names).
+The user reported on 2026-12-20 that the reef plays fine on a real device. The trademark search for
+"Driftlight" was done before the merge (see Names).
 Designed 2026-12-17 from the user's list of enemies, hazards and boss. The user answered the open
 proposals the same day (blue, the Penguin's swim speed, hazard damage and the boss name). The
 underwater approach is ADR 0009. The reef builds on the 7-segment life bar (Health, lives and
@@ -387,20 +398,20 @@ the Thorium mod's Queen Jellyfish, Ni no Kuni II's Jelly Queen or SpongeBob's Ki
 Sound reuses the existing effects, plus one new `zap` (Web Audio, made in code) for the eel's lurk
 and the Empress's pulse.
 
-Shared art (heroes, power-ups, HUD, tiles and the sprites not yet moved per world) is drawn at
-boot. Each world's three 960 by 540 background layers, about 6.2 MB of GPU texture plus 6.2 MB
-of source canvas, are drawn when the world starts and removed when it ends (ADR 0012 decision 5,
-ADR 0013). A level holds only its own world's three layers. The Title, the new-game Select, the
-Controls screen and Victory hold the Desert and Tundra layers, which they show. Game Over shows
-the world the hero was in. The Controls screen uses the Desert sky (the user's decision on
-2026-12-19). Textures are registered with `textures.create`, which keeps no extra copy of the
-pixels, and a removed layer's canvas is zeroed so the browser frees it straight away. Before
-this, every world's backgrounds stayed in memory, about 50 MB with four worlds. Measured in B1
-(ADR 0013, B1 results): a level holds 1,555,200 background px instead of 6,220,800, about
-2.13M px of textures in all instead of about 6.8M. Boot plus the Title's art takes 61 ms instead
-of 347 ms with 4x CPU throttling, and a world's backgrounds draw in 4 to 19 ms. In the Mossvine
-Wilds phase (W1), all of a world's art follows the same rule, so each new world adds a fixed,
-small cost (ADR 0013).
+Shared art (heroes, power-ups, HUD and other art that more than one world or a menu shows) is drawn
+at boot. Each world's own art (enemies, boss, tiles, exit and three 960 by 540 background layers) is
+drawn when the world starts and removed when it ends (`useWorldArt` in `src/art.ts`, ADR 0012
+decision 5, ADR 0013). The three layers take about 6.2 MB of GPU texture plus 6.2 MB of source
+canvas. A level holds only its own world's art. The Title, the new-game hero select and map select,
+the Controls screen and Victory hold Desert and Tundra. Map select after a boss win and the hero
+select before King Karrot hold only Desert (ADR 0014). Game Over shows the world the hero was in.
+The Controls screen uses the Desert sky (the user's decision on 2026-12-19). Textures are registered
+with `textures.create`, which keeps no extra copy of the pixels, and a removed texture's canvas is
+zeroed so the browser frees it straight away. Before this, every world's backgrounds stayed in
+memory, about 50 MB with four worlds. Measured for the backgrounds alone (ADR 0013, B1 results): a
+level holds 1,555,200 background px instead of 6,220,800, about 2.13M px of textures in all instead
+of about 6.8M. Boot plus the Title's art takes 61 ms instead of 347 ms with 4x CPU throttling, and a
+world's backgrounds draw in 4 to 19 ms. Each new world adds a fixed, small cost (ADR 0013).
 
 New hangman words for the shared list: CORAL, SHELL, CRAB, SHARK, TURTLE, STARFISH, SEAHORSE,
 OCTOPUS, BUBBLE. Each with a short hint written for children.
