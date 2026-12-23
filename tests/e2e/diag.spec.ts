@@ -11,7 +11,7 @@ import {
   waitFrames,
   waitForScene,
 } from './helpers';
-import { Fingers, PAD } from './touch-helpers';
+import { Fingers, PAD, toPage } from './touch-helpers';
 
 // The diagnostics panel and log (ADR 0010) in touch mode, on the dev server where window.__log
 // exists. Runs on a phone held upright and held sideways. Chromium can't reproduce the iPad touch
@@ -76,6 +76,13 @@ async function dropOverPit(page: Page, livesBefore: number) {
   }, livesBefore);
 }
 
+/**
+ * A game point the controls always read as a jump: above the joystick's corner (below y 280 on the
+ * left) and its circle, and far from the buttons on the right (src/ui/TouchControls.ts). It is near
+ * the top left, where the panel sits, whatever font the panel is drawn in.
+ */
+const JUMP_UNDER_PANEL = { x: 100, y: 230 };
+
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
 });
@@ -89,13 +96,20 @@ test('?diag=1 shows the panel, and it takes no touches', async ({ page }) => {
   const box = await panel.boundingBox();
   if (!box) throw new Error('The panel has no box');
 
+  const point = await toPage(page, JUMP_UNDER_PANEL.x, JUMP_UNDER_PANEL.y);
+  // The panel must cover the point, or this journey would pass without testing anything.
+  expect(point.x).toBeGreaterThan(box.x);
+  expect(point.x).toBeLessThan(box.x + box.width);
+  expect(point.y).toBeGreaterThan(box.y);
+  expect(point.y).toBeLessThan(box.y + box.height);
+
   const under = await page.evaluate(
     ([x, y]) => document.elementFromPoint(x, y)?.className ?? '',
-    [box.x + box.width / 2, box.y + box.height / 2],
+    [point.x, point.y],
   );
   const downBefore = await counter(page, 'phaser.down');
   const logged = (await entries(page)).length;
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await page.touchscreen.tap(point.x, point.y);
 
   expect(under).not.toContain('diag-panel');
   await page.waitForFunction((n) => window.__log.counter('phaser.down') > n, downBefore);
