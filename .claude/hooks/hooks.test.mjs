@@ -22,11 +22,19 @@ import { TAIL_LINES, trimmedCommand } from './trim-output.mjs';
 const hooksDir = dirname(fileURLToPath(import.meta.url));
 const projectDir = join(hooksDir, '..', '..');
 
+// Git settings from outside, such as commit signing or a GIT_DIR set by a git hook, must not reach
+// the throwaway repositories or point them at the real one.
+const cleanEnv = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
+
 function runHook(file, input, env = {}) {
   return spawnSync('node', [join(hooksDir, file)], {
     input: JSON.stringify(input),
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, ...env },
+    env: { ...cleanEnv, CLAUDE_PROJECT_DIR: projectDir, ...env },
   });
 }
 
@@ -211,6 +219,7 @@ const toolResult = {
   type: 'user',
   message: { content: [{ type: 'tool_result', content: 'delivered' }] },
 };
+const work = { type: 'assistant', message: { content: [{ type: 'text', text: 'Reading.' }] } };
 const task = { type: 'user', message: { content: 'Review the change.' } };
 const nextTask = { type: 'attachment', attachment: { type: 'queued_command', prompt: 'Again.' } };
 const taskNotice = {
@@ -231,54 +240,105 @@ function inTempDir(body) {
   }
 }
 
-/** What reviewer-format answers: 'ok', 'block' or 'warn'. Without entries there is no transcript. */
-function reviewerAnswer(closing, entries) {
+/**
+ * What reviewer-format answers ('ok', 'block' or 'warn') and the reason it gives. Without entries
+ * there is no transcript. The home folder is the one that holds the transcript.
+ */
+function reviewerReply(closing, entries, { agent = 'code-reviewer', path } = {}) {
   return inTempDir((dir) => {
-    const path = join(dir, 'agent.jsonl');
+    const file = join(dir, 'agent.jsonl');
     if (entries) {
       const lines = entries.map((e) => (typeof e === 'string' ? e : JSON.stringify(e)));
-      writeFileSync(path, lines.join('\n'));
+      writeFileSync(file, lines.join('\n'));
     }
-    const { status, stdout } = runHook('reviewer-format.mjs', {
-      agent_type: 'code-reviewer',
+    const input = {
+      agent_type: agent,
       stop_hook_active: false,
       last_assistant_message: closing,
-      agent_transcript_path: path,
-    });
+      // JSON leaves out an undefined value, so `path: undefined` still means the usual file.
+      agent_transcript_path: path === null ? undefined : (path ?? file),
+    };
+    const { status, stdout } = runHook('reviewer-format.mjs', input, { HOME: dir });
     assert.equal(status, 0);
-    if (!stdout) return 'ok';
-    const answer = JSON.parse(stdout);
-    return answer.decision ?? (answer.systemMessage ? 'warn' : 'unknown');
+    if (!stdout) return { answer: 'ok' };
+    const { decision, reason, systemMessage } = JSON.parse(stdout);
+    return { answer: decision ?? (systemMessage ? 'warn' : 'unknown'), reason };
   });
 }
 
-for (const [name, report, expected] of [
-  ['a report in the agreed format', GOOD_REPORT, 'ok'],
-  ['"No findings." in place of a table', '## Verdict: PASS\n## Findings\n\nNo findings.', 'ok'],
-  ['a table row of dashes', `## Verdict: PASS\n## Findings\n${TABLE}| - | - | - |`, 'ok'],
-  ['a verdict with a note', GOOD_REPORT.replace('PASS', 'PASS (was FAIL)'), 'ok'],
-  ['no verdict', 'Looks fine.', 'block'],
-  ['the verdict template', GOOD_REPORT.replace('PASS', 'PASS | CONCERNS | FAIL'), 'block'],
-  ['two verdicts', `## Verdict: FAIL\n${GOOD_REPORT}`, 'block'],
-  ['an unknown verdict', GOOD_REPORT.replace('PASS', 'GOOD'), 'block'],
-  ['no findings section', '## Verdict: PASS\n', 'block'],
-  ['an empty findings section', '## Verdict: PASS\n## Findings\n\n## Notes\nText', 'block'],
-  ['a table with only its header', EMPTY_REPORT, 'block'],
-  ['a table header without its divider', '## Verdict: PASS\n## Findings\n| # |', 'block'],
+const reviewerAnswer = (...args) => reviewerReply(...args).answer;
+
+for (const [name, report, problem] of [
+  ['a report in the agreed format', GOOD_REPORT],
+  ['"No findings." in place of a table', '## Verdict: PASS\n## Findings\n\nNo findings.'],
+  ['a table row of dashes', `## Verdict: PASS\n## Findings\n${TABLE}| - | - | - |`],
+  ['a verdict with a note', GOOD_REPORT.replace('PASS', 'PASS (was FAIL)')],
+  ['no verdict', 'Looks fine.', /exactly one/],
+  ['the verdict template', GOOD_REPORT.replace('PASS', 'PASS | CONCERNS | FAIL'), /template/],
+  ['two verdicts', `## Verdict: FAIL\n${GOOD_REPORT}`, /exactly one/],
+  ['an unknown verdict', GOOD_REPORT.replace('PASS', 'GOOD'), /verdict must be PASS/],
+  ['no findings section', '## Verdict: PASS\n', /section is missing/],
+  ['an empty findings section', '## Verdict: PASS\n## Findings\n\n## Notes\nText', /is empty/],
+  ['a table with only its header', EMPTY_REPORT, /is empty/],
+  ['a table header without its divider', '## Verdict: PASS\n## Findings\n| # |', /is empty/],
 ]) {
+  const expected = problem ? 'block' : 'ok';
   test(`reviewer-format answers "${expected}" to ${name}, as closing text or delivered`, () => {
-    assert.equal(reviewerAnswer(report, [task]), expected);
-    assert.equal(reviewerAnswer('Report sent.', [task, handback(report), toolResult]), expected);
+    for (const reply of [
+      reviewerReply(report, [task, work]),
+      reviewerReply('Report sent.', [task, handback(report), toolResult]),
+    ]) {
+      assert.equal(reply.answer, expected);
+      if (problem) assert.match(reply.reason, problem);
+    }
   });
 }
+
+test('reviewer-format tells the agent how to deliver the report again', () => {
+  assert.match(reviewerReply('Done.', [task, work]).reason, /SubagentHandback tool/);
+});
+
+test('reviewer-format checks each of the six reviewers', () => {
+  for (const agent of [
+    'code-reviewer',
+    'security-reviewer',
+    'perf-reviewer',
+    'test-quality-reviewer',
+    'privacy-reviewer',
+    'pen-tester',
+  ])
+    assert.equal(reviewerAnswer('Done.', [task, work], { agent }), 'block', agent);
+});
 
 test('reviewer-format judges the delivered report, not the closing text', () => {
   assert.equal(reviewerAnswer(GOOD_REPORT, [task, handback(EMPTY_REPORT)]), 'block');
 });
 
 test('reviewer-format ignores a report from before the last message to the agent', () => {
-  for (const message of [task, nextTask])
+  const listTask = { type: 'user', message: { content: [{ type: 'text', text: 'Again.' }] } };
+  for (const message of [task, nextTask, listTask])
     assert.equal(reviewerAnswer('Done.', [task, handback(GOOD_REPORT), message]), 'block');
+});
+
+test('reviewer-format warns about a transcript in a shape it does not know', () => {
+  const strange = [
+    { kind: 'reply', text: GOOD_REPORT },
+    { type: 'assistant', message: 'Text' },
+  ];
+  assert.equal(reviewerAnswer('Done.', [task, ...strange]), 'warn');
+});
+
+test('reviewer-format warns about a hand-over it cannot read, unless a new message follows', () => {
+  const unreadable = structuredClone(handback(''));
+  unreadable.message.content[0].input = { text: GOOD_REPORT };
+  assert.equal(reviewerAnswer('Done.', [task, unreadable]), 'warn');
+  assert.equal(reviewerAnswer('Done.', [task, unreadable, task]), 'block');
+});
+
+test('reviewer-format finds a transcript under the home folder, and warns without a path', () => {
+  const entries = [task, handback(GOOD_REPORT)];
+  assert.equal(reviewerAnswer('Done.', entries, { path: '~/agent.jsonl' }), 'ok');
+  assert.equal(reviewerAnswer('Done.', entries, { path: null }), 'warn');
 });
 
 test('reviewer-format keeps the report when only a notice or a reminder follows it', () => {
@@ -316,7 +376,16 @@ test('reviewer-format ignores builder agents', () => {
 });
 
 test('trim-output wraps plain test, lint and typecheck commands', () => {
-  for (const command of ['pnpm test', 'pnpm lint', 'pnpm typecheck', 'pnpm test:coverage']) {
+  for (const command of [
+    'pnpm test',
+    'pnpm test:coverage',
+    'pnpm test:hooks',
+    'pnpm lint',
+    'pnpm lint --fix',
+    'pnpm typecheck',
+    'pnpm format:check',
+    'pnpm build',
+  ]) {
     assert.ok(trimmedCommand(command)?.includes(`${command} 2>&1 | `), command);
   }
 });
@@ -335,8 +404,25 @@ test('trim-output leaves other commands and shell operators alone', () => {
     // The hook approves what it trims, and a browser run on the host needs the user's yes.
     'pnpm test:e2e',
     'pnpm test:e2e king.spec.ts',
+    // The settings allow a plain build only. These could empty a folder or run another file.
+    'pnpm build --outDir x',
+    'pnpm build --config x.mjs',
   ]) {
     assert.equal(trimmedCommand(command), null, command);
+  }
+});
+
+test('trim-output says nothing, as a hook, about a command it does not trim', () => {
+  const background = bash('pnpm test');
+  background.tool_input.run_in_background = true;
+  for (const input of [
+    bash('git status'),
+    bash('pnpm test:e2e'),
+    bash('pnpm build --outDir x'),
+    background,
+  ]) {
+    const { status, stdout } = runHook('trim-output.mjs', input);
+    assert.deepEqual([status, stdout], [0, ''], input.tool_input.command);
   }
 });
 
@@ -499,13 +585,37 @@ test('session-start says when the open items have another heading', () => {
   assert.doesNotMatch(renamed, /: 0/);
 });
 
-test('session-start stays under its limit and cuts whole lines only', () => {
+test('session-start counts items that stand before the first group', () => {
+  const loose = summarise(STATUS.replace('Each item names', '- [ ] Loose\n- [x] Done\n\nEach'));
+  assert.match(loose, /Open items by group:\n- No group: 1\n- Tests: 2/);
+  assert.doesNotMatch(summarise(STATUS), /No group/);
+});
+
+test('session-start cuts a long phase at a line, and keeps every count', () => {
   const steps = Array.from({ length: 200 }, (_, i) => `- [ ] step ${i} ends here`).join('\n');
   const summary = summarise(STATUS.replace('Some text.', steps));
+
+  assert.ok(summary.length <= MAX_CHARS, String(summary.length));
+  const [before, after] = summary.split(/\n\[cut.*\n/);
+  assert.match(before, /step 50 [^]*ends here$/);
+  assert.equal(
+    after,
+    `Open items by group:
+- Tests: 2
+- Needs the user: 2
+- On hold: iPad: 1
+Read docs/STATUS.md for the items themselves.`,
+  );
+});
+
+test('session-start cuts the counts too when they are too long by themselves', () => {
+  const groups = Array.from({ length: 200 }, (_, i) => `### Group ${i} of many\n\n- [ ] One\n`);
+  const summary = summarise(STATUS.replace('### Tests', `${groups.join('\n')}\n### Tests`));
+
   assert.ok(summary.length <= MAX_CHARS, String(summary.length));
   const lines = summary.split('\n');
-  assert.match(lines.at(-3), /ends here$/);
-  assert.match(lines.at(-2), /^\[cut/);
+  assert.match(lines[0], /^\[cut/);
+  assert.match(lines.at(-2), /^- Group \d+ of many: 1$/);
   assert.match(lines.at(-1), /^Read docs\/STATUS\.md/);
 });
 
@@ -546,7 +656,7 @@ async function frontmatterProblem(text, expectedName) {
   }
   if (expectedName === null) return null;
   if (!yaml.split('\n').includes(`name: ${expectedName}`)) return 'the name does not match';
-  return /^description: \S/m.test(yaml) ? null : 'no description';
+  return /^description: (?!(''|"")[ \t]*$)\S/m.test(yaml) ? null : 'no description';
 }
 
 test('every agent, skill and rule has frontmatter that parses', async () => {
@@ -573,7 +683,8 @@ test('the frontmatter check finds each kind of mistake', async () => {
   assert.equal(await frontmatterProblem(good, 'a'), null);
   assert.match(await frontmatterProblem(good.replaceAll("'", ''), 'a'), /not YAML/);
   assert.equal(await frontmatterProblem(good, 'b'), 'the name does not match');
-  assert.equal(await frontmatterProblem('---\nname: a\n---\n', 'a'), 'no description');
+  for (const none of ['', "description: ''\n", 'description: ""\n'])
+    assert.equal(await frontmatterProblem(`---\nname: a\n${none}---\n`, 'a'), 'no description');
   assert.equal(await frontmatterProblem('Text\n', 'a'), 'no frontmatter');
   assert.equal(await frontmatterProblem('---\npaths: x\nText\n', null), 'no frontmatter');
   assert.equal(await frontmatterProblem('Text\n', null), null);
@@ -601,11 +712,18 @@ function inStopProject(body) {
     file('README.md', 'Text');
     file('docs/a.json', '{}');
     file('config.mjs', '1');
+    file('src/old.ts', '1');
     file('.github/ci.yml', 'a: 1');
     file('node_modules/.pnpm/lock.yaml', 'one');
     standIn(join(dir, 'bin/pnpm'));
-    const git = (...args) =>
-      assert.equal(spawnSync('git', args, { cwd: dir, encoding: 'utf8' }).status, 0, args[0]);
+    const git = (...args) => {
+      const { status, stderr } = spawnSync('git', args, {
+        cwd: dir,
+        encoding: 'utf8',
+        env: cleanEnv,
+      });
+      assert.equal(status, 0, stderr);
+    };
     git('init', '-q');
     git('add', '.');
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--no-verify', '-m', 'x');
@@ -631,10 +749,20 @@ function inStopProject(body) {
 const ALL_CHECKS = ['pnpm lint', 'pnpm typecheck', 'pnpm test:coverage'];
 
 test('stop-checks runs nothing without an uncommitted TypeScript file', () => {
-  inStopProject(({ dir, stop }) => {
-    rmSync(join(dir, 'src'), { recursive: true });
+  inStopProject(({ dir, file, stop }) => {
+    rmSync(join(dir, 'src/a.ts'));
+    file('README.md', 'changed');
+    file('config.mjs', 'changed');
     const result = stop();
     assert.deepEqual([result.status, result.ran], [0, []]);
+  });
+});
+
+test('stop-checks runs the checks for a committed TypeScript file that was edited', () => {
+  inStopProject(({ dir, file, stop }) => {
+    rmSync(join(dir, 'src/a.ts'));
+    file('src/old.ts', 'changed');
+    assert.deepEqual(stop().ran, ALL_CHECKS);
   });
 });
 
@@ -680,6 +808,7 @@ for (const [index, check] of ['lint', 'typecheck', 'test:coverage'].entries()) {
       for (const result of [stop(), stop()]) {
         assert.equal(result.status, 2);
         assert.match(result.stderr, new RegExp(`pnpm ${check} failed[^]*broken here`));
+        assert.match(result.stderr, /another agent is still editing that file, leave it alone/);
         assert.deepEqual(result.ran, ALL_CHECKS.slice(0, index + 1));
       }
     });
@@ -727,6 +856,13 @@ test('stop-checks does not wait for a shell or a finished agent', () => {
   });
 });
 
+test('stop-checks runs the checks when the list of background tasks makes no sense', () => {
+  for (const background_tasks of ['subagent', [null]])
+    inStopProject(({ stop }) => {
+      assert.deepEqual(stop({ background_tasks }).ran, ALL_CHECKS);
+    });
+});
+
 test('stop-checks never loops, and waits for the packages to be installed', () => {
   inStopProject(({ dir, stop }) => {
     const again = stop({ stop_hook_active: true });
@@ -753,13 +889,17 @@ function runFormat(name, { eslint = '', hasTools = true, exists = true } = {}) {
       { CLAUDE_PROJECT_DIR: dir, CALLS: calls },
     );
     const ran = readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean);
-    return { status, stdout, tools: ran.map((l) => l.split(' ')[0]) };
+    return { status, stdout, ran: ran.map((l) => l.replace(`${dir}/`, '')) };
   });
 }
 
 test('format sends code through Prettier and ESLint, and prose through Prettier only', () => {
-  assert.deepEqual(runFormat('a.ts').tools, ['prettier', 'eslint']);
-  assert.deepEqual(runFormat('a.md').tools, ['prettier']);
+  const prettierCall = 'prettier --write --log-level warn';
+  assert.deepEqual(runFormat('a.ts').ran, [
+    `${prettierCall} a.ts`,
+    'eslint --no-warn-ignored a.ts',
+  ]);
+  assert.deepEqual(runFormat('a.md').ran, [`${prettierCall} a.md`]);
 });
 
 test('format hands lint problems to Claude without blocking', () => {
@@ -774,5 +914,5 @@ test('format does nothing for a missing file, another file type or missing tools
     ['a.png', {}],
     ['a.ts', { hasTools: false }],
   ])
-    assert.deepEqual(runFormat(name, options), { status: 0, stdout: '', tools: [] }, name);
+    assert.deepEqual(runFormat(name, options), { status: 0, stdout: '', ran: [] }, name);
 });
