@@ -43,71 +43,71 @@ async function loadFor(device: Device) {
 // Pointer values per device kind follow Patrick Lauke's published results (ADR 0008).
 describe('touch mode detection', () => {
   it('uses touch mode on a phone', async () => {
-    expect((await loadFor({ maxTouchPoints: 5, primary: 'coarse' })).touchOnly).toBe(true);
+    expect((await loadFor({ maxTouchPoints: 5, primary: 'coarse' })).touchMode).toBe(true);
   });
 
   it('accepts older browsers that only report ontouchstart', async () => {
-    expect((await loadFor({ ontouchstart: true, primary: 'coarse' })).touchOnly).toBe(true);
+    expect((await loadFor({ ontouchstart: true, primary: 'coarse' })).touchMode).toBe(true);
   });
 
   it('uses touch mode on an iPad with an Apple Pencil, trackpad or mouse', async () => {
     // Each makes iPadOS report a fine pointer, while the primary pointer stays the finger.
     const iPad = { maxTouchPoints: 5, primary: 'coarse', anyFine: true } as const;
 
-    expect((await loadFor(iPad)).touchOnly).toBe(true);
+    expect((await loadFor(iPad)).touchMode).toBe(true);
   });
 
   it('uses touch mode on a phone with a built-in stylus', async () => {
     const galaxyNote = { maxTouchPoints: 10, primary: 'coarse', anyFine: true } as const;
 
-    expect((await loadFor(galaxyNote)).touchOnly).toBe(true);
+    expect((await loadFor(galaxyNote)).touchMode).toBe(true);
   });
 
   it('uses touch mode on a Surface-style tablet without its keyboard cover', async () => {
-    expect((await loadFor({ maxTouchPoints: 10, primary: 'coarse' })).touchOnly).toBe(true);
+    expect((await loadFor({ maxTouchPoints: 10, primary: 'coarse' })).touchMode).toBe(true);
   });
 
   it('keeps keyboard controls on a Surface with its Type Cover attached', async () => {
     const surface = { maxTouchPoints: 10, primary: 'fine', anyFine: true } as const;
 
-    expect((await loadFor(surface)).touchOnly).toBe(false);
+    expect((await loadFor(surface)).touchMode).toBe(false);
   });
 
   it('keeps keyboard controls on a touchscreen laptop', async () => {
-    expect((await loadFor({ maxTouchPoints: 10, primary: 'fine' })).touchOnly).toBe(false);
+    expect((await loadFor({ maxTouchPoints: 10, primary: 'fine' })).touchMode).toBe(false);
   });
 
   it('keeps keyboard controls on a desktop with no touchscreen', async () => {
-    expect((await loadFor({ primary: 'fine' })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'fine' })).touchMode).toBe(false);
   });
 
   it('keeps keyboard controls on a touchscreen that reports no primary pointer', async () => {
     // Pins "coarse", not "not fine": a rule written as !(pointer: fine) would pass this device.
-    expect((await loadFor({ maxTouchPoints: 5, primary: 'none' })).touchOnly).toBe(false);
+    expect((await loadFor({ maxTouchPoints: 5, primary: 'none' })).touchMode).toBe(false);
   });
 
   it('keeps keyboard controls when a coarse pointer comes with no touchscreen', async () => {
-    expect((await loadFor({ primary: 'coarse' })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'coarse' })).touchMode).toBe(false);
   });
 
   it('lets the dev server force touch mode on or off with ?touch=1 and ?touch=0', async () => {
-    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchOnly).toBe(true);
+    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchMode).toBe(true);
     expect(
-      (await loadFor({ maxTouchPoints: 5, primary: 'coarse', search: '?touch=0' })).touchOnly,
+      (await loadFor({ maxTouchPoints: 5, primary: 'coarse', search: '?touch=0' })).touchMode,
     ).toBe(false);
   });
 
   it('ignores ?touch= in production builds', async () => {
     vi.stubEnv('DEV', false);
 
-    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchMode).toBe(false);
   });
 
   it('is off when there is no browser window', async () => {
     vi.resetModules();
     vi.stubGlobal('window', undefined);
 
-    expect((await import('./touch')).touchOnly).toBe(false);
+    expect((await import('./touch')).touchMode).toBe(false);
   });
 });
 

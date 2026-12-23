@@ -2,8 +2,8 @@
 // The game reads this through ActionKeys, so touch and keyboard drive the same actions.
 import type { Action } from './controls';
 
-/** Reads the device once at load. See `touchOnly` for the rule. */
-function detectTouchOnly(): boolean {
+/** Reads the device once at load. See `touchMode` for the rule. */
+function detectTouchMode(): boolean {
   if (typeof window === 'undefined') return false;
   if (import.meta.env.DEV) {
     const force = new URLSearchParams(window.location.search).get('touch');
@@ -24,7 +24,7 @@ function detectTouchOnly(): boolean {
  * or not, keep keyboard controls (ADR 0008). Decided once when the page loads, so attaching or
  * removing a keyboard cover takes a reload. The keyboard still works in touch mode.
  */
-export const touchOnly = detectTouchOnly();
+export const touchMode = detectTouchMode();
 
 /** On-screen buttons, pressed and released by the touch controls. */
 class TouchState {

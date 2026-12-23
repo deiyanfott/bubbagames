@@ -9,7 +9,7 @@ import { style } from './MenuScenes';
 import { tapZone } from '../ui/tap';
 import { gameSceneOf } from './GameScene';
 import { keyboardOf } from '../controls';
-import { TAP_MIN, touchOnly } from '../touch';
+import { TAP_MIN, touchMode } from '../touch';
 
 type Kind = 'riddle' | 'teaser' | 'hangman';
 
@@ -117,13 +117,13 @@ export class PuzzleScene extends Phaser.Scene {
       this.wrong = 0;
       this.title.setText('HANGMAN');
       this.help.setText(
-        touchOnly
+        touchMode
           ? 'Tap letters to guess the word.  6 wrong guesses and you get a new word.'
           : 'Type letters A-Z to guess the word.  6 wrong guesses and you get a new word.',
       );
-      this.feedback.setY(touchOnly ? HANGMAN_TOUCH_FEEDBACK_Y : 410);
-      this.help.setY(touchOnly ? HANGMAN_TOUCH_HELP_Y : HELP_Y);
-      if (touchOnly) this.buildLetterKeys();
+      this.feedback.setY(touchMode ? HANGMAN_TOUCH_FEEDBACK_Y : 410);
+      this.help.setY(touchMode ? HANGMAN_TOUCH_HELP_Y : HELP_Y);
+      if (touchMode) this.buildLetterKeys();
       this.drawHangman();
       return;
     }
@@ -140,7 +140,7 @@ export class PuzzleScene extends Phaser.Scene {
       const text = this.add.text(x, y, `${i + 1}. ${o}`, style(22)).setOrigin(0, 0.5);
       // The whole column cell is the tap target, not just the words, so short answers are easy
       // to hit.
-      if (touchOnly) {
+      if (touchMode) {
         const zone = tapZone(
           this,
           x - 10 + OPTION_COL_W / 2,
@@ -159,7 +159,7 @@ export class PuzzleScene extends Phaser.Scene {
       this.optionTexts.push(text);
     });
     this.help.setText(
-      touchOnly
+      touchMode
         ? 'Tap an answer to open the gate!'
         : 'Press 1-4, or use the arrows and ENTER.  Answer to open the gate!',
     );
@@ -273,10 +273,10 @@ export class PuzzleScene extends Phaser.Scene {
       .join(' ');
     const misses = [...this.guessed].filter((ch) => !this.word.includes(ch)).join(' ');
     // Touch screens drop the blank lines to leave room for the letter keys
-    const gap = touchOnly ? '\n' : '\n\n';
+    const gap = touchMode ? '\n' : '\n\n';
     this.body
       .setText(`HINT: ${this.hint}${gap}${shown}${gap}WRONG: ${misses || '-'}   (${this.wrong}/6)`)
-      .setY(touchOnly ? 120 : 140);
+      .setY(touchMode ? 120 : 140);
     this.body.setX(W / 2 + 90);
     const g = this.gallows;
     g.clear();
