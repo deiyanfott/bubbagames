@@ -62,9 +62,9 @@ test rather than by file, so every journey must stand alone.
 
 There are four shards. `PWTEST_SHARD_WEIGHTS` in `ci.yml` gives them 48, 50, 73 and 72 of the 243
 tests, because the slow journeys come first in the list (ADR 0011, third amendment). Every test
-still runs in exactly one shard, new ones included. Each shard should take about 9 minutes of tests,
-plus set-up. That is an estimate until the first CI run with these weights (ADR 0011, New weights).
-Runner speed varies: with the first weights the slowest shard job took between 8.1 and 13.4 minutes.
+still runs in exactly one shard, new ones included. The first run with these weights took 8.3 to 9.0
+minutes a shard job, set-up included (51339301151, ADR 0011, New weights). That is one run, and
+runner speed varies: with the first weights the slowest shard job took between 8.1 and 13.4 minutes.
 When a shard passes 12 minutes on two runs in a row (ADR 0014, B5 and B6 results) or the whole run
 passes 15 minutes, work out new weights first. If that happens with these weights, ask the user
 about a fifth shard. Playwright doesn't document the setting, so `pnpm check:shards` lists the tests

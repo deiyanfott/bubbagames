@@ -10,7 +10,7 @@ the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents 
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
 **This phase:** touches beside the game, touch polish and new shard weights, built on
-`fix/touch-letterbox-and-polish`. Next is `/review` (N9).
+`fix/touch-letterbox-and-polish` (PR #49). Next are the review fixes, O1 to O7 (N9).
 
 ## Touches beside the game and polish (ADR 0016)
 
@@ -75,14 +75,28 @@ the game code 65.68 kB of 72.
       longer accepted on load), notes in ADR 0008 and ADR 0010, ADR 0016 status, the new weights in
       ADR 0011 and deployment.md, and this file.
 - [ ] N9 `/review`, triage, fixes and `/spec-sync` (main session). Ask the user about `pen-tester`
-      first, because this PR ships to the live site. After the PR's own run, put the measured shard
-      times in ADR 0011, New weights.
+      first, because this PR ships to the live site. The PR's first CI run is green (51339301151 at
+      cdb3d88), with shard jobs of 8.3 to 9.0 minutes. The review of PR #49 (CONCERNS, without
+      `pen-tester`) is triaged: 13 fix now, none later, 4 no change. Steps and checks are in
+      docs/reviews/2026-12-23-touch-letterbox-and-polish-fixes.md. One push for all of them.
+  - [ ] O1 one finger on the joystick at a time, SPECIAL's new press, comments (`game-dev`)
+  - [ ] O2 unit tests (`test-writer`)
+  - [ ] O3 journeys, 243 to 247 tests (`test-writer`)
+  - [ ] O4 container run, also on slow frames (`qa-tester`)
+  - [ ] O5 shard weights for the new count (`game-dev`)
+  - [ ] O6 docs: the rule, wording and shard times are done. Left are the new weights in ADR 0011
+        and deployment.md (`architect`)
+  - [ ] O7 `/spec-sync` and the push (main session)
 - [ ] N10 real-device check, on the live site after the merge (the user). On an iPad, upright and
       sideways, and on a phone held sideways:
   - Press ATTACK, SPECIAL and the menu button from the bar beside them, and steer from the bar.
   - Slide the thumb off the joystick into the bar and back.
   - On the iPad, play with a thumb low, near the home bar. Does a control let go by itself?
   - Hold the phone as usual. Does the hero walk, fire or pause without being asked?
+  - Rest a palm in the left bar and steer with the thumb. The thumb must win. Lift it: the hero
+    stops.
+  - On the iPad, tap ATTACK and the menu button from the bar once each. Does anything happen twice?
+    Safari can add a made-up click there, which no journey can show.
   - Read the Title's hint lines. Open a puzzle and Pause: no pads behind them.
   - If something feels wrong, note which bar, and roll back or shrink the areas (ADR 0016).
 

@@ -67,7 +67,8 @@ has no extra area. ATTACK is between it and the right bar.
   it now. It finds Phaser's pointer by the touch's identifier, and turns the page position into a
   game position with `scale.transformXY`. "Off it now" is judged from that game position
   (`isBesideGame()`), not from the element under the finger.
-- A finger on the joystick steers from anywhere, bar or canvas, until it lifts.
+- A finger on the joystick steers from anywhere, bar or canvas, until it lifts or another finger
+  takes the joystick over (Two fingers on the joystick, below).
 - A finger that nobody owns takes the joystick when it moves inside the joystick's area, on the
   canvas or in a bar. This was already the rule for a finger held through a pause, and it now also
   covers one that slides in from the empty part of a bar.
@@ -82,12 +83,63 @@ has no extra area. ATTACK is between it and the right bar.
   normal canvas rule and log a warning. That should never happen, and would be news (see below).
 - No page gesture changes. `touch-action: none` already covers the bars, and nothing new calls
   `preventDefault`.
+- A page element laid over the canvas must keep `pointer-events: none`, as the diagnostics panel
+  does. Otherwise a tap on it counts as an outside touch with a canvas position and works the
+  controls.
+
+### Two fingers on the joystick
+
+Added after the review of PR #49 (code #1), step O1 of its fix list. Before it, every finger in the
+area moved the knob, and lifting any of them centred it. A hand that rests in a bar makes that
+common.
+
+One finger has the joystick at a time. A finger on the game beats a finger from a bar, because the
+player can see the joystick there. What counts is where the finger landed, not where it is now.
+
+| What happens                                                             | Joystick is free | A finger from a bar has it | A finger from the game has it |
+| ------------------------------------------------------------------------ | ---------------- | -------------------------- | ----------------------------- |
+| A finger lands in the joystick's part of a bar                           | Takes it         | Idle                       | Idle                          |
+| A finger lands on the joystick's area of the game                        | Takes it         | Takes it over              | Takes it over                 |
+| A finger from the game, idle or with no owner, moves in the area         | Takes it         | Takes it over              | Nothing                       |
+| A finger from a bar with no owner moves into the area (or after a pause) | Takes it         | Idle                       | Idle                          |
+| An idle finger from a bar moves                                          | Nothing          | Nothing                    | Nothing                       |
+
+- A finger that loses the joystick becomes idle. An idle finger steers nothing.
+- When the finger with the joystick lifts, the hero stops. An idle finger from the game steers again
+  on its next move. An idle finger from a bar stays idle until it lifts. Otherwise the hero would
+  walk off each time the thumb lifts and the palm shifts.
+- A pause and a resume forget who was idle, as they let go of every finger. A resting palm can then
+  take the joystick by moving. The thumb gets it back when it lands or moves on the joystick.
+
+| Case                              | Result                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| Palm in the bar first, thumb next | The thumb takes over. Either can lift first, and the palm never steers again |
+| Thumb first, palm in the bar next | The palm is idle. Its moves and its lift change nothing                      |
+| Two fingers on the game           | The newer one steers. When it lifts, the older one steers from its next move |
+
+Rejected: "the first finger keeps it". A resting palm would block the thumb, and a finger whose lift
+the browser never reported would block the joystick until the next pause. On the game, the newest
+finger always works.
+
+Known limit: a thumb that steers from the bar loses the joystick when another finger lands on the
+joystick's area of the game. It must lift and land again.
+
+**ATTACK and SPECIAL.** Any finger on them holds them, and they let go when the last one lifts.
+
+- ATTACK only reads whether it is held, so a resting palm can't block the thumb. It does make the
+  hero fire without a break. Whether hands rest there is a question for the device check.
+- SPECIAL fires on a new press only. A palm in the bar below the game (iPad) would hold it down, and
+  the thumb's tap would then be no new press. So a finger that lands on SPECIAL while another holds
+  it counts as a new press. The cooldown still applies.
 
 ## Diagnostics
 
 - The `down` log entry gets `bar: true` when a control takes a bar touch. No position is logged.
 - A tap in the empty part of a bar writes no `down`, because no control takes it. Its lift writes
   `up unowned`, so that entry alone no longer means a missed touch.
+- An idle finger stays in the controls' list as `idle`. Its `down` (when it was refused as it
+  landed) and its `up` say `control: idle`, never `up unowned`. It counts as owned, so it raises no
+  ghost finger warning.
 - `phaser.outside` still counts every bar touch. ADR 0010 called a rise in it "the bug", which holds
   only for touches on the canvas. A note there says so.
 - The canvas count and the watchdog for missed touches don't change, because bar touches were never
@@ -117,7 +169,8 @@ Not known until a real iPad and phone are tried:
 
 - Touches near the iPad's home bar and the screen edge: iPadOS may delay or cancel them.
 - Whether a hand that holds a phone rests in the side bars and walks left, fires or pauses by
-  accident. If so, shrink the areas or leave out the side bars.
+  accident. The two finger rule keeps the thumb working, but a palm alone still counts as a touch.
+  If it happens, shrink the areas or leave out the side bars.
 
 ## Questions
 

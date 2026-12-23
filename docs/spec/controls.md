@@ -24,8 +24,9 @@ no key is refused, and assigning a key that another action uses swaps the two. A
 no usable code for is refused with "That key can't be used".
 
 Saved bindings that hold one key twice, on two actions or on one, are replaced by the defaults when
-they load. Only a hand-edited save can hold them. The stored copy stays until the player changes a
-key or resets.
+they load. That takes a hand-edited save or, very rarely, an old one with a key the browser had no
+code for: its action gets its default keys back, and another action may already use one of them. The
+stored copy stays until the player changes a key or resets.
 
 Shift (attack) and M (special) fill the empty second slots in `DEFAULT_BINDINGS` in
 `src/controls.ts` (ADR 0012, F7). Either Shift key counts. Players who already saved their own
@@ -76,7 +77,8 @@ game, a Pause, Esc or Sound on/off key that is still held from an overlay does n
 pressed again. Jump, attack, special, aim and movement keys still count while held.
 
 The level's name, shown when a level starts, is hidden while Pause or another overlay is open, on
-the keyboard and on touch. It returns for the rest of its time.
+the keyboard and on touch. After Pause it returns for the rest of its time. After a puzzle or the
+gold power-up prompt, a new message takes its place.
 
 King Karrot's arena adds no new input. Power-ups on its two side shelves need a held jump, on the
 keyboard and on touch. A quick press or tap doesn't reach them.
@@ -178,6 +180,10 @@ lands in it:
 - A phone held sideways has no bar below the game, so SPECIAL gets no extra area there.
 - The rest of a bar does nothing. A tap there doesn't jump. The exact areas are in ADR 0016.
 - A thumb that slides from the joystick into a bar keeps steering until it lifts.
+- One finger steers at a time. A hand resting in a bar never takes the joystick from a thumb on it,
+  and a thumb that lands on the joystick always gets it. With two fingers on the joystick itself,
+  the newer one steers.
+- A tap on SPECIAL counts even when another finger rests on it.
 - In menus and overlays a tap in a bar does nothing.
 
 ## Landscape

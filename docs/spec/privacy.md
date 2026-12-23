@@ -93,9 +93,12 @@ lists: page visibility (`document.visibilityState`), window focus (`document.has
 canvas size on the page, whether a page came back from the browser's back and forward cache
 (`pageshow` `persisted`) and the audio context state. The results stay in memory for the current
 visit. They are never stored or sent. Finger positions and pointer ids are also kept in memory
-only and cleared on release, pause, resume and scene shutdown. During a level in touch mode, this
-includes fingers in the empty bars beside the game (ADR 0016). The browser's touch identifier is
-only compared, to match a move to its finger, and never logged. Reading any other device
+only. Positions are never logged. Which finger is on which control, and where the joystick knob is,
+are cleared on release, pause, resume and scene shutdown. The last position of a finger can stay in
+memory, in Phaser and in the touch controls, until the next touch overwrites it or the page is
+reloaded. During a level in touch mode, all this includes fingers in the empty bars beside the game
+(ADR 0016). The browser's touch identifier is only compared, to match a move to its finger, and
+never logged. Reading any other device
 information needs the architect to add it here first.
 
 ## Diagnostics
@@ -129,8 +132,9 @@ to 60 characters). The values may only be:
   something else
 - Phaser pointer slot numbers (0 to 4: slot 0 is the mouse, 1 to 4 are touches) and their down,
   touch and canvas flags
-- control names (`joy`, `attack`, `special`, `menu`, `jump`), whether the finger landed in a bar
-  beside the game (`bar`), owner counts and button labels
+- control names (`joy`, `attack`, `special`, `menu`, `jump`, or `idle` for a finger that another one
+  keeps off the joystick), whether the finger landed in a bar beside the game (`bar`), owner counts
+  and button labels
 - scene keys, scene events and the data keys passed (not their values)
 - the device information in the section above, plus page visibility, window and Phaser focus,
   the fullscreen state, `pageshow` `persisted` and the audio context state

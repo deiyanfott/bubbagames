@@ -147,6 +147,8 @@ log:
 - A `down` with `bar: true` is a control that took a finger in a bar.
 - `up unowned` also follows a tap in the empty part of a bar, which no control takes. It points to a
   missed down only when the finger was on the game.
+- A finger that is refused the joystick, or loses it to another finger, shows as `idle` in the
+  owners list and in `down` and `up`.
 - The `rejoin` entry also appears when a finger slides from the empty part of a bar onto the
   joystick.
 - As before, a finger that rests still in the empty part of a bar for over 2 s raises the ghost

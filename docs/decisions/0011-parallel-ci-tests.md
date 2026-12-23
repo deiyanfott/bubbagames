@@ -1028,8 +1028,18 @@ whichever shard they fell in. The build instead worked out the best cuts again f
 | ----------- | ----------- | ------- | ------- | ------- | ------- |
 | 48:50:73:72 | Median      | 8.9     | 8.9     | 8.8     | 8.8     |
 
-By the mean, each shard also comes to about 9 minutes. These are estimates. The PR's own run is the
-first measurement.
+By the mean, each shard also comes to about 9 minutes. These are estimates.
+
+**First measurement.** The PR's own run (51339301151 at cdb3d88) is green. Minutes, set-up included,
+with the time spent on tests below:
+
+| Measured   | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
+| ---------- | ------- | ------- | ------- | ------- |
+| Whole job  | 9.0     | 8.6     | 8.3     | 8.4     |
+| Tests only | 8.7     | 8.2     | 7.9     | 7.8     |
+
+The shards are within a minute of each other and a little under the estimate. This is one run, so it
+doesn't show what a slow runner does.
 
 A slow runner can still push a shard past 12 minutes. Two in a row with these weights is the point
 to ask the user about a fifth shard.
