@@ -59,6 +59,8 @@ jobs:
       # at exact versions, and nothing is unpacked until the SHA-256 matches. Dependabot doesn't
       # update them, so a new version is a change by hand (ADR 0011, third amendment).
       - name: Lint the workflows and shell scripts
+        # A stalled download times out and is retried, and does not use up the job's limit.
+        timeout-minutes: 2
         env:
           ACTIONLINT_VERSION: 1.7.12
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
@@ -67,9 +69,9 @@ jobs:
         run: |
           tools="$RUNNER_TEMP/lint-tools"
           mkdir -p "$tools"
-          curl --fail --silent --show-error --location --retry 3 -o "$tools/actionlint.tar.gz" \
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 10 --max-time 30 -o "$tools/actionlint.tar.gz" \
             "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl --fail --silent --show-error --location --retry 3 -o "$tools/shellcheck.tar.gz" \
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 10 --max-time 30 -o "$tools/shellcheck.tar.gz" \
             "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.gz"
           printf '%s  %s\n' \
             "$ACTIONLINT_SHA256" "$tools/actionlint.tar.gz" \
@@ -194,7 +196,8 @@ jobs:
   # passes when the shards were skipped because no code changed (the whole PR is docs-only, or a
   # docs-only push followed a verified green run), so those PRs still show green. The blob reports
   # are merged only when the shards ended as failed, not cancelled. A shard that hits its 20 minute
-  # limit may count as cancelled, and then there is no merged report, which is accepted.
+  # limit may count as cancelled, and then there is no merged report, which is accepted. A forced
+  # cancel may still skip this job.
   e2e:
     needs: [changes, e2e-shard]
     if: ${{ always() }}
