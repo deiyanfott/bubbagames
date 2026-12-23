@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   actionHeld,
   activeScenes,
@@ -9,6 +9,7 @@ import {
   mapCard,
   openTouchGame,
   press,
+  puzzleOption,
   selectState,
   waitForMoveRight,
   waitForScene,
@@ -380,4 +381,72 @@ test('the gold power-up prompt is answered by tapping YES, then a hero twice', a
   await waitForScene(page, 'Game');
 
   expect((await gameSnapshot(page)).hero).toBe('santa');
+});
+
+/**
+ * Whether each part of the on-screen controls shows. TouchControls draws them at depths 200 to
+ * 203, over everything else in the level.
+ */
+const padsShown = (page: Page) =>
+  page.evaluate(() =>
+    window.__game.scene
+      .getScene('Game')
+      .children.list.map((o) => o as unknown as { depth: number; visible: boolean })
+      .filter((o) => o.depth >= 200 && o.depth <= 203)
+      .map((o) => o.visible),
+  );
+
+// Three layers of drawing and the two button labels.
+const ALL_PADS = [true, true, true, true, true];
+const NO_PADS = [false, false, false, false, false];
+
+test('the pads are hidden during a puzzle and Pause, and come back after', async ({ page }) => {
+  await openTouchGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  const fingers = await Fingers.on(page);
+  expect(await padsShown(page)).toEqual(ALL_PADS);
+
+  await fingers.tap(PAD.menu.x, PAD.menu.y);
+  await waitForScene(page, 'Pause');
+  expect(await padsShown(page)).toEqual(NO_PADS);
+  const resume = await textAt(page, 'Pause', 'RESUME');
+  await fingers.tap(resume.x, resume.y);
+  await waitForScene(page, 'Game');
+  expect(await padsShown(page)).toEqual(ALL_PADS);
+
+  // A set-up shortcut to the puzzle. The answer is tapped.
+  await page.evaluate(() => {
+    (window.__game.scene.getScene('Game') as unknown as { openPuzzle: () => void }).openPuzzle();
+  });
+  await waitForScene(page, 'Puzzle');
+  expect(await padsShown(page)).toEqual(NO_PADS);
+  const right = await puzzleOption(page, true);
+  await fingers.tap(right.x, right.y);
+  await waitForScene(page, 'Game');
+  expect(await padsShown(page)).toEqual(ALL_PADS);
+});
+
+test('the level banner is hidden during Pause and returns after it', async ({ page }) => {
+  await openTouchGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  const fingers = await Fingers.on(page);
+  const banner = () =>
+    page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        banner: { visible: boolean; alpha: number };
+      };
+      return { visible: g.banner.visible, alpha: g.banner.alpha };
+    });
+
+  await fingers.tap(PAD.menu.x, PAD.menu.y);
+  await waitForScene(page, 'Pause');
+  // Paused early enough that the name would still be on screen.
+  const paused = await banner();
+  expect(paused.alpha).toBeGreaterThan(0);
+  expect(paused.visible).toBe(false);
+  const resume = await textAt(page, 'Pause', 'RESUME');
+  await fingers.tap(resume.x, resume.y);
+  await waitForScene(page, 'Game');
+
+  expect((await banner()).visible).toBe(true);
 });
