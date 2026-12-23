@@ -4,7 +4,7 @@
 
 Defaults below. Players can change any of them on the Controls screen (two keys per action). The
 change is saved in their browser only (see docs/spec/privacy.md). If the browser won't save it, the
-change lasts until the page is reloaded.
+change lasts until the page is reloaded. The same goes for Reset to defaults.
 
 | Action                     | Default keys               |
 | -------------------------- | -------------------------- |
@@ -17,9 +17,11 @@ change lasts until the page is reloaded.
 | Sound on/off               | N                          |
 
 Fixed keys that can't be rebound: Esc (always back or pause), Tab, F5, F11 and F12. In the pause
-menu, X quits to the title, or Backspace when X is bound to Pause or Sound on/off. Every action
-keeps at least one key: a change that would leave an action with no key is refused, and assigning
-a key that another action uses swaps the two.
+menu, X quits to the title. If X is bound to Pause or Sound on/off, the quit key is the first of
+Backspace, Z, C and V that is bound to neither, so one press never does two things there. The hint on
+the pause menu names it. Every action keeps at least one key: a change that would leave an action with
+no key is refused, and assigning a key that another action uses swaps the two. A key the browser gives
+no usable code for is refused with "That key can't be used".
 
 Shift (attack) and M (special) fill the empty second slots in `DEFAULT_BINDINGS` in
 `src/controls.ts` (ADR 0012, F7). Either Shift key counts. Players who already saved their own

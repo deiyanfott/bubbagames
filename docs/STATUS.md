@@ -11,13 +11,14 @@ second amendment, #40).
 `feat/map-select` is merged (PR #41), PR B `feat/carrot-king` (PR #42, 668215d) and PR C
 `feat/final-hero-select`, hero select before every attempt at King Karrot (PR #44, 68195bb). The
 real-device check B7 is still open.
-**Now:** `fix/held-keys-and-pause`, built and tested, with the review to come (plan below).
+**Now:** `fix/held-keys-and-pause` (PR #45), built and reviewed, with the review fixes J1, J2 and J4 to
+come (plan below).
 
 ## Held keys, pause and blocked storage (`fix/held-keys-and-pause`)
 
 One small bug fix PR, approved by the user on 2026-12-23. The fixed behaviour is in
-docs/spec/controls.md. No ADR, because no design changes. Nothing new is stored or logged, and
-privacy.md doesn't change: the bindings fix makes its "for the current visit" promise true.
+docs/spec/controls.md. No ADR, because no design changes. Nothing new is stored or logged. The bindings
+fix makes the "for the current visit" promise in privacy.md true, and the review added how it works.
 
 Decisions:
 
@@ -90,7 +91,23 @@ Steps, in order. H1 changes only `src/` files that aren't tests, and H2 only tes
     in puzzles, the Pause keys in touch mode, the memory copy, `freshKey` on pause and sound, `freshKey`
     on Esc, and the new title.
 - [ ] H3 main session: `/review`, triage by `architect`, then `/spec-sync`. Update the
-      `codebase-overview` skill only if its `src/controls.ts` row needs it.
+      `codebase-overview` skill only if its `src/controls.ts` row needs it. Review and triage are done
+      (docs/reviews/2026-12-23-held-keys-and-pause-fixes.md):
+  - [ ] J1 `game-dev`: a quit key that is never also a pause or sound key, a key check in `assignKey`, doc
+        comments and the README row.
+  - [ ] J2 `test-writer`: tests for J1, the sound key after the gold prompt, key-up in the fake keys, and
+        proof that repeats reach the puzzles.
+  - [x] J3 architect: privacy.md, controls.md and this file.
+  - [ ] J4 main session: `/spec-sync`.
+
+FIX LATER from the PR #45 review:
+
+- [ ] A test-only PR: nine specs ignore `E2E_FRAME_MS`, so a slow-frame run of them proves nothing. Move
+      `throttleCpuFromEnv` into a shared Playwright fixture that every gameplay and touch spec imports.
+      `production.spec.ts` stays out, because it has no `window.__game` (tests #3).
+- [ ] With the next CI change: the comment in `.github/workflows/ci.yml` gives 6.6 min as the slowest
+      shard. Shard 1 has since taken 14.2, 9.4 and 11.4 min. Look at the shard count again if it passes
+      12 min twice in a row (perf #1).
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -200,8 +217,8 @@ Found by `/spec-sync` on 2026-12-23, all older than PR #44:
       quits. In `fix/held-keys-and-pause` (plan above).
 - [ ] The Controls screen moves with the arrows only, and controls.md says menus take WASD too. Add WASD
       or note the exception.
-- [ ] privacy.md: resetting the controls removes the key bindings from storage, and the "Written when"
-      column doesn't say so (optional).
+- [x] privacy.md: resetting the controls removes the key bindings from storage, and the "Written when"
+      column didn't say so. Done with the PR #45 triage.
 
 ## Open questions (user)
 
