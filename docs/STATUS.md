@@ -8,8 +8,8 @@ in #32, Sugarplum Peaks in #39. The real-device checks F6 and S6 are still open.
 panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e skip (ADR 0011,
 second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
-`feat/map-select` (PR #41) is built and its review fixes are done. PR B `feat/carrot-king` has B1
-to B6 built. Next is B8 (review).
+`feat/map-select` is merged (PR #41). PR B `feat/carrot-king` (PR #42) is built, reviewed and fixed,
+and waits for the user's merge. The real-device check B7 is still open.
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -40,15 +40,46 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
   - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
         him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
   - [x] B5 journeys (ADR 0014, B5 journeys). The full local suite passes.
-  - [ ] Rebalance the e2e shards from this branch's first CI run. Timings on a Mac don't match CI
-        (ADR 0014, B5 and B6 results). Check the time added against the 3 minute limit too.
+  - [x] Shard times checked on CI: no rebalance needed, and the king specs take 2.43 of the 3 min
+        allowed (ADR 0014, B5 and B6 results).
   - [x] B6 W3 figures and the bundle budget (ADR 0014, B5 and B6 results).
   - [ ] B7 real-device check on a phone and a tablet. Not played on either yet.
-  - [ ] B8 review with `pen-tester` in the container.
+  - [x] B8 review, pen test in the container, fixes K1 to K6 and spec sync K7
+        (docs/reviews/2026-12-23-carrot-king-fixes.md).
   - [ ] FIX LATER, with B7: check that shots fired by a mini boss standing inside King Karrot,
         which break on him at once, don't look like a failed move.
   - [ ] FIX LATER: the mini Evil Pirate Queen's shot (`mini_bullet`) is only 12 by 9 px. Check it
         can be seen on a phone and make it bigger if not.
+
+FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
+
+- [ ] With B7: timers at low frame rates, on every boss and older than PR #42. For about the first
+      120 frames after the game starts or its tab regains focus, Phaser caps the frame delta that
+      `delayedCall` counts. At 15 fps the 1300 ms death pause could then take about 5 s, and delayed
+      shots could land during the next move. Ground warnings still match their shots. Worked out from
+      the code and a failed journey, not seen on a device.
+- [ ] With B7: ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user
+      looks at it, then remove them or accept it in a comment (code #4).
+- [ ] Blocked storage loses changed key bindings on leaving the Controls screen, because every scene
+      reads them from storage again (`loadBindings` and `saveBindings` in `src/controls.ts`).
+      privacy.md says settings are kept for the current visit. Older than PR #42, found by reading
+      the code. Fix the code in its own PR (`game-dev`, with a unit test) by keeping the bindings in
+      memory, and leave the promise as it is.
+- [ ] A `perf` PR: set the SPECIAL label's colour only when it changes, not every frame (perf #1),
+      with the item below on setting its visibility once on touch (PR #8 review).
+- [ ] A `fix(claude)` PR by the main session: `cat server.k*` and `cat <.env` pass the guard. Add
+      hook tests (sec #2, older gaps).
+- [ ] A `refactor` PR: heal kinds are checked twice and some casts have no reason beside them
+      (code #5, #6). Move the enemy drop and puzzle reward rolls out of the scene into one pure
+      function, tested for every map (tests #9).
+- [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one journey
+      in a normal world (tests #5).
+- [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and the
+      timer's picks during a rainbow (tests #6, #10).
+- [ ] With the next change to map select or saving: test blocked storage through to King Karrot
+      (tests #8).
+- [ ] Only if CI shows a retry in them: two journeys need several round trips within an item's 10 s
+      (tests #13).
 
 ## Open questions (user)
 

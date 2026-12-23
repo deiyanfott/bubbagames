@@ -288,29 +288,39 @@ New, in `king.spec.ts` unless a file is named:
 7. A boss beaten while the hero is dying counts as a win. Once with a world boss (map select, world
    cleared) and once with King Karrot (Victory), each on the last life, so Game Over would show if
    the rule broke.
-8. The entrance plays in full after a wait of 6 s or longer on a menu: King Karrot is still in his
-   intro just after the arena starts and his first move comes after 2000 ms.
+8. The entrance plays in full after a wait on a menu longer than the 2000 ms intro (the journey
+   waits 3 s): King Karrot is still in his intro just after the arena starts and his first move
+   comes after 2000 ms.
 9. Game Over TRY AGAIN restarts the arena at full health with a fresh starting heal and nothing
    queued. No MAP SELECT is offered.
 10. CONTINUE from his save starts the arena.
 11. His defeat shows Victory and erases the save.
 12. Touch, in `touch-king.spec.ts`: one phase played with the pads, and a side-shelf item reached
     with a held tap.
+13. Added in the review (K5): a lost life keeps his health, phase and shield, the mini boss's health
+    and the waiting item, and the respawn drops the roots lined up before it.
 
 Four existing journeys expect Victory straight after the sixth clear and must go through King Karrot
 now: `menus.spec.ts:228`, `candy.spec.ts:918`, `world-art.spec.ts:228` and
 `touch-menus.spec.ts:278`. The candy one can end at King Karrot's arena. The other three can start
-from a King Karrot save. Journey 11 can be merged with the `menus.spec.ts` one to save CI time.
+from a King Karrot save. Journey 11 and the `menus.spec.ts` one are now merged into
+`world-art.spec.ts` to save CI time.
 
-Limits: rebalance the shards before adding any journey, at most 3 extra CI minutes across the
-shards, and a fifth shard is the user's decision.
+Limits: at most 3 extra CI minutes across the shards, and a fifth shard is the user's decision. The
+plan was to rebalance the shards first. CI times showed no need to (B5 and B6 results).
+
+Journeys must not depend on frame rate. `delayedCall` counts Phaser's smoothed frame delta, while
+boss moves use the frame timestamp, so at low frame rates the two drift apart and a test can't
+assume which ends first. A journey that did failed on CI and was redesigned (fed03d4). Set
+`E2E_FRAME_MS` (`tests/e2e/helpers.ts`, for example 66 for about 15 fps) to check one.
 
 ### B5 and B6 results
 
 B5: the twelve journeys are built and the full local suite passes (219 passed, 5 skipped). Each of
-the breaks in the B5 row made its journey fail. The shards were not rebalanced first. Local
-timings (2 to 5 min of tests a shard) are nothing like CI's (8.5 to 9.7 min on PR #41), so the
-rebalance waits for real shard times from this branch.
+the breaks in the B5 row made its journey fail. The shards were not rebalanced. On CI, after the
+review fixes (run 51206768743, no retries), shards 1 to 4 took 8.1, 8.5, 8.6 and 9.7 min, against
+9.7, 8.7, 8.7 and 8.5 on PR #41. The king and touch-king specs take 2.43 of the 3 min allowed. Look
+again if a shard passes 12 min on two runs in a row.
 
 B6 (2026-12-23, desktop Chrome, 4x CPU throttle, dev server):
 

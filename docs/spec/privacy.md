@@ -9,10 +9,10 @@ The only data the game stores, in the player's own browser (localStorage). Nothi
 anywhere. Anything not listed here is not allowed until the architect adds it and the user
 approves.
 
-| Key                        | Holds                                                                                                                               | Written when                                                                                  | Read when                                                    |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `bubbagames.biomebound.v2` | Progress: version (`2`), hero id, difficulty, the list of cleared world ids, and the world and level in progress or "on map select" | A level starts, a world boss is beaten, Game Over MAP SELECT is chosen, a v1 save is migrated | The title screen, and a dev URL level start (dev build only) |
-| `bubbagames.controls.v1`   | Two key codes per action                                                                                                            | A key is changed                                                                              | Any scene with input                                         |
+| Key                        | Holds                                                                                                                                                        | Written when                                                                                  | Read when                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `bubbagames.biomebound.v2` | Progress: version (`2`), hero id, difficulty, the list of cleared world ids, and the world (or King Karrot's arena) and level in progress or "on map select" | A level starts, a world boss is beaten, Game Over MAP SELECT is chosen, a v1 save is migrated | The title screen, and a dev URL level start (dev build only) |
+| `bubbagames.controls.v1`   | Two key codes per action                                                                                                                                     | A key is changed                                                                              | Any scene with input                                         |
 
 Both are validated on load (`src/save.ts`, `loadBindings` in `src/controls.ts`). Unknown,
 out-of-range or tampered values fall back to the defaults. If the browser blocks storage, the game
@@ -29,7 +29,7 @@ longer written. It is read once to migrate, then removed (see Migration below).
 Map select needs the list of cleared worlds, so the progress key is `bubbagames.biomebound.v2`.
 
 Example: `{"v":2,"character":"santa","difficulty":"normal","cleared":["coral","desert"],"map":"tundra","level":3}`.
-At most about 130 characters. It holds no time, count of plays, score, name or anything else.
+The longest valid save is 139 characters. It holds no time, count of plays, score, name or anything else.
 
 The Title reads the save for the CONTINUE label, the starting difficulty and CONTINUE itself. Map
 select, Game and Game Over take the hero, difficulty and cleared list from the scene that started
@@ -77,7 +77,9 @@ window size and `screen.orientation` (`src/touch.ts`, `src/orientation.ts`). In 
 on any device when diagnostics are on (`?diag=1`), it also checks whether the page is fullscreen
 (`document.fullscreenElement`). In touch mode it checks whether the browser supports fullscreen
 (`'requestFullscreen' in document.documentElement`) and the size of the game's box on the page
-(`getBoundingClientRect`). With diagnostics on it also reads what the Diagnostics section below
+(`getBoundingClientRect`). On every visit, once a level has started, the game reacts to the tab
+being shown again (Phaser's `VISIBLE` event) so that game time stands still while the tab is hidden.
+It stores nothing from that. With diagnostics on it also reads what the Diagnostics section below
 lists: page visibility (`document.visibilityState`), window focus (`document.hasFocus()`), the
 canvas size on the page, whether a page came back from the browser's back and forward cache
 (`pageshow` `persisted`) and the audio context state. The results stay in memory for the current
@@ -104,8 +106,10 @@ to 60 characters). The values may only be:
   `'select'` or `'title'`), and in the `save saved` entry the map `'select'` with level `0` for a
   save on map select
 - King Karrot state (game-design.md, King Karrot, Log points): the chosen and used difficulty,
-  phase, shield, mini boss kind, hit amounts and threshold, and for each arena item its kind, what
-  brought it, why it went, its length in ms and its position in game coordinates
+  phase, shield, mini boss kind, whether a beaten mini boss's heal was placed or queued, hit
+  amounts and threshold, and for each arena item its kind, what brought it and why it went. The
+  length in ms is logged for a rainbow only, and the position in game coordinates for placed items
+  only
 - hero positions and velocities, enemy, boss, summon and obstacle positions, and enemy
   velocities, in game coordinates (rounded pixels, or pixels per second, in the 960 by 540
   game, never screen or finger positions)

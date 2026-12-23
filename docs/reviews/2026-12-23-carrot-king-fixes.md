@@ -20,6 +20,28 @@ Order: game-dev does K1 and K3 together. test-writer does K4 after K1, then K5. 
 does K2 at any time, after the answer to question 1. K6 is a separate branch and blocks nothing.
 K7 runs last, when the user types `/spec-sync`. No coverage threshold may go down.
 
+## Outcome (2026-12-23)
+
+The sections below keep the original brief. What differs from it:
+
+- Question 1: the user chose to remove the exemption. Question 2: the mini Pirate Queen's aim stays
+  as it is.
+- K1 (7068d7f), K2 (435e30f), K3 (d97ecdb) and K4 (c6ea4e5) are done as written.
+- K5 (58d3751, fed03d4) is done, with the lost-life journey redesigned. Its brief assumed that the
+  1300 ms death timer ends before the first root is due. That holds only near 60 fps, and the
+  journey failed on CI (run 51200551646). `delayedCall` counts Phaser's smoothed frame delta, while
+  boss moves use the frame timestamp. The journey now lines the roots up just before the respawn, so
+  it doesn't depend on frame rate. The rainbow journey was changed for the same reason. Set
+  `E2E_FRAME_MS` (`tests/e2e/helpers.ts`) to run journeys at a low frame rate.
+- K6 (f25053d) went into this PR at the user's request, not its own. Run 51206768743 passed all four
+  shards with no retries, and the browser install took 6 to 9 s a shard. Courier New and monospace
+  fall back to the same fonts with and without the Ubuntu packages. The temporary comparison is
+  reverted (7f45c90). ADR 0011 has a note.
+- Budget: the king and touch-king specs take 2.43 of the 3 min. Shards 1 to 4 took 8.1, 8.5, 8.6 and
+  9.7 min in that run, so there is still no rebalance.
+- K7 is done, with two more FIX LATER items in docs/STATUS.md: timers at low frame rates, and key
+  bindings when storage is blocked. Both are older than this PR.
+
 ## Questions for the user
 
 1. Guard hook (K2): remove the `scene.key` and `texture.key` exemption, or keep a narrow one?

@@ -12,8 +12,9 @@ inventory, it is not allowed until the architect adds it and the user approves.
 **Stored, in this browser only (localStorage):**
 
 - `bubbagames.biomebound.v2`: hero id, difficulty, cleared worlds (in first-clear order), map
-  and level (null while on map select). A `bubbagames.biomebound.v1` save is migrated once,
-  then its key is removed.
+  and level (null while on map select). Map `king` (King Karrot's arena) is valid only at level 6
+  with all six worlds cleared. A `bubbagames.biomebound.v1` save is migrated once, then its key is
+  removed. Beating King Karrot or Reset Progress erases the save.
 - `bubbagames.controls.v1`: key bindings (two key codes per action)
 
 Both are validated on load. Bad or tampered values fall back to defaults and never crash the game.
