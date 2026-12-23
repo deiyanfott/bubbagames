@@ -2,13 +2,16 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   activeScenes,
   clearStorage,
+  GAME_WAIT_MS,
   gameSnapshot,
   hasSave,
   holdUntil,
   openGame,
   press,
   seedSave,
+  selectState,
   waitForScene,
+  waitFrames,
 } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -81,10 +84,19 @@ test('pause, resume and quit to the title', async ({ page }) => {
   await openGame(page, '?map=tundra&level=2&char=santa');
   await waitForScene(page, 'Game');
 
-  await press(page, 'p');
+  // The pause key is often still held as the screen opens. A second `down` of a held key is the
+  // browser's key repeat.
+  await page.keyboard.down('p');
   await waitForScene(page, 'Pause');
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down('p');
+    await waitFrames(page, 2);
+    expect(await activeScenes(page)).toEqual(['Pause']);
+  }
+  await page.keyboard.up('p');
   await press(page, 'p');
   await waitForScene(page, 'Game');
+  expect(await activeScenes(page)).toEqual(['Game']);
   await press(page, 'Escape');
   await waitForScene(page, 'Pause');
   await press(page, 'x');
@@ -99,8 +111,22 @@ test('a rebound attack key is saved for the next visit', async ({ page }) => {
   // Title menu without a save: NEW GAME, DIFFICULTY, CONTROLS, SOUND
   await press(page, 'ArrowDown');
   await press(page, 'ArrowDown');
-  await press(page, 'Enter');
+  // Enter stays down into the Controls screen, where its repeats must neither open a slot nor be
+  // bound to one.
+  await page.keyboard.down('Enter');
   await waitForScene(page, 'Controls');
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down('Enter');
+    await waitFrames(page, 2);
+  }
+  await page.keyboard.up('Enter');
+  expect(
+    await page.evaluate(() => ({
+      waiting: (window.__game.scene.getScene('Controls') as unknown as { waiting: boolean })
+        .waiting,
+      saved: localStorage.getItem('bubbagames.controls.v1'),
+    })),
+  ).toEqual({ waiting: false, saved: null });
   // Rows: move left, move right, jump, attack. Change the first attack key to F. The second
   // slot keeps its default, Shift (16).
   for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
@@ -140,9 +166,68 @@ test('a gold power-up switches to another hero', async ({ page }) => {
     };
     g.dropPower('gold', g.player.x + 50, g.player.y);
   });
-  await holdUntil(page, 'd', () => window.__game.scene.isActive('Select'));
-  await waitForScene(page, 'Select');
-  await press(page, 'y');
+  // N, the prompt's NO, is held with repeats from before the prompt opens. The page notes that
+  // the prompt was built, so one that a repeat closed at once still fails below and not on a
+  // timeout.
+  await page.evaluate(() => {
+    const seen = { opened: false, repeats: 0 };
+    (window as unknown as { __prompt: typeof seen }).__prompt = seen;
+    window.__game.scene.getScene('Select').events.once('create', () => {
+      seen.opened = true;
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat && e.code === 'KeyN' && window.__game.scene.isActive('Select')) seen.repeats++;
+    });
+  });
+  await page.keyboard.down('n');
+  await page.keyboard.down('d');
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.down('n');
+        return page.evaluate(
+          () => (window as unknown as { __prompt: { opened: boolean } }).__prompt.opened,
+        );
+      },
+      { timeout: GAME_WAIT_MS, intervals: [50] },
+    )
+    .toBe(true);
+  await page.keyboard.up('d');
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down('n');
+    await waitFrames(page, 2);
+  }
+  await page.keyboard.up('n');
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __prompt: { repeats: number } }).__prompt.repeats,
+    ),
+  ).toBeGreaterThan(0);
+  expect(await activeScenes(page)).toEqual(['Select']);
+  expect((await selectState(page)).step).toBe('confirm');
+
+  // Both confirm keys in one frame, with a repeat between them: YES shows the heroes, and the
+  // second key must not go on to choose one.
+  const keys = { enter: 13, space: 32 };
+  await page.evaluate(({ enter, space }) => {
+    const send = (keyCode: number, repeat = false) => {
+      // Phaser knows a key by its `keyCode`, so the events made here have to give one.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      window.dispatchEvent(new KeyboardEvent('keydown', { keyCode, repeat }));
+    };
+    send(enter);
+    send(enter, true);
+    send(space);
+  }, keys);
+  await waitFrames(page);
+  expect(await activeScenes(page)).toEqual(['Select']);
+  expect((await selectState(page)).step).toBe('choose');
+  await page.evaluate(({ enter, space }) => {
+    for (const keyCode of [enter, space]) {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      window.dispatchEvent(new KeyboardEvent('keyup', { keyCode }));
+    }
+  }, keys);
   await press(page, 'ArrowRight');
   await press(page, 'Enter');
   await waitForScene(page, 'Game');

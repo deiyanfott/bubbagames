@@ -115,29 +115,48 @@ test.describe('hero select before the fight', () => {
       await waitFinalSelect(page);
     };
 
+    const santa = CHARACTERS.findIndex((c) => c.id === 'santa');
+    const penguin = CHARACTERS.findIndex((c) => c.id === 'penguin');
+
     await tapContinue();
     expect(await tapTargetProblems(page, TAP_MIN)).toEqual([]);
+    // A tap on another hero only picks, and leaving then writes nothing.
+    const other = await heroCard(page, santa);
+    await fingers.tap(other.x, other.y);
+    await waitFrames(page);
+    expect(await activeScenes(page)).toEqual(['Select']);
+    expect((await finalSelect(page)).index).toBe(santa);
     const back = await textAt(page, 'Select', 'BACK');
     await fingers.tap(back.x, back.y);
     await waitForScene(page, 'Title');
     expect(await storedSaveV2(page)).toEqual(saved);
 
-    await tapContinue();
-    const santa = CHARACTERS.findIndex((c) => c.id === 'santa');
-    const card = await heroCard(page, santa);
-    await fingers.tap(card.x, card.y);
+    // Second visit, with the screen's clock stopped as it is built, so the confirm delay can't end.
+    await page.evaluate(() => {
+      const select = window.__game.scene.getScene('Select');
+      select.events.once('create', () => {
+        select.time.paused = true;
+      });
+    });
+    const row = await titleRow(page, 'continue');
+    await fingers.tap(row.x, row.y);
+    await waitForScene(page, 'Select');
+    const current = await heroCard(page, penguin);
+    await fingers.tap(current.x, current.y);
     await waitFrames(page);
     expect(await activeScenes(page)).toEqual(['Select']);
-    expect((await finalSelect(page)).index).toBe(santa);
+    expect(await finalSelect(page)).toMatchObject({ index: penguin, confirmReady: false });
     expect(await storedSaveV2(page)).toEqual(saved);
 
-    // The picked card has moved up and grown, so its position is read again.
-    const picked = await heroCard(page, santa);
-    await fingers.tap(picked.x, picked.y);
+    await page.evaluate(() => {
+      window.__game.scene.getScene('Select').time.paused = false;
+    });
+    await waitFinalSelect(page);
+    await fingers.tap(current.x, current.y);
     await waitForScene(page, 'Game');
 
-    expect(await gameSnapshot(page)).toMatchObject({ map: 'king', hero: 'santa' });
-    expect(await storedSaveV2(page)).toMatchObject({ map: 'king', character: 'santa' });
+    expect(await gameSnapshot(page)).toMatchObject({ map: 'king', hero: 'penguin' });
+    expect(await storedSaveV2(page)).toMatchObject({ map: 'king', character: 'penguin' });
   });
 });
 

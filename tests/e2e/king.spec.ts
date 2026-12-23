@@ -7,6 +7,7 @@ import { CHARACTERS, GROUND_Y } from '../../src/constants';
 import {
   activeScenes,
   bgKeys,
+  blockStorage,
   clearStorage,
   defeatBoss,
   expectArt,
@@ -17,6 +18,7 @@ import {
   press,
   SCENE_WAIT_MS,
   seedSaveV2,
+  selectState,
   storedSaveV2,
   texturePixels,
   throttleCpuFromEnv,
@@ -120,6 +122,14 @@ test('the sixth clear, on easy, saves and opens hero select, then King Karrot on
     await page.keyboard.down('Space');
   };
   await repeatHeldKeys();
+  // Counts the repeats that reach the screen, so that it can't pass for want of any.
+  await page.evaluate(() => {
+    const repeats: Record<string, number> = { ArrowRight: 0, Space: 0 };
+    (window as unknown as { __repeats: typeof repeats }).__repeats = repeats;
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat && window.__game.scene.isActive('Select')) repeats[e.code]++;
+    });
+  });
   await defeatBoss(page);
   await expect
     .poll(
@@ -143,25 +153,55 @@ test('the sixth clear, on easy, saves and opens hero select, then King Karrot on
   await page.keyboard.up('ArrowRight');
   await page.keyboard.up('Space');
 
+  const repeats = await page.evaluate(
+    () => (window as unknown as { __repeats: Record<string, number> }).__repeats,
+  );
+  expect(repeats.ArrowRight).toBeGreaterThan(0);
+  expect(repeats.Space).toBeGreaterThan(0);
   expect(await activeScenes(page)).toEqual(['Select']);
   expect(await finalSelect(page)).toMatchObject({ mode: 'final', current: 'fairy', index: FAIRY });
   expect(await storedSaveV2(page)).toMatchObject(atKing);
-  await expectArt(page, bgKeys('desert', 'tundra'));
-  expect((await texturePixels(page)).worlds).toEqual(['desert', 'tundra']);
+  await expectArt(page, bgKeys('desert'));
+  expect((await texturePixels(page)).worlds).toEqual(['desert']);
 
-  // He stays a surprise, whichever hero's details are showing.
+  // He stays a surprise, whichever hero's details are showing. Those details describe the final
+  // fight, where no world is strong or weak and there is no ice or water.
   const seen: string[] = [];
   for (const step of HERO_IDS.keys()) {
-    expect((await finalSelect(page)).index).toBe((FAIRY + step) % HERO_IDS.length);
+    const index = (FAIRY + step) % HERO_IDS.length;
+    expect((await finalSelect(page)).index).toBe(index);
+    const { detail } = await selectState(page);
+    const hero = CHARACTERS[index];
+    expect(detail.split('\n'), hero.id).toEqual(
+      expect.arrayContaining([
+        hero.finalBlurb ?? hero.blurb,
+        'No hero is strong or weak in this fight.',
+      ]),
+    );
+    expect(detail, hero.id).not.toMatch(/Speed on ice|Speed in water|Strong in:/);
     seen.push(...(await selectTexts(page)));
     await press(page, 'ArrowRight');
   }
-  expect(seen).toContain('FAIRY (NOW)');
+  expect(seen).toEqual(
+    expect.arrayContaining([
+      'FAIRY (NOW)',
+      'ONE LAST FIGHT. CHOOSE YOUR HERO',
+      'You start with a full life bar and full lives. Take your time.',
+      'LEFT / RIGHT to choose    ENTER to start    ESC to go to the title',
+    ]),
+  );
   expect(seen.filter((t) => /\b(KARROT|CARROT|KING|BOSS)\b/i.test(t))).toEqual([]);
 
   // Closing the tab on the screen loses nothing.
   await openGame(page);
   await waitForScene(page, 'Title');
+  // DIFFICULTY is below CONTINUE and NEW GAME. The Title's choice wins over the save's.
+  await press(page, 'ArrowDown');
+  await press(page, 'ArrowDown');
+  await press(page, 'ArrowRight');
+  expect(await titleRowText(page, 'diff')).toContain('NORMAL');
+  await press(page, 'ArrowUp');
+  await press(page, 'ArrowUp');
   await press(page, 'Enter'); // CONTINUE is first when there is a save
   await waitFinalSelect(page);
   expect(await finalSelect(page)).toMatchObject({ current: 'fairy', index: FAIRY });
@@ -173,12 +213,42 @@ test('the sixth clear, on easy, saves and opens hero select, then King Karrot on
   expect(await page.evaluate(() => [scene().map, scene().level])).toEqual(['king', 6]);
   expect((await gameSnapshot(page)).hero).toBe(picked);
   expect((await logged(page, 'arena difficulty')).map((e) => e.data)).toEqual([
-    { chosen: 'easy', used: 'hard' },
+    { chosen: 'normal', used: 'hard' },
   ]);
   await expect
     .poll(() => page.evaluate(() => scene().hudText.diff.text), { timeout: GAME_WAIT_MS })
     .toContain('HARD');
-  expect(await storedSaveV2(page)).toMatchObject({ ...atKing, character: picked });
+  expect(await storedSaveV2(page)).toMatchObject({
+    ...atKing,
+    character: picked,
+    difficulty: 'normal',
+  });
+});
+
+test('the sixth clear with storage blocked still reaches the arena with the chosen hero', async ({
+  page,
+}) => {
+  const five = ['desert', 'tundra', 'cloud', 'forest', 'candy'];
+  await blockStorage(page);
+  await openGame(page, '?map=coral&level=6&char=fairy&diff=easy');
+  await waitForScene(page, 'Game');
+  await keepSafe(page);
+  // Set-up shortcut: with no storage there is no save to bring five cleared worlds from.
+  await page.evaluate((cleared) => {
+    (scene() as unknown as { cleared: string[] }).cleared = cleared;
+  }, five);
+
+  await defeatBoss(page);
+  await waitFinalSelect(page);
+  await press(page, 'ArrowRight');
+  await press(page, 'Enter');
+  await waitForScene(page, 'Game');
+
+  expect(await gameSnapshot(page)).toMatchObject({ map: 'king', hero: HERO_IDS[FAIRY + 1] });
+  expect(await page.evaluate(() => (scene() as unknown as { cleared: string[] }).cleared)).toEqual([
+    ...five,
+    'coral',
+  ]);
 });
 
 test('his six phases follow the cleared order, each shielded, with no hit skipping one', async ({
@@ -477,7 +547,7 @@ test('CONTINUE opens hero select, ESC writes nothing, and his entrance then play
   await waitForScene(page, 'Pause');
   await press(page, 'x');
   await waitForScene(page, 'Title');
-  expect(await titleRowText(page, 'continue')).toContain('FINAL BOSS');
+  expect(await titleRowText(page, 'continue')).toContain('LAST FIGHT');
   // Longer than the 2000 ms intro, so an old clock would have time to cut the entrance short.
   await waitGameMs(page, 3_000, 10, SCENE_WAIT_MS);
   const saved = await storedSaveV2(page);
@@ -486,6 +556,7 @@ test('CONTINUE opens hero select, ESC writes nothing, and his entrance then play
   await waitForScene(page, 'Select');
   // Another hero is highlighted, so a save written on the way out would show.
   await press(page, 'ArrowRight');
+  expect((await finalSelect(page)).index).toBe(FAIRY + 1);
   await press(page, 'Escape');
   await waitForScene(page, 'Title');
   expect(await storedSaveV2(page)).toEqual(saved);
@@ -585,7 +656,9 @@ test('a respawn drops the roots lined up before it', async ({ page }) => {
 test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena with the chosen hero', async ({
   page,
 }) => {
-  await openArena(page);
+  // Not the map select order, so a list rebuilt or sorted on the way back would show.
+  const cleared = ['forest', 'coral', 'desert', 'candy', 'cloud', 'tundra'];
+  await openArena(page, cleared);
   await waitIntro(page);
   await startPhase(page, 1);
   // Set-up shortcut: a hurt mini boss, a waiting full heal with a rainbow queued behind it, and
@@ -654,6 +727,13 @@ test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena with the 
     king: [KING_HP, 0],
     mini: false,
     pickups: 1,
+  });
+  expect(await storedSaveV2(page)).toMatchObject({
+    map: 'king',
+    level: 6,
+    cleared,
+    difficulty: 'easy',
+    character: HERO_IDS[FAIRY + 1],
   });
   expect(await waitingItem(page)).toMatchObject({ kind: 'heal', source: 'start', phase: 0 });
   // Nothing from the lost fight waits behind the starting heal.

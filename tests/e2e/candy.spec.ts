@@ -927,7 +927,8 @@ test('a real attack on the sixth world boss opens hero select, and a jump key do
   await seedSaveV2(page, {
     character: 'penguin',
     difficulty: 'easy',
-    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
+    // Not the map select order, so a list rebuilt or sorted on the way to the arena would show.
+    cleared: ['forest', 'tundra', 'coral', 'desert', 'cloud'],
     map: 'candy',
     level: 6,
   });
@@ -1006,6 +1007,13 @@ test('a real attack on the sixth world boss opens hero select, and a jump key do
     hero: 'penguin',
     lives: 3,
     score: carried,
+  });
+  expect(await storedSaveV2(page)).toMatchObject({
+    map: 'king',
+    level: 6,
+    cleared: ['forest', 'tundra', 'coral', 'desert', 'cloud', 'candy'],
+    difficulty: 'easy',
+    character: 'penguin',
   });
 });
 
