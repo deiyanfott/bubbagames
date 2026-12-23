@@ -1,6 +1,6 @@
 ---
 name: game-dev
-description: Implements the game in src/: scenes, heroes, enemies, bosses, levels, power-ups, puzzles, art, sound, keyboard and touch controls.
+description: 'Implements the game in src/: scenes, heroes, enemies, bosses, levels, power-ups, puzzles, art, sound, keyboard and touch controls.'
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 color: green

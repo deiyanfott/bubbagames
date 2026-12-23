@@ -1,6 +1,6 @@
 ---
 name: add-map
-description: Scaffold a new world (five levels and a boss) from the Cloud Palace pattern: spec, art, enemies, boss, level features, theme, hero strengths and weaknesses, tests and README rows.
+description: 'Scaffold a new world (five levels and a boss) from the Cloud Palace pattern: spec, art, enemies, boss, level features, theme, hero strengths and weaknesses, tests and README rows.'
 argument-hint: [map-id e.g. coral, forest, candy]
 disable-model-invocation: true
 ---

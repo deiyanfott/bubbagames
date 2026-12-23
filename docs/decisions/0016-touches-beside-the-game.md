@@ -1,7 +1,7 @@
 # 0016 Touches that start beside the game
 
-Status: accepted (2026-12-23, by the user), with no jump from the bars (Questions, below). Built on
-`fix/touch-letterbox-and-polish`. Not tried on a real device yet.
+Status: accepted (2026-12-23, by the user), with no jump from the bars (Questions, below). Merged as
+#49 (aae140e). Not tried on a real device yet.
 
 ## Context
 

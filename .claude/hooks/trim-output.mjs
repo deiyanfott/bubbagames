@@ -3,51 +3,65 @@
 // doesn't fill the context window. Based on the test-output example in Claude Code's cost docs.
 // The exit code of the original command is kept, so failures still fail.
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 export const TAIL_LINES = 120;
 
 // Only plain pnpm test, lint, typecheck and coverage runs are rewritten. Anything with shell
 // operators, quotes or substitutions is left alone, so this hook can't change what a crafted
 // command does. test:e2e is left out on purpose: this hook approves what it rewrites, and a browser
-// run on the host needs the user's yes (.claude/rules/container-journeys.md).
+// run on the host needs the user's yes (.claude/rules/container-journeys.md). Only a plain build
+// counts, as in the settings, because its arguments can empty a folder or run another config file.
 const TRIMMABLE =
-  /^pnpm (test|test:coverage|test:hooks|lint|typecheck|format:check|build)( [\w@/.:=,-]+)*$/;
+  /^pnpm (build|(test|test:coverage|test:hooks|lint|typecheck|format:check)( [\w@/.:=,-]+)*)$/;
+
+// Prints the last lines, then how many there were. Fixed text: no part of the command goes in here.
+const KEEP_TAIL =
+  `{ kept[NR % ${TAIL_LINES}] = $0 } ` +
+  `END { first = NR > ${TAIL_LINES} ? NR - ${TAIL_LINES} + 1 : 1; ` +
+  `for (i = first; i <= NR; i++) print kept[i % ${TAIL_LINES}]; ` +
+  `if (NR > ${TAIL_LINES}) print "[trimmed: showing last ${TAIL_LINES} of " NR " lines]" }`;
 
 /**
  * Returns the command wrapped so only its last lines are shown, or null when the command
  * should run unchanged.
+ *
+ * The Bash tool may use bash or zsh, and the sandbox refuses files outside its own folders. So the
+ * wrapper uses no temporary file and no shell variable (`status`, for one, is read-only in zsh).
+ * The C locale stops awk from failing on text that isn't valid UTF-8. A command stopped by a time
+ * limit shows nothing, because awk prints at the end.
  */
 export function trimmedCommand(command) {
   const cmd = command.trim();
   if (!TRIMMABLE.test(cmd)) return null;
-  return (
-    `out=$(mktemp); ${cmd} >"$out" 2>&1; status=$?; ` +
-    `lines=$(wc -l <"$out"); tail -n ${TAIL_LINES} "$out"; ` +
-    `if [ "$lines" -gt ${TAIL_LINES} ]; then echo "[trimmed: showing last ${TAIL_LINES} of $lines lines]"; fi; ` +
-    `rm -f "$out"; (exit $status)`
-  );
+  return `(set -o pipefail; ${cmd} 2>&1 | LC_ALL=C awk '${KEEP_TAIL}')`;
 }
 
 function main() {
   const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
   const command = input.tool_input?.command;
   const wrapped = typeof command === 'string' ? trimmedCommand(command) : null;
-  if (wrapped) {
-    // Permission rules are checked against the rewritten command, so the original allow rule
-    // no longer matches. The rewrite only ever wraps a project check script, so approve it
-    // here. A block from guard.mjs still wins, because deny takes precedence over allow.
-    process.stdout.write(
-      JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'allow',
-          permissionDecisionReason: 'Project check script with output trimmed by trim-output.mjs',
-          updatedInput: { ...input.tool_input, command: wrapped },
-        },
-      }),
-    );
-  }
+  if (!wrapped) return;
+  // The wrapper prints at the end, so a background run would look as if it hangs.
+  if (input.tool_input.run_in_background) return;
+  // Permission rules are checked against the rewritten command, so the original allow rule no
+  // longer matches. TRIMMABLE holds only commands that .claude/settings.json allows, so approve them
+  // here. A block from guard.mjs still wins, because deny takes precedence over allow. Outside the
+  // sandbox the user decides.
+  const isUnsandboxed = Boolean(input.tool_input.dangerouslyDisableSandbox);
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: isUnsandboxed ? 'ask' : 'allow',
+        permissionDecisionReason: isUnsandboxed
+          ? 'This project check script asks to run outside the sandbox'
+          : 'Project check script with output trimmed by trim-output.mjs',
+        updatedInput: { ...input.tool_input, command: wrapped },
+      },
+    }),
+  );
 }
 
 // Run only as a hook, not when imported by tests.
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();
