@@ -855,7 +855,7 @@ by up to a minute.
   heaviest, and the raw times said shard 3. A fifth run made both point to shard 4 (Results, below).
   New `gameplay` journeys push slow ones towards shard 3.
 - **Trigger met (2026-12-23).** Shard 4 passed 12 minutes on two runs in a row. The next PR set the
-  weights to 48:50:73:72 (New weights, below), so the numbers above are the first ones, not today's.
+  weights (New weights, below), so the numbers above are the first ones, not today's.
 
 `pnpm test:e2e --shard=2/4` on a laptop matches CI's shard 2 only with the same variable set.
 
@@ -1002,7 +1002,8 @@ hash (run 51309712700) each failed `check`. Both were reverted.
 
 ### New weights (2026-12-23, `fix/touch-letterbox-and-polish`)
 
-The weights are now **48:50:73:72**, for 243 tests. They were worked out in two steps.
+The weights are now **48:50:75:74**, for 247 tests. The cuts were worked out in two steps for
+48:50:73:72 (243 tests), and stayed the same when four tests were added after the review.
 
 **Before the new journeys.** Six full runs, with 222 journeys timed in each, gave these minutes of
 tests for the 230:
@@ -1040,6 +1041,11 @@ with the time spent on tests below:
 
 The shards are within a minute of each other and a little under the estimate. This is one run, so it
 doesn't show what a slow runner does.
+
+**After the review (48:50:75:74).** The fixes add two journeys, each run in both phone projects. The
+portrait ones fall in shard 3 and the landscape ones in shard 4, the two shortest shards in that
+run. The run was even, so the three cuts stay at the same tests and only those two numbers go up by
+two. No CI run has measured these weights yet.
 
 A slow runner can still push a shard past 12 minutes. Two in a row with these weights is the point
 to ask the user about a fifth shard.

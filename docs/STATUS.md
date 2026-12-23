@@ -10,7 +10,7 @@ the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents 
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
 **This phase:** touches beside the game, touch polish and new shard weights, built on
-`fix/touch-letterbox-and-polish` (PR #49). Next are the review fixes, O1 to O7 (N9).
+`fix/touch-letterbox-and-polish` (PR #49). The review fixes are built. Left are O4 and O7 (N9).
 
 ## Touches beside the game and polish (ADR 0016)
 
@@ -20,10 +20,10 @@ are in ADR 0011 (New weights). PR title:
 `fix(controls): let the pads take touches beside the game`. Everything goes in one push, for one
 full CI run. No new stored data and no network.
 
-Results before the push (2026-12-23): 1367 unit tests with 100% coverage, and 13 more journeys (230
-to 243). In the container the full suite had 235 passed, 8 skipped and 0 failed, and
-`touch-letterbox` passed three times and once at 66 ms a frame. The bundle is 472.15 kB of 519, and
-the game code 65.68 kB of 72.
+Results with the review fixes (2026-12-23): 1386 unit tests with 100% coverage, and 17 more journeys
+(230 to 247). The bundle is 472.35 kB of 519, and the game code 65.87 kB of 72. The container run of
+these fixes is still open (O4). Before the review, the full suite of 243 had 235 passed, 8 skipped
+and 0 failed in the container.
 
 - [x] N0 the user approved the plan on 2026-12-23: no jump from the bars, and the hangman keys and
       the result objects are dropped.
@@ -43,7 +43,7 @@ the game code 65.68 kB of 72.
 - [x] N4 the small items (`game-dev`, after N2). Check: the unit tests and N6.
   - `src/scenes/GameScene.ts`, `src/ui/TouchControls.ts`: `pauseUnder` hides the pads and the level
     banner, and `onResume` shows them. This also settles the pushed knob.
-  - `src/scenes/MenuScenes.ts`: the two touch hint lines on the Title at 18 px, near y 500 and 522,
+  - `src/scenes/MenuScenes.ts`: the two touch hint lines on the Title at 18 px, at y 496 and 522,
     clear of the last row.
   - `src/orientation.ts`: one pending layout frame, however many resize and rotation events arrive.
     It reads the orientation when it runs.
@@ -70,7 +70,7 @@ the game code 65.68 kB of 72.
   - Check: these, all `touch*` files, `diag` and `menus` pass, and the new file passes three times,
     then once at 66 ms a frame. The two "taps outside the game canvas" journeys pass unchanged.
 - [x] N7 set the weights again for the new journeys (`game-dev`): 48:50:73:72, about 9 minutes of
-      tests a shard by estimate (ADR 0011, New weights).
+      tests a shard by estimate, raised in O5 (ADR 0011, New weights).
 - [x] N8 docs (`architect`): controls.md from planned to built, privacy.md (repeated keys are no
       longer accepted on load), notes in ADR 0008 and ADR 0010, ADR 0016 status, the new weights in
       ADR 0011 and deployment.md, and this file.
@@ -79,13 +79,12 @@ the game code 65.68 kB of 72.
       cdb3d88), with shard jobs of 8.3 to 9.0 minutes. The review of PR #49 (CONCERNS, without
       `pen-tester`) is triaged: 13 fix now, none later, 4 no change. Steps and checks are in
       docs/reviews/2026-12-23-touch-letterbox-and-polish-fixes.md. One push for all of them.
-  - [ ] O1 one finger on the joystick at a time, SPECIAL's new press, comments (`game-dev`)
-  - [ ] O2 unit tests (`test-writer`)
-  - [ ] O3 journeys, 243 to 247 tests (`test-writer`)
+  - [x] O1 one finger on the joystick at a time, SPECIAL's new press, comments (`game-dev`, 4738e35)
+  - [x] O2 unit tests (`test-writer`)
+  - [x] O3 journeys, 243 to 247 tests (`test-writer`)
   - [ ] O4 container run, also on slow frames (`qa-tester`)
-  - [ ] O5 shard weights for the new count (`game-dev`)
-  - [ ] O6 docs: the rule, wording and shard times are done. Left are the new weights in ADR 0011
-        and deployment.md (`architect`)
+  - [x] O5 shard weights for the new count, 48:50:75:74 (`game-dev`)
+  - [x] O6 docs: the rule, wording, shard times and new weights (`architect`)
   - [ ] O7 `/spec-sync` and the push (main session)
 - [ ] N10 real-device check, on the live site after the merge (the user). On an iPad, upright and
       sideways, and on a phone held sideways:

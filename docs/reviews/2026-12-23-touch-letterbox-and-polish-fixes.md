@@ -42,6 +42,16 @@ matter later: a new action whose default key a player already uses.
 **Security note.** The report has no finding, but a tappable element over the canvas would work the
 game's controls. ADR 0016 now says so.
 
+## Found during the build
+
+- **Title hints overlapped.** The new journey (O3, item 5) found that the boxes of the two hint
+  lines overlapped by about 1.6 px at 18 px. The first line moved from y 500 to 496 (8697db0).
+- **Resting palm journey.** Its break only fails the journey when both the landing and the rejoin
+  path are changed. The landing path alone is covered by the unit tests only.
+
+All 17 unit test breaks and all O3 breaks were caught. There are now 1386 unit tests, with 100%
+coverage. After O1 the bundle is 472.35 kB of 519, and the game code 65.87 kB of 72.
+
 ## Steps
 
 Order: O1, then O2 and O3, O4, O5, O6, O7. Everything goes in one push, for one more full CI run.
@@ -106,7 +116,7 @@ Owner: `test-writer`. Files: `tests/e2e/touch-letterbox.spec.ts`, `tests/e2e/tou
 1. **Resting palm (code #1), new, at the phone's size.** A palm lands in the left bar, then a thumb
    lands on the joystick and walks right. The palm moves and the hero keeps walking right. The thumb
    lifts, the palm moves again and the hero stands still. Break: let the first finger keep the
-   joystick.
+   joystick, both when a finger lands and when it moves.
 2. **Menu button from a phone's right bar (tests #7).** A tap near x 1010, y 40 at the end of the
    phone journey opens Pause. Add the point to the list that is checked to be in a bar. Break:
    remove `isRight` from the menu rule in `barControl()`.
@@ -149,8 +159,8 @@ cuts at the same tests as before.
 
 Owner: `architect`. Done with this triage: ADR 0016 (the joystick rule, SPECIAL, the note on page
 elements), ADR 0010 (`idle`), ADR 0011 and deployment.md (the first run's times), controls.md,
-privacy.md and STATUS. Left, once O5 is done: the new weights and count in ADR 0011 and
-deployment.md, and the results in STATUS.
+privacy.md and STATUS. Done after O5: the new weights and count in ADR 0011 and deployment.md, ADR
+0016 checked against the build, and the results in STATUS.
 
 Acceptance: `pnpm format:check` passes, and the weights in the docs match `ci.yml`.
 

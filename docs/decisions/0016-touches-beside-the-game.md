@@ -69,7 +69,7 @@ has no extra area. ATTACK is between it and the right bar.
   (`isBesideGame()`), not from the element under the finger.
 - A finger on the joystick steers from anywhere, bar or canvas, until it lifts or another finger
   takes the joystick over (Two fingers on the joystick, below).
-- A finger that nobody owns takes the joystick when it moves inside the joystick's area, on the
+- A finger that nobody owns takes a free joystick when it moves inside the joystick's area, on the
   canvas or in a bar. This was already the rule for a finger held through a pause, and it now also
   covers one that slides in from the empty part of a bar.
 - The listener does nothing while the scene is paused, and is removed with the controls. Every
@@ -89,7 +89,7 @@ has no extra area. ATTACK is between it and the right bar.
 
 ### Two fingers on the joystick
 
-Added after the review of PR #49 (code #1), step O1 of its fix list. Before it, every finger in the
+Added after the review of PR #49 (code #1) and built in 4738e35. Before it, every finger in the
 area moved the knob, and lifting any of them centred it. A hand that rests in a bar makes that
 common.
 
@@ -106,8 +106,10 @@ player can see the joystick there. What counts is where the finger landed, not w
 
 - A finger that loses the joystick becomes idle. An idle finger steers nothing.
 - When the finger with the joystick lifts, the hero stops. An idle finger from the game steers again
-  on its next move. An idle finger from a bar stays idle until it lifts. Otherwise the hero would
-  walk off each time the thumb lifts and the palm shifts.
+  on its next move inside the joystick's area. An idle finger from a bar stays idle until it lifts.
+  Otherwise the hero would walk off each time the thumb lifts and the palm shifts.
+- When a new finger takes a control in the pointer slot of the finger with the joystick, the
+  joystick is freed first. The old finger's lift was never reported.
 - A pause and a resume forget who was idle, as they let go of every finger. A resting palm can then
   take the joystick by moving. The thumb gets it back when it lands or moves on the joystick.
 
@@ -115,7 +117,7 @@ player can see the joystick there. What counts is where the finger landed, not w
 | --------------------------------- | ---------------------------------------------------------------------------- |
 | Palm in the bar first, thumb next | The thumb takes over. Either can lift first, and the palm never steers again |
 | Thumb first, palm in the bar next | The palm is idle. Its moves and its lift change nothing                      |
-| Two fingers on the game           | The newer one steers. When it lifts, the older one steers from its next move |
+| Two fingers on the game           | The newer one steers. When it lifts, the older one can steer again (above)   |
 
 Rejected: "the first finger keeps it". A resting palm would block the thumb, and a finger whose lift
 the browser never reported would block the joystick until the next pause. On the game, the newest
@@ -130,7 +132,8 @@ joystick's area of the game. It must lift and land again.
   hero fire without a break. Whether hands rest there is a question for the device check.
 - SPECIAL fires on a new press only. A palm in the bar below the game (iPad) would hold it down, and
   the thumb's tap would then be no new press. So a finger that lands on SPECIAL while another holds
-  it counts as a new press. The cooldown still applies.
+  it counts as a new press: the controls release SPECIAL and press it again. Two presses before the
+  game reads them count as one. The cooldown still applies.
 
 ## Diagnostics
 
@@ -138,8 +141,9 @@ joystick's area of the game. It must lift and land again.
 - A tap in the empty part of a bar writes no `down`, because no control takes it. Its lift writes
   `up unowned`, so that entry alone no longer means a missed touch.
 - An idle finger stays in the controls' list as `idle`. Its `down` (when it was refused as it
-  landed) and its `up` say `control: idle`, never `up unowned`. It counts as owned, so it raises no
-  ghost finger warning.
+  landed) and its `up` say `control: idle`, never `up unowned`. That `down` has no `bar`, because
+  only a finger from a bar is ever refused as it lands. An idle finger counts as owned, so it raises
+  no ghost finger warning.
 - `phaser.outside` still counts every bar touch. ADR 0010 called a rise in it "the bug", which holds
   only for touches on the canvas. A note there says so.
 - The canvas count and the watchdog for missed touches don't change, because bar touches were never
