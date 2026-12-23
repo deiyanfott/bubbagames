@@ -11,7 +11,7 @@ the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents 
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
 **This phase:** hooks that work in zsh and don't raise false alarms, on `fix/claude-hooks`. Built,
-reviewed and fixed. `/spec-sync` is next.
+reviewed and fixed. PR #50 waits for the user's merge.
 
 ## Hooks (`fix/claude-hooks`)
 
@@ -27,10 +27,9 @@ Owner of every step: the main session, because `.claude/**` edits need the user'
 - [x] U5 `reviewer-format.mjs`: read the delivered report, and reject an empty one
 - [x] U6 `stop-checks.mjs`: reuse a pass while no relevant file has changed
 - [x] U7 tests for `format.mjs`
-- [ ] U8 try each hook in a new session, `/review`, `/spec-sync` and the PR (draft #50). The review
-      is in (CONCERNS, docs/reviews/2026-12-23-fix-claude-hooks.md) and triaged: 21 fix now, 2 later,
-      5 won't fix. Steps V1 to V6 are in docs/reviews/2026-12-23-fix-claude-hooks-fix-list.md and
-      are built and tried (user's yes, 2026-12-24). Still to do: `/spec-sync`
+- [x] U8 try each hook, `/review`, `/spec-sync` and the PR (#50). The review
+      (docs/reviews/2026-12-23-fix-claude-hooks.md) was CONCERNS: 21 findings are fixed, 2 are for
+      later and 5 won't be fixed. `/spec-sync` found no drift from this branch
 
 ## Open items
 
@@ -107,6 +106,10 @@ the hooks phase runs (user, 2026-12-23).
 - [ ] Two comments that don't match the specs: "Maps in play order" on `MAP_ORDER` in
       `src/constants.ts` (it is the card order of map select), and a heal that "stays for later" in
       `src/game/king.ts` (it goes after its 10 s). Comments only (`/spec-sync` on PR #49).
+- [ ] The comment on placed power-ups in `src/game/level.ts` leaves out gold on level 4 and rainbow
+      on level 5 (`/spec-sync` on #50). Comment only, so do it with the next change to that file
+- [ ] The drop odds of enemies are not in docs/spec/game-design.md. `GameScene.ts` uses 10% for a
+      common power-up, 2% for gold and 0.7% for rainbow (`/spec-sync` on #50)
 
 ### Claude setup and hooks
 
