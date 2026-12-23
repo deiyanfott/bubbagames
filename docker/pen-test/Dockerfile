@@ -25,7 +25,8 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 # The source is copied into the image, not mounted, so the container never sees the host's
 # files at run time. .dockerignore is an allow list that keeps everything else out.
 COPY --chown=pwuser:pwuser . .
-RUN pnpm build
+# This step runs the branch's own code, so it gets no network.
+RUN --network=none pnpm build
 
 # The clean-up command deletes only images that carry this label.
 LABEL bubbagames=pentest
