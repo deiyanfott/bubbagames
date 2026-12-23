@@ -10,8 +10,8 @@ second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
 `feat/map-select` is merged (PR #41). PR B `feat/carrot-king` is merged (PR #42, 668215d). The
 real-device check B7 is still open. Now: PR C `feat/final-hero-select`, hero select before every
-attempt at King Karrot (ADR 0014, amendment 11, PR #44), built, reviewed and fixed. `/spec-sync` and
-the merge are still to come.
+attempt at King Karrot (ADR 0014, amendment 11, PR #44), built, reviewed and fixed. `/spec-sync` is
+clean for it, and the merge is still to come.
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -49,7 +49,8 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         there (user, 2026-12-23, 6b9c20c).
   - [ ] C3 main session: review and triage done (PR #44,
         docs/reviews/2026-12-23-final-hero-select-fixes.md). The `game-rules` and
-        `codebase-overview` skills are updated. Still open: the user's `/spec-sync` run.
+        `codebase-overview` skills are updated. `/spec-sync` (2026-12-23) found no drift from
+        this PR.
     - [x] H1 `game-dev`: held and doubled menu keys, Desert art only, tidy-ups, and `LAST FIGHT` on
           the Title row and the arena HUD (user, 2026-12-23) (f123ed3, 44a7b43).
     - [x] H2 `test-writer`: journey checks, and the sixth clear with storage blocked (cc1dc86).
@@ -118,6 +119,16 @@ Seen while testing PR #44:
 - [ ] Low priority: `scripts/ci-changes.test.mjs` once hit three 5 s timeouts when coverage ran beside
       typecheck, lint and the format check. It passed alone in 26 s. The cause is unknown. If it
       happens again, find the cause before raising the time limit.
+
+Found by `/spec-sync` on 2026-12-23, all older than PR #44:
+
+- [ ] Pause in touch mode ignores a physical keyboard: P or Esc pauses, but only a tap resumes, mutes or
+      quits, because `PauseScene` returns before it adds its keys. controls.md says a keyboard still
+      works in touch mode. Fix in `src/scenes/MenuScenes.ts`, with a journey.
+- [ ] The Controls screen moves with the arrows only, and controls.md says menus take WASD too. Add WASD
+      or note the exception.
+- [ ] privacy.md: resetting the controls removes the key bindings from storage, and the "Written when"
+      column doesn't say so (optional).
 
 ## Open questions (user)
 
