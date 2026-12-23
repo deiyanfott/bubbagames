@@ -251,17 +251,17 @@ export class TitleScene extends Phaser.Scene {
       this.add
         .text(
           W / 2,
-          H - 46,
+          H - 40,
           'JOYSTICK: MOVE    TAP ANYWHERE: JUMP    ATTACK and SPECIAL buttons: bottom right',
-          style(13, '#c0cbdc'),
+          style(18, '#c0cbdc'),
         )
         .setOrigin(0.5);
       this.add
         .text(
           W / 2,
-          H - 24,
+          H - 18,
           'Push the joystick up while attacking to aim upward.  Menu button: top right.',
-          style(13, '#8b9bb4'),
+          style(18, '#8b9bb4'),
         )
         .setOrigin(0.5);
     } else {

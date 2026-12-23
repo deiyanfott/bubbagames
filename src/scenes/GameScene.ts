@@ -568,6 +568,9 @@ export class GameScene extends Phaser.Scene {
       levelDone: this.levelDone,
     });
     this.touchUi?.releaseAll('pause');
+    // Nothing of the game's controls or level name shows through the overlay.
+    this.touchUi?.setVisible(false);
+    this.banner.setVisible(false);
     this.scene.launch(key, data);
     this.scene.bringToTop(key); // overlays must draw above the paused game
     this.scene.pause();
@@ -584,6 +587,8 @@ export class GameScene extends Phaser.Scene {
       levelDone: this.levelDone,
     });
     this.touchUi?.releaseAll('resume');
+    this.touchUi?.setVisible(true);
+    this.banner.setVisible(true);
   };
 
   // ---------------------------------------------------------------- building

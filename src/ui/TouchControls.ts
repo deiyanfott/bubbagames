@@ -99,6 +99,7 @@ export class TouchControls {
   /** Redrawn each frame over the base: the knob, the cooldown ring and the star. */
   private readonly over: Phaser.GameObjects.Graphics;
   private readonly specialLabel: Phaser.GameObjects.Text;
+  private readonly attackLabel: Phaser.GameObjects.Text;
   /** Which control each finger is on, by pointer id. */
   private readonly owners = new Map<number, Control>();
   /** Scratch for the position of a touch that Phaser dropped, so a move allocates nothing. */
@@ -139,7 +140,7 @@ export class TouchControls {
         .setScrollFactor(0)
         .setDepth(DEPTH + 3)
         .setAlpha(0.8);
-    label(ATTACK.x, ATTACK.y + 28, 'ATTACK');
+    this.attackLabel = label(ATTACK.x, ATTACK.y + 28, 'ATTACK');
     this.specialLabel = label(SPECIAL.x, SPECIAL.y + 24, 'SPECIAL');
     this.drawBase();
 
@@ -186,6 +187,13 @@ export class TouchControls {
     this.knobDy = 0;
     this.sync();
     touch.reset();
+  }
+
+  /** Hides the controls behind an overlay, and shows them again. */
+  setVisible(isVisible: boolean) {
+    for (const part of [this.under, this.base, this.over, this.attackLabel, this.specialLabel]) {
+      part.setVisible(isVisible);
+    }
   }
 
   private hit(p: Phaser.Input.Pointer): Control {

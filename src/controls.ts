@@ -160,6 +160,12 @@ export function loadBindings(): Bindings {
     });
     if (slots.some((k) => k !== null)) out[id] = [slots[0], slots[1]];
   }
+  // assignKey never puts a key in two slots, so only an edited save can hold one twice.
+  const codes = ACTIONS.flatMap((a) => out[a.id]).filter((k) => k !== null);
+  if (new Set(codes).size !== codes.length) {
+    rejectBindings('repeated key');
+    return clone(DEFAULT_BINDINGS);
+  }
   return out;
 }
 
