@@ -181,7 +181,7 @@ jobs:
         env:
           # Test counts per shard, chosen from run times so the shards take about as long as each
           # other (figures in ADR 0011). Every test still runs.
-          PWTEST_SHARD_WEIGHTS: '48:50:73:72'
+          PWTEST_SHARD_WEIGHTS: '48:50:75:74'
       # The blob report holds the traces of failed journeys. Artifact names must be unique per
       # shard, and the blobs only need to live long enough for the gate job to merge them.
       - name: Keep the blob report for merging
