@@ -1045,7 +1045,16 @@ doesn't show what a slow runner does.
 **After the review (48:50:75:74).** The fixes add two journeys, each run in both phone projects. The
 portrait ones fall in shard 3 and the landscape ones in shard 4, the two shortest shards in that
 run. The run was even, so the three cuts stay at the same tests and only those two numbers go up by
-two. No CI run has measured these weights yet.
+two.
+
+| Run with 48:50:75:74          | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
+| ----------------------------- | ------- | ------- | ------- | ------- |
+| The PR, 51353408686           | 11.8    | 8.2     | 11.3    | 8.6     |
+| `main` after #49, 51356478238 | 11.8    | 10.0    | 11.4    | 9.4     |
+
+These are minutes a shard job, set-up included. Shards 1 and 3 were slow in both runs. Shard 1 held
+the same tests in the even run (9.0 minutes), so a slow runner explains part of it, but two runs
+can't rule out the cuts. Neither passed 12 minutes, so the rule doesn't ask for new weights yet.
 
 A slow runner can still push a shard past 12 minutes. Two in a row with these weights is the point
 to ask the user about a fifth shard.
