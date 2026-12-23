@@ -50,11 +50,22 @@ export function setupLandscape(game: Phaser.Game) {
     return false;
   };
 
-  const update = () => {
+  const turn = () => {
     const rotate = isPortrait();
     if (rotate !== body.classList.contains('rotated')) body.classList.toggle('rotated', rotate);
+    return rotate;
+  };
+  // One frame is pending at a time, however many resize and rotation events arrive.
+  let isPending = false;
+  const update = () => {
+    turn();
+    if (isPending) return;
+    isPending = true;
     // Let the browser apply the new layout before the game measures it
     requestAnimationFrame(() => {
+      isPending = false;
+      // Read again: the device may have turned since the frame was asked for.
+      const rotate = turn();
       game.scale.refresh();
       // A canvas box that doesn't match the screen makes Phaser map touches to the wrong place.
       log.info('screen', 'layout', {

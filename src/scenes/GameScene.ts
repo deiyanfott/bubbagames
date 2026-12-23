@@ -86,7 +86,7 @@ import { ActionKeys, freshKey, keyboardOf, keysLabel, loadBindings } from '../co
 import { useWorldArt } from '../art';
 import { log } from '../log';
 import { sfx } from '../sfx';
-import { specialProgress, touchOnly } from '../touch';
+import { specialProgress, touchMode } from '../touch';
 import type { TouchDiagState } from '../ui/TouchControls';
 import { TouchControls } from '../ui/TouchControls';
 
@@ -523,7 +523,7 @@ export class GameScene extends Phaser.Scene {
 
     this.buildHud();
     this.menuRequested = false;
-    this.touchUi = touchOnly
+    this.touchUi = touchMode
       ? new TouchControls(
           this,
           (now) => specialProgress(now, this.specialReadyAt, this.specialCooldown),
@@ -568,6 +568,9 @@ export class GameScene extends Phaser.Scene {
       levelDone: this.levelDone,
     });
     this.touchUi?.releaseAll('pause');
+    // Nothing of the game's controls or level name shows through the overlay.
+    this.touchUi?.setVisible(false);
+    this.banner.setVisible(false);
     this.scene.launch(key, data);
     this.scene.bringToTop(key); // overlays must draw above the paused game
     this.scene.pause();
@@ -584,6 +587,8 @@ export class GameScene extends Phaser.Scene {
       levelDone: this.levelDone,
     });
     this.touchUi?.releaseAll('resume');
+    this.touchUi?.setVisible(true);
+    this.banner.setVisible(true);
   };
 
   // ---------------------------------------------------------------- building
@@ -867,7 +872,7 @@ export class GameScene extends Phaser.Scene {
     t('name', 66, 8, 16);
     t('lives', 66, 50, 16, '#ffffff');
     t('stage', W / 2, 8, 18, '#fee761', 0.5);
-    const right = touchOnly ? W - 76 : W - 16; // leave room for the touch menu button
+    const right = touchMode ? W - 76 : W - 16; // leave room for the touch menu button
     t('score', right, 8, 16, '#ffffff', 1);
     t('diff', right, 30, 13, '#c0cbdc', 1);
     t('powers', 16, 76, 14, '#ffffff');
@@ -914,7 +919,7 @@ export class GameScene extends Phaser.Scene {
     this.hudText.score.setText(`SCORE ${String(this.score).padStart(6, '0')}`);
     // The HUD names the difficulty being played, which is always hard in King Karrot's arena.
     const played = DIFFICULTIES[difficultyFor(this.map, this.difficulty)].label;
-    this.hudText.diff.setText(touchOnly ? played : `${played}   [${this.pauseLabel}] PAUSE`);
+    this.hudText.diff.setText(touchMode ? played : `${played}   [${this.pauseLabel}] PAUSE`);
     const pw: string[] = [];
     (['pink', 'blue', 'rainbow'] as TimedPower[]).forEach((k) => {
       const left = this.powers[k] - t;
@@ -923,7 +928,7 @@ export class GameScene extends Phaser.Scene {
     this.hudText.powers.setText(pw.join('   '));
     const cd = this.specialReadyAt - t;
     // On touch screens the SPECIAL button's ring shows this instead
-    this.hudText.special.setVisible(!touchOnly);
+    this.hudText.special.setVisible(!touchMode);
     this.hudText.special.setText(
       cd > 0
         ? `SPECIAL [${this.specialLabel}] ${Math.ceil(cd / 1000)}s`
@@ -1608,6 +1613,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'gold') {
       this.showBanner('GOLD POWER-UP!', 900);
       this.time.delayedCall(600, () => {
+        // The next banner replaces this one, so its text must not return after the overlay.
         this.banner.setAlpha(0);
         this.pauseUnder('Select', {
           mode: 'switch',
@@ -1664,6 +1670,7 @@ export class GameScene extends Phaser.Scene {
     // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
     const kind = (['riddle', 'teaser', 'hangman'] as const)[(this.level - 1) % 3];
     log.info('level', 'puzzle opened', { level: this.level, kind });
+    // The next banner replaces this one, so its text must not return after the overlay.
     this.banner.setAlpha(0);
     this.pauseUnder('Puzzle', { kind });
   }

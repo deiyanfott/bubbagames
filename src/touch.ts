@@ -1,9 +1,10 @@
 // Touch support: decides touch mode (ADR 0008) and holds the state of the on-screen buttons.
 // The game reads this through ActionKeys, so touch and keyboard drive the same actions.
+import { H, W } from './constants';
 import type { Action } from './controls';
 
-/** Reads the device once at load. See `touchOnly` for the rule. */
-function detectTouchOnly(): boolean {
+/** Reads the device once at load. See `touchMode` for the rule. */
+function detectTouchMode(): boolean {
   if (typeof window === 'undefined') return false;
   if (import.meta.env.DEV) {
     const force = new URLSearchParams(window.location.search).get('touch');
@@ -24,7 +25,7 @@ function detectTouchOnly(): boolean {
  * or not, keep keyboard controls (ADR 0008). Decided once when the page loads, so attaching or
  * removing a keyboard cover takes a reload. The keyboard still works in touch mode.
  */
-export const touchOnly = detectTouchOnly();
+export const touchMode = detectTouchMode();
 
 /** On-screen buttons, pressed and released by the touch controls. */
 class TouchState {
@@ -155,4 +156,56 @@ export function otherFingerDown(
   pointerId: number,
 ): boolean {
   return pointers.some((p) => p.isDown && p.id !== pointerId);
+}
+
+// The on-screen controls, in game pixels. TouchControls draws them there. Each has an extra reach
+// around it, so a thumb that lands a little off still counts.
+/** The joystick's centre, the radius of its base and the radius of its knob. */
+export const JOY = { x: 120, y: H - 118, r: 70, knob: 30 };
+/** The ATTACK button's centre and radius. */
+export const ATTACK = { x: W - 92, y: H - 100, r: 52 };
+/** The SPECIAL button's centre, radius and the radius of its cooldown ring. */
+export const SPECIAL = { x: W - 222, y: H - 66, r: 40, ring: 50 };
+/** The menu button's centre and radius. */
+export const MENU_BUTTON = { x: W - 38, y: 38, r: 26 };
+
+/** Extra reach around the menu button. */
+export const MENU_REACH = 18;
+/** Extra reach around ATTACK. */
+export const ATTACK_REACH = 16;
+/** Extra reach around SPECIAL's cooldown ring. */
+export const SPECIAL_REACH = 12;
+/** Extra reach around the joystick's base. */
+export const JOY_REACH = 60;
+/** The whole bottom-left corner also grabs the joystick, where a left thumb rests. */
+export const JOY_CORNER = { maxX: 280, minY: H - 260 };
+
+/** What a finger is on. A finger anywhere else on the game jumps. */
+export type Control = 'joy' | 'attack' | 'special' | 'menu' | 'jump';
+
+/** True for a position in the bars around the game, which a screen that isn't 16:9 leaves. */
+export function isBesideGame(x: number, y: number): boolean {
+  return x < 0 || y < 0 || x >= W || y >= H;
+}
+
+/**
+ * The control that a finger landing in a bar belongs to, or null for nothing. The controls next to
+ * a bar reach into it, and a bar never jumps (ADR 0016). A position on the game gives null.
+ */
+export function barControl(x: number, y: number): Exclude<Control, 'jump'> | null {
+  const menuReach = MENU_BUTTON.r + MENU_REACH;
+  const isAbove = y < 0,
+    isBelow = y >= H,
+    isLeft = x < 0,
+    isRight = x >= W;
+  if ((isAbove || isRight) && x > MENU_BUTTON.x - menuReach && y < MENU_BUTTON.y + menuReach)
+    return 'menu';
+  if ((isLeft || isBelow) && x < JOY_CORNER.maxX && y > JOY_CORNER.minY) return 'joy';
+  if (isBelow) {
+    // ATTACK and SPECIAL share the bar below, split halfway between them.
+    if (x > (SPECIAL.x + ATTACK.x) / 2) return 'attack';
+    return x >= SPECIAL.x - SPECIAL.ring - SPECIAL_REACH ? 'special' : null;
+  }
+  // The right bar's lower part is level with the joystick's corner on the other side.
+  return isRight && y > JOY_CORNER.minY ? 'attack' : null;
 }

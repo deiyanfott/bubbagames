@@ -24,9 +24,10 @@ A touch passes three layers before it moves the hero, and the log must show whic
    gives 4 touch slots, numbered 1 to 4, after slot 0, which is the mouse) and each running scene's input plugin emits `POINTER_DOWN`, or
    `POINTER_DOWN_OUTSIDE` when the touch didn't start on the canvas (`pointer.downElement`).
 3. `TouchControls` (`src/ui/TouchControls.ts`): listens for `POINTER_DOWN`, `POINTER_MOVE`,
-   `POINTER_UP` and `POINTER_UP_OUTSIDE` only, keeps `owners` (pointer id to control), and is
-   cleared by `releaseAll` (pause and resume) and on scene shutdown. Menus use `tapZone`
-   (`src/ui/tap.ts`), which works through game object events instead.
+   `POINTER_UP` and `POINTER_UP_OUTSIDE` only (more since ADR 0016, see the note under layer 3),
+   keeps `owners` (pointer id to control), and is cleared by `releaseAll` (pause and resume) and on
+   scene shutdown. Menus use `tapZone` (`src/ui/tap.ts`), which works through game object events
+   instead.
 
 The GAME OVER buttons working while the level doesn't suggests layer 2 or 3, but the log has to
 show it rather than assume it.
@@ -113,7 +114,7 @@ Capture-phase, passive listeners on `window`, so they see every touch first and 
 
 | Point                                                                   | Level                              | Records                                                                                      | Why                                                                             |
 | ----------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `POINTER_DOWN` and `POINTER_DOWN_OUTSIDE` per running scene             | Always (counts), verbose (entries) | Scene key, pointer id (Phaser slot 0 to 4), `downElement` is canvas or not                   | `TouchControls` ignores `POINTER_DOWN_OUTSIDE`. A rise in that count is the bug |
+| `POINTER_DOWN` and `POINTER_DOWN_OUTSIDE` per running scene             | Always (counts), verbose (entries) | Scene key, pointer id (Phaser slot 0 to 4), `downElement` is canvas or not                   | A touch on the canvas that Phaser calls outside is the bug (note of 2026-12-23) |
 | `POINTER_UP` and `POINTER_UP_OUTSIDE`                                   | Verbose                            | Scene key, pointer id, `wasCanceled`                                                         | Matches each down to its up                                                     |
 | All 5 pointer slots (0 mouse, 1 to 4 touch), read by the watchdog timer | Panel                              | Per slot: id, `isDown`, `wasTouch`, `downElement` is canvas, ms since its last down          | A slot still `isDown` after every finger lifted blocks Phaser from reusing it   |
 | Input enabled flags at each scene start, pause and resume               | Always                             | `game.input.enabled`, the scene's `input.enabled`, its manager's touch or mouse enabled flag | A scene whose input was left disabled after a transition would drop every tap   |
@@ -135,6 +136,23 @@ SHUTDOWN before `destroy` runs, so the count would always read 0 and look clean 
 
 A claim also records Phaser's Game `POINTER_DOWN` count at that moment, for the controls missed
 touches watchdog.
+
+**Note (2026-12-23, ADR 0016).** `TouchControls` now also listens for `POINTER_DOWN_OUTSIDE`, and
+has a `touchmove` listener on the window for the moves Phaser drops. That changes how to read the
+log:
+
+- A rise in the `POINTER_DOWN_OUTSIDE` count is normal when fingers land in the bars beside the
+  game. It is suspicious only for a touch on the canvas. The controls then log the warning
+  `outside on canvas` and still act on the touch.
+- A `down` with `bar: true` is a control that took a finger in a bar.
+- `up unowned` also follows a tap in the empty part of a bar, which no control takes. It points to a
+  missed down only when the finger was on the game.
+- A finger that is refused the joystick, or loses it to another finger, shows as `idle` in the
+  owners list and in `down` and `up`.
+- The `rejoin` entry also appears when a finger slides from the empty part of a bar onto the
+  joystick.
+- As before, a finger that rests still in the empty part of a bar for over 2 s raises the ghost
+  finger warning. Lift every finger before reading the panel.
 
 ### Scenes, pause and resume (`src/main.ts`, `src/scenes/*.ts`)
 

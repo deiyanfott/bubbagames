@@ -5,7 +5,7 @@ import { GameScene } from './scenes/GameScene';
 import { PuzzleScene } from './scenes/PuzzleScene';
 import { ControlsScene } from './scenes/ControlsScene';
 import { MapSelectScene } from './scenes/MapSelectScene';
-import { touchOnly } from './touch';
+import { touchMode } from './touch';
 import { setupLandscape } from './orientation';
 import { isDiagRequested, startDiagnostics } from './diag';
 import { log } from './log';
@@ -29,7 +29,7 @@ const game = new Phaser.Game({
   // On touch devices the page's CSS centres the canvas, which also works when it is turned sideways
   scale: {
     mode: Phaser.Scale.FIT,
-    autoCenter: touchOnly ? Phaser.Scale.NO_CENTER : Phaser.Scale.CENTER_BOTH,
+    autoCenter: touchMode ? Phaser.Scale.NO_CENTER : Phaser.Scale.CENTER_BOTH,
   },
   physics: { default: 'arcade', arcade: { debug: false } },
   input: {
@@ -51,7 +51,7 @@ const game = new Phaser.Game({
   ],
 });
 
-if (touchOnly) setupLandscape(game);
+if (touchMode) setupLandscape(game);
 
 // The one URL parameter production reads: ?diag=1 shows the diagnostics panel (ADR 0010).
 startDiagnostics(game, isDiagRequested(window.location.search));

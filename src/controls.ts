@@ -160,6 +160,14 @@ export function loadBindings(): Bindings {
     });
     if (slots.some((k) => k !== null)) out[id] = [slots[0], slots[1]];
   }
+  // assignKey never puts a key in two slots. A repeat comes from an edited save, or from an action
+  // that fell back to default keys which another action uses. Adding an action could cause the
+  // second case, when its default key is one a player already uses.
+  const codes = ACTIONS.flatMap((a) => out[a.id]).filter((k) => k !== null);
+  if (new Set(codes).size !== codes.length) {
+    rejectBindings('repeated key');
+    return clone(DEFAULT_BINDINGS);
+  }
   return out;
 }
 

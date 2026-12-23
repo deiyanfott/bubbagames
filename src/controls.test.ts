@@ -179,6 +179,29 @@ describe('loadBindings', () => {
 
     expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
   });
+
+  // Each case also binds jump to J, so a load that only drops the repeat would still show it.
+  it.each([
+    ['twice on one action', { attack: [KC.F, KC.F], jump: [KC.J, null] }],
+    ['on two actions', { attack: [KC.F, null], special: [KC.F, null], jump: [KC.J, null] }],
+    ['on a saved action and a default one', { jump: [KC.J, null], attack: [KC.W, null] }],
+  ])('gives all the defaults when a save holds one key %s', (_case, saved) => {
+    const text = JSON.stringify(saved);
+    storage.setItem(STORE, text);
+
+    expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
+    // The stored copy stays until the player changes a key or resets.
+    expect(storage.getItem(STORE)).toBe(text);
+  });
+
+  it('keeps a save in which two keys were swapped and a second slot is empty', () => {
+    const b = fresh();
+    assignKey(b, 'attack', 0, KC.E);
+    clearKey(b, 'special', 1);
+    saveBindings(b);
+
+    expect(loadBindings()).toEqual(b);
+  });
 });
 
 describe('saveBindings and resetBindings', () => {
@@ -723,6 +746,18 @@ describe('binding warnings in the diagnostics log', () => {
     // Only msg and data are checked: the time stamp is a number that could match by chance.
     const text = JSON.stringify(log.entries().map((e) => [e.msg, e.data]));
     expect(text).not.toContain(`${reserved}`);
+  });
+
+  it('logs the repeated key reason and never the key code', async () => {
+    await clearLog();
+    storage.setItem(STORE, JSON.stringify({ attack: [KC.F, KC.F] }));
+
+    loadBindings();
+
+    expect(await warnings()).toEqual(['bindings reset:repeated key']);
+    const { log } = await import('./log');
+    const text = JSON.stringify(log.entries().map((e) => [e.msg, e.data]));
+    expect(text).not.toContain(`${KC.F}`);
   });
 
   it('names the blocked storage operation and the error', async () => {

@@ -5,34 +5,102 @@ Palace, Coral Reef, Mossvine Wilds, Sugarplum Peaks), played in any order from m
 King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/deployment.md):
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45.
-**On `main`** (at 153d63e): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at cdc8e14): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
-journeys in (ADR 0015, #47), and the docs-only e2e skip (ADR 0011, second amendment, #40).
-**This phase:** balanced CI shards and a gate that survives a cancelled run (ADR 0011, third
-amendment, accepted 2026-12-23), on `ci/rebalance-and-gate` (#48).
+journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
+weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
+**This phase:** touches beside the game, touch polish and new shard weights, built on
+`fix/touch-letterbox-and-polish` (PR #49). The review fixes are in. Left are the merge
+and the device check (N10).
 
-## Balanced shards and the gate (ADR 0011, third amendment)
+## Touches beside the game and polish (ADR 0016)
 
-Details, files and acceptance checks: the amendment's build brief. The user said go on 2026-12-23.
+The user said go for the "Touch and controls" items on 2026-12-23. The letterbox design is in ADR
+0016, what the player sees is in docs/spec/controls.md (Touches beside the game), and the weights
+are in ADR 0011 (New weights). PR title:
+`fix(controls): let the pads take touches beside the game`. Everything goes in one push, for one
+full CI run. No new stored data and no network.
 
-- [x] L0 look-ups, tool versions and hashes (main session), and the user's yes to the plan and its
-      workflow edits (2026-12-23).
-- [x] L1 shard weights (`game-dev`). The slowest shard took 10.5, 8.1 and 13.4 min on
-      the first three runs. The last was mostly a slow runner. Over 12 min on two runs in a row
-      means new weights.
-- [x] L2 the `e2e` gate always reports, and its decision is in a tested script (`game-dev`, then
-      `test-writer`). From the PR #19 review and the PR #47 review, sec #8.
-- [x] L3 two old comments in `ci.yml`, and the job `check` in `typescript-7-watch.yml` renamed
-      (`game-dev`). PR #45 review, perf #1, and PR #47 review, code #9, sec #9.
-- [x] L4 actionlint and shellcheck in `check`, pinned and checked by hash (`game-dev`). PR #40
-      review, tests #5.
-- [x] L5 specs, this file and the coverage line in `testing.md` (`architect`, and the main session
-      for `.claude/`).
-- [x] L6 proof on the PR, with a run cancelled by hand and a PR closed and reopened (main
-      session).
-- [x] L7 `/review`, triage, the fixes (steps M1 to M5 in
-      docs/reviews/2026-12-23-ci-rebalance-and-gate-fixes.md) and `/spec-sync`. Left: the run on
-      `main` after the merge.
+Results with the review fixes (2026-12-23): 1386 unit tests with 100% coverage, and 17 more journeys
+(230 to 247). The bundle is 472.35 kB of 519, and the game code 65.87 kB of 72. In the
+container the full suite had 239 passed, 8 skipped and 0 failed, and `touch-letterbox` passed three
+times. At 66 ms a frame one of the 50 touch and menu journeys failed, because the level name had
+faded before the test paused. The test now shows the name itself (209bfdf), and the banner journeys
+passed five times at 66 ms.
+
+- [x] N0 the user approved the plan on 2026-12-23: no jump from the bars, and the hangman keys and
+      the result objects are dropped.
+- [x] N1 new weights, replaced in N7 (`game-dev`, with the usual approval for `ci.yml`). Files:
+      `.github/workflows/ci.yml` (`'45:47:64:74'` and the comment on minutes a shard). Check:
+      `pnpm check:shards` passes and the shards hold 45, 47, 64 and 74 tests.
+- [x] N2 rename `touchOnly` to `touchMode`, in its own commit with no other change (`game-dev`).
+      Files: `src/touch.ts`, `src/main.ts`, the scenes that import it (`GameScene`,
+      `MapSelectScene`, `MenuScenes`, `PuzzleScene`) and `src/touch.test.ts`. Check: no
+      `touchOnly` or `detectTouchOnly` left in `src/` or `tests/`, typecheck, lint and unit tests
+      pass.
+- [x] N3 touches in the bars (`game-dev`, after N0 and N2). Files: `src/touch.ts` (the bar areas as
+      a pure function), `src/ui/TouchControls.ts`, and the comment in `src/diag.ts` that says Phaser
+      only hears canvas touches. `sync()` in TouchControls reads `owners` in one loop. First check,
+      in the container: moves of a finger that starts in a bar reach the window, on an upright and a
+      sideways screen. They do.
+- [x] N4 the small items (`game-dev`, after N2). Check: the unit tests and N6.
+  - `src/scenes/GameScene.ts`, `src/ui/TouchControls.ts`: `pauseUnder` hides the pads and the level
+    banner, and `onResume` shows them. This also settles the pushed knob.
+  - `src/scenes/MenuScenes.ts`: the two touch hint lines on the Title at 18 px, at y 496 and 522,
+    clear of the last row.
+  - `src/orientation.ts`: one pending layout frame, however many resize and rotation events arrive.
+    It reads the orientation when it runs.
+  - `src/controls.ts`: a repeated key in loaded bindings gives the defaults, with a log entry that
+    names no key.
+- [x] N5 unit tests (`test-writer`, after N3 and N4). Files: `src/touch.test.ts`,
+      `src/ui/TouchControls.test.ts`, `src/controls.test.ts`, `src/orientation.test.ts` (new). Cover
+      every bar area and its edges, a bar down, move, up and cancel, a slide each way, a paused
+      scene, pause, resume and shutdown with a finger in a bar, slot 0 ignored, an outside touch
+      with a canvas position, no position in the log, several rotation events in one frame, and one
+      key twice on one action and on two. Check: `pnpm test:coverage`, no threshold lowered.
+- [x] N6 journeys (`test-writer`, run by `qa-tester` in the container). File:
+      `tests/e2e/touch-letterbox.spec.ts` (new), about four journeys. It runs in both phone
+      projects, with an iPad size (1024 by 1366 upright, 1366 by 1024 sideways) and the phone's own
+      size. It uses `throttleCpuFromEnv`.
+  - iPad: ATTACK, SPECIAL and the menu button answer from the bar beside them.
+  - iPad: the joystick steers from the bar, and a thumb that slides into the bar and back keeps
+    steering. A lift and a cancel both stop the hero.
+  - Phone: the joystick and ATTACK answer from the side bars, and the empty part does nothing.
+  - Pause and a puzzle: a bar tap, and a finger that slides from a bar onto a button, pick nothing.
+    A finger held in the bar through a pause takes the joystick back when it moves.
+  - Added to journeys in `tests/e2e/touch.spec.ts`: the pads are hidden during a puzzle and Pause
+    and come back, and the banner is hidden during Pause.
+  - Check: these, all `touch*` files, `diag` and `menus` pass, and the new file passes three times,
+    then once at 66 ms a frame. The two "taps outside the game canvas" journeys pass unchanged.
+- [x] N7 set the weights again for the new journeys (`game-dev`): 48:50:73:72, about 9 minutes of
+      tests a shard by estimate, raised in O5 (ADR 0011, New weights).
+- [x] N8 docs (`architect`): controls.md from planned to built, privacy.md (repeated keys are no
+      longer accepted on load), notes in ADR 0008 and ADR 0010, ADR 0016 status, the new weights in
+      ADR 0011 and deployment.md, and this file.
+- [ ] N9 `/review`, triage, fixes and `/spec-sync` (main session). Ask the user about `pen-tester`
+      first, because this PR ships to the live site. The PR's first CI run is green (51339301151 at
+      cdb3d88), with shard jobs of 8.3 to 9.0 minutes. The review of PR #49 (CONCERNS, without
+      `pen-tester`) is triaged: 13 fix now, none later, 4 no change. Steps and checks are in
+      docs/reviews/2026-12-23-touch-letterbox-and-polish-fixes.md. One push for all of them.
+  - [x] O1 one finger on the joystick at a time, SPECIAL's new press, comments (`game-dev`, 4738e35)
+  - [x] O2 unit tests (`test-writer`)
+  - [x] O3 journeys, 243 to 247 tests (`test-writer`)
+  - [x] O4 container run, also on slow frames (`qa-tester`)
+  - [x] O5 shard weights for the new count, 48:50:75:74 (`game-dev`)
+  - [x] O6 docs: the rule, wording, shard times and new weights (`architect`)
+  - [x] O7 `/spec-sync` and the push (main session)
+- [ ] N10 real-device check, on the live site after the merge (the user). On an iPad, upright and
+      sideways, and on a phone held sideways:
+  - Press ATTACK, SPECIAL and the menu button from the bar beside them, and steer from the bar.
+  - Slide the thumb off the joystick into the bar and back.
+  - On the iPad, play with a thumb low, near the home bar. Does a control let go by itself?
+  - Hold the phone as usual. Does the hero walk, fire or pause without being asked?
+  - Rest a palm in the left bar and steer with the thumb. The thumb must win. Lift it: the hero
+    stops.
+  - On the iPad, tap ATTACK and the menu button from the bar once each. Does anything happen twice?
+    Safari can add a made-up click there, which no journey can show.
+  - Read the Title's hint lines. Open a puzzle and Pause: no pads behind them.
+  - If something feels wrong, note which bar, and roll back or shrink the areas (ADR 0016).
 
 ## Open items
 
@@ -105,31 +173,29 @@ Each item names the review or PR it came from. Finished work is under Finished p
       places it on levels 3 and 5 (spec sync before the PR #8 merge).
 - [ ] Run spec sync on `main` once, after the docs tidy and the code comment above, to confirm
       a clean baseline.
+- [ ] Two comments that don't match the specs: "Maps in play order" on `MAP_ORDER` in
+      `src/constants.ts` (it is the card order of map select), and a heal that "stays for later" in
+      `src/game/king.ts` (it goes after its 10 s). Comments only (`/spec-sync` on PR #49).
 
 ### Touch and controls
 
-- [ ] Touches that start in the letterbox bars are ignored. On an iPad the 16:9 game leaves
-      empty bars above and below it, right next to the joystick, ATTACK, SPECIAL and the menu
-      button. A touch starting there reaches Phaser as `POINTER_DOWN_OUTSIDE`, which
-      `TouchControls` doesn't listen for. Confirmed on a 1366 by 1024 touch screen. Fix: handle
-      touches that start outside the canvas too, with an iPad-sized journey (found with the
-      on-hold iPad bug below, 2026-12-17).
-- [ ] Hide the touch pads behind the hangman panel and enlarge the landscape Title footer hint.
-      Check both on the real-device pass (PR #8 re-review).
-- [ ] Rename the `touchOnly` export in `src/touch.ts` (for example to `touchMode`), now that a
-      Pencil or trackpad iPad gets touch mode. The wording in comments, rules, agents and
-      CLAUDE.md is already done (ADR 0008).
-- [ ] One loop over `owners` in TouchControls `sync()` and no result objects per touch event
-      (PR #8 re-review).
-- [ ] Recentre the joystick knob when fingers are released on pause. Cosmetic (PR #8
-      re-review).
-- [ ] Keep "PAUSED" clear of the fading level banner. Cosmetic (PR #8 re-review).
-- [ ] Coalesce `scale.refresh()` calls on rotation into one rAF. A short burst on rotation only
-      (PR #8 review).
-- [ ] Build the hangman keys once per PuzzleScene, not per puzzle. A one-off cost of a few ms
-      (PR #8 review).
-- [ ] Run loaded key bindings through the duplicate-key check. Only reachable by editing
-      storage, and Controls reset recovers (PR #8 review).
+All nine are from the PR #8 reviews, except the first (2026-12-17). They close when
+`fix/touch-letterbox-and-polish` merges. The real-device check is N10.
+
+- [x] Touches that start in the letterbox bars are ignored: N3.
+- [x] Hide the touch pads behind the hangman panel, and enlarge the Title's footer hint: N4. The
+      pads hide under every overlay, because none of them uses the pads.
+- [x] Rename the `touchOnly` export: N2.
+- [x] One loop over `owners` in `sync()`: N3. The other half, no result objects per touch event, is
+      dropped (user, 2026-12-23). They are a few tiny objects per touch and not per frame, and
+      avoiding them makes two tested functions harder to read.
+- [x] Recentre the joystick knob on pause: N4. Hidden pads settle it.
+- [x] Keep "PAUSED" clear of the fading level banner: N4.
+- [x] One layout refresh per rotation: N4.
+- [x] Build the hangman keys once per PuzzleScene: dropped (user, 2026-12-23). It saves a few ms
+      after a lost word. Today new keys also drop a finger still held from the old word. Kept keys
+      would count its lift as a guess, unless more code prevents it.
+- [x] Check loaded key bindings for repeated keys: N4.
 
 ### Claude setup and hooks
 
@@ -144,8 +210,8 @@ Each item names the review or PR it came from. Finished work is under Finished p
 
 ### CI and build
 
-The shards, the gate, the workflow lint and the renamed job are steps L1 to L4 above. Reasons for
-the timing of the rest: ADR 0011, third amendment, The other items.
+New shard weights are done in step N7 above. Reasons for the timing of the rest: ADR 0011, third
+amendment, The other items.
 
 - [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy
       and forest journeys on slow frames, with `E2E_FRAME_MS=66` and not `E2E_CPU_THROTTLE`,
@@ -153,10 +219,6 @@ the timing of the rest: ADR 0011, third amendment, The other items.
 - [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
       as passing. Until then, don't merge a commit whose run was force cancelled before a new run
       is green (PR #48 review, sec #3).
-- [ ] New shard weights with the next change that needs a full run anyway, or when a shard passes
-      12 min on two runs in a row (it did once, 13.4 min). Shard 4 holds too much and shards 1 and 2
-      too little (ADR 0011, PR #48 review,
-      perf #2, #3).
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
       because a fork PR runs its own copy of them. Only once there is a second maintainer: GitHub
       doesn't let an author approve their own PR. Until then, read any change to the files listed
@@ -174,8 +236,8 @@ the timing of the rest: ADR 0011, third amendment, The other items.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked
       2026-12-23). Docs only, never a probe of the live site. If they don't apply, decide on
       `not_found_handling` in its own PR (PR #32 review, sec #1). With the answer, correct "every
-      response" in the comments of `public/_headers` and `wrangler.jsonc` (PR #48 review, code
-      #3).
+      response" in the comments of `public/_headers`, `wrangler.jsonc` and
+      `tests/e2e/production.spec.ts` (PR #48 review, code #3, and `/spec-sync` on PR #49).
 
 ### Needs its own plan
 
@@ -264,6 +326,15 @@ Open questions:
       down?
 
 ## Finished phases
+
+### Balanced shards and the gate (`ci/rebalance-and-gate`)
+
+Merged as #48 (cdc8e14), with a green run on `main` (51320118130). Weighted shards, a gate that
+always reports from a tested script, actionlint and shellcheck in `check`, `pnpm check:shards`, and
+the weekly TypeScript job renamed to `watch`. The plan, steps L0 to L7 and the results are in ADR
+0011, third amendment. The review steps M1 to M5 are in
+docs/reviews/2026-12-23-ci-rebalance-and-gate-fixes.md. A forced cancel is still untested (CI and
+build).
 
 ### Local journeys in a container (`test/container-trial`)
 

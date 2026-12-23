@@ -10,7 +10,63 @@ declare global {
     __game: Phaser.Game;
     /** Scratch state for waitUntilStill. Test use only. */
     __still?: { x: number; count: number };
+    /** What noteBannerAtResume saw. Test use only. */
+    __banner?: Banner;
   }
+}
+
+/** Whether the level name shows, and how faded it is. */
+export interface Banner {
+  visible: boolean;
+  alpha: number;
+}
+
+/** The level name on the Game scene. */
+export async function levelBanner(page: Page): Promise<Banner> {
+  return page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as { banner: Banner };
+    return { visible: g.banner.visible, alpha: g.banner.alpha };
+  });
+}
+
+/**
+ * Shows the level name again with a long stay, so it is still up when the test pauses. The name the
+ * level opens with fades after 2 s of game time, which a slow machine spends before the pause.
+ */
+export async function holdLevelBanner(page: Page) {
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      banner: { text: string };
+      showBanner: (text: string, ms: number) => void;
+    };
+    g.showBanner(g.banner.text, 600_000);
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as { banner: Banner };
+    return g.banner.visible && g.banner.alpha > 0;
+  });
+}
+
+/**
+ * Notes the level name on the Game scene's next resume, before the game's clock moves on and fades
+ * it. Call while the game is paused. The scene's own resume handler is registered first, so it has
+ * run by then.
+ */
+export async function noteBannerAtResume(page: Page) {
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      events: { once: (name: string, fn: () => void) => void };
+      banner: Banner;
+    };
+    g.events.once('resume', () => {
+      window.__banner = { visible: g.banner.visible, alpha: g.banner.alpha };
+    });
+  });
+}
+
+/** What `noteBannerAtResume` saw, or null if there was no resume. */
+export async function bannerAtResume(page: Page): Promise<Banner | null> {
+  return page.evaluate(() => window.__banner ?? null);
 }
 
 /**

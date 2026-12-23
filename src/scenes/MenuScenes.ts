@@ -30,7 +30,7 @@ import {
 import { sfx } from '../sfx';
 import { gameSceneOf } from './GameScene';
 import { tapZone } from '../ui/tap';
-import { TAP_MIN, otherFingerDown, touchOnly } from '../touch';
+import { TAP_MIN, otherFingerDown, touchMode } from '../touch';
 
 export const style = (
   size: number,
@@ -190,7 +190,7 @@ export class TitleScene extends Phaser.Scene {
         .setOrigin(0)
         .setCrop(W / 2, 0, W / 2, H);
     this.add.rectangle(W / 2, 0, W / 2, H, 0x0b0b16, 0.45).setOrigin(0);
-    const layout = touchOnly ? TITLE_TOUCH : TITLE_KEYBOARD;
+    const layout = touchMode ? TITLE_TOUCH : TITLE_KEYBOARD;
     this.add
       .text(W / 2, layout.presentsY, 'BUBBA GAMES PRESENTS', style(18, '#c0cbdc'))
       .setOrigin(0.5);
@@ -227,14 +227,14 @@ export class TitleScene extends Phaser.Scene {
       opts.push(['continue', `CONTINUE  (${where}, ${charById(save.character).name})`]);
     }
     opts.push(['new', 'NEW GAME'], ['diff', '']);
-    if (!touchOnly) opts.push(['controls', 'CONTROLS']); // key rebinding only matters with a keyboard
+    if (!touchMode) opts.push(['controls', 'CONTROLS']); // key rebinding only matters with a keyboard
     opts.push(['sound', '']);
     if (save) opts.push(['reset', 'RESET PROGRESS']);
     opts.forEach(([key, label], i) => {
       const y = layout.rowsTop + i * layout.rowStep;
       const text = this.add.text(W / 2, y, label, style(21)).setOrigin(0.5);
       this.items.push({ key, label, text });
-      if (touchOnly) {
+      if (touchMode) {
         // Fixed full-width rows: the DIFFICULTY and SOUND labels are filled in later, so the
         // text's own width at this point is no guide to the tap area.
         tapZone(this, W / 2, y, TITLE_ROW_W, layout.rowStep, () => {
@@ -247,21 +247,21 @@ export class TitleScene extends Phaser.Scene {
     this.index = 0;
     const kb = loadBindings();
     const L = (a: Parameters<typeof keysLabel>[1]) => keysLabel(kb, a);
-    if (touchOnly) {
+    if (touchMode) {
       this.add
         .text(
           W / 2,
-          H - 46,
+          H - 44,
           'JOYSTICK: MOVE    TAP ANYWHERE: JUMP    ATTACK and SPECIAL buttons: bottom right',
-          style(13, '#c0cbdc'),
+          style(18, '#c0cbdc'),
         )
         .setOrigin(0.5);
       this.add
         .text(
           W / 2,
-          H - 24,
+          H - 18,
           'Push the joystick up while attacking to aim upward.  Menu button: top right.',
-          style(13, '#8b9bb4'),
+          style(18, '#8b9bb4'),
         )
         .setOrigin(0.5);
     } else {
@@ -434,7 +434,7 @@ export class TitleScene extends Phaser.Scene {
       );
       const label = add(this.add.text(x, y, t, style(18)).setOrigin(0.5));
       this.resetButtons.push({ box, label });
-      if (touchOnly)
+      if (touchMode)
         add(
           tapZone(this, x, y, P.buttonW, BUTTON_H, (p) => {
             const erase = i === 0;
@@ -445,7 +445,7 @@ export class TitleScene extends Phaser.Scene {
           }),
         );
     });
-    if (!touchOnly) {
+    if (!touchMode) {
       add(
         this.add
           .text(
@@ -590,7 +590,7 @@ export class SelectScene extends Phaser.Scene {
       const x = 95 + i * 154;
       const box = this.add.rectangle(0, 0, 136, 150, 0x1a1a2e, 0.85).setStrokeStyle(3, 0x5a6988);
       this.cardFrames[i] = box;
-      if (touchOnly) {
+      if (touchMode) {
         track(
           tapZone(this, x, CARD_Y, box.width, box.height, () => {
             this.tapHero(i);
@@ -612,9 +612,9 @@ export class SelectScene extends Phaser.Scene {
         style(16, '#ffffff', { lineSpacing: 6, wordWrap: { width: 820 } }),
       ),
     );
-    const hint = touchOnly ? text.touchHint : text.keyboardHint;
+    const hint = touchMode ? text.touchHint : text.keyboardHint;
     track(this.add.text(W / 2, H - 14, hint, style(14, '#c0cbdc')).setOrigin(0.5));
-    if (touchOnly) {
+    if (touchMode) {
       const back = tapButton(
         this,
         92,
@@ -667,7 +667,7 @@ export class SelectScene extends Phaser.Scene {
       );
       const label = ui(this.add.text(x, H / 2 + 80, t, style(18)).setOrigin(0.5));
       this.buttons.push({ box, label });
-      if (touchOnly) {
+      if (touchMode) {
         ui(
           tapZone(this, x, H / 2 + 80, box.width + TAP_PAD, box.height + TAP_PAD, () => {
             this.yesNo = i;
@@ -682,7 +682,7 @@ export class SelectScene extends Phaser.Scene {
         .text(
           W / 2,
           H / 2 + 135,
-          touchOnly ? 'Tap YES or NO' : 'LEFT / RIGHT and ENTER, or press Y / N',
+          touchMode ? 'Tap YES or NO' : 'LEFT / RIGHT and ENTER, or press Y / N',
           style(14, '#c0cbdc'),
         )
         .setOrigin(0.5),
@@ -758,10 +758,10 @@ export class SelectScene extends Phaser.Scene {
         'ATTACK',
         '',
         // Touch players use the on-screen buttons, so key names would only confuse them.
-        touchOnly
+        touchMode
           ? `ATTACK:  ${c.attackName}`
           : `ATTACK [${keysLabel(this.binds, 'attack')}]:  ${c.attackName}`,
-        touchOnly
+        touchMode
           ? `SPECIAL:  ${c.specialName}`
           : `SPECIAL [${keysLabel(this.binds, 'special')}]:  ${c.specialName}`,
         blurb,
@@ -893,7 +893,7 @@ export class PauseScene extends Phaser.Scene {
       sfx.toggleMute();
       drawSound();
     };
-    if (touchOnly) {
+    if (touchMode) {
       tapButton(this, W / 2, H / 2 + 10, 'RESUME', resume);
       const snd = tapButton(this, W / 2, H / 2 + 76, '', toggleSound);
       drawSound = () => snd.text.setText(`SOUND: ${sfx.isMuted() ? 'OFF' : 'ON'}`);
@@ -974,7 +974,7 @@ export class GameOverScene extends Phaser.Scene {
         c === 'again' && data.map !== FINAL_MAP
           ? `TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1`
           : GAME_OVER_LABELS[c];
-      if (touchOnly) {
+      if (touchMode) {
         const button = tapButton(
           this,
           W / 2,
@@ -1046,7 +1046,7 @@ export class VictoryScene extends Phaser.Scene {
     this.add
       .text(W / 2, 400, `FINAL SCORE ${String(data.score).padStart(6, '0')}`, style(24))
       .setOrigin(0.5);
-    if (touchOnly) tapButton(this, W / 2, 470, 'BACK TO TITLE', () => this.scene.start('Title'));
+    if (touchMode) tapButton(this, W / 2, 470, 'BACK TO TITLE', () => this.scene.start('Title'));
     else this.add.text(W / 2, 460, 'ENTER - BACK TO TITLE', style(18, '#c0cbdc')).setOrigin(0.5);
     sfx.win();
     this.pressed = menuKeys(this);

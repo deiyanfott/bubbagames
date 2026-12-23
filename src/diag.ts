@@ -186,7 +186,8 @@ export function watchdogConditions(snap: DiagSnapshot): Record<WatchdogName, str
   const controls = snap.game?.controls ?? null;
   const stuckIds = stuckOwners(snap);
   const downSlots = snap.slots.filter((s) => s.isDown);
-  // Phaser only hears touches that start on the canvas, so a tap on the letterbox is no miss.
+  // Phaser reports a touch that starts on the letterbox as outside, not as a down, so only canvas
+  // touches can be missed.
   const phaserLag = snap.domTouchStartCanvas - snap.touchStartCanvasAtPhaserDown;
   const ownedIds = new Set(controls?.owners.map((o) => o.id));
   const ownedDown = downSlots.filter((s) => ownedIds.has(s.id)).length;

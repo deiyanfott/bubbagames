@@ -4,7 +4,9 @@ import {
   JOY_DEAD_ZONE,
   TAP_MIN,
   TapTracker,
+  barControl,
   clampKnob,
+  isBesideGame,
   joystickActions,
   otherFingerDown,
   specialProgress,
@@ -43,71 +45,71 @@ async function loadFor(device: Device) {
 // Pointer values per device kind follow Patrick Lauke's published results (ADR 0008).
 describe('touch mode detection', () => {
   it('uses touch mode on a phone', async () => {
-    expect((await loadFor({ maxTouchPoints: 5, primary: 'coarse' })).touchOnly).toBe(true);
+    expect((await loadFor({ maxTouchPoints: 5, primary: 'coarse' })).touchMode).toBe(true);
   });
 
   it('accepts older browsers that only report ontouchstart', async () => {
-    expect((await loadFor({ ontouchstart: true, primary: 'coarse' })).touchOnly).toBe(true);
+    expect((await loadFor({ ontouchstart: true, primary: 'coarse' })).touchMode).toBe(true);
   });
 
   it('uses touch mode on an iPad with an Apple Pencil, trackpad or mouse', async () => {
     // Each makes iPadOS report a fine pointer, while the primary pointer stays the finger.
     const iPad = { maxTouchPoints: 5, primary: 'coarse', anyFine: true } as const;
 
-    expect((await loadFor(iPad)).touchOnly).toBe(true);
+    expect((await loadFor(iPad)).touchMode).toBe(true);
   });
 
   it('uses touch mode on a phone with a built-in stylus', async () => {
     const galaxyNote = { maxTouchPoints: 10, primary: 'coarse', anyFine: true } as const;
 
-    expect((await loadFor(galaxyNote)).touchOnly).toBe(true);
+    expect((await loadFor(galaxyNote)).touchMode).toBe(true);
   });
 
   it('uses touch mode on a Surface-style tablet without its keyboard cover', async () => {
-    expect((await loadFor({ maxTouchPoints: 10, primary: 'coarse' })).touchOnly).toBe(true);
+    expect((await loadFor({ maxTouchPoints: 10, primary: 'coarse' })).touchMode).toBe(true);
   });
 
   it('keeps keyboard controls on a Surface with its Type Cover attached', async () => {
     const surface = { maxTouchPoints: 10, primary: 'fine', anyFine: true } as const;
 
-    expect((await loadFor(surface)).touchOnly).toBe(false);
+    expect((await loadFor(surface)).touchMode).toBe(false);
   });
 
   it('keeps keyboard controls on a touchscreen laptop', async () => {
-    expect((await loadFor({ maxTouchPoints: 10, primary: 'fine' })).touchOnly).toBe(false);
+    expect((await loadFor({ maxTouchPoints: 10, primary: 'fine' })).touchMode).toBe(false);
   });
 
   it('keeps keyboard controls on a desktop with no touchscreen', async () => {
-    expect((await loadFor({ primary: 'fine' })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'fine' })).touchMode).toBe(false);
   });
 
   it('keeps keyboard controls on a touchscreen that reports no primary pointer', async () => {
     // Pins "coarse", not "not fine": a rule written as !(pointer: fine) would pass this device.
-    expect((await loadFor({ maxTouchPoints: 5, primary: 'none' })).touchOnly).toBe(false);
+    expect((await loadFor({ maxTouchPoints: 5, primary: 'none' })).touchMode).toBe(false);
   });
 
   it('keeps keyboard controls when a coarse pointer comes with no touchscreen', async () => {
-    expect((await loadFor({ primary: 'coarse' })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'coarse' })).touchMode).toBe(false);
   });
 
   it('lets the dev server force touch mode on or off with ?touch=1 and ?touch=0', async () => {
-    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchOnly).toBe(true);
+    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchMode).toBe(true);
     expect(
-      (await loadFor({ maxTouchPoints: 5, primary: 'coarse', search: '?touch=0' })).touchOnly,
+      (await loadFor({ maxTouchPoints: 5, primary: 'coarse', search: '?touch=0' })).touchMode,
     ).toBe(false);
   });
 
   it('ignores ?touch= in production builds', async () => {
     vi.stubEnv('DEV', false);
 
-    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchOnly).toBe(false);
+    expect((await loadFor({ primary: 'fine', search: '?touch=1' })).touchMode).toBe(false);
   });
 
   it('is off when there is no browser window', async () => {
     vi.resetModules();
     vi.stubGlobal('window', undefined);
 
-    expect((await import('./touch')).touchOnly).toBe(false);
+    expect((await import('./touch')).touchMode).toBe(false);
   });
 });
 
@@ -306,5 +308,66 @@ describe('otherFingerDown', () => {
 
   it('is false with no fingers down', () => {
     expect(otherFingerDown([pointer(0, false), pointer(1, false)], 1)).toBe(false);
+  });
+});
+
+// The canvas is x 0 to 960 and y 0 to 540. The figures are the table in ADR 0016.
+describe('isBesideGame', () => {
+  it.each([
+    [0, 0],
+    [959.9, 539.9],
+    [480, 270],
+  ])('is false on the game at %d, %d', (x, y) => {
+    expect(isBesideGame(x, y)).toBe(false);
+  });
+
+  it.each([
+    ['left', -0.1, 270],
+    ['right', 960, 270],
+    ['above', 480, -0.1],
+    ['below', 480, 540],
+  ])('is true just %s of the game', (_side, x, y) => {
+    expect(isBesideGame(x, y)).toBe(true);
+  });
+});
+
+describe('barControl', () => {
+  it.each([
+    ['left of the game, low', -50, 500, 'joy'],
+    ['left of the game, just under the joystick corner top', -50, 280.1, 'joy'],
+    ['left of the game, at y 280', -50, 280, null],
+    ['left of the game, high up', -50, 20, null],
+    ['below the game, at the far left', 0, 560, 'joy'],
+    ['below the game, just inside x 280', 279.9, 560, 'joy'],
+    ['below the game, at x 280', 280, 560, null],
+    ['below the game and left of it', -50, 600, 'joy'],
+    ['below the game, just left of SPECIAL', 675.9, 560, null],
+    ['below the game, where SPECIAL starts', 676, 560, 'special'],
+    ['below the game, halfway between SPECIAL and ATTACK', 803, 560, 'special'],
+    ['below the game, just past halfway', 803.1, 560, 'attack'],
+    ['below the game, at the far right', 959, 560, 'attack'],
+    ['below the game and right of it', 1000, 600, 'attack'],
+    ['right of the game, just under y 280', 1000, 280.1, 'attack'],
+    ['right of the game, at y 280', 1000, 280, null],
+    ['right of the game, at y 82', 1000, 82, null],
+    ['right of the game, just above y 82', 1000, 81.9, 'menu'],
+    ['right of the game, level with the top', 960, 0, 'menu'],
+    ['above the game, just right of x 878', 878.1, -20, 'menu'],
+    ['above the game, at x 878', 878, -20, null],
+    ['above the game and right of it', 1000, -20, 'menu'],
+    ['above the game, in the middle', 480, -20, null],
+    ['above the game and left of it', -50, -20, null],
+  ])('%s belongs to %s', (_where, x, y, control) => {
+    expect(barControl(x, y)).toBe(control);
+  });
+
+  it.each([
+    ['the joystick', 120, 422],
+    ['ATTACK', 868, 440],
+    ['SPECIAL', 738, 474],
+    ['the menu button', 922, 38],
+    ['open sky', 480, 250],
+  ])('gives nothing on the game, even on %s', (_name, x, y) => {
+    expect(barControl(x, y)).toBeNull();
   });
 });

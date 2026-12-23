@@ -6,7 +6,7 @@ import { MENU_WORLDS, useWorldArt } from '../art';
 import { firstOpenIndex, moveCard } from '../game/map-select';
 import { log } from '../log';
 import { sfx } from '../sfx';
-import { touchOnly } from '../touch';
+import { touchMode } from '../touch';
 import { tapZone } from '../ui/tap';
 import { backdrop, menuKeys, style, tapButton } from './MenuScenes';
 
@@ -61,13 +61,13 @@ export class MapSelectScene extends Phaser.Scene {
       .text(
         W / 2,
         H - 14,
-        touchOnly
+        touchMode
           ? 'Tap a world, then tap it again to start'
           : 'ARROWS to choose    ENTER to start    ESC to go back',
         style(14, '#c0cbdc'),
       )
       .setOrigin(0.5);
-    if (touchOnly)
+    if (touchMode)
       tapButton(
         this,
         92,
@@ -103,7 +103,7 @@ export class MapSelectScene extends Phaser.Scene {
       this.add
         .text(x, y + 60, affinity, style(14, affinity === 'STRONG' ? '#fee761' : '#e43b44'))
         .setOrigin(0.5);
-    if (touchOnly)
+    if (touchMode)
       tapZone(
         this,
         x,

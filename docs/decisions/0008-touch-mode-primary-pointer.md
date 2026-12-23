@@ -74,7 +74,9 @@ These results predate Apple's Pencil change. Nothing found says WebKit also chan
   instead of `(any-pointer: fine)`.
 - "Touch-only device" is no longer accurate, since an iPad with a Pencil or a trackpad gets touch
   mode. Specs say "touch mode" or "touch devices" instead. The `touchOnly` export keeps its name in
-  this change to keep the fix small. Renaming it is a separate STATUS item.
+  this change to keep the fix small. Renaming it is a separate STATUS item. (Renamed to `touchMode`
+  on 2026-12-23, with `detectTouchOnly` now `detectTouchMode`. The build brief below keeps the old
+  names.)
 - If the real-device check shows a current iPad with a Pencil reports a fine primary pointer, this
   rule fails there too. The next step would be the first-touch switch above, which needs its own
   plan.
