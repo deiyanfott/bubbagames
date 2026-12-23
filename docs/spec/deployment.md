@@ -53,7 +53,7 @@ other.
 | `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE`                                                                                                                                                    | 5 min  |
 | `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), the pen-test image check (`pnpm check:docker`), `pnpm audit`, the em and en dash check, actionlint on the workflows and shellcheck on `scripts/*.sh` | 15 min |
 | `e2e-shard` (1 to 4) | A share of the Playwright journeys each (`--shard`, weighted to take about the same time), one worker, one retry, both web servers. Uploads a blob report                                                                                                                              | 20 min |
-| `e2e`                | Gate. Always runs, also when the run is cancelled. Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                                                   | 5 min  |
+| `e2e`                | Gate. Runs even when the run is cancelled (a forced cancel may skip it). Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                             | 5 min  |
 | `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI)                           | 2 min  |
 
 The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
@@ -62,21 +62,22 @@ test rather than by file, so every journey must stand alone.
 
 There are four shards. `PWTEST_SHARD_WEIGHTS` in `ci.yml` gives them 40, 41, 68 and 81 tests,
 because the slow journeys come first in the list (ADR 0011, third amendment). Every test still runs
-in exactly one shard, new ones included. The first run with weights took 8.3 to 10.5 minutes a shard
-job, set-up included (2026-12-23). Runner speed varies a lot between runs. When a shard passes 12
-minutes on two runs in a row (ADR 0014, B5 and B6 results) or the whole run passes 15 minutes, work
-out new weights first. Playwright doesn't document the setting, so check after each Playwright bump
-that the shards still hold those counts.
+in exactly one shard, new ones included. The first two runs with weights took 8.3 to 10.5 and 6.2 to
+8.1 minutes a shard job, set-up included (2026-12-23), because runner speed varies. When a shard
+passes 12 minutes on two runs in a row (ADR 0014, B5 and B6 results) or the whole run passes 15
+minutes, work out new weights first. Playwright doesn't document the setting, so check after each
+Playwright bump that every test is still in exactly one shard.
 
 The shards run only when a change touches code (ADR 0011, amendment 2026-12-19). `changes` sets
 `code=false` when every changed file is under `docs/`, `.claude/` or `docker/`, a `*.md` file,
 `.dockerignore` or `LICENSE`. CI runs its journeys straight on the runner and not in the pen-test
 container, so a change to `docker/` can't affect them.
-Anything else, or a file list it can't work out, gives `code=true`. The `e2e` gate always runs,
-because GitHub counts a skipped required check as passing. `scripts/e2e-gate.sh` makes it green only
-when `changes` succeeded and the shards passed, or were skipped for `code=false` with a known
-reason. A cancelled run leaves it red. `scripts/e2e-gate.test.mjs` tests it. `check` and `pr-title`
-run on every change.
+Anything else, or a file list it can't work out, gives `code=true`. The `e2e` gate runs on
+every change, because GitHub counts a skipped required check as passing. `scripts/e2e-gate.sh` makes
+it green only when `changes` succeeded and the shards passed, or were skipped for `code=false` with
+a known reason. A normal cancel leaves it red. A forced cancel, which takes write access, may still
+skip it, so don't merge that commit until a new run is green. `scripts/e2e-gate.test.mjs` tests the
+script. `check` and `pr-title` run on every change.
 
 A push to a PR that already has code is also skipped when the push itself changes only docs, is a
 plain fast-forward with no merge commit, and the earlier head's `CI` run passed `e2e` on the same

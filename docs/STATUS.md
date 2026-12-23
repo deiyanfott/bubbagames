@@ -17,8 +17,9 @@ Details, files and acceptance checks: the amendment's build brief. The user said
 
 - [x] L0 look-ups, tool versions and hashes (main session), and the user's yes to the plan and its
       workflow edits (2026-12-23).
-- [x] L1 shard weights (`game-dev`). The first two runs took 8.3 to 10.5 and 6.2 to 8.1 min a shard. Runner speed
-      varies, so keep watching: over 12 min on two runs in a row means new weights.
+- [x] L1 shard weights (`game-dev`). The first two runs took 8.3 to 10.5 and 6.2 to 8.1 min a
+      shard. Runner speed varies, so keep watching: over 12 min on two runs in a row means new
+      weights.
 - [x] L2 the `e2e` gate always reports, and its decision is in a tested script (`game-dev`, then
       `test-writer`). From the PR #19 review and the PR #47 review, sec #8.
 - [x] L3 two old comments in `ci.yml`, and the job `check` in `typescript-7-watch.yml` renamed
@@ -29,7 +30,9 @@ Details, files and acceptance checks: the amendment's build brief. The user said
       for `.claude/`).
 - [ ] L6 proof on the PR, with a run cancelled by hand and a PR closed and reopened (main
       session).
-- [ ] L7 `/review`, triage and `/spec-sync` (main session).
+- [ ] L7 `/review` and triage are done. The fixes are steps M1 to M5 in
+      docs/reviews/2026-12-23-ci-rebalance-and-gate-fixes.md: M1 (`game-dev`), M2 (`test-writer`),
+      M4 and M5 with `/spec-sync` (main session) are open, M3 (docs) is done. All in one push.
 
 ## Open items
 
@@ -144,9 +147,17 @@ the timing of the rest: ADR 0011, third amendment, The other items.
 - [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy
       and forest journeys on slow frames, with `E2E_FRAME_MS=66` and not `E2E_CPU_THROTTLE`,
       which barely changes the frame time (PR #39 review, tests #9).
-- [ ] CODEOWNERS for `.github/`, because a fork PR runs its own copy of the workflows. Only once
-      there is a second maintainer: GitHub doesn't let an author approve their own PR. Until then,
-      read any workflow change in a fork PR before merging it (PR #38 review, security #5).
+- [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
+      as passing. Until then, don't merge a commit whose run was force cancelled before a new run
+      is green (PR #48 review, sec #3).
+- [ ] Look at the shard weights again after more full runs, or when a shard passes 12 min on two
+      runs in a row. Runner speed hides which shard is the heaviest (ADR 0011, PR #48 review,
+      perf #2, #3).
+- [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
+      because a fork PR runs its own copy of them. Only once there is a second maintainer: GitHub
+      doesn't let an author approve their own PR. Until then, read any change to the files listed
+      in ADR 0011, Branch protection, before merging a fork PR (PR #38 review, security #5, and
+      PR #48 review, sec #2).
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag, before the next pen
@@ -158,7 +169,9 @@ the timing of the rest: ADR 0011, third amendment, The other items.
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked
       2026-12-23). Docs only, never a probe of the live site. If they don't apply, decide on
-      `not_found_handling` in its own PR (PR #32 review, sec #1).
+      `not_found_handling` in its own PR (PR #32 review, sec #1). With the answer, correct "every
+      response" in the comments of `public/_headers` and `wrangler.jsonc` (PR #48 review, code
+      #3).
 
 ### Needs its own plan
 

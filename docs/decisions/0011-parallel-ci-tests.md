@@ -9,7 +9,7 @@ shards and their extra CI minutes on 2026-12-17. Amended the same day to shard b
 since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). Amended again on
 2026-12-21 (second amendment, accepted) by the user's request that a docs-only push to a PR
 doesn't rerun the journeys. A third amendment (2026-12-23) balances the shards by time and
-closes the cancelled-run gap in the gate. See the amendments and notes at the end.
+closes the gap in the gate for a normal cancel. See the amendments and notes at the end.
 
 ## Context
 
@@ -178,9 +178,12 @@ went public on 2026-12-21.
 - Nobody can bypass the rules, the owner included.
 
 Green checks on a PR from a fork prove less. The fork's own copy of the workflows runs, so it can
-make all three pass. Read any workflow change in a fork PR before merging it. No other workflow may
-have a job with one of these names, or it could answer for the required check. The weekly TypeScript
-watch had a job named `check` until the third amendment renamed it to `watch`.
+make all three pass. Before merging a fork PR, read any change to the files that decide what runs:
+`.github/`, `scripts/` (above all `ci-changes.sh`, `e2e-gate.sh` and their tests),
+`playwright.config.ts`, `vitest.config.ts` and the scripts in `package.json`.
+
+No other workflow may have a job with one of these names, or it could answer for the required check.
+The weekly TypeScript watch had a job named `check` until the third amendment renamed it to `watch`.
 
 Renaming one of the three jobs needs the ruleset changed too, or every PR waits for a check that
 never runs.
@@ -196,7 +199,8 @@ never runs.
 - Editing a PR description starts a new run (the `edited` trigger, there before this ADR), and
   that now means three shards instead of one job. Fixed by the 2026-12-21 amendment.
 - `e2e` is a required check since 2026-12-23. A gate that is skipped because the whole run was
-  cancelled counts as passing in GitHub. The third amendment closes that gap: the gate always runs.
+  cancelled counts as passing in GitHub. The third amendment closes that gap for a normal
+  cancel. A forced cancel is still open.
 - A failure report is one merged HTML report, as now, plus a blob artifact per shard for a day.
 - Every journey must stand alone, because tests from one file can run on different runners. None
   depends on another today (checked above). A new journey that needs an earlier one's state fails
@@ -309,7 +313,7 @@ on Markdown and the em and en dash check.
 - A change to `.github/workflows` always runs the journeys, so a broken workflow shows on its PR.
 - The earlier consequence about a cancelled run still holds: a gate skipped by a cancelled run
   counts as passing in GitHub. The new skip path is inside the gate, so it adds no gap. (The third
-  amendment closed this one.)
+  amendment closed this one for a normal cancel.)
 - A new folder that holds no code (for example design notes outside `docs/`) runs the journeys
   until it is added to the list. Add it here and in `ci.yml` together.
 
@@ -828,8 +832,9 @@ env:
 ```
 
 The weights are test counts, 230 in all, skipped ones included. With each journey's own time from
-that run, the shards have 9.2, 9.5, 9.2 and 9.4 minutes of tests. No other cut does better than 9.4.
-A slow journey near a boundary can move a shard by up to a minute.
+that run, the shards have 9.2, 9.5, 9.2 and 9.4 minutes of tests, so the slowest is 9.5. The 9.4 in
+the table above came from the average for each file. A slow journey near a boundary can move a shard
+by up to a minute.
 
 - **Nothing can be left out.** Playwright's own code cuts one ordered list at three points, whatever
   the weights are, so every test lands in exactly one shard. A new journey moves the cuts a little.
@@ -842,7 +847,11 @@ A slow journey near a boundary can move a shard by up to a minute.
   drops the setting for good, use option 5, with one job that runs everything not listed.
 - **Reports don't change.** The blob names, the merge and the check name `e2e` stay.
 - **Upkeep.** The trigger stays: a shard over 12 minutes on two runs in a row. The first answer is
-  now new weights from that run's times. A fifth shard stays the user's decision (ADR 0014).
+  now new weights, from several runs' times. A fifth shard stays the user's decision (ADR 0014).
+- **Not tuned further yet (2026-12-23, PR #48 review, perf #2, #3).** A fit over four full runs (888
+  timings) can't separate a runner's speed from what its shard holds. The fit says shard 4 is the
+  heaviest, and the raw times say shard 3. Look again after more full runs. New `gameplay` journeys
+  push slow ones towards shard 3.
 
 `pnpm test:e2e --shard=2/4` on a laptop matches CI's shard 2 only with the same variable set.
 
@@ -882,8 +891,11 @@ The `e2e` job gets `if: ${{ always() }}`. The decision moves to `scripts/e2e-gat
 **Looked up in GitHub's docs (2026-12-23):** a job and its steps with `always()` keep going when a
 run is cancelled. A required check passes with `success`, `skipped` or `neutral`, so a cancelled one
 blocks the merge and a skipped one doesn't, which was the gap. Only the newest run of a workflow
-counts for a commit. The proof below tests the first and the last. A forced cancel, which takes
-write access, may still skip the gate.
+counts for a commit. The proof below tests the first and the last.
+
+**What stays open:** a forced cancel, which takes write access, may still skip the gate, and a
+skipped gate counts as passing. It is untested (docs/STATUS.md, CI and build). Don't merge a commit
+whose run was force cancelled until a new run is green.
 
 ### Decision: lint the workflows and shell scripts
 
@@ -971,10 +983,11 @@ watching the times.
 
 **Gate.** Run 51310463532 at 854e09c was cancelled by hand after `check` had passed. `e2e` ended as
 a failure, not skipped, and it alone blocked the PR. In its rerun, closing and reopening the PR
-cancelled the run: `e2e` was a failure again and `check` was cancelled. The new run on the same commit
-(51311025636) passed, and the PR could then be merged, so the old red check doesn't count.
+cancelled the run: `e2e` was a failure again and `check` was cancelled. The new run on the same
+commit (51311025636) passed, and the PR could then be merged, so the old red check doesn't count. A
+docs-only push after it (run 51313161492 at 9707e14) passed with the shards skipped.
 
 **Linters.** No findings on the first run. A planted unquoted variable (run 51309153706) and a wrong
 hash (run 51309712700) each failed `check`. Both were reverted.
 
-**Still to add:** proof steps 4 and 5.
+**Still to add:** proof step 5, the run on `main` after the merge.
