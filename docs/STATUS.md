@@ -47,7 +47,12 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         measured confirm delay are in ADR 0014.
   - [x] `game-dev`: Ant, Penguin and Mermaid descriptions for this screen, and no ice or water speed notes
         there (user, 2026-12-23, 6b9c20c).
-  - [ ] C3 main session: review, triage, spec sync, `game-rules` and `codebase-overview` skills.
+  - [ ] C3 main session: review and triage done (PR #44,
+        docs/reviews/2026-12-23-final-hero-select-fixes.md). Still open: the fixes below, spec sync,
+        `game-rules` and `codebase-overview` skills.
+    - [ ] H1 `game-dev`: held and doubled menu keys, Desert art only, tidy-ups.
+    - [ ] H2 `test-writer`: journey checks, and the sixth clear with storage blocked.
+    - [ ] H3 architect: docs that follow H1 and H2.
 - [ ] PR B (`feat/carrot-king`), merged as #42 (668215d), open items only on real devices:
   - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
         him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
@@ -90,12 +95,23 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       in a normal world (tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and the
       timer's picks during a rainbow (tests #6, #10).
-- [ ] With the next change to map select or saving: test blocked storage through to King Karrot
-      (tests #8).
+- [ ] Test blocked storage through to King Karrot (tests #8). Now in PR #44, step H2.
 - [ ] Only if CI shows a retry in them: two journeys need several round trips within an item's 10 s
       (tests #13).
 
+FIX LATER from the PR #44 review (docs/reviews/2026-12-23-final-hero-select-fixes.md), both older than
+that PR and found by reading the code:
+
+- [ ] A `fix(game)` PR, soon: puzzles act on key repeats, so Space held through a jump into the totem
+      can answer a riddle and D held while walking can guess a letter. A wrong answer costs a segment.
+      Ignore repeats in `src/scenes/PuzzleScene.ts`, with a journey.
+- [ ] A pause key held to resume pauses the game again once the browser repeats it. Ignore repeats for
+      pause and Esc in `src/controls.ts` and `src/scenes/GameScene.ts`, with unit tests.
+
 ## Open questions (user)
+
+- PR #44, code #3: the Title can show `CONTINUE  (FINAL BOSS, ...)` before the player has met King
+  Karrot. Recommended: change `MAP_NAMES.king` to `LAST FIGHT`, which also changes the arena HUD.
 
 - The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
   (283,258). It is mostly text and predates map select. No journey checks that screen. Leave it, or
@@ -466,8 +482,8 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       pause or sound (`src/scenes/MenuScenes.ts`).
 - [ ] README: the maps table says 5 levels. The code has 6 per map, 5 plus the boss
       (`LEVELS_PER_MAP` in `src/constants.ts`).
-- [ ] Code comment: the `menuKeys` comment in `src/scenes/MenuScenes.ts` lists Enter, Space and
-      J. Only Enter and Space confirm, as `controls.md` says.
+- [x] Code comment: the `menuKeys` comment in `src/scenes/MenuScenes.ts` listed Enter, Space and
+      J. Only Enter and Space confirm, as `controls.md` says. Fixed in PR #44.
 - [x] Spec: `game-design.md` lists Cloud Palace obstacles as sky gaps, wind and statues. The
       code also places crumbling clouds (`src/game/level.ts`), which the README already calls
       vanishing clouds. (Found by the PR #15 spec sync, like the three items below.)

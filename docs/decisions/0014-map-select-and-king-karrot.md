@@ -364,7 +364,8 @@ Design, with where each answer comes from:
   the screen opens: `map` `'king'`, `level` 6, all six worlds and the current hero. Until now the
   arena start wrote it. Closing the tab on the screen loses nothing, and CONTINUE comes back to the
   screen. The new hero is saved when the arena starts (`GameScene.create`), as at any level start.
-  The save shape doesn't change, so there is no migration and privacy.md stays as it is.
+  The save shape doesn't change, so there is no migration and the inventory in privacy.md stays as
+  it is.
 - **Back.** Esc and BACK always go to the Title, from all three entry points, and write nothing. The
   save stays at King Karrot with the old hero. After the sixth boss this drops the carried score,
   which is never saved, as leaving map select does.

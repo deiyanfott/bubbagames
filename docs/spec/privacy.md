@@ -33,7 +33,8 @@ The longest valid save is 139 characters. It holds no time, count of plays, scor
 
 The Title reads the save for the CONTINUE label, the starting difficulty and CONTINUE itself. Map
 select, Game and Game Over take the hero, difficulty and cleared list from the scene that started
-them and write the save from that, never from storage.
+them and write the save from that, never from storage. Hero select before the final fight takes the same
+values and writes nothing. The hero chosen there is saved when the arena starts.
 
 Checks on load, each falling back without a crash:
 
