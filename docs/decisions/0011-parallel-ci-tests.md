@@ -852,7 +852,8 @@ by up to a minute.
   now new weights, from several runs' times. A fifth shard stays the user's decision (ADR 0014).
 - **Not tuned further yet (2026-12-23, PR #48 review, perf #2, #3).** A fit over four full runs (888
   timings) can't separate a runner's speed from what its shard holds. The fit says shard 4 is the
-  heaviest, and the raw times say shard 3. Look again after more full runs. New `gameplay` journeys
+  heaviest, and the raw times said shard 3. A fifth run made both point to shard 4 (Results, below).
+  New weights come with the next change that needs a full run anyway, or at the trigger. New `gameplay` journeys
   push slow ones towards shard 3.
 
 `pnpm test:e2e --shard=2/4` on a laptop matches CI's shard 2 only with the same variable set.
@@ -971,17 +972,21 @@ A failed `changes` job is covered by the unit tests only.
 
 **Shards.** Whole job times in minutes, with the time spent on tests in brackets:
 
-| Run                                            | Shard 1   | Shard 2   | Shard 3     | Shard 4   |
-| ---------------------------------------------- | --------- | --------- | ----------- | --------- |
-| `main` at 153d63e, equal counts                | 10.7      | 10.1      | 8.8         | 5.8       |
-| 51306148400 at 1b21c61, the first with weights | 8.3 (7.9) | 9.7 (9.2) | 10.5 (10.1) | 9.6 (9.2) |
-| 51311025636 at 854e09c, weights                | 6.2 (5.9) | 6.3 (5.9) | 8.1 (7.7)   | 8 (7.7)   |
+| Run                                            | Shard 1   | Shard 2   | Shard 3     | Shard 4     |
+| ---------------------------------------------- | --------- | --------- | ----------- | ----------- |
+| `main` at 153d63e, equal counts                | 10.7      | 10.1      | 8.8         | 5.8         |
+| 51306148400 at 1b21c61, the first with weights | 8.3 (7.9) | 9.7 (9.2) | 10.5 (10.1) | 9.6 (9.2)   |
+| 51311025636 at 854e09c, weights                | 6.2 (5.9) | 6.3 (5.9) | 8.1 (7.7)   | 8 (7.7)     |
+| 51316745130 at 03addb9, weights                | 8 (7.6)   | 7.6 (7.2) | 10.5 (10.0) | 13.4 (13.0) |
 
-Both weighted runs had 222 passed, 8 skipped and 0 failed. The shards hold 40, 41, 68 and 81 tests,
-checked in the container with Playwright 1.66.1. The shards are closer together, and the slowest is
-under the 11 minute limit. Runner speed varies a lot between runs: the run on `main` was also faster
-than the two that set off the trigger, with the same equal counts. Two runs aren't a trend, so keep
-watching the times.
+All three weighted runs had 222 passed, 8 skipped and 0 failed. The shards hold 40, 41, 68 and 81
+tests, checked by `pnpm check:shards`, which took 5 s on CI.
+
+Two of the three runs met the 11 minute limit. In the third, shard 4 took 13.0 minutes of tests. Most
+of that was a slow runner: half its journeys ran at least 1.67 times as long as in the run before, and
+nearly all were slower by a similar amount. The weights add to it. Over the three runs the shards averaged 7.0,
+7.3, 9.0 and 9.7 minutes, so shards 3 and 4 still hold too much. It is one run over 12 minutes, and
+the trigger is two in a row. The next new weights should take tests from shard 4 first.
 
 **Gate.** Run 51310463532 at 854e09c was cancelled by hand after `check` had passed. `e2e` ended as
 a failure, not skipped, and it alone blocked the PR. In its rerun, closing and reopening the PR

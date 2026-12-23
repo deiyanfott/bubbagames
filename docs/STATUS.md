@@ -17,9 +17,9 @@ Details, files and acceptance checks: the amendment's build brief. The user said
 
 - [x] L0 look-ups, tool versions and hashes (main session), and the user's yes to the plan and its
       workflow edits (2026-12-23).
-- [x] L1 shard weights (`game-dev`). The first two runs took 8.3 to 10.5 and 6.2 to 8.1 min a
-      shard. Runner speed varies, so keep watching: over 12 min on two runs in a row means new
-      weights.
+- [x] L1 shard weights (`game-dev`). The slowest shard took 10.5, 8.1 and 13.4 min on
+      the first three runs. The last was mostly a slow runner. Over 12 min on two runs in a row
+      means new weights.
 - [x] L2 the `e2e` gate always reports, and its decision is in a tested script (`game-dev`, then
       `test-writer`). From the PR #19 review and the PR #47 review, sec #8.
 - [x] L3 two old comments in `ci.yml`, and the job `check` in `typescript-7-watch.yml` renamed
@@ -28,11 +28,11 @@ Details, files and acceptance checks: the amendment's build brief. The user said
       review, tests #5.
 - [x] L5 specs, this file and the coverage line in `testing.md` (`architect`, and the main session
       for `.claude/`).
-- [ ] L6 proof on the PR, with a run cancelled by hand and a PR closed and reopened (main
+- [x] L6 proof on the PR, with a run cancelled by hand and a PR closed and reopened (main
       session).
-- [ ] L7 `/review` and triage are done. The fixes are steps M1 to M5 in
-      docs/reviews/2026-12-23-ci-rebalance-and-gate-fixes.md: M1 (`game-dev`), M2 (`test-writer`),
-      M4 and M5 with `/spec-sync` (main session) are open, M3 (docs) is done. All in one push.
+- [x] L7 `/review`, triage, the fixes (steps M1 to M5 in
+      docs/reviews/2026-12-23-ci-rebalance-and-gate-fixes.md) and `/spec-sync`. Left: the run on
+      `main` after the merge.
 
 ## Open items
 
@@ -153,8 +153,9 @@ the timing of the rest: ADR 0011, third amendment, The other items.
 - [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
       as passing. Until then, don't merge a commit whose run was force cancelled before a new run
       is green (PR #48 review, sec #3).
-- [ ] Look at the shard weights again after more full runs, or when a shard passes 12 min on two
-      runs in a row. Runner speed hides which shard is the heaviest (ADR 0011, PR #48 review,
+- [ ] New shard weights with the next change that needs a full run anyway, or when a shard passes
+      12 min on two runs in a row (it did once, 13.4 min). Shard 4 holds too much and shards 1 and 2
+      too little (ADR 0011, PR #48 review,
       perf #2, #3).
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
       because a fork PR runs its own copy of them. Only once there is a second maintainer: GitHub
