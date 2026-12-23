@@ -10,8 +10,8 @@ change it needs.
 The user asked for logs "at locations where it can be bug prone areas and other areas which the
 architect thinks it is important to place logs".
 
-The first bug they are for is on hold (docs/STATUS.md, under TODO, "On hold: iPad touch controls
-stop working", added by PR #16): on an iPad (Chrome, so WebKit),
+The first bug they are for is on hold (docs/STATUS.md, Open items, "On hold: iPad touch
+controls stop working", added by PR #16): on an iPad (Chrome, so WebKit),
 touch controls stop responding after the hero dies while the joystick and SPECIAL are held (seen
 with the Penguin in the Cloud Palace boss fight). After that no tap works anywhere in the game,
 while the GAME OVER buttons still work. Going to the iPad home screen and back fixes it. Chromium

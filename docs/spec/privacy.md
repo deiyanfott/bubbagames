@@ -144,8 +144,8 @@ to 60 characters). The values may only be:
 - the name of the game's own script file, shown on the panel to identify the build
 - art timing, in the `boot art` and `world art` entries (ADR 0013): how long drawing the game's
   art took in whole milliseconds from `performance.now()`, the number of textures, the map ids
-  kept, and the number of background layers drawn or removed. Never finer timings, and never
-  values from other performance or memory APIs
+  kept, and the number of world textures drawn or removed. Never finer timings, and never values
+  from other performance or memory APIs
 
 ### What a log entry must never hold
 

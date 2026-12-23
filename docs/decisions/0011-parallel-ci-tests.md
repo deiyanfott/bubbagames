@@ -160,10 +160,11 @@ CI shard 2 as long as the test list is the same.
 
 ### Branch protection
 
-None is set today (STATUS: not available on a private repo with GitHub Free). The planned ruleset
-requires `check` and `pr-title`. If it is set up later, require `e2e` as well. That is the gate
-job, so the name doesn't change with the shard count. Only the user can change this in GitHub
-settings.
+None is set today. When this was written the repo was private, and GitHub Free has no rulesets for
+private repos. It went public on 2026-12-21, so a ruleset is now possible and is an open question
+for the user (docs/STATUS.md). The planned ruleset requires `check` and `pr-title`. If it is set up
+later, require `e2e` as well. That is the gate job, so the name doesn't change with the shard
+count. Only the user can change this in GitHub settings.
 
 ## Consequences
 
