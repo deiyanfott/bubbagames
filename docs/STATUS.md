@@ -215,14 +215,31 @@ Open questions:
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
-Suggested, not decided. The main session proposed these after the outside review of the Claude setup
-(2026-12-23). The user has seen them and has not said yes or no. Nothing is planned:
+### Enhancements
 
-- A second PR for the agents' instructions: review levels, stale skills, the coverage text and the
-  checklists. Its suggested points: choose reviewers by the files changed, and use all five when
-  unsure. CI changes keep the performance reviewer and art changes keep the privacy reviewer. No
-  `/release-check` skill.
-- A plan of its own for accessibility.
+Ideas that improve the setup or the game, not faults. They come from the outside review of the
+Claude setup (2026-12-23). Each needs a plan and the user's yes before it is built.
+
+- [ ] Fewer reviewers for small changes (agreed, user, 2026-12-23). `/review` chooses them by the
+      files changed, and uses all five when unsure or when the user asks. CI changes keep the
+      performance reviewer and art changes keep the privacy reviewer, because both found medium
+      issues there (PR #48 review, and the world backgrounds review of 2026-12-19).
+- [ ] Lighter paperwork for small fixes: findings in the answer, and no report file or fix list.
+- [ ] Bring the agents' instructions up to date. `add-map` leaves out the map select grid, old saves
+      and King Karrot's unlock. `/spec-sync` doesn't check `codebase-overview`. The journey triggers
+      in `/review` leave out bosses, enemies and level generation. `game-dev` is told to use
+      `/add-map`, which only the user can start. `testing.md` describes coverage tiers, but
+      everything is at 100%.
+- [ ] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover
+      the game, on small phones too. Art style stays the user's call.
+- [ ] A short routine for bugs in `testing.md`: reproduce, failing test, fix, and a new rule only
+      when the lesson applies more widely.
+- [ ] Accessibility, with a plan of its own: screen shake and flashing, contrast, cues that don't
+      rely on colour or sound alone, text size, and controls that need two fingers. The specs say
+      nothing about most of it. The user decides any change to the game.
+
+Decided against: a `/release-check` skill (user, 2026-12-23). Every merge goes live, so it would
+repeat CI, `/review` and `/spec-sync`.
 
 ### Waiting for it to happen again
 
