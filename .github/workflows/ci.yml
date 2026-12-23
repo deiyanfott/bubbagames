@@ -149,6 +149,11 @@ jobs:
       # 20 minutes that way (run 51105376788). The time limit makes a slow download fail early.
       - run: pnpm exec playwright install chromium
         timeout-minutes: 5
+      - name: Fallback fonts without the packages (temporary)
+        if: matrix.shardIndex == 1
+        run: |
+          fc-match "Courier New"
+          fc-match monospace
       - run: pnpm test:e2e --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
       # The blob report holds the traces of failed journeys. Artifact names must be unique per
       # shard, and the blobs only need to live long enough for the gate job to merge them.
@@ -159,6 +164,14 @@ jobs:
           name: blob-report-${{ matrix.shardIndex }}
           path: blob-report
           retention-days: 1
+      - name: Fallback fonts with the packages (temporary)
+        if: always() && matrix.shardIndex == 1
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          pnpm exec playwright install-deps chromium
+          fc-match "Courier New"
+          fc-match monospace
 
   # The gate keeps the check name "e2e", so a future ruleset can require one stable name instead of
   # "e2e-shard (1, 4)" and so on. It merges the blob reports only when a shard did not pass. It also
