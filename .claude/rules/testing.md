@@ -1,6 +1,7 @@
 ---
 paths:
   - '**/*.test.ts'
+  - '**/*.test.mjs'
   - 'tests/e2e/**'
   - '**/__fixtures__/**'
   - 'vitest.config.ts'
@@ -52,7 +53,6 @@ Thresholds by area, enforced by Vitest in CI and the Stop hook. Below a threshol
 | Overall (logic modules)                            | 85%                 | 80%       |
 | Saves, key bindings, level generation, puzzle data | 95%                 | 90%       |
 | Scenes, sprites, art and page set-up               | not gated           | not gated |
-| New code in each PR                                | 90%                 | 85%       |
 
 - Scenes, sprites, art and page set-up are covered by Playwright journeys instead of line counts.
   `vitest.config.ts` lists them under `coverage.exclude`.
@@ -60,6 +60,7 @@ Thresholds by area, enforced by Vitest in CI and the Stop hook. Below a threshol
   goes up, so the real bar is the current coverage. Commit the raised numbers with your change.
 - New code has no check of its own. The thresholds are at 100% and count new files too, so new code
   outside `coverage.exclude` needs full coverage already (ADR 0011, third amendment).
+- Coverage doesn't count shell scripts, so each one needs its own tests (see `scripts/*.test.mjs`).
 - Coverage counts lines run, not behaviour checked. A test that runs code without asserting
   anything doesn't count, and `test-quality-reviewer` flags it.
 - Never lower a threshold to make CI pass. Add tests, or ask the user.
