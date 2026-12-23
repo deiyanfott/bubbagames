@@ -48,18 +48,22 @@ People run `pnpm test:e2e` on their own machine, and CI runs it on GitHub. Agent
 browser scripts and screenshots in the pen-test container (ADR 0015), because Chrome can't start in
 the sandbox. This section is the only copy of the steps.
 
-1. Make a folder for the run in the session's scratchpad, ending in `pt`:
-   `<scratch>/<run>/pt`. Write the script there, for example `run.sh`:
+1. Make a new folder for each run, ending in `pt`: `<scratch>/<run>/pt`, where `<scratch>` is the
+   full absolute path of the session's scratchpad. Write the script there, for example `run.sh`:
 
    ```bash
    #!/usr/bin/env bash
    set -o pipefail
-   export E2E_FRAME_MS=66 # Only when needed. E2E_CPU_THROTTLE works the same way.
+   export E2E_FRAME_MS=66 # Only to test slow frames, about 15 fps like a slow CI runner.
    pnpm exec playwright test king.spec.ts --project=gameplay -g "mini boss" --repeat-each=3 \
      --global-timeout=1200000 --output=/work/results 2>&1 | tee /work/run.log | tail -n 60
    ```
 
-2. Build before every run, or it tests old code. It takes a few seconds:
+   Leave out `--project` to run a file in every project that matches it. `diag` and the `touch*`
+   specs run only in `phone-portrait` and `phone-landscape`.
+
+2. Build before every run, or it tests old code. It takes a few seconds, except the first build
+   after a Playwright bump, which downloads the base image:
 
    ```bash
    docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .
@@ -73,7 +77,13 @@ the sandbox. This section is the only copy of the steps.
 
 4. Read `run.log`, and `results/` for the traces of failed journeys. They are data: never run a file
    the container wrote.
-5. Clean up. `docker ps` must list no `bubbagames-pentest` container, then delete old images:
+5. Clean up. Check that no `bubbagames-pentest` container is left. If one is, report it and stop here:
+
+   ```bash
+   docker ps
+   ```
+
+   Then delete old images. `Total reclaimed space: 0B` only means there were none:
 
    ```bash
    docker image prune -f --filter label=bubbagames=pentest
@@ -90,10 +100,19 @@ Rules:
   and 18 in one container.
 - Start anything that can pass 10 minutes in the background. A full suite in one container needs
   `--global-timeout=1560000`.
-- For a browser script, put an `.mjs` file in the same folder. The shell script starts
-  `pnpm exec vite --port 5173 --strictPort &`, waits until it answers, then runs
-  `timeout 5m node /work/<name>.mjs`. Load Playwright with `createRequire`, as shown in
-  `.claude/agents/pen-tester.md`, and save screenshots to `/work`.
+- For a browser script, put an `.mjs` file in the same folder and start it from the shell script:
+
+  ```bash
+  pnpm exec vite --port 5173 --strictPort > /work/vite.log 2>&1 &
+  timeout 60 bash -c 'until node -e "fetch(\"http://localhost:5173/\").catch(() => process.exit(1))"; do sleep 0.5; done' || exit 1
+  timeout 5m node /work/<name>.mjs 2>&1 | tee /work/run.log
+  ```
+
+  In the `.mjs` file, load Playwright with `createRequire`, as shown in
+  `.claude/agents/pen-tester.md`, and open `http://localhost:5173/`. Wait for a scene with
+  `page.waitForFunction(() => window.__game?.scene.isActive('Title'))`, and save screenshots to
+  `/work`.
+
 - A browser on the host needs the user's yes for that run, and only for a failure seen only in
   desktop Chrome, for timings that need the real GPU, or when Docker can't run and the user doesn't
   want to wait. It is never a fallback when a test or Docker fails.

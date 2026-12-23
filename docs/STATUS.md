@@ -28,7 +28,7 @@ Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
 - [x] J5 agent rules and `CLAUDE.md` (main session).
 - [x] J6 `README.md` (`game-dev`).
 - [x] J7 `docs/spec/deployment.md`, the `codebase-overview` skill and this file (`architect`).
-- [ ] J8 check the instructions by following only `testing.md` (`qa-tester`).
+- [x] J8 check the instructions by following only `testing.md` (`qa-tester`).
 - [ ] J9 `/review`, triage and `/spec-sync` (main session). Ask the user whether to include
       `pen-tester`.
 
