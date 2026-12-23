@@ -1,0 +1,125 @@
+# 0016 Touches that start beside the game
+
+Status: proposed (2026-12-23). The user said go for the touch items in docs/STATUS.md. One question
+is open: whether the empty bars also jump (Questions, below).
+
+## Context
+
+The game is 16:9. A screen of another shape leaves bars: above and below the game on an iPad, left
+and right of it on most phones. A finger that lands in a bar does nothing today, even right beside
+the joystick or a button.
+
+What Phaser 4.3.0 does, read in its code (`TouchManager`, `InputManager`, `InputPlugin`,
+`ScaleManager`):
+
+| Fact                                                                                                                                    | What follows                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| It listens for touch start, end and cancel on the whole window, but for touch moves on the canvas only                                  | A finger that starts in a bar gets a pointer slot, a down and an up, and never a move |
+| A move is dropped while the finger is not over the canvas                                                                               | The knob also freezes today when a thumb slides from the joystick into a bar          |
+| A down whose target is not the canvas is `POINTER_DOWN_OUTSIDE`, and its up is `POINTER_UP_OUTSIDE`                                     | `TouchControls` already hears the up and not the down                                 |
+| Positions outside the canvas are not cut off, with or without the CSS rotation                                                          | A bar point has true game coordinates, such as y 590, or x below 0                    |
+| Buttons in menus are found through the camera, which ends at the canvas edge                                                            | A touch that lands in a bar can't press a menu button                                 |
+| A paused scene gets no input events                                                                                                     | The game's own touch listener must check the same thing                               |
+| After a tap in a bar the browser can send a made-up mouse click. Phaser filters it with `sourceCapabilities`, which WebKit doesn't have | On an iPad it could arrive as a second press from slot 0, the mouse                   |
+
+The first and last rows are the traps. The last one can't show up in our Chromium journeys.
+
+## Options
+
+| Option                                                        | For                                                                                    | Against                                                                                                                                                           |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. `POINTER_DOWN_OUTSIDE` only                                | Smallest change. The buttons work                                                      | The joystick takes the finger and then can't be steered                                                                                                           |
+| 2. A bigger input area: Phaser's touch target set to the page | One setting                                                                            | Moves off the canvas are still dropped, and a bar touch is handled twice (target and window listeners). A canvas that fills the bars changes every touch position |
+| 3. Our own browser listeners for every bar touch              | Full control                                                                           | A second set of finger ids beside Phaser's, for owners, the panel and the watchdogs                                                                               |
+| 4. Phaser's outside events, plus one `touchmove` listener     | Fingers keep Phaser's ids. The buttons use what Phaser already sends. Fixes the freeze | One browser listener to add and remove with the controls                                                                                                          |
+
+## Decision
+
+Option 4, in `TouchControls` only. It exists only in touch mode and only during a level, so desktop
+and every menu stay as they are.
+
+### Which control a touch in a bar belongs to
+
+The controls next to a bar reach into it. Positions are game pixels, and the canvas is x 0 to 960
+and y 0 to 540.
+
+| Where the finger lands                                        | Control  |
+| ------------------------------------------------------------- | -------- |
+| Left of the game or below it, with x under 280 and y over 280 | Joystick |
+| Below the game, x from 676 to 803                             | SPECIAL  |
+| Below the game, x over 803. Right of the game, y over 280     | ATTACK   |
+| Above the game or right of it, with x over 878 and y under 82 | Menu     |
+| Anywhere else in a bar                                        | Nothing  |
+
+280 is the joystick's corner today. 676 is SPECIAL's reach (738 less 62), 803 is halfway between
+SPECIAL and ATTACK, and 878 and 82 are the menu button's reach. The code works them out from its
+own constants.
+
+### Rules
+
+- A control is chosen when the finger lands, as on the canvas. Sliding off a button into a bar
+  keeps the button held.
+- The new listener handles only the moves Phaser drops: the finger started off the canvas, or is off
+  it now. It finds Phaser's pointer by the touch's identifier, and turns the page position into a
+  game position with `scale.transformXY`.
+- A finger on the joystick steers from anywhere, bar or canvas, until it lifts.
+- A finger that nobody owns takes the joystick when it moves inside the joystick's area, on the
+  canvas or in a bar. This is today's rule for a finger held through a pause, and it now also covers
+  one that slides in from a bar.
+- The listener does nothing while the scene is paused, and is removed with the controls. Every
+  finger is let go at a pause, a resume and a scene change, as now.
+- A cancelled touch (a system gesture, palm rejection) arrives as an up and lets go of the control.
+- Slot 0, the mouse, is ignored in the bars.
+- In a menu, a finger that lands in a bar and lifts over a button does nothing, because a tap needs
+  its down on the button too.
+- If Phaser reports a touch as outside but its position is on the canvas, the controls use the
+  normal canvas rule and log a warning. That should never happen, and would be news (see below).
+- No page gesture changes. `touch-action: none` already covers the bars, and nothing new calls
+  `preventDefault`.
+
+## Diagnostics
+
+- The `down` log entry gets `bar: true` for a bar touch. No position is logged.
+- `phaser.outside` still counts every bar touch. ADR 0010 calls a rise in it "the bug", which holds
+  only for touches on the canvas. The build adds a note there.
+- The canvas count and the watchdog for missed touches don't change, because bar touches were never
+  in them.
+- Both "taps outside the game canvas" journeys in `tests/e2e/diag.spec.ts` stay as they are. They
+  check the canvas count and the missing warning, not that the controls ignore the tap, and both tap
+  points (top of the left bar, top bar of the iPad) are "nothing" in the table.
+
+## The iPad bug on hold
+
+This is not a fix for it. In that bug a tap in the middle of the screen fails too, which a bar can't
+explain.
+
+It could affect it in two ways. Taps in a bar no longer look like dead controls, so a new report is
+easier to read. And one explanation still open is that Phaser reports canvas touches as outside:
+the controls would then ignore them while the GAME OVER buttons work, as seen. In that case the
+rule above for outside touches with a canvas position keeps the controls working and leaves a
+warning in the log. Nothing shows that this is the cause.
+
+## What needs a device
+
+Certain from the code: everything in the Context table. The first acceptance check of the build
+confirms in the container that moves from a bar reach the window.
+
+Not known until a real iPad and phone are tried:
+
+- Touches near the iPad's home bar and the screen edge: iPadOS may delay or cancel them.
+- Whether a hand that holds a phone rests in the side bars and walks left, fires or pauses by
+  accident. If so, shrink the areas or leave out the side bars.
+
+## Questions
+
+**Should a tap in the empty part of a bar jump?** Recommendation: no. A resting palm there would
+jump, and a held jump also blocks the next one, because the game sees jump as already pressed. The
+Title says "TAP ANYWHERE: JUMP", which stays true for the game itself. If the user says yes,
+"Nothing" in the table becomes "Jump" and the held-jump problem needs its own fix first.
+
+## Consequences
+
+- No new stored data, no network, no new dependency. The touch identifier is compared in memory and
+  never logged, as docs/spec/privacy.md requires.
+- The listener relies on two Phaser members, `pointer.identifier` and `scale.transformXY`. Check
+  them at each Phaser update. The journeys fail if they change.

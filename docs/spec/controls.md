@@ -152,6 +152,27 @@ In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode
 - The hero select shows the attack and special names without keyboard keys.
 - The Controls screen is hidden in touch mode, because it rebinds keyboard keys.
 
+### Planned: `fix/touch-letterbox-and-polish` (not built yet)
+
+Touches beside the game (ADR 0016):
+
+- During a level, the joystick, ATTACK, SPECIAL and the menu button also answer a finger that lands
+  in the empty bar next to them. The rest of a bar does nothing. The areas are in ADR 0016.
+- A thumb that slides from the joystick into a bar keeps steering. Today the knob freezes.
+- In menus and overlays a tap in a bar still does nothing.
+
+What the player sees:
+
+| Where                          | Before                                                                     | After                                                                            |
+| ------------------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Pause, puzzles, gold prompt    | Dimmed pads show behind the panel, sometimes with the joystick knob pushed | No pads. They come back when the game does, with the knob in the middle          |
+| Pause in a level's first 2.4 s | The level's name shows through the word PAUSED                             | Only PAUSED. The name returns for the rest of its time. The same on the keyboard |
+| Title, the two hint lines      | 13 px text, about 9 px on a phone                                          | 18 px text, about 13 px on a phone, same words. Touch mode only                  |
+
+Saved key bindings that put one key on two actions, or twice on one, are replaced by the defaults
+when they load. Only a hand-edited save can hold them. The stored copy stays until the player
+changes a key or resets.
+
 ## Landscape
 
 The game always plays sideways (960 by 540, scaled to fit):

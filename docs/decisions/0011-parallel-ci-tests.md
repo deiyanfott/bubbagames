@@ -853,8 +853,9 @@ by up to a minute.
 - **Not tuned further yet (2026-12-23, PR #48 review, perf #2, #3).** A fit over four full runs (888
   timings) can't separate a runner's speed from what its shard holds. The fit says shard 4 is the
   heaviest, and the raw times said shard 3. A fifth run made both point to shard 4 (Results, below).
-  New weights come with the next change that needs a full run anyway, or at the trigger. New `gameplay` journeys
-  push slow ones towards shard 3.
+  New `gameplay` journeys push slow ones towards shard 3.
+- **Trigger met (2026-12-23).** Shard 4 passed 12 minutes on two runs in a row. The next PR sets new
+  weights (New weights, below).
 
 `pnpm test:e2e --shard=2/4` on a laptop matches CI's shard 2 only with the same variable set.
 
@@ -978,15 +979,15 @@ A failed `changes` job is covered by the unit tests only.
 | 51306148400 at 1b21c61, the first with weights | 8.3 (7.9) | 9.7 (9.2) | 10.5 (10.1) | 9.6 (9.2)   |
 | 51311025636 at 854e09c, weights                | 6.2 (5.9) | 6.3 (5.9) | 8.1 (7.7)   | 8 (7.7)     |
 | 51316745130 at 03addb9, weights                | 8 (7.6)   | 7.6 (7.2) | 10.5 (10.0) | 13.4 (13.0) |
+| 51320118130 at cdc8e14, `main` after the merge | 7.5       | 6.9       | 7.6         | 13.4        |
 
-All three weighted runs had 222 passed, 8 skipped and 0 failed. The shards hold 40, 41, 68 and 81
-tests, checked by `pnpm check:shards`, which took 5 s on CI.
+The first three weighted runs had 222 passed, 8 skipped and 0 failed. The shards hold 40, 41, 68 and
+81 tests, checked by `pnpm check:shards`, which took 5 s on CI.
 
-Two of the three runs met the 11 minute limit. In the third, shard 4 took 13.0 minutes of tests. Most
-of that was a slow runner: half its journeys ran at least 1.67 times as long as in the run before, and
-nearly all were slower by a similar amount. The weights add to it. Over the three runs the shards averaged 7.0,
-7.3, 9.0 and 9.7 minutes, so shards 3 and 4 still hold too much. It is one run over 12 minutes, and
-the trigger is two in a row. The next new weights should take tests from shard 4 first.
+The first two runs met the 11 minute limit. In the last two, shard 4 took 13.4 minutes, for two
+reasons. It holds too much, and it got a slow runner both times: every spec in it was slower by
+about the same factor, roughly 1.4 to 1.7 times the two fast runs. That is two runs in a row over
+12 minutes, so the trigger is met.
 
 **Gate.** Run 51310463532 at 854e09c was cancelled by hand after `check` had passed. `e2e` ended as
 a failure, not skipped, and it alone blocked the PR. In its rerun, closing and reopening the PR
@@ -997,4 +998,28 @@ docs-only push after it (run 51313161492 at 9707e14) passed with the shards skip
 **Linters.** No findings on the first run. A planted unquoted variable (run 51309153706) and a wrong
 hash (run 51309712700) each failed `check`. Both were reverted.
 
-**Still to add:** proof step 5, the run on `main` after the merge.
+**After the merge** (proof step 5): the run on `main` is green (51320118130 at cdc8e14).
+
+### New weights (planned 2026-12-23, `fix/touch-letterbox-and-polish`)
+
+Six full runs, with 222 journeys timed in each, give these minutes of tests:
+
+| Weights                 | Measured by | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
+| ----------------------- | ----------- | ------- | ------- | ------- | ------- |
+| 40:41:68:81, today      | Median      | 7.3     | 7.4     | 8.9     | 9.8     |
+| 40:41:68:81, today      | Mean        | 7.4     | 7.6     | 8.7     | 10.1    |
+| 45:47:64:74 (chosen)    | Median      | 8.3     | 8.4     | 8.3     | 8.3     |
+| 45:47:70:68, not chosen | Mean        | 8.5     | 8.5     | 8.5     | 8.5     |
+
+The median is used because the two slow runs hit shard 4, which pulls its mean up.
+
+The weights go in first. The PR also adds touch journeys, which run in the phone projects, late in
+the list. So the last step before the push sets them again:
+
+1. Keep the three cuts at the same tests as 45:47:64:74 does now.
+2. Raise each shard's number by the new tests that fall in it, so the weights again add up to the
+   full count. `pnpm check:shards` must pass, and `--list` must show the cuts where they were.
+3. Add the new journeys' own times. If a shard would pass 9.5 minutes, move a cut.
+
+A slow runner can still push a shard past 12 minutes. Two in a row with these weights is the point
+to ask the user about a fifth shard.
