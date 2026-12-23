@@ -1,5 +1,6 @@
 # Pen-test container: the production build, its local server and Chromium, isolated from the
-# host. pen-tester runs every probe inside it (see .claude/agents/pen-tester.md).
+# host. pen-tester runs every probe inside it (see .claude/agents/pen-tester.md). Agents also run
+# the browser journeys in it (ADR 0015).
 #
 # Build from the repo root:
 #   docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .
@@ -25,6 +26,9 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 # files at run time. .dockerignore is an allow list that keeps everything else out.
 COPY --chown=pwuser:pwuser . .
 RUN pnpm build
+
+# The clean-up command deletes only images that carry this label.
+LABEL bubbagames=pentest
 
 # Every run passes its own command.
 CMD ["bash"]

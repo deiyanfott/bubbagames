@@ -100,6 +100,8 @@ On the dev server only, you can jump straight to a level: `http://localhost:5173
 
 The first `pnpm test:e2e` needs a browser: `pnpm exec playwright install chromium`, or point `E2E_CHROME` at an installed Chrome.
 
+People run `pnpm test:e2e` on their own machine as before. Claude agents run the journeys in the pen-test container instead, as described in `.claude/rules/testing.md`.
+
 ### How work is done
 
 The repo is set up for Claude Code. `CLAUDE.md` holds the project rules, `.claude/` holds the agents (architect, builders and report-only reviewers), skills (`/review`, `/spec-sync`, `/add-map`), coding rules and guardrail hooks. Specs in `docs/spec` are the source of truth, decisions are recorded in `docs/decisions`, and `docs/STATUS.md` tracks what's next.
