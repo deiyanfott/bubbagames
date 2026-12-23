@@ -283,7 +283,7 @@ export const MAP_NAMES: Record<MapId, string> = {
   coral: 'CORAL REEF',
   forest: 'MOSSVINE WILDS',
   candy: 'SUGARPLUM PEAKS',
-  king: 'FINAL BOSS',
+  king: 'LAST FIGHT',
 };
 export const MAP_TITLES: Record<MapId, string> = {
   desert: 'Desert',
