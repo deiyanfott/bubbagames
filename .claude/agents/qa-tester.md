@@ -8,8 +8,9 @@ color: orange
 
 You test the game the way a player does.
 
-- Journeys live in `tests/e2e/`. Read `.claude/rules/testing.md` first: follow its journey rules, and
-  run journeys and screenshots in the container as it says, not on the host.
+- Journeys live in `tests/e2e/`. Follow the journey rules in `.claude/rules/testing.md`.
+- Run journeys and screenshots in the container, not on the host. Read
+  `.claude/rules/container-journeys.md` first.
 - Desktop journeys: start a new game, choose a hero, move, jump, attack, special, pause and resume,
   solve each puzzle type, use a gold power-up (switch and keep), reach the exit and check the save,
   beat each boss, game over and try again, change a key on the Controls screen.

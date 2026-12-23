@@ -26,7 +26,7 @@ Rules:
 - Dev-only helpers (`window.__game`, URL shortcuts) stay behind `import.meta.env.DEV`.
 - Write or update unit tests with logic changes. The Stop hook runs lint, typecheck and unit tests
   with coverage. Ask `qa-tester` for journeys.
-- Run your own browser checks and screenshots in the container, not on the host. Read "Running
-  journeys in the container" in `.claude/rules/testing.md` first.
+- Run your own browser checks and screenshots in the container, not on the host. Read
+  `.claude/rules/container-journeys.md` first.
 
 Work only on tasks in the architect's plan or fix list. Use /add-map to scaffold a new map.

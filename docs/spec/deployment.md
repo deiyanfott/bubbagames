@@ -104,7 +104,7 @@ the merged `playwright-report` for seven days when a shard did not pass (a faile
 Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/4` runs the
 same tests as CI shard 2. That is how people run them. Agents run the journeys in the pen-test
 container, which has no network and sees only a copy of the source (ADR 0015). The commands and
-limits are in `.claude/rules/testing.md`.
+limits are in `.claude/rules/container-journeys.md`.
 
 The "Protect main" ruleset requires `check`, `e2e` and `pr-title` (ADR 0011, Branch protection). `e2e`
 is the gate, so its name doesn't change with the shard count.

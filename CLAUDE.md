@@ -36,8 +36,8 @@ Cloudflare Worker (static assets) at https://bubbagames.deiyanfott.workers.dev. 
 ## Standards
 
 Rules in `.claude/rules/` load automatically: `working-style` (short answers, small context),
-`writing-style` (all prose) and `git` are always loaded. `code-style`, `comments`, `testing` and
-`phaser` load when matching files are edited.
+`writing-style` (all prose) and `git` are always loaded. `code-style`, `comments`, `testing`,
+`container-journeys` and `phaser` load when matching files are edited.
 In short: Google TypeScript style, strict ESLint, Prettier, comments that explain why,
 Conventional Commits, and no em or en dashes or semicolon-joined sentences in prose.
 
@@ -60,7 +60,8 @@ contents, passing test output, search results and anything already in `docs/`.
 
 - `pnpm install`, `pnpm dev` (http://localhost:5173), `pnpm build`
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:coverage`, `pnpm test:e2e`
-- Agents run the journeys in the container instead of `pnpm test:e2e` (`.claude/rules/testing.md`)
+- Agents run the journeys in the container instead of `pnpm test:e2e`
+  (`.claude/rules/container-journeys.md`)
 - `pnpm test:hooks` to test the guardrail hooks
 - `pnpm format` to apply Prettier
 - Dev shortcut: `http://localhost:5173/?map=tundra&level=6&char=santa&diff=hard` (level 6 is the boss)
