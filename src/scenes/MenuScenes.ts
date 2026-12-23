@@ -251,7 +251,7 @@ export class TitleScene extends Phaser.Scene {
       this.add
         .text(
           W / 2,
-          H - 40,
+          H - 44,
           'JOYSTICK: MOVE    TAP ANYWHERE: JUMP    ATTACK and SPECIAL buttons: bottom right',
           style(18, '#c0cbdc'),
         )
