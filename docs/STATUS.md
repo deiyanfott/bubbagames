@@ -29,10 +29,10 @@ Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
 - [x] J6 `README.md` (`game-dev`).
 - [x] J7 `docs/spec/deployment.md`, the `codebase-overview` skill and this file (`architect`).
 - [x] J8 check the instructions by following only `testing.md` (`qa-tester`).
-- [ ] J9 review and triage are done, without `pen-tester`, because no file the game ships with
+- [x] J9 review and triage are done, without `pen-tester`, because no file the game ships with
       changed. Fix steps K1 to K4, K6 and K7 are built, and the user moved K8 to the `fix(claude)`
-      PR (docs/reviews/2026-12-23-container-trial-fixes.md). Left: `/spec-sync` and green
-      checks on the last commit (K5).
+      PR (docs/reviews/2026-12-23-container-trial-fixes.md). `/spec-sync` found
+      nothing to fix (K5).
 
 ## Open items
 
