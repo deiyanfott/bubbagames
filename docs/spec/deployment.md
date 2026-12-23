@@ -64,7 +64,8 @@ minutes on two runs in a row (ADR 0014, B5 and B6 results) or the whole run pass
 
 The shards run only when a change touches code (ADR 0011, amendment 2026-12-19). `changes` sets
 `code=false` when every changed file is under `docs/`, `.claude/` or `docker/`, a `*.md` file,
-`.dockerignore` or `LICENSE`. The pen-test container isn't used by any journey.
+`.dockerignore` or `LICENSE`. CI runs its journeys straight on the runner and not in the pen-test
+container, so a change to `docker/` can't affect them.
 Anything else, or a file list it can't work out, gives `code=true`. The `e2e` gate always runs and
 passes when the shards passed or were skipped for `code=false`. `check` and `pr-title` run on every
 change.
@@ -101,9 +102,11 @@ Artifacts: `blob-report-1` to `blob-report-4` for one day on every run that isn'
 the merged `playwright-report` for seven days when a shard did not pass (a failed journey, a time-out or a set-up failure).
 
 Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/4` runs the
-same tests as CI shard 2.
+same tests as CI shard 2. That is how people run them. Agents run the journeys in the pen-test
+container, which has no network and sees only a copy of the source (ADR 0015). The commands and
+limits are in `.claude/rules/testing.md`.
 
-If a ruleset is set up later, require `check`, `e2e` and `pr-title`. `e2e`
+The "Protect main" ruleset requires `check`, `e2e` and `pr-title` (ADR 0011, Branch protection). `e2e`
 is the gate, so its name doesn't change with the shard count.
 
 ### Bundle size budget

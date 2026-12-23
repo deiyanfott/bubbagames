@@ -8,7 +8,7 @@ in #42, hero select before every attempt at King Karrot in #44, held key fixes i
 **On `main`** (at 043232a): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33) and the docs-only e2e skip
 (ADR 0011, second amendment, #40).
-**This phase:** a trial of running the local journeys in a container (ADR 0015, proposed
+**This phase:** agents run the local journeys in the pen-test container (ADR 0015, accepted
 2026-12-23), on `test/container-trial`.
 
 ## Local journeys in a container (ADR 0015)
@@ -17,14 +17,20 @@ Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
 
 - [x] User: approve the spike's `docker` commands for `qa-tester`, one host frame rate run and
       the temporary comment that times a rebuild (2026-12-23).
-- [x] J1 spike (`qa-tester`, 2026-12-23). Speed, memory and rebuild time pass. One journey fails
-      because of the container's font, so the ADR's rules say no-go.
+- [x] J1 spike (`qa-tester`, 2026-12-23). Speed, memory and rebuild time pass. One journey
+      failed because of the container's font.
 - [x] J1b that journey's tap point no longer depends on the font (4a77d3f). The recheck in the
       container passed: 10 of 10, then the full suite with no failures.
-- [ ] J2 all results are in ADR 0015 and every go rule passes. The user decides go or no-go, and
-      whether two shards may run side by side.
-- [ ] J3 to J9, only after a go: image label, guard pattern and hook tests (user approval),
-      agent rules, README, specs, a check of the instructions, review.
+- [x] J2 all results are in ADR 0015 and every go rule passes. The user said go on 2026-12-23,
+      with two shards of one run side by side.
+- [x] J3 image label in `docker/pen-test/Dockerfile` (`game-dev`).
+- [x] J4 guard pattern for the clean-up command, with hook tests (main session).
+- [x] J5 agent rules and `CLAUDE.md` (main session).
+- [x] J6 `README.md` (`game-dev`).
+- [x] J7 `docs/spec/deployment.md`, the `codebase-overview` skill and this file (`architect`).
+- [ ] J8 check the instructions by following only `testing.md` (`qa-tester`).
+- [ ] J9 `/review`, triage and `/spec-sync` (main session). Ask the user whether to include
+      `pen-tester`.
 
 ## Open items
 
@@ -122,9 +128,8 @@ Each item names the review or PR it came from. Finished work is under Finished p
 
 - [ ] A `fix(claude)` PR by the main session: `cat server.k*` and `cat <.env` pass the guard.
       Add hook tests (PR #42 review, sec #2, older gaps).
-- [ ] The `codebase-overview` skill still describes art before W1: it names
-      `useWorldBackgrounds` and says boot draws the enemies and tiles. The code has
-      `useWorldArt`, for all of a world's art (left over from W1, #29).
+- [x] The `codebase-overview` skill describes `useWorldArt`, for all of a world's art, instead
+      of the art before W1 (left over from #29, fixed 2026-12-23 with ADR 0015 step J7).
 
 ### CI and build
 
@@ -159,7 +164,7 @@ Each item names the review or PR it came from. Finished work is under Finished p
       `not_found_handling` in its own PR (PR #32 review, sec #1).
 - [ ] Run the local journeys in a container (user, 2026-12-21), because Chrome can't start
       inside the Claude Code sandbox: its single-instance lock fails with "Operation not
-      permitted". In trial, see This phase.
+      permitted". Steps J3 to J9 are under Local journeys in a container, above.
 
 ### Needs its own plan
 
