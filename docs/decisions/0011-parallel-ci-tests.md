@@ -841,8 +841,10 @@ by up to a minute.
 - **It fails safe.** The wrong number of weights stops every shard with an error. If a later
   Playwright drops the setting, the split goes back to equal counts: slower, but complete.
 - **Checked** in the code of Playwright 1.66.1, the version in the lockfile (`filterForShard` in its
-  runner and the option in its CLI). The docs don't mention the setting, so check it after each
-  Playwright bump. Playwright leaves tests that are always skipped out of the count, but CI counted
+  runner and the option in its CLI). The docs don't mention the setting, so `check` runs
+  `pnpm check:shards` on every run. It compares the shard lists with the full list and fails when a
+  test is in no shard or in two (PR #48 review, tests #3). It only lists tests and took 3.8 s
+  locally. Playwright leaves tests that are always skipped out of the count, but CI counted
   our 8 skipped journeys (58, 58, 57 and 57 in run 51267632452), so 230 is right. If a later version
   drops the setting for good, use option 5, with one job that runs everything not listed.
 - **Reports don't change.** The blob names, the merge and the check name `e2e` stay.
