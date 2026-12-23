@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Review lens for general code quality: correctness, readability, maintainability, conventions and conformance to docs/spec. Report only, never edits. Run via /review.
+description: 'Review lens for general code quality: correctness, readability, maintainability, conventions and conformance to docs/spec. Report only, never edits. Run via /review.'
 tools: Read, Grep, Glob
 model: opus
 color: blue

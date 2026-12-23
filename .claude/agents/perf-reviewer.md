@@ -1,6 +1,6 @@
 ---
 name: perf-reviewer
-description: Review lens for game performance and running cost: frame time, memory, startup and bundle size. Report only, never edits. Run via /review.
+description: 'Review lens for game performance and running cost: frame time, memory, startup and bundle size. Report only, never edits. Run via /review.'
 tools: Read, Grep, Glob
 model: opus
 color: orange
