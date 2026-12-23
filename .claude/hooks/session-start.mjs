@@ -29,13 +29,15 @@ function shorten(text) {
   return `${text.slice(0, MAX_STEP_CHARS).replace(/\s+\S*$/, '')} ...`;
 }
 
+const isUnticked = (line) => /^\s*- \[ \] /.test(line);
+
 /** The unticked steps, nested ones too, each on one line with the lines that continue it. */
 function openSteps(lines) {
   const steps = [];
   let isInStep = false;
   for (const line of lines) {
     if (/^\s*- /.test(line)) {
-      isInStep = /^\s*- \[ \] /.test(line);
+      isInStep = isUnticked(line);
       if (isInStep) steps.push(line.trimEnd());
     } else if (!line.trim()) {
       isInStep = false;
@@ -48,9 +50,15 @@ function openSteps(lines) {
 
 /** Unticked items, or the plain bullets of a group that uses no tick boxes. */
 function countOpen(lines) {
-  if (lines.some((l) => /^\s*- \[[ x]\] /.test(l)))
-    return lines.filter((l) => /^\s*- \[ \] /.test(l)).length;
+  if (lines.some((l) => /^\s*- \[[ x]\] /.test(l))) return lines.filter(isUnticked).length;
   return lines.filter((l) => l.startsWith('- ')).length;
+}
+
+/** The whole lines that fit in the given number of characters. */
+function fitLines(text, max) {
+  if (text.length <= max) return text;
+  const end = text.lastIndexOf('\n', max);
+  return end > 0 ? text.slice(0, end) : '';
 }
 
 /** What a new session needs from the text of docs/STATUS.md. */
@@ -66,22 +74,30 @@ export function summarise(markdown) {
     out.push(`Open steps of "${phase.title}":`, ...(steps.length > 0 ? steps : ['none']));
   }
 
-  out.push('');
+  const counts = [];
   const open = sections.find((s) => s.title === OPEN_ITEMS);
   if (open) {
-    const groups = splitAt(open.lines.join('\n'), /^#{3,4} (.+)$/).slice(1);
-    out.push(
+    const [loose, ...groups] = splitAt(open.lines.join('\n'), /^#{3,4} (.+)$/);
+    const looseCount = loose.lines.filter(isUnticked).length;
+    counts.push(
       `${OPEN_ITEMS} by group:`,
+      ...(looseCount > 0 ? [`- No group: ${looseCount}`] : []),
       ...groups.map((g) => `- ${g.title}: ${countOpen(g.lines)}`),
     );
   } else {
-    out.push(`The heading "${OPEN_ITEMS}" was not found in docs/STATUS.md, so nothing is counted.`);
+    counts.push(
+      `The heading "${OPEN_ITEMS}" was not found in docs/STATUS.md, so nothing is counted.`,
+    );
   }
 
-  const body = out.join('\n');
-  if (body.length + POINTER.length + 1 <= MAX_CHARS) return `${body}\n${POINTER}`;
-  const room = body.slice(0, MAX_CHARS - CUT.length - POINTER.length - 2);
-  return `${room.slice(0, room.lastIndexOf('\n'))}\n${CUT}\n${POINTER}`;
+  const whole = [...out, '', ...counts, POINTER].join('\n');
+  if (whole.length <= MAX_CHARS) return whole;
+  // A long phase must not push the counts out, so they get their room first. Three line breaks join
+  // the four parts.
+  const room = MAX_CHARS - CUT.length - POINTER.length - 3;
+  const keptCounts = fitLines(counts.join('\n'), room);
+  const keptSteps = fitLines(out.join('\n'), room - keptCounts.length);
+  return [keptSteps, CUT, keptCounts, POINTER].filter(Boolean).join('\n');
 }
 
 function main() {
