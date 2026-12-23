@@ -160,11 +160,21 @@ CI shard 2 as long as the test list is the same.
 
 ### Branch protection
 
-None is set today. When this was written the repo was private, and GitHub Free has no rulesets for
-private repos. It went public on 2026-12-21, so a ruleset is now possible and is an open question
-for the user (docs/STATUS.md). The planned ruleset requires `check` and `pr-title`. If it is set up
-later, require `e2e` as well. That is the gate job, so the name doesn't change with the shard
-count. Only the user can change this in GitHub settings.
+Set on 2026-12-23 at the user's request, as the ruleset "Protect main" on the default branch. The
+repo was private when this ADR was written, and GitHub Free has no rulesets for private repos. It
+went public on 2026-12-21.
+
+- Every change needs a pull request, merged by squash. No approval is required, because the only
+  maintainer can't approve their own PR.
+- `check`, `e2e` and `pr-title` must pass, and only GitHub Actions can report them. `e2e` is the gate
+  job, so the name doesn't change with the shard count.
+- A PR doesn't have to be up to date with `main`, which would rerun the journeys after every merge.
+- Force pushes to `main` and deleting it are blocked.
+- Nobody can bypass the rules, the owner included. In an emergency the owner turns the ruleset off in
+  Settings, Rules.
+
+Renaming one of the three jobs needs the ruleset changed too, or every PR waits for a check that never
+runs.
 
 ## Consequences
 
@@ -177,7 +187,7 @@ count. Only the user can change this in GitHub settings.
 - Editing a PR description starts a new run (the `edited` trigger, there before this ADR), and
   that now means three shards instead of one job. Fixed by the 2026-12-21 amendment.
 - If `e2e` becomes a required check, a gate that was skipped because the whole run was cancelled
-  counts as passing in GitHub. Close that gap before requiring it (STATUS).
+  counts as passing in GitHub. It is required since 2026-12-23, and the gap is open (STATUS).
 - A failure report is one merged HTML report, as now, plus a blob artifact per shard for a day.
 - Every journey must stand alone, because tests from one file can run on different runners. None
   depends on another today (checked above). A new journey that needs an earlier one's state fails

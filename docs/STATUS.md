@@ -136,9 +136,13 @@ Each item names the review or PR it came from. Finished work is under Finished p
       doesn't read (PR #40 review, tests #5).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches,
       `.claude/rules/testing.md`).
-- [ ] Before `e2e` becomes a required check: a gate skipped because the whole run was cancelled
-      counts as passing in GitHub. Make the gate fail or rerun in that case (PR #19 review, ADR
-      0011).
+- [ ] `e2e` is a required check now, and a gate skipped because the whole run was cancelled counts
+      as passing in GitHub. A new push starts a new run, so only a run cancelled by hand, which
+      takes write access, can slip through. Make the gate fail or rerun in that case (PR #19
+      review, ADR 0011).
+- [ ] CODEOWNERS for `.github/`, because a fork PR runs its own copy of the workflows. Only once
+      there is a second maintainer: GitHub doesn't let an author approve their own PR. Until then,
+      read any workflow change in a fork PR before merging it (PR #38 review, security #5).
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag, before the next pen
@@ -207,12 +211,6 @@ Open questions:
 - The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
   (283,258). It is mostly text and predates map select. No journey checks that screen. Leave
   it, or leave text out of the count (ADR 0014).
-- Branch protection: the repo went public on 2026-12-21, so rulesets are now available on
-  GitHub Free. Which ruleset to add is the user's decision. Proposed: squash only, require
-  `check`, `e2e` and `pr-title`, block force pushes and deletions. `e2e` is the gate job from
-  ADR 0011. With it, a CODEOWNERS file that makes `.github/` need the owner's review, because a
-  fork PR runs its own copy of the workflows
-  (docs/reviews/2026-12-21-ci-skip-ci-on-description-edits-fixes.md).
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
@@ -275,6 +273,8 @@ Items found done when this file was checked against the code:
 
 - [x] Cloudflare dashboard: the Worker's build command is `pnpm build` (confirmed by the user,
       2026-12-23).
+- [x] The `main` branch has a ruleset, "Protect main" (user, 2026-12-23). Details in ADR 0011,
+      Branch protection.
 
 ### Held keys, pause and blocked storage (`fix/held-keys-and-pause`)
 
