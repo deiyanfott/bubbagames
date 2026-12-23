@@ -12,6 +12,8 @@ the sandbox. This file is the only copy of the steps.
 
 ## Steps
 
+For more than one run, repeat steps 1 to 5 for each, then do step 6 once after the last.
+
 1. Make a new folder for each run, ending in `pt`: `<scratch>/<run>/pt`, where `<scratch>` is the
    full absolute path of the session's scratchpad. Write the script there, for example `run.sh`:
 
@@ -102,4 +104,5 @@ timeout 5m node /work/<name>.mjs 2>&1 | tee /work/run.log
 In the `.mjs` file, load Playwright with `createRequire`, as shown in `.claude/agents/pen-tester.md`,
 and open `http://localhost:5173/`. Wait for a scene with
 `page.waitForFunction(() => window.__game?.scene.isActive('Title'))`, and save screenshots to `/work`.
-The script passes only when the run command exits 0.
+The script passes only when the run command exits 0. If it fails and there is no `run.log`, Vite
+didn't start. Read `vite.log`.
