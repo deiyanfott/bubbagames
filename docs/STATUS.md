@@ -11,7 +11,7 @@ second amendment, #40).
 `feat/map-select` is merged (PR #41), PR B `feat/carrot-king` (PR #42, 668215d) and PR C
 `feat/final-hero-select`, hero select before every attempt at King Karrot (PR #44, 68195bb). The
 real-device check B7 is still open.
-**Now:** `fix/held-keys-and-pause`, planned below and not built yet.
+**Now:** `fix/held-keys-and-pause`, built and tested, with the review to come (plan below).
 
 ## Held keys, pause and blocked storage (`fix/held-keys-and-pause`)
 
@@ -40,7 +40,7 @@ Decisions:
 
 Steps, in order. H1 changes only `src/` files that aren't tests, and H2 only tests.
 
-- [ ] H1 `game-dev`: `src/controls.ts`, `src/scenes/PuzzleScene.ts`, `src/scenes/MenuScenes.ts`,
+- [x] H1 `game-dev` (322a7f7, 4ffdf27): `src/controls.ts`, `src/scenes/PuzzleScene.ts`, `src/scenes/MenuScenes.ts`,
       `src/scenes/GameScene.ts`, `src/constants.ts`.
   1. `PuzzleScene.onKey` returns first when `ev.repeat` is true.
   2. `PauseScene.create`: only the drawing depends on touch mode. The keys are added in both modes, and
@@ -55,7 +55,7 @@ Steps, in order. H1 changes only `src/` files that aren't tests, and H2 only tes
   - Check: `pnpm typecheck` and `pnpm lint` pass, and `pnpm check:bundle` after a build passes with
     the budget unchanged. In `pnpm test`, only failures that H2 fixes are allowed: the fake keys have
     no `on` yet, and coverage waits for the new tests.
-- [ ] H2 `test-writer`: `src/controls.test.ts`, `src/constants.test.ts`, `tests/e2e/levels.spec.ts`,
+- [x] H2 `test-writer` (f98ae97, about 6 s of journeys added): `src/controls.test.ts`, `src/constants.test.ts`, `tests/e2e/levels.spec.ts`,
       `tests/e2e/menus.spec.ts`, `tests/e2e/touch.spec.ts`, `tests/e2e/touch-king.spec.ts`.
   - Unit, bindings: `beforeEach` calls `resetBindings()` on the new working storage, which clears the
     memory copy, so no test-only export is needed. With all storage blocked, a changed key is still
