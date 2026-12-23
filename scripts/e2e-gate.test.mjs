@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const gate = join(repoRoot, 'scripts', 'e2e-gate.sh');
@@ -224,13 +224,15 @@ describe('the contract between ci-changes.sh and e2e-gate.sh', () => {
   });
 
   it('knows every decision ci-changes.sh can make', () => {
-    expect(new Set(decisions.map((set) => JSON.stringify(set)))).toEqual(
-      new Set([
-        '{"code":"true"}',
-        '{"code":"false","reason":"whole-pr"}',
-        '{"code":"false","reason":"incremental"}',
-      ]),
-    );
+    const known = [
+      { code: 'true' },
+      { code: 'false', reason: 'whole-pr' },
+      { code: 'false', reason: 'incremental' },
+    ];
+
+    // Both ways round, because toContainEqual does not mind the order of the keys.
+    for (const decision of decisions) expect(known).toContainEqual(decision);
+    for (const decision of known) expect(decisions).toContainEqual(decision);
   });
 
   it.each(decisions)('is green for the outputs %j once the shards have done their part', (set) => {
@@ -260,18 +262,22 @@ function readWorkflow(file) {
  */
 function jobs(text) {
   const body = text.slice(text.indexOf('\njobs:\n') + '\njobs:\n'.length);
+  // A job id may be quoted or carry a comment, and either way GitHub runs the job.
   return new Map(
-    body.split(/^(?= {2}[\w-]+:$)/m).flatMap((block) => {
-      const id = /^ {2}([\w-]+):$/m.exec(block);
-      return id ? [[id[1], block]] : [];
+    body.split(/^(?= {2}(?! |#)\S)/m).flatMap((block) => {
+      const id = /^ {2}(["']?)([\w-]+)\1:[ \t]*(?:#.*)?$/m.exec(block);
+      return id ? [[id[2], block]] : [];
     }),
   );
 }
 
+/** @param {string} job the text of one job */
+const stepsOf = (job) => job.split(/^(?= {6}- )/m).slice(1);
+
 describe('ci.yml gate wiring', () => {
   const ci = jobs(readWorkflow('ci.yml'));
   const e2e = ci.get('e2e') ?? '';
-  const steps = e2e.split(/^(?= {6}- )/m).slice(1);
+  const steps = stepsOf(e2e);
   const checkout = steps.find((step) => step.includes('uses: actions/checkout@')) ?? '';
   const decision = steps.find((step) => step.includes('scripts/e2e-gate.sh')) ?? '';
   const always = '${{ always() }}';
@@ -331,12 +337,109 @@ describe('ci.yml gate wiring', () => {
   });
 });
 
-describe('typescript-7-watch.yml', () => {
-  it('has no job that could answer for a required check', () => {
-    const all = jobs(readWorkflow('typescript-7-watch.yml'));
-    const names = [...all].flatMap(([id, block]) => [id, /^ {4}name: (.+)$/m.exec(block)?.[1]]);
+describe('ci.yml shard job', () => {
+  const shard = jobs(readWorkflow('ci.yml')).get('e2e-shard') ?? '';
+  const journeys = stepsOf(shard).filter((step) => step.includes('test:e2e'));
 
-    expect(all.size).toBeGreaterThan(0);
-    for (const required of ['check', 'e2e', 'pr-title']) expect(names).not.toContain(required);
+  it('cannot pass with a failed step or leave a shard out', () => {
+    expect(shard).not.toContain('continue-on-error');
+    expect(shard).not.toContain('exclude:');
+  });
+
+  it('runs its share of the journeys in one step, with nothing added to the command', () => {
+    expect(journeys).toHaveLength(1);
+    // The next line must be `env:`, or the command would carry on to a second line.
+    expect(journeys[0].split('\n').slice(0, 2)).toEqual([
+      '      - run: pnpm test:e2e --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}',
+      '        env:',
+    ]);
+  });
+
+  it('always runs that step, with the weights in its own env', () => {
+    expect(journeys[0]).not.toMatch(/^ {6}(?:- | {2})if:/m);
+    expect(journeys[0]).toMatch(/\n {8}env:\n {10}PWTEST_SHARD_WEIGHTS: '[\d:]+'\n/);
+  });
+
+  it('runs Playwright itself for test:e2e', () => {
+    const { scripts } = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+
+    expect(scripts['test:e2e']).toBe('playwright test');
+  });
+});
+
+describe('ci.yml check job', () => {
+  const check = jobs(readWorkflow('ci.yml')).get('check') ?? '';
+  const steps = stepsOf(check);
+  const lint = steps.find((step) => step.includes('name: Lint the workflows and shell scripts'));
+  const shards = steps.filter((step) => step.includes('check:shards'));
+
+  it('cannot pass with a failed step', () => {
+    expect(check).not.toContain('continue-on-error');
+  });
+
+  it('checks the hashes before it unpacks the linters', () => {
+    const hashAt = lint?.indexOf('sha256sum --check --strict') ?? -1;
+    const tarAt = lint?.search(/^ *tar /m) ?? -1;
+
+    expect(hashAt).toBeGreaterThan(-1);
+    expect(tarAt).toBeGreaterThan(hashAt);
+  });
+
+  it('runs both linters, within a time limit', () => {
+    expect(lint).toMatch(/^ {10}"\$tools\/actionlint" -shellcheck "\$shellcheck"$/m);
+    expect(lint).toMatch(/^ {10}"\$shellcheck" scripts\/\*\.sh$/m);
+    expect(lint).toMatch(/^ {8}timeout-minutes: \d+$/m);
+    expect(lint).not.toMatch(/^ {8}if:/m);
+  });
+
+  it('always checks that the shards cover every journey', () => {
+    const { scripts } = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+
+    expect(shards).toHaveLength(1);
+    expect(shards[0].trimEnd()).toBe('      - run: pnpm check:shards');
+    expect(scripts['check:shards']).toBe('bash scripts/check-shards.sh');
+  });
+});
+
+describe('required check names', () => {
+  const found = readdirSync(workflows)
+    .filter((file) => /\.ya?ml$/.test(file))
+    .flatMap((file) => {
+      const all = [...jobs(readWorkflow(file))];
+      // A workflow this can't read would otherwise pass as having no jobs.
+      if (all.length === 0) throw new Error(`No jobs found in ${file}`);
+      return all.map(([id, block]) => {
+        const name = /^ {4}name:[ \t]*(.+?)[ \t]*$/m.exec(block)?.[1];
+        return { file, check: name?.replace(/^(["'])(.*)\1$/, '$2') ?? id };
+      });
+    });
+
+  it('reads every job of ci.yml', () => {
+    expect([...jobs(readWorkflow('ci.yml')).keys()]).toEqual([
+      'check',
+      'changes',
+      'e2e-shard',
+      'e2e',
+    ]);
+  });
+
+  it.each([
+    ['check', 'ci.yml'],
+    ['e2e', 'ci.yml'],
+    ['pr-title', 'pr-title.yml'],
+  ])('has one job that answers for %s, in %s', (required, file) => {
+    expect(found.filter((job) => job.check === required)).toEqual([{ file, check: required }]);
+  });
+});
+
+describe('playwright.config.ts on CI', () => {
+  it('refuses test.only and keeps commit details and the diff out of reports', async () => {
+    vi.stubEnv('CI', '1');
+    vi.resetModules();
+
+    const { default: config } = await import('../playwright.config.ts');
+
+    expect(config.forbidOnly).toBe(true);
+    expect(config.captureGitInfo).toEqual({ commit: false, diff: false });
   });
 });
