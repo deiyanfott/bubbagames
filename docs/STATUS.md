@@ -9,7 +9,7 @@ in #42, hero select before every attempt at King Karrot in #44, held key fixes i
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), and the docs-only e2e skip (ADR 0011, second amendment, #40).
 **This phase:** balanced CI shards and a gate that survives a cancelled run (ADR 0011, third
-amendment, proposed 2026-12-23), on `ci/rebalance-and-gate`.
+amendment, accepted 2026-12-23), on `ci/rebalance-and-gate` (#48).
 
 ## Balanced shards and the gate (ADR 0011, third amendment)
 
@@ -17,16 +17,15 @@ Details, files and acceptance checks: the amendment's build brief. The user said
 
 - [x] L0 look-ups, tool versions and hashes (main session), and the user's yes to the plan and its
       workflow edits (2026-12-23).
-- [ ] L1 shard weights, so the slowest shard has about 9.4 min of tests instead of 13.3
-      (`game-dev`). Shard 1 took 13.9 and 14.0 min on the last two full runs.
-- [ ] L2 the `e2e` gate always reports, and its decision is in a tested script (`game-dev`, then
-      `test-writer`). Until then, a gate skipped by a cancelled run counts as passing. From the
-      PR #19 review and the PR #47 review, sec #8.
-- [ ] L3 two old comments in `ci.yml`, and the job `check` in `typescript-7-watch.yml` renamed
+- [x] L1 shard weights (`game-dev`). The first two runs took 8.3 to 10.5 and 6.2 to 8.1 min a shard. Runner speed
+      varies, so keep watching: over 12 min on two runs in a row means new weights.
+- [x] L2 the `e2e` gate always reports, and its decision is in a tested script (`game-dev`, then
+      `test-writer`). From the PR #19 review and the PR #47 review, sec #8.
+- [x] L3 two old comments in `ci.yml`, and the job `check` in `typescript-7-watch.yml` renamed
       (`game-dev`). PR #45 review, perf #1, and PR #47 review, code #9, sec #9.
-- [ ] L4 actionlint and shellcheck in `check`, pinned and checked by hash (`game-dev`). PR #40
+- [x] L4 actionlint and shellcheck in `check`, pinned and checked by hash (`game-dev`). PR #40
       review, tests #5.
-- [ ] L5 specs, this file and the coverage line in `testing.md` (`architect`, and the main session
+- [x] L5 specs, this file and the coverage line in `testing.md` (`architect`, and the main session
       for `.claude/`).
 - [ ] L6 proof on the PR, with a run cancelled by hand and a PR closed and reopened (main
       session).
@@ -157,7 +156,8 @@ the timing of the rest: ADR 0011, third amendment, The other items.
       lockfile.
 - [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
-      Docs only, never a probe of the live site. If they don't apply, decide on
+      Cloudflare's headers page for Workers static assets doesn't say either way (checked
+      2026-12-23). Docs only, never a probe of the live site. If they don't apply, decide on
       `not_found_handling` in its own PR (PR #32 review, sec #1).
 
 ### Needs its own plan
