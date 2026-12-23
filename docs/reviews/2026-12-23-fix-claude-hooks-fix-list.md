@@ -1,8 +1,8 @@
 # Fix list: the hooks branch (2026-12-23)
 
 Triage of docs/reviews/2026-12-23-fix-claude-hooks.md (draft PR #50, `fix/claude-hooks` at 79fcade).
-Plan: docs/reviews/2026-12-23-claude-hooks-plan.md. **Nothing here is approved yet.** The main session
-builds it after the user's yes.
+Plan: docs/reviews/2026-12-23-claude-hooks-plan.md. **Approved by the user on 2026-12-24.** The main
+session built V1 to V6 the same day, and each break was caught.
 
 Of 28 findings (9 medium, 19 low), 21 are FIX NOW, 2 are FIX LATER and 5 are WON'T FIX. All 9 medium
 ones are FIX NOW. Merging the duplicates (code #6 with sec #1 and #4, and tests #7 with #8) leaves 18
@@ -158,6 +158,14 @@ Findings: tests #3, #13.
 2. **After V1:** `pnpm lint` in the background shows its output while it runs, and `pnpm typecheck` in
    the foreground is still trimmed.
 3. **After V2:** a new session shows the counts.
+
+**Results (2026-12-24):**
+
+- The wait works. The real Stop input named the running agent: the hook skipped in 0.09 seconds, showed
+  its message and stored no pass. At the next stop, with only a background shell at work, all checks
+  ran and the pass was stored.
+- A background `pnpm lint` ran unwrapped, and `pnpm typecheck` in the foreground was trimmed.
+- The resumed session showed the counts, and the new version prints them for the real STATUS.md.
 
 Acceptance for all steps: `pnpm test:hooks`, `pnpm lint` and `pnpm format:check` pass, and CI is green.
 

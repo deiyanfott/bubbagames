@@ -10,8 +10,8 @@ beside the game in #49.
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
-**This phase:** hooks that work in zsh and don't raise false alarms, on `fix/claude-hooks`. Built
-and reviewed. The fix list waits for the user.
+**This phase:** hooks that work in zsh and don't raise false alarms, on `fix/claude-hooks`. Built,
+reviewed and fixed. `/spec-sync` is next.
 
 ## Hooks (`fix/claude-hooks`)
 
@@ -30,7 +30,7 @@ Owner of every step: the main session, because `.claude/**` edits need the user'
 - [ ] U8 try each hook in a new session, `/review`, `/spec-sync` and the PR (draft #50). The review
       is in (CONCERNS, docs/reviews/2026-12-23-fix-claude-hooks.md) and triaged: 21 fix now, 2 later,
       5 won't fix. Steps V1 to V6 are in docs/reviews/2026-12-23-fix-claude-hooks-fix-list.md and
-      wait for the user's yes
+      are built and tried (user's yes, 2026-12-24). Still to do: `/spec-sync`
 
 ## Open items
 
