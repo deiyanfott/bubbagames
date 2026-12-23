@@ -10,7 +10,7 @@ the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents 
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
 **This phase:** touches beside the game, touch polish and new shard weights, built on
-`fix/touch-letterbox-and-polish` (PR #49). The review fixes are built. Left are O4 and O7 (N9).
+`fix/touch-letterbox-and-polish` (PR #49). The review fixes are built. Left is O7 (N9).
 
 ## Touches beside the game and polish (ADR 0016)
 
@@ -21,9 +21,11 @@ are in ADR 0011 (New weights). PR title:
 full CI run. No new stored data and no network.
 
 Results with the review fixes (2026-12-23): 1386 unit tests with 100% coverage, and 17 more journeys
-(230 to 247). The bundle is 472.35 kB of 519, and the game code 65.87 kB of 72. The container run of
-these fixes is still open (O4). Before the review, the full suite of 243 had 235 passed, 8 skipped
-and 0 failed in the container.
+(230 to 247). The bundle is 472.35 kB of 519, and the game code 65.87 kB of 72. In the
+container the full suite had 239 passed, 8 skipped and 0 failed, and `touch-letterbox` passed three
+times. At 66 ms a frame one of the 50 touch and menu journeys failed, because the level name had
+faded before the test paused. The test now shows the name itself (209bfdf), and the banner journeys
+passed five times at 66 ms.
 
 - [x] N0 the user approved the plan on 2026-12-23: no jump from the bars, and the hangman keys and
       the result objects are dropped.
@@ -82,7 +84,7 @@ and 0 failed in the container.
   - [x] O1 one finger on the joystick at a time, SPECIAL's new press, comments (`game-dev`, 4738e35)
   - [x] O2 unit tests (`test-writer`)
   - [x] O3 journeys, 243 to 247 tests (`test-writer`)
-  - [ ] O4 container run, also on slow frames (`qa-tester`)
+  - [x] O4 container run, also on slow frames (`qa-tester`)
   - [x] O5 shard weights for the new count, 48:50:75:74 (`game-dev`)
   - [x] O6 docs: the rule, wording, shard times and new weights (`architect`)
   - [ ] O7 `/spec-sync` and the push (main session)

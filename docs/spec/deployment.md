@@ -66,9 +66,9 @@ still runs in exactly one shard, new ones included. The one run with the same cu
 four tests, took 8.3 to 9.0 minutes a shard job, set-up included (51339301151, ADR 0011, New
 weights). Runner speed varies: with the first weights the slowest shard job took between 8.1 and
 13.4 minutes. When a shard passes 12 minutes on two runs in a row (ADR 0014, B5 and B6 results) or
-the whole run passes 15 minutes, work out new weights first. If that happens with these weights, ask the user
-about a fifth shard. Playwright doesn't document the setting, so `pnpm check:shards` lists the tests
-in `check` and fails when one is in no shard or in two.
+the whole run passes 15 minutes, work out new weights first. If that happens with these weights, ask
+the user about a fifth shard. Playwright doesn't document the setting, so `pnpm check:shards` lists
+the tests in `check` and fails when one is in no shard or in two.
 
 The shards run only when a change touches code (ADR 0011, amendment 2026-12-19). `changes` sets
 `code=false` when every changed file is under `docs/`, `.claude/` or `docker/`, a `*.md` file,
