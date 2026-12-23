@@ -154,7 +154,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # With equal test counts the slowest shard had 13.3 min of tests (run 51267632452). The weights
-    # below aim at about 8.5 min a shard by median run times, plus under a minute of set-up
+    # below aim at about 9 min a shard by median run times, plus under a minute of set-up
     # (ADR 0011).
     timeout-minutes: 20
     strategy:
