@@ -93,9 +93,9 @@ Steps, in order. H1 changes only `src/` files that aren't tests, and H2 only tes
 - [ ] H3 main session: `/review`, triage by `architect`, then `/spec-sync`. Update the
       `codebase-overview` skill only if its `src/controls.ts` row needs it. Review and triage are done
       (docs/reviews/2026-12-23-held-keys-and-pause-fixes.md):
-  - [ ] J1 `game-dev`: a quit key that is never also a pause or sound key, a key check in `assignKey`, doc
+  - [x] J1 `game-dev` (18a6a2b): a quit key that is never also a pause or sound key, a key check in `assignKey`, doc
         comments and the README row.
-  - [ ] J2 `test-writer`: tests for J1, the sound key after the gold prompt, key-up in the fake keys, and
+  - [x] J2 `test-writer` (351539e): tests for J1, the sound key after the gold prompt, key-up in the fake keys, and
         proof that repeats reach the puzzles.
   - [x] J3 architect: privacy.md, controls.md and this file.
   - [ ] J4 main session: `/spec-sync`.
