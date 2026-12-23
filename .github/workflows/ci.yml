@@ -154,7 +154,8 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # With equal test counts the slowest shard had 13.3 min of tests (run 51267632452). The weights
-    # below aim at about 9.5 min a shard, plus under a minute of set-up (ADR 0011).
+    # below aim at about 8.5 min a shard by median run times, plus under a minute of set-up
+    # (ADR 0011).
     timeout-minutes: 20
     strategy:
       # One failing shard must not cancel the others, or the merged report would be incomplete.
@@ -180,7 +181,7 @@ jobs:
         env:
           # Test counts per shard, chosen from run times so the shards take about as long as each
           # other (figures in ADR 0011). Every test still runs.
-          PWTEST_SHARD_WEIGHTS: '40:41:68:81'
+          PWTEST_SHARD_WEIGHTS: '45:47:64:74'
       # The blob report holds the traces of failed journeys. Artifact names must be unique per
       # shard, and the blobs only need to live long enough for the gate job to merge them.
       - name: Keep the blob report for merging
