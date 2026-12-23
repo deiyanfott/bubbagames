@@ -55,9 +55,8 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
           the Title row and the arena HUD (user, 2026-12-23) (f123ed3, 44a7b43).
     - [x] H2 `test-writer`: journey checks, and the sixth clear with storage blocked (cc1dc86).
     - [x] H3 architect: docs that follow H1 and H2.
-  - [ ] Check shard 1 on the next full CI run. It took 14.2 min on run 51221315524, over the 12 min
-        mark, with no retries. The PR adds about 14 s to it locally, so a slow runner is likely. Two
-        runs in a row over 12 min mean another look at the shards (ADR 0014, B5 and B6 results).
+  - [x] Shard 1 checked: 14.2 min on run 51221315524 was a slow runner. The next full run, 51229432133,
+        took 9.4 min with all the new journeys (220 passed, 7 skipped, no retries).
 - [ ] PR B (`feat/carrot-king`), merged as #42 (668215d), open items only on real devices:
   - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
         him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
