@@ -743,17 +743,19 @@ export class SelectScene extends Phaser.Scene {
         g.lineStyle(2, 0x1a1a2e).strokeRect(190 + p * 34, 296 + i * 28, 28, 16);
       }
     });
+    const isFinal = this.data2.mode === 'final';
+    // The final arena has no ice or water, so their speed notes are left off there.
     const extra = [
       c.iceSpeed ? `Speed on ice: ${c.iceSpeed}` : '',
       c.waterSpeed ? `Speed in water: ${c.waterSpeed}` : '',
     ]
       .filter(Boolean)
       .join('.  ');
+    const blurb = isFinal ? (c.finalBlurb ?? c.blurb) : c.blurb + (extra ? `  ${extra}.` : '');
     // Strong and weak worlds don't count in the final fight, so listing them would mislead.
-    const affinity =
-      this.data2.mode === 'final'
-        ? 'No hero is strong or weak in this fight.'
-        : `Strong in: ${c.strong.map((m) => MAP_TITLES[m]).join(', ')}.   Weak in: ${c.weak.map((m) => MAP_TITLES[m]).join(', ')}.`;
+    const affinity = isFinal
+      ? 'No hero is strong or weak in this fight.'
+      : `Strong in: ${c.strong.map((m) => MAP_TITLES[m]).join(', ')}.   Weak in: ${c.weak.map((m) => MAP_TITLES[m]).join(', ')}.`;
     this.info.setText(
       [
         'SPEED',
@@ -767,7 +769,7 @@ export class SelectScene extends Phaser.Scene {
         touchOnly
           ? `SPECIAL:  ${c.specialName}`
           : `SPECIAL [${keysLabel(this.binds, 'special')}]:  ${c.specialName}`,
-        c.blurb + (extra ? `  ${extra}.` : ''),
+        blurb,
         affinity,
       ].join('\n'),
     );

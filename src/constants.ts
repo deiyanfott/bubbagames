@@ -110,6 +110,11 @@ export interface CharDef {
   /** Maps where this character takes extra damage. */
   weak: MapId[];
   blurb: string;
+  /**
+   * Shown instead of `blurb` on the final fight's hero select. Set for heroes whose `blurb` is about
+   * worlds, which would contradict that screen's "No hero is strong or weak in this fight."
+   */
+  finalBlurb?: string;
 }
 
 export const CHARACTERS: CharDef[] = [
@@ -124,6 +129,7 @@ export const CHARACTERS: CharDef[] = [
     strong: ['desert', 'forest'],
     weak: ['tundra', 'coral'],
     blurb: 'Tough in the desert and the forest. Ice and water are its weakness.',
+    finalBlurb: 'Strong bite, but has to get close.',
   },
   {
     id: 'penguin',
@@ -138,6 +144,7 @@ export const CHARACTERS: CharDef[] = [
     strong: ['tundra', 'coral'],
     weak: ['desert', 'forest'],
     blurb: 'Zooms on ice and loves the sea. Heat is its weakness.',
+    finalBlurb: 'Slow on foot, but charges in fast.',
   },
   {
     id: 'fairy',
