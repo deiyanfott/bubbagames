@@ -31,6 +31,7 @@ const {
   keysLabel,
   loadBindings,
   moveLabel,
+  pauseQuitKey,
   resetBindings,
   saveBindings,
 } = await import('./controls');
@@ -233,6 +234,22 @@ describe('assignKey', () => {
   });
 });
 
+describe('assignKey with a code that is not a key', () => {
+  it.each([0, 512, 2.5])('refuses %s and changes nothing', (code) => {
+    const b = fresh();
+
+    expect(assignKey(b, 'attack', 0, code)).toBe("That key can't be used");
+    expect(b).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it.each([1, 511])('accepts %i, the edge of the range', (code) => {
+    const b = fresh();
+
+    expect(assignKey(b, 'attack', 0, code)).toBeNull();
+    expect(b.attack[0]).toBe(code);
+  });
+});
+
 describe('assignKey with keys in the second slot', () => {
   it('refuses to take the only key of an action held in its second slot', () => {
     const b = fresh();
@@ -375,6 +392,42 @@ describe('bindings while storage will not take a change', () => {
   });
 });
 
+describe('pauseQuitKey', () => {
+  const taken = (pause: (number | null)[], mute: (number | null)[]) => {
+    const b = fresh();
+    b.pause = [pause[0] ?? null, pause[1] ?? null];
+    b.mute = [mute[0] ?? null, mute[1] ?? null];
+    return b;
+  };
+
+  it('is X with the default bindings', () => {
+    expect(pauseQuitKey(fresh())).toBe(KC.X);
+  });
+
+  it.each([
+    ['X is a pause key', [KC.X], [KC.N], KC.BACKSPACE],
+    ['X is a sound key', [KC.P], [null, KC.X], KC.BACKSPACE],
+    ['one action holds X and Backspace', [KC.X, KC.BACKSPACE], [KC.N], KC.Z],
+    ['X and Backspace are split over pause and sound', [KC.BACKSPACE], [KC.X], KC.Z],
+    ['X, Backspace, Z and C are taken', [KC.X, KC.BACKSPACE], [KC.Z, KC.C], KC.V],
+  ])('moves to the next free key when %s', (_case, pause, mute, quitKey) => {
+    expect(pauseQuitKey(taken(pause, mute))).toBe(quitKey);
+  });
+
+  it('ignores a key bound to another action, which the pause menu does not read', () => {
+    const b = fresh();
+    b.jump = [KC.X, null];
+
+    expect(pauseQuitKey(b)).toBe(KC.X);
+  });
+
+  it('avoids pause keys that were saved before', () => {
+    storage.setItem(STORE, JSON.stringify({ pause: [KC.X, KC.BACKSPACE] }));
+
+    expect(pauseQuitKey(loadBindings())).toBe(KC.Z);
+  });
+});
+
 /** A stand-in Phaser key with the flags and the 'down' event the code reads. */
 class FakeKey {
   isDown = false;
@@ -396,6 +449,13 @@ class FakeKey {
     this.listeners.forEach((listener) => {
       listener();
     });
+  }
+
+  /** A browser keyup. Like Phaser, it drops a press nobody has read. */
+  up() {
+    this.isDown = false;
+    this.downOnce = false;
+    this.upOnce = true;
   }
 }
 
@@ -497,6 +557,21 @@ describe('ActionKeys and a key held since before the scene started', () => {
     key.down();
     key.down(true);
     key.down(true);
+
+    expect(ctl.pressed(action)).toBe(true);
+    expect(ctl.pressed(action)).toBe(false);
+  });
+
+  it.each([
+    ['pause', KC.P],
+    ['mute', KC.N],
+  ] as const)('counts the %s key again once it is let go and pressed', (action, code) => {
+    const { ctl, key } = press(code);
+    key.down(true);
+    expect(ctl.pressed(action)).toBe(false);
+
+    key.up();
+    key.down();
 
     expect(ctl.pressed(action)).toBe(true);
     expect(ctl.pressed(action)).toBe(false);

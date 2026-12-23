@@ -37,14 +37,26 @@ async function placeHero(page: Page, where: 'totem' | 'exit') {
 }
 
 /**
- * Sends the browser's key repeat of keys that are already down. Playwright marks a second `down`
- * of a held key as a repeat.
+ * Sends the browser's key repeat of keys that are already down, and returns how many repeats
+ * reached the page while the puzzle was open. A check that they changed nothing means nothing if
+ * none arrived. Playwright marks a second `down` of a held key as a repeat.
  */
-async function repeatKeys(page: Page, ...keys: string[]) {
+async function repeatKeys(page: Page, ...keys: string[]): Promise<number> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __repeats?: number };
+    if (w.__repeats === undefined) {
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat && window.__game.scene.isActive('Puzzle'))
+          w.__repeats = (w.__repeats ?? 0) + 1;
+      });
+    }
+    w.__repeats = 0;
+  });
   for (let i = 0; i < 3; i++) {
     for (const key of keys) await page.keyboard.down(key);
     await waitFrames(page, 2);
   }
+  return page.evaluate(() => (window as unknown as { __repeats: number }).__repeats);
 }
 
 /** The riddle on screen: the highlighted option, the right one and how the player is doing. */
@@ -187,7 +199,7 @@ test('solving the riddle opens the gate, a wrong answer costs one hit and held k
   await placeHero(page, 'totem');
   await page.keyboard.down('d');
   await waitForScene(page, 'Puzzle');
-  await repeatKeys(page, 'Space', 'd');
+  expect(await repeatKeys(page, 'Space', 'd')).toBeGreaterThan(0);
   expect(await riddleState(page)).toMatchObject({ choice: 0, busy: false, mistakes: 0 });
   await page.keyboard.up('Space');
   await page.keyboard.up('d');
@@ -206,7 +218,7 @@ test('solving the riddle opens the gate, a wrong answer costs one hit and held k
     undefined,
     { timeout: GAME_WAIT_MS },
   );
-  await repeatKeys(page, wrong);
+  expect(await repeatKeys(page, wrong)).toBeGreaterThan(0);
   const next = await riddleState(page);
   expect(next).toMatchObject({ busy: false, mistakes: 1 });
   await page.keyboard.up(wrong);
@@ -259,7 +271,7 @@ test('hangman is solved by typing fast, and D held from the walk guesses nothing
   await placeHero(page, 'totem');
   await page.keyboard.down('d');
   await waitForScene(page, 'Puzzle');
-  await repeatKeys(page, 'd');
+  expect(await repeatKeys(page, 'd')).toBeGreaterThan(0);
   expect((await puzzleState(page)).guessed).toBe(0);
   await page.keyboard.up('d');
   const word = await page.evaluate(

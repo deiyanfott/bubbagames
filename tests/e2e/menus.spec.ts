@@ -176,9 +176,48 @@ test('a gold power-up offers a hero switch, and NO keeps the current hero', asyn
   });
   await holdUntil(page, 'd', () => window.__game.scene.isActive('Select'));
   await waitForScene(page, 'Select');
-  await press(page, 'n');
+  // N answers NO and stays down into the level, where its repeats must not turn the sound off.
+  await page.keyboard.down('n');
   await waitForScene(page, 'Game');
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down('n');
+    await waitFrames(page, 2);
+  }
   expect((await gameSnapshot(page)).hero).toBe('ant');
+  await press(page, 'p');
+  await waitForScene(page, 'Pause');
+  expect(await pauseHint(page)).toContain('SOUND ON');
+  await press(page, 'p');
+  await waitForScene(page, 'Game');
+  await page.keyboard.up('n');
+
+  // A new press of N still works.
+  await press(page, 'n');
+  await press(page, 'p');
+  await waitForScene(page, 'Pause');
+  expect(await pauseHint(page)).toContain('SOUND OFF');
+});
+
+test('with X and Backspace both pausing, the pause screen quits with Z', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('bubbagames.controls.v1', JSON.stringify({ pause: [88, 8] }));
+  });
+  await openGame(page, '?map=desert&level=1&char=ant');
+  await waitForScene(page, 'Game');
+
+  await press(page, 'x');
+  await waitForScene(page, 'Pause');
+  expect(await pauseHint(page)).toMatch(/Z - QUIT TO TITLE$/);
+  await press(page, 'Backspace');
+  await waitForScene(page, 'Game');
+  await waitFrames(page);
+  expect(await activeScenes(page)).toEqual(['Game']);
+  await press(page, 'x');
+  await waitForScene(page, 'Pause');
+  await press(page, 'z');
+  await waitForScene(page, 'Title');
+
+  expect(await activeScenes(page)).toEqual(['Title']);
 });
 
 test('a gold power-up switches to another hero', async ({ page }) => {
@@ -374,6 +413,17 @@ async function expectZoomAllowed(page: Page) {
       page.evaluate(() => (window as unknown as { __zoom: Record<string, boolean> }).__zoom),
     )
     .toEqual({ key: false, wheel: false });
+}
+
+/** The pause screen's line that lists its keys, in keyboard mode. */
+async function pauseHint(page: Page): Promise<string | undefined> {
+  return page.evaluate(() =>
+    window.__game.scene
+      .getScene('Pause')
+      .children.list.filter((o) => o.type === 'Text')
+      .map((o) => (o as unknown as { text: string }).text)
+      .find((t) => t.includes('QUIT TO TITLE')),
+  );
 }
 
 /** The Title's line that lists the player's keys. */
