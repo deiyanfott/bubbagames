@@ -40,10 +40,24 @@ export const style = (
 
 const C = Phaser.Input.Keyboard.KeyCodes;
 
-/** Shared keyboard helper: arrows/WASD to move, Enter/Space/J to confirm, Esc to go back. */
+/**
+ * Adds a key for a menu or prompt that reads it with `JustDown`. A key held since before the screen
+ * opened does nothing until it is pressed again.
+ */
+function menuKey(scene: Phaser.Scene, code: number) {
+  const key = keyboardOf(scene).addKey(code);
+  // Each screen gets new Key objects, so the browser's repeat of a held key looks like a first press
+  // to Phaser. It is read and thrown away as it arrives, which leaves no JustDown to fire later and
+  // keeps a real press that is followed by repeats in the same frame.
+  key.on('down', () => {
+    if (key.originalEvent.repeat) Phaser.Input.Keyboard.JustDown(key);
+  });
+  return key;
+}
+
+/** Shared keyboard helper: arrows/WASD to move, Enter/Space to confirm, Esc to go back. */
 export function menuKeys(scene: Phaser.Scene) {
-  const kb = keyboardOf(scene);
-  const k = (c: number) => kb.addKey(c);
+  const k = (c: number) => menuKey(scene, c);
   const keys = {
     up: [k(C.UP), k(C.W)],
     down: [k(C.DOWN), k(C.S)],
@@ -52,7 +66,10 @@ export function menuKeys(scene: Phaser.Scene) {
     ok: [k(C.ENTER), k(C.SPACE)],
     back: [k(C.ESC)],
   };
-  return (name: keyof typeof keys) => keys[name].some((key) => Phaser.Input.Keyboard.JustDown(key));
+  // Every key of the action is read before deciding, or a second key pressed in the same frame
+  // would still count on the next one.
+  return (name: keyof typeof keys) =>
+    keys[name].map((key) => Phaser.Input.Keyboard.JustDown(key)).some(Boolean);
 }
 
 export function backdrop(scene: Phaser.Scene, map: MapId = 'desert') {
@@ -329,7 +346,14 @@ export class TitleScene extends Phaser.Scene {
     const save = loadProgress();
     switch (key) {
       case 'continue':
-        if (save?.map && save.level)
+        if (save?.map === FINAL_MAP)
+          this.scene.start('Select', {
+            mode: 'final',
+            current: save.character,
+            difficulty: this.difficulty,
+            cleared: save.cleared,
+          });
+        else if (save?.map && save.level)
           this.scene.start('Game', {
             map: save.map,
             level: save.level,
@@ -469,11 +493,46 @@ export class TitleScene extends Phaser.Scene {
   }
 }
 
-interface SelectData {
-  mode: 'new' | 'switch';
-  difficulty: Difficulty;
-  current?: CharId;
-}
+/**
+ * Why hero select is open: a new game, the gold power-up's switch over a paused level, or the
+ * choice before each attempt at the final fight (ADR 0014, amendment 11).
+ */
+type SelectData = { difficulty: Difficulty } & (
+  | { mode: 'new' }
+  | { mode: 'switch'; current: CharId }
+  | { mode: 'final'; current: CharId; cleared: readonly MapId[]; score?: number }
+);
+
+/** The heading above the hero cards and the hint below them, in each mode. */
+const SELECT_TEXT: Record<
+  SelectData['mode'],
+  { title: string; subtitle: string; keyboardHint: string; touchHint: string }
+> = {
+  new: {
+    title: 'CHOOSE YOUR HERO',
+    subtitle: 'You keep this hero from world to world. A gold power-up lets you switch.',
+    keyboardHint: 'LEFT / RIGHT to choose    ENTER to start    ESC to go back',
+    touchHint: 'Tap a hero, then tap it again to start',
+  },
+  switch: {
+    title: 'CHOOSE YOUR NEW HERO',
+    subtitle: 'You keep your life bar and lives. Take your time.',
+    keyboardHint: 'LEFT / RIGHT to choose    ENTER to confirm    ESC to keep your current hero',
+    touchHint: 'Tap a hero, then tap it again to switch',
+  },
+  final: {
+    title: 'ONE LAST FIGHT. CHOOSE YOUR HERO',
+    subtitle: 'You start with a full life bar and full lives. Take your time.',
+    keyboardHint: 'LEFT / RIGHT to choose    ENTER to start    ESC to go to the title',
+    touchHint: 'Tap the highlighted hero to start, or tap another to pick it',
+  },
+};
+
+/**
+ * The final fight's hero select follows a boss fight, and Space is both jump and confirm, so a
+ * confirm this soon after the screen opens is taken as a player still jumping.
+ */
+const FINAL_CONFIRM_DELAY_MS = 500;
 
 export class SelectScene extends Phaser.Scene {
   private index = 0;
@@ -488,6 +547,8 @@ export class SelectScene extends Phaser.Scene {
   private chooser: Phaser.GameObjects.GameObject[] = [];
   private confirmUi: Phaser.GameObjects.GameObject[] = [];
   private yesNo = 0; // 0 = yes, 1 = no
+  /** False while a confirm would be too soon after the final fight's hero select opened. */
+  private confirmReady = true;
   private buttons: { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[] = [];
   private yKey!: Phaser.Input.Keyboard.Key;
   private binds = loadBindings();
@@ -499,7 +560,8 @@ export class SelectScene extends Phaser.Scene {
 
   init(data: SelectData) {
     this.data2 = data;
-    this.index = data.current ? CHARACTERS.findIndex((c) => c.id === data.current) : 0;
+    this.index = data.mode === 'new' ? 0 : CHARACTERS.findIndex((c) => c.id === data.current);
+    this.confirmReady = data.mode !== 'final';
     this.step = data.mode === 'switch' ? 'confirm' : 'choose';
     this.binds = loadBindings();
     this.yesNo = 0;
@@ -513,30 +575,24 @@ export class SelectScene extends Phaser.Scene {
     const sw = this.data2.mode === 'switch';
     if (sw) this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.93).setOrigin(0);
     else {
-      useWorldArt(this, MENU_WORLDS);
+      // The final fight's screen draws only its backdrop's world, to save memory on every retry.
+      useWorldArt(this, this.data2.mode === 'final' ? ['desert'] : MENU_WORLDS);
       backdrop(this, 'desert');
     }
+    if (this.data2.mode === 'final') {
+      log.info('scene', 'final select open', { hero: this.data2.current });
+      this.time.delayedCall(FINAL_CONFIRM_DELAY_MS, () => {
+        this.confirmReady = true;
+      });
+    }
+    const text = SELECT_TEXT[this.data2.mode];
+    const current = this.data2.mode === 'new' ? undefined : this.data2.current;
     const track = <T extends Phaser.GameObjects.GameObject>(o: T) => {
       this.chooser.push(o);
       return o;
     };
-    track(
-      this.add
-        .text(W / 2, 40, sw ? 'CHOOSE YOUR NEW HERO' : 'CHOOSE YOUR HERO', style(30, '#fee761'))
-        .setOrigin(0.5),
-    );
-    track(
-      this.add
-        .text(
-          W / 2,
-          76,
-          sw
-            ? 'You keep your life bar and lives. Take your time.'
-            : 'You keep this hero for the whole game (a gold power-up lets you switch).',
-          style(14, '#c0cbdc'),
-        )
-        .setOrigin(0.5),
-    );
+    track(this.add.text(W / 2, 40, text.title, style(30, '#fee761')).setOrigin(0.5));
+    track(this.add.text(W / 2, 76, text.subtitle, style(14, '#c0cbdc')).setOrigin(0.5));
     this.cards = CHARACTERS.map((c, i) => {
       const x = 95 + i * 154;
       const box = this.add.rectangle(0, 0, 136, 150, 0x1a1a2e, 0.85).setStrokeStyle(3, 0x5a6988);
@@ -550,7 +606,7 @@ export class SelectScene extends Phaser.Scene {
       }
       const img = this.add.image(0, -14, `${c.id}_big`).setScale(0.75);
       const name = this.add
-        .text(0, 54, c.name + (sw && c.id === this.data2.current ? ' (NOW)' : ''), style(16))
+        .text(0, 54, c.name + (c.id === current ? ' (NOW)' : ''), style(16))
         .setOrigin(0.5);
       return track(this.add.container(x, CARD_Y, [box, img, name]));
     });
@@ -563,13 +619,7 @@ export class SelectScene extends Phaser.Scene {
         style(16, '#ffffff', { lineSpacing: 6, wordWrap: { width: 820 } }),
       ),
     );
-    const hint = touchOnly
-      ? sw
-        ? 'Tap a hero, then tap it again to switch'
-        : 'Tap a hero, then tap it again to start'
-      : sw
-        ? 'LEFT / RIGHT to choose    ENTER to confirm    ESC to keep your current hero'
-        : 'LEFT / RIGHT to choose    ENTER to start    ESC to go back';
+    const hint = touchOnly ? text.touchHint : text.keyboardHint;
     track(this.add.text(W / 2, H - 14, hint, style(14, '#c0cbdc')).setOrigin(0.5));
     if (touchOnly) {
       const back = tapButton(
@@ -587,16 +637,16 @@ export class SelectScene extends Phaser.Scene {
       track(back.zone);
     }
     this.pressed = menuKeys(this);
-    this.yKey = keyboardOf(this).addKey(C.Y);
-    this.nKey = keyboardOf(this).addKey(C.N);
+    this.yKey = menuKey(this, C.Y);
+    this.nKey = menuKey(this, C.N);
     if (sw) this.buildConfirm();
     this.showStep();
     this.refresh();
   }
 
   private buildConfirm() {
-    // The confirm step only runs in switch mode, which always passes the current hero.
-    const cur = charById(this.data2.current ?? 'ant');
+    if (this.data2.mode !== 'switch') return;
+    const cur = charById(this.data2.current);
     const ui = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       this.confirmUi.push(o);
       return o;
@@ -695,13 +745,19 @@ export class SelectScene extends Phaser.Scene {
         g.lineStyle(2, 0x1a1a2e).strokeRect(190 + p * 34, 296 + i * 28, 28, 16);
       }
     });
+    const isFinal = this.data2.mode === 'final';
     const extra = [
       c.iceSpeed ? `Speed on ice: ${c.iceSpeed}` : '',
       c.waterSpeed ? `Speed in water: ${c.waterSpeed}` : '',
     ]
       .filter(Boolean)
       .join('.  ');
-    const affinity = `Strong in: ${c.strong.map((m) => MAP_TITLES[m]).join(', ')}.   Weak in: ${c.weak.map((m) => MAP_TITLES[m]).join(', ')}.`;
+    // The final arena has no ice or water, so the speed notes are left off there.
+    const blurb = isFinal ? (c.finalBlurb ?? c.blurb) : c.blurb + (extra ? `  ${extra}.` : '');
+    // Strong and weak worlds don't count in the final fight, so listing them would mislead.
+    const affinity = isFinal
+      ? 'No hero is strong or weak in this fight.'
+      : `Strong in: ${c.strong.map((m) => MAP_TITLES[m]).join(', ')}.   Weak in: ${c.weak.map((m) => MAP_TITLES[m]).join(', ')}.`;
     this.info.setText(
       [
         'SPEED',
@@ -715,7 +771,7 @@ export class SelectScene extends Phaser.Scene {
         touchOnly
           ? `SPECIAL:  ${c.specialName}`
           : `SPECIAL [${keysLabel(this.binds, 'special')}]:  ${c.specialName}`,
-        c.blurb + (extra ? `  ${extra}.` : ''),
+        blurb,
         affinity,
       ].join('\n'),
     );
@@ -774,7 +830,7 @@ export class SelectScene extends Phaser.Scene {
     } else this.finishSwitch();
   }
 
-  /** First tap picks a hero, a second tap on the same hero starts. */
+  /** A tap on the picked hero starts, and a tap on another picks it. */
   private tapHero(i: number) {
     if (this.step !== 'choose') return;
     if (i === this.index) {
@@ -787,8 +843,9 @@ export class SelectScene extends Phaser.Scene {
   }
 
   private goBack() {
-    if (this.data2.mode === 'new') this.scene.start('Title');
-    else this.finishSwitch();
+    // Only the gold switch has a game to return to. The other modes write nothing on the way out.
+    if (this.data2.mode === 'switch') this.finishSwitch();
+    else this.scene.start('Title');
   }
 
   private chooseHero() {
@@ -800,6 +857,19 @@ export class SelectScene extends Phaser.Scene {
         character: id,
         difficulty: this.data2.difficulty,
         cleared: [],
+      });
+    } else if (this.data2.mode === 'final') {
+      if (!this.confirmReady) return;
+      sfx.confirm();
+      const { current, difficulty, cleared, score } = this.data2;
+      log.info('scene', 'final hero', { hero: id, kept: id === current });
+      this.scene.start('Game', {
+        map: FINAL_MAP,
+        level: BOSS_LEVEL,
+        character: id,
+        difficulty,
+        cleared,
+        score,
       });
     } else this.finishSwitch(id);
   }
@@ -840,17 +910,22 @@ export class PauseScene extends Phaser.Scene {
       );
     draw();
     const kb = keyboardOf(this);
-    b.pause.forEach((code) => code !== null && kb.addKey(code).on('down', resume));
-    kb.addKey(C.ESC).on('down', resume);
+    // The pause key is often still held when this screen opens. Its repeats must not close it.
+    const onPress = (code: number, act: () => void) =>
+      kb.addKey(code).on('down', (_key: Phaser.Input.Keyboard.Key, ev: KeyboardEvent) => {
+        if (!ev.repeat) act();
+      });
+    b.pause.forEach((code) => code !== null && onPress(code, resume));
+    onPress(C.ESC, resume);
     b.mute.forEach(
       (code) =>
         code !== null &&
-        kb.addKey(code).on('down', () => {
+        onPress(code, () => {
           sfx.toggleMute();
           draw();
         }),
     );
-    kb.addKey(quitKey).on('down', quit);
+    onPress(quitKey, quit);
   }
 }
 
@@ -939,8 +1014,10 @@ export class GameOverScene extends Phaser.Scene {
     log.info('scene', 'game over choice', { choice });
     if (choice === 'title') this.scene.start('Title');
     else if (choice === 'again') {
-      const level = map === FINAL_MAP ? BOSS_LEVEL : 1;
-      this.scene.start('Game', { map, level, character, difficulty, cleared });
+      // The final fight offers a new hero before every attempt. A world restarts at its level 1.
+      if (map === FINAL_MAP)
+        this.scene.start('Select', { mode: 'final', current: character, difficulty, cleared });
+      else this.scene.start('Game', { map, level: 1, character, difficulty, cleared });
     } else {
       // The save moves to map select, so CONTINUE comes back here and not into the lost level.
       saveProgress({ character, difficulty, cleared: [...cleared], map: null, level: null });

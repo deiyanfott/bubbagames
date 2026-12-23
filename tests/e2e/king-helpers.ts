@@ -7,7 +7,7 @@
 import { type Page } from '@playwright/test';
 import type { LogEntry } from '../../src/log';
 import { GROUND_Y, MAP_ORDER } from '../../src/constants';
-import { GAME_WAIT_MS, SCENE_WAIT_MS, seedSaveV2 } from './helpers';
+import { GAME_WAIT_MS, SCENE_WAIT_MS, seedSaveV2, waitForScene } from './helpers';
 
 /** The private parts of the Game scene the King Karrot journeys read or set. */
 export interface KingScene {
@@ -85,6 +85,38 @@ export async function seedKing(
     map: 'king',
     level: 6,
   });
+}
+
+/** Hero select before the final fight, as it stands now. */
+export async function finalSelect(page: Page) {
+  return page.evaluate(() => {
+    const s = window.__game.scene.getScene('Select') as unknown as {
+      data2: { mode: string; current?: string };
+      index: number;
+      confirmReady: boolean;
+    };
+    const { mode, current } = s.data2;
+    return { mode, current, index: s.index, confirmReady: s.confirmReady };
+  });
+}
+
+/**
+ * Waits for hero select before the final fight to take a confirm. The screen refuses one for a
+ * short time after it opens, which lasts longer on a slow page, so no fixed wait will do.
+ */
+export async function waitFinalSelect(page: Page) {
+  await waitForScene(page, 'Select');
+  await page.waitForFunction(
+    () => {
+      const s = window.__game.scene.getScene('Select') as unknown as {
+        data2: { mode: string };
+        confirmReady: boolean;
+      };
+      return s.data2.mode === 'final' && s.confirmReady;
+    },
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
 }
 
 /** Waits for a log entry with this category, message and data. Checked on every frame. */

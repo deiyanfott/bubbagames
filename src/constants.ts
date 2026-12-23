@@ -110,6 +110,11 @@ export interface CharDef {
   /** Maps where this character takes extra damage. */
   weak: MapId[];
   blurb: string;
+  /**
+   * Shown instead of `blurb` on the final fight's hero select. Set for heroes whose `blurb` is about
+   * worlds or water. The arena has no water, and no hero is strong or weak there.
+   */
+  finalBlurb?: string;
 }
 
 export const CHARACTERS: CharDef[] = [
@@ -124,6 +129,7 @@ export const CHARACTERS: CharDef[] = [
     strong: ['desert', 'forest'],
     weak: ['tundra', 'coral'],
     blurb: 'Tough in the desert and the forest. Ice and water are its weakness.',
+    finalBlurb: 'Strong bite, but has to get close.',
   },
   {
     id: 'penguin',
@@ -138,6 +144,7 @@ export const CHARACTERS: CharDef[] = [
     strong: ['tundra', 'coral'],
     weak: ['desert', 'forest'],
     blurb: 'Zooms on ice and loves the sea. Heat is its weakness.',
+    finalBlurb: 'Slow on foot, but charges in fast.',
   },
   {
     id: 'fairy',
@@ -187,6 +194,7 @@ export const CHARACTERS: CharDef[] = [
     strong: ['tundra', 'coral'],
     weak: ['desert', 'candy'],
     blurb: 'Slow on land, very fast in the lakes.',
+    finalBlurb: 'Slow on foot, but her wave crosses the screen.',
   },
 ];
 
@@ -275,7 +283,7 @@ export const MAP_NAMES: Record<MapId, string> = {
   coral: 'CORAL REEF',
   forest: 'MOSSVINE WILDS',
   candy: 'SUGARPLUM PEAKS',
-  king: 'FINAL BOSS',
+  king: 'LAST FIGHT',
 };
 export const MAP_TITLES: Record<MapId, string> = {
   desert: 'Desert',

@@ -1435,18 +1435,24 @@ export class GameScene extends Phaser.Scene {
       const cleared = this.map === FINAL_MAP ? this.cleared : addCleared(this.cleared, this.map);
       const next = afterBoss(this.map, cleared);
       log.info('scene', 'boss end', {
-        next: { victory: 'Victory', king: 'Game', select: 'MapSelect' }[next],
+        next: { victory: 'Victory', king: 'Select', select: 'MapSelect' }[next],
         cleared: cleared.length,
         lives: this.lives,
         map: this.map,
         level: this.level,
       });
       if (next === 'king') {
-        // Level start writes the save. The hero starts with full lives, the score carries.
-        this.scene.start('Game', {
+        // Saved before hero select opens, so closing the tab there loses nothing.
+        saveProgress({
           map: FINAL_MAP,
           level: BOSS_LEVEL,
           character: this.charDef.id,
+          difficulty: this.difficulty,
+          cleared: [...cleared],
+        });
+        this.scene.start('Select', {
+          mode: 'final',
+          current: this.charDef.id,
           difficulty: this.difficulty,
           score: this.score,
           cleared,

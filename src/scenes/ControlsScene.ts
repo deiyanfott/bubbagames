@@ -91,6 +91,14 @@ export class ControlsScene extends Phaser.Scene {
     // eslint-disable-next-line @typescript-eslint/no-deprecated
     const code = ev.keyCode;
     const KC = Phaser.Input.Keyboard.KeyCodes;
+    // A held key repeats. Only the arrows may act on that, to scroll, and never while a key is
+    // awaited. Otherwise Enter held on the Title's CONTROLS row would open a slot and bind itself.
+    const arrows: number[] = [KC.UP, KC.DOWN, KC.LEFT, KC.RIGHT];
+    if (ev.repeat && (this.waiting || !arrows.includes(code))) {
+      // Still prevented, or a held Space could scroll the page.
+      ev.preventDefault();
+      return;
+    }
     if (this.waiting) {
       ev.preventDefault();
       this.waiting = false;

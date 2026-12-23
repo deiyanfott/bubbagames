@@ -8,8 +8,10 @@ in #32, Sugarplum Peaks in #39. The real-device checks F6 and S6 are still open.
 panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e skip (ADR 0011,
 second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
-`feat/map-select` is merged (PR #41). PR B `feat/carrot-king` (PR #42) is built, reviewed and fixed,
-and waits for the user's merge. The real-device check B7 is still open.
+`feat/map-select` is merged (PR #41). PR B `feat/carrot-king` is merged (PR #42, 668215d). The
+real-device check B7 is still open. Now: PR C `feat/final-hero-select`, hero select before every
+attempt at King Karrot (ADR 0014, amendment 11, PR #44), built, reviewed and fixed. `/spec-sync` is
+clean for it, and the merge is still to come.
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -36,7 +38,26 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         select, Difficulty).
   - [x] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
         Goes in the PR description (A4).
-- [ ] PR B (`feat/carrot-king`):
+- [ ] PR C (`feat/final-hero-select`), steps in ADR 0014 (Hero select before the final fight):
+  - [x] User decisions (2026-12-23): hero select before every attempt with the current hero already
+        selected, and a hint that never names him.
+  - [x] C1 `game-dev`: `'final'` mode in `SelectScene`, the save at the sixth boss end, text, README
+        (8a84beb).
+  - [x] C2 `test-writer`: four journeys changed, one new touch journey (0c4af2b). Results and the
+        measured confirm delay are in ADR 0014.
+  - [x] `game-dev`: Ant, Penguin and Mermaid descriptions for this screen, and no ice or water speed notes
+        there (user, 2026-12-23, 6b9c20c).
+  - [ ] C3 main session: review and triage done (PR #44,
+        docs/reviews/2026-12-23-final-hero-select-fixes.md). The `game-rules` and
+        `codebase-overview` skills are updated. `/spec-sync` (2026-12-23) found no drift from
+        this PR.
+    - [x] H1 `game-dev`: held and doubled menu keys, Desert art only, tidy-ups, and `LAST FIGHT` on
+          the Title row and the arena HUD (user, 2026-12-23) (f123ed3, 44a7b43).
+    - [x] H2 `test-writer`: journey checks, and the sixth clear with storage blocked (cc1dc86).
+    - [x] H3 architect: docs that follow H1 and H2.
+  - [x] Shard 1 checked: 14.2 min on run 51221315524 was a slow runner. The next full run, 51229432133,
+        took 9.4 min with all the new journeys (220 passed, 7 skipped, no retries).
+- [ ] PR B (`feat/carrot-king`), merged as #42 (668215d), open items only on real devices:
   - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
         him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
   - [x] B5 journeys (ADR 0014, B5 journeys). The full local suite passes.
@@ -57,7 +78,10 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       120 frames after the game starts or its tab regains focus, Phaser caps the frame delta that
       `delayedCall` counts. At 15 fps the 1300 ms death pause could then take about 5 s, and delayed
       shots could land during the next move. Ground warnings still match their shots. Worked out from
-      the code and a failed journey, not seen on a device.
+      the code and a failed journey, not seen on a device. More evidence (2026-12-23): a journey run at
+      66 ms a frame logged the `stuckDying` warning (dying for 3.5 s, cleared at 4.1 s), most likely in
+      the King Karrot TRY AGAIN journey. It came up again around TRY AGAIN in the 66 ms run after the PR
+      #44 review fixes, and not at normal speed. Likely the same cause, not checked on `main`.
 - [ ] With B7: ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user
       looks at it, then remove them or accept it in a comment (code #4).
 - [ ] Blocked storage loses changed key bindings on leaving the Controls screen, because every scene
@@ -76,10 +100,34 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       in a normal world (tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and the
       timer's picks during a rainbow (tests #6, #10).
-- [ ] With the next change to map select or saving: test blocked storage through to King Karrot
-      (tests #8).
+- [x] Test blocked storage through to King Karrot (tests #8). Done in PR #44, step H2 (cc1dc86).
 - [ ] Only if CI shows a retry in them: two journeys need several round trips within an item's 10 s
       (tests #13).
+
+FIX LATER from the PR #44 review (docs/reviews/2026-12-23-final-hero-select-fixes.md), both older than
+that PR and found by reading the code:
+
+- [ ] A `fix(game)` PR, soon: puzzles act on key repeats, so Space held through a jump into the totem
+      can answer a riddle and D held while walking can guess a letter. A wrong answer costs a segment.
+      Ignore repeats in `src/scenes/PuzzleScene.ts`, with a journey.
+- [ ] A pause key held to resume pauses the game again once the browser repeats it. Ignore repeats for
+      pause and Esc in `src/controls.ts` and `src/scenes/GameScene.ts`, with unit tests.
+
+Seen while testing PR #44:
+
+- [ ] Low priority: `scripts/ci-changes.test.mjs` once hit three 5 s timeouts when coverage ran beside
+      typecheck, lint and the format check. It passed alone in 26 s. The cause is unknown. If it
+      happens again, find the cause before raising the time limit.
+
+Found by `/spec-sync` on 2026-12-23, all older than PR #44:
+
+- [ ] Pause in touch mode ignores a physical keyboard: P or Esc pauses, but only a tap resumes, mutes or
+      quits, because `PauseScene` returns before it adds its keys. controls.md says a keyboard still
+      works in touch mode. Fix in `src/scenes/MenuScenes.ts`, with a journey.
+- [ ] The Controls screen moves with the arrows only, and controls.md says menus take WASD too. Add WASD
+      or note the exception.
+- [ ] privacy.md: resetting the controls removes the key bindings from storage, and the "Written when"
+      column doesn't say so (optional).
 
 ## Open questions (user)
 
@@ -452,8 +500,8 @@ builder owns the test and code items. One docs PR can cover the spec and README 
       pause or sound (`src/scenes/MenuScenes.ts`).
 - [ ] README: the maps table says 5 levels. The code has 6 per map, 5 plus the boss
       (`LEVELS_PER_MAP` in `src/constants.ts`).
-- [ ] Code comment: the `menuKeys` comment in `src/scenes/MenuScenes.ts` lists Enter, Space and
-      J. Only Enter and Space confirm, as `controls.md` says.
+- [x] Code comment: the `menuKeys` comment in `src/scenes/MenuScenes.ts` listed Enter, Space and
+      J. Only Enter and Space confirm, as `controls.md` says. Fixed in PR #44.
 - [x] Spec: `game-design.md` lists Cloud Palace obstacles as sky gaps, wind and statues. The
       code also places crumbling clouds (`src/game/level.ts`), which the README already calls
       vanishing clouds. (Found by the PR #15 spec sync, like the three items below.)

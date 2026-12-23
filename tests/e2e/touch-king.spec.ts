@@ -3,21 +3,32 @@
 // held tap. Setting his health and holding the hero next to its target are set-up shortcuts. The
 // attacks and the jump are real touches.
 import { expect, test, type Page } from '@playwright/test';
-import { GROUND_Y, W } from '../../src/constants';
+import { CHARACTERS, GROUND_Y, W } from '../../src/constants';
+import { TAP_MIN } from '../../src/touch';
 import {
+  activeScenes,
   clearStorage,
   GAME_WAIT_MS,
+  gameSnapshot,
+  heroCard,
   openTouchGame,
   SCENE_WAIT_MS,
+  storedSaveV2,
+  tapTargetProblems,
+  textAt,
   throttleCpuFromEnv,
+  titleRow,
   waitForScene,
+  waitFrames,
 } from './helpers';
 import {
+  finalSelect,
   installScene,
   keepSafe,
   logged,
   seedKing,
   takeItem,
+  waitFinalSelect,
   waitForLog,
   waitIntro,
   waitingItem,
@@ -86,6 +97,67 @@ test('a minion phase is played with the pads', async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { __hp: number }).__hp)).toBe(
     start.data?.hp,
   );
+});
+
+test.describe('hero select before the fight', () => {
+  // One layout in game pixels for both orientations, so one is enough (CI time).
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < (viewport?.height ?? 0), 'landscape only');
+
+  test('CONTINUE by tap lets the player go back, or pick a hero and start', async ({ page }) => {
+    await seedKing(page, { character: 'penguin' });
+    await openTouchGame(page);
+    await waitForScene(page, 'Title');
+    const saved = await storedSaveV2(page);
+    const fingers = await Fingers.on(page);
+    const tapContinue = async () => {
+      const row = await titleRow(page, 'continue');
+      await fingers.tap(row.x, row.y);
+      await waitFinalSelect(page);
+    };
+
+    const santa = CHARACTERS.findIndex((c) => c.id === 'santa');
+    const penguin = CHARACTERS.findIndex((c) => c.id === 'penguin');
+
+    await tapContinue();
+    expect(await tapTargetProblems(page, TAP_MIN)).toEqual([]);
+    // A tap on another hero only picks, and leaving then writes nothing.
+    const other = await heroCard(page, santa);
+    await fingers.tap(other.x, other.y);
+    await waitFrames(page);
+    expect(await activeScenes(page)).toEqual(['Select']);
+    expect((await finalSelect(page)).index).toBe(santa);
+    const back = await textAt(page, 'Select', 'BACK');
+    await fingers.tap(back.x, back.y);
+    await waitForScene(page, 'Title');
+    expect(await storedSaveV2(page)).toEqual(saved);
+
+    // Second visit, with the screen's clock stopped as it is built, so the confirm delay can't end.
+    await page.evaluate(() => {
+      const select = window.__game.scene.getScene('Select');
+      select.events.once('create', () => {
+        select.time.paused = true;
+      });
+    });
+    const row = await titleRow(page, 'continue');
+    await fingers.tap(row.x, row.y);
+    await waitForScene(page, 'Select');
+    const current = await heroCard(page, penguin);
+    await fingers.tap(current.x, current.y);
+    await waitFrames(page);
+    expect(await activeScenes(page)).toEqual(['Select']);
+    expect(await finalSelect(page)).toMatchObject({ index: penguin, confirmReady: false });
+    expect(await storedSaveV2(page)).toEqual(saved);
+
+    await page.evaluate(() => {
+      window.__game.scene.getScene('Select').time.paused = false;
+    });
+    await waitFinalSelect(page);
+    await fingers.tap(current.x, current.y);
+    await waitForScene(page, 'Game');
+
+    expect(await gameSnapshot(page)).toMatchObject({ map: 'king', hero: 'penguin' });
+    expect(await storedSaveV2(page)).toMatchObject({ map: 'king', character: 'penguin' });
+  });
 });
 
 test.describe('the side shelf', () => {

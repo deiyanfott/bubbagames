@@ -7,7 +7,7 @@ the user's approval.
 ## Overview
 
 A single-player side-scroller in the style of classic run-and-gun arcade games, with chunky pixel
-art drawn in code. The player picks one hero for the whole game, chooses which world to play on
+art drawn in code. The player picks a hero to keep from world to world, chooses which world to play on
 map select, fights through each world's five levels, solves a puzzle to open each level's gate,
 and beats a boss at the end of every world. After the sixth world is cleared, a hidden final boss,
 King Karrot, waits (see Map select and King Karrot, ADR 0014).
@@ -100,8 +100,13 @@ Level guarantees, tested in `src/game/level.test.ts` for every released world an
 
 ## Heroes
 
-One hero for the whole game. The gold power-up is the only way to switch (see Power-ups). Each
-hero is strong in exactly two worlds and weak in exactly two.
+The player keeps one hero from world to world. In the six worlds the gold power-up is the only way to
+switch (see Power-ups). Before every attempt at King Karrot the player can choose again (see King
+Karrot, Hero select before the fight). Each hero is strong in exactly two worlds and weak in exactly
+two.
+
+The new game hero select says "You keep this hero from world to world. A gold power-up lets you
+switch." It doesn't mention the later choice, because nothing may hint at King Karrot that early.
 
 | Hero    | Speed | Jump | Attack | Attack move                   | Special move                   | Special cooldown | Strong in                     | Weak in                      |
 | ------- | ----- | ---- | ------ | ----------------------------- | ------------------------------ | ---------------- | ----------------------------- | ---------------------------- |
@@ -181,9 +186,9 @@ Rules, accepted by the user on 2026-12-21:
 | Difficulty                | Stays on the Title. Map select shows it but doesn't change it. CONTINUE uses the one shown on the Title (user, 2026-12-22)                                                                   |
 | Lives                     | Each world started from map select starts with 3 lives. The score carries from a boss win into the next world picked on map select. Every Game Over choice resets it to 0 (user, 2026-12-22) |
 | After a world boss        | The world joins the cleared list (once, in the order first cleared), the save moves to map select, map select opens                                                                          |
-| Sixth world cleared       | Straight to King Karrot instead of map select, whichever world was the sixth (user, 2026-12-21). The arena start writes the save                                                             |
+| Sixth world cleared       | The save moves to King Karrot, then hero select opens, then his arena, whichever world was the sixth (user, 2026-12-21 and 2026-12-23). No map select                                        |
 | Replaying a cleared world | Allowed. Beating its boss again changes nothing in the list                                                                                                                                  |
-| CONTINUE                  | A level in progress resumes that level. A save on map select opens map select. Both use the difficulty shown on the Title. A King Karrot save starts his arena                               |
+| CONTINUE                  | A level in progress resumes that level. A save on map select opens map select. Both use the difficulty shown on the Title. A King Karrot save opens hero select, then his arena              |
 | Game Over on a world      | TRY AGAIN (that world's level 1), MAP SELECT, BACK TO TITLE                                                                                                                                  |
 | Back from map select      | To hero select during a new game, to the Title otherwise                                                                                                                                     |
 | Existing saves            | Migrated once: every world before the saved one in the old order counts as cleared (privacy.md)                                                                                              |
@@ -883,15 +888,17 @@ as their entries say:
 
 ## King Karrot (final boss)
 
-Status: built on `feat/carrot-king` (ADR 0014, PR B, steps B1 to B6), not merged. The real-device
-check (B7) is open. Named King Karrot by the user on 2026-12-21 (see Names).
-Decided by the user on 2026-12-21: King Karrot appears straight after the sixth world boss is
+Status: merged in PR #42 (ADR 0014, PR B). The real-device check (B7) is open. Hero select before the
+fight is built in PR #44, not merged (ADR 0014, amendment 11). Named King Karrot by the user on
+2026-12-21 (see Names).
+Decided by the user on 2026-12-21: King Karrot appears after the sixth world boss is
 beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy, normal
 or hard choice. He has no weaknesses and passive damage reduction. His arena has heal power-ups,
 partial and full, that appear on no other map, and a shorter rainbow. His minions are the bosses of
 the cleared worlds, one at a time in phases, each a smaller and weaker version with a few of its
-moves. Victory comes after he is beaten. He is never on map select and nothing on screen hints at
-him before he appears.
+moves. Victory comes after he is beaten. He is never on map select. The only hint before he appears is
+that a last fight is coming, never who. The hero select before the fight says so, and so does the
+Title's CONTINUE row if the player leaves that screen (user, 2026-12-23).
 
 The user beat him from start to finish with the Fairy on a dev build on 2026-12-22 and accepted how
 the fight feels. It has not been played on a real phone or tablet yet (B7). The power-up rules
@@ -902,13 +909,41 @@ shortened to "KING" or "KARROT" anywhere players see it.
 
 In code: `MapId` `'king'` (not in `MAP_ORDER`), `FINAL_MAP`, `BossKind` `'karrot'`, textures
 `karrot_0` and `karrot_1`, log category `king`. These ids are internal and never shown. Players see
-`BOSS_NAMES.king` (`'KING KARROT'`) on the banners and the boss bar, and `MAP_NAMES.king` (`'FINAL
-BOSS'`) as the stage name in the HUD and on CONTINUE.
+`BOSS_NAMES.king` (`'KING KARROT'`) on the banners and the boss bar, and `MAP_NAMES.king` (`'LAST
+FIGHT'`) as the stage name in the arena's HUD and on the Title's CONTINUE row, for example "CONTINUE
+(LAST FIGHT, FAIRY)". It was `'FINAL BOSS'` until 2026-12-23. The user changed it because the row can
+now show before the player has met him.
+
+### Hero select before the fight
+
+Decided by the user on 2026-12-23, because his arena has no gold power-up. Hero select opens before
+every attempt: after the sixth world boss, after TRY AGAIN in his arena and on CONTINUE from a save
+at King Karrot.
+
+| Rule          | On this screen                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Selected hero | The current one, marked (NOW), so one press or tap keeps it                                                                                |
+| Text          | "ONE LAST FIGHT. CHOOSE YOUR HERO". Never King Karrot's name, picture or arena art. The backdrop is the Desert, as on a new game           |
+| Hero details  | "No hero is strong or weak in this fight." in place of the strong and weak worlds, which don't count in the arena                          |
+| Save          | Already at King Karrot with the current hero when the screen opens, so closing the tab loses nothing. The new hero is saved at arena start |
+| Back          | To the Title. The save stays at King Karrot with the current hero, and CONTINUE opens this screen again                                    |
+| Carried over  | The score after the sixth boss, otherwise 0. Always 3 lives and a full bar. Changing hero changes none of this                             |
+| Stray input   | A key held since before the screen opened does nothing, and no hero can be confirmed for the first 500 ms                                  |
+
+On this screen only, three heroes have their own description (user, 2026-12-23), because their usual
+ones are about worlds or water. Ant: "Strong bite, but has to get close." Penguin: "Slow on foot, but
+charges in fast." Mermaid: "Slow on foot, but her wave crosses the screen." The other three keep
+theirs. The "Speed on ice" and "Speed in water" notes are left out.
+
+The 500 ms can stretch to about 2 s on a slow device just after the page loads. A confirm in that
+time does nothing and the next one works.
+
+All the exact strings are in ADR 0014 (Hero select before the final fight).
 
 ### Reveal
 
-After the sixth world boss's "DEFEATED!" banner (3400 ms, as today) King Karrot's arena starts.
-Its banner reads "SOMETHING STIRS BELOW..." for 1400 ms, then "KING KARROT" for 1400 ms. He rises
+After the sixth world boss's "DEFEATED!" banner (3400 ms) and the hero select above, King Karrot's
+arena starts. Its banner reads "SOMETHING STIRS BELOW..." for 1400 ms, then "KING KARROT" for 1400 ms. He rises
 out of the soil during a 2000 ms intro. Until it ends he can't be hurt or stunned and touching him
 does nothing. The intro plays in full after any wait on a menu (Paused time).
 
@@ -1043,11 +1078,11 @@ included, as rainbow does everywhere.
   keeps his health, phase and shield. A mini boss on the field stays with its health (the respawn
   clear must not remove it). Shots are cleared, and shots, bolts and roots that were lined up don't
   fire. The waiting item, the timer and the queue carry on.
-- Game Over: TRY AGAIN restarts the arena from the start (King Karrot at full health, phase one, 3
+- Game Over: TRY AGAIN opens hero select, then restarts the arena from the start (King Karrot at full health, phase one, 3
   lives, score 0). The item, timer and queue are cleared and the fight starts with its small heal
   again. BACK TO TITLE keeps his save. There is no MAP SELECT here.
-- CONTINUE with a King Karrot save starts the arena from the start. Pause, then quit to title,
-  keeps it.
+- CONTINUE with a King Karrot save opens hero select, then starts the arena from the start. Pause,
+  then quit to title, keeps the save.
 - Beating him: "KING KARROT\nDEFEATED!" as for every boss, then Victory. The item, timer and queue
   are cleared as he falls. The save is erased (user, 2026-12-21). It counts as a win even if the
   hero is dying (Damage).

@@ -8,8 +8,8 @@ user-invocable: false
 
 Full detail: docs/spec/game-design.md. Change a rule there first, with the user's approval.
 
-1. **One hero for the whole game.** Only the gold power-up lets the player switch, after a
-   Yes/No prompt. NO keeps the current hero.
+1. **One hero from world to world.** The gold power-up lets the player switch, after a Yes/No
+   prompt. NO keeps the current hero. The only other choice is before the final fight (rule 10).
 2. **Health:** a 7-segment life bar (`HP_MAX` 14, a normal hit is one segment), refilled at the
    start of every level. **3 lives** for each world. A midpoint checkpoint in every normal level.
    Losing every life shows Game Over: TRY AGAIN (level 1 of the **current** map), MAP SELECT or
@@ -29,10 +29,13 @@ Full detail: docs/spec/game-design.md. Change a rule there first, with the user'
    while on map select), in this browser (see privacy-rules).
 9. **Devices:** keyboard on laptops and desktops, touch controls on phones and tablets (ADR 0008),
    always landscape.
-10. **King Karrot, the secret final boss:** his arena starts straight after the sixth world boss.
-    Beating him shows Victory and erases the save. He is never on map select and nothing hints at
-    him beforehand. His name is always shown whole. The arena is always hard, with no strong or weak
-    heroes. Past bosses return one at a time as mini bosses, in the order the worlds were cleared,
-    and shield him. Only small heals, full heals and rainbow appear there: one at a time, at a
-    random spot, gone after 10 s. Game Over there offers TRY AGAIN (the arena) and BACK TO TITLE.
-    The user accepted how the fight feels, so any tuning needs their yes (ADR 0014).
+10. **King Karrot, the secret final boss:** he comes after the sixth world boss. Hero select opens
+    before every attempt (after the sixth boss, TRY AGAIN and CONTINUE), with the current hero
+    already picked. Going back leads to the Title. Beating him shows Victory and erases the save.
+    He is never on map select. Before the arena, the only hints are that hero select ("ONE LAST
+    FIGHT") and `LAST FIGHT` on the Title's CONTINUE row, and neither names or shows him. His name is
+    always shown whole. The arena is always hard, with no strong or weak heroes. Past bosses return
+    one at a time as mini bosses, in the order the worlds were cleared, and shield him. Only small
+    heals, full heals and rainbow appear there: one at a time, at a random spot, gone after 10 s.
+    Game Over there offers TRY AGAIN and BACK TO TITLE. The user accepted how the fight feels, so
+    any tuning needs their yes (ADR 0014).
