@@ -112,7 +112,7 @@ export interface CharDef {
   blurb: string;
   /**
    * Shown instead of `blurb` on the final fight's hero select. Set for heroes whose `blurb` is about
-   * worlds, which would contradict that screen's "No hero is strong or weak in this fight."
+   * worlds or water. The arena has no water, and no hero is strong or weak there.
    */
   finalBlurb?: string;
 }
@@ -194,6 +194,7 @@ export const CHARACTERS: CharDef[] = [
     strong: ['tundra', 'coral'],
     weak: ['desert', 'candy'],
     blurb: 'Slow on land, very fast in the lakes.',
+    finalBlurb: 'Slow on foot, but her wave crosses the screen.',
   },
 ];
 
