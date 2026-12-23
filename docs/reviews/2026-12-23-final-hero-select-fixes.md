@@ -3,17 +3,33 @@
 Triage of docs/reviews/2026-12-23-final-hero-select.md (PR #44, `feat/final-hero-select` at b39feb6).
 Design: ADR 0014, Hero select before the final fight.
 
-18 findings: 17 FIX NOW (tests #6 in part, code #7 and privacy #1 already done with this triage), and
-code #3 waits for the user. Two related gaps found while checking are FIX LATER. Security, performance and privacy PASS. Code and test quality CONCERNS. Nothing blocks the
-merge on its own.
+All 18 findings are fixed in this PR, tests #6 in part. Code #3 was the user's decision, answered
+below. Two related gaps found while checking are FIX LATER. Security, performance and privacy PASS.
+Code and test quality CONCERNS. Nothing blocked the merge on its own.
 
 Ids refer to the report: code #n, perf #n, tests #n, privacy #n. Each was checked by reading the code
-and the installed Phaser source. Nothing was run for the triage. The
-local journey run and CI finished later and passed, so they add nothing.
+and the installed Phaser source. Nothing was run for the triage. The local journey run and CI finished
+later and passed, so they add nothing.
 
 Order: H1, then H2, then H3. H1 changes only `src/` and H2 only `tests/`, so they can't clash. The
 sixth clear journey fails between H1 and H2, because H1 changes the art it checks. No coverage
 threshold may go down.
+
+## Outcome (2026-12-23)
+
+The sections below keep the original brief.
+
+- H1 (f123ed3, 44a7b43) is done as written, with option B for code #3. Game code is 65.24 of 72 kB.
+- H2 (cc1dc86) is done, all six items, with one new journey. Each of the seven breaks listed in H2
+  failed a journey. So did an extra one, the boss end reading storage without a catch.
+- Local runs, with no retries: the changed journeys with `--repeat-each=3` (27 passed), at 66 ms a
+  frame (9 passed) and a regression run (129 passed, 3 skipped). Unit tests: 1157 passed, coverage
+  100%. CI on these commits was still running when this was written.
+- The whole PR adds about 20 s of journeys locally, inside the 1 minute limit.
+- H3 is done. The architect's spec sync for this PR is part of it. The user's `/spec-sync` run is
+  still to come.
+- Shard 1 took 14.2 min on run 51221315524, probably a slow runner. The `stuckDying` warning came up
+  again in the 66 ms run around TRY AGAIN, and not at normal speed. Both are in docs/STATUS.md.
 
 ## Question for the user (code #3)
 
@@ -122,7 +138,7 @@ Owner: architect. Files: `docs/`.
 
 - [x] Done with this triage: the data flow sentence in privacy.md (privacy #1), the ADR sentence that
       said privacy.md doesn't change, and the stale `menuKeys` item in docs/STATUS.md (code #7).
-- [ ] After H1 and H2: the key repeat sentence in controls.md gains its one exception, arrows on the
+- [x] After H1 and H2: the key repeat sentence in controls.md gains its one exception, arrows on the
       Controls screen (code #1). The ADR's backdrop and journey 1 say Desert only (perf #1). The ADR's
       journey list matches H2. The user's answer to code #3 goes in game-design.md.
 

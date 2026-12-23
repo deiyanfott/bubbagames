@@ -10,8 +10,8 @@ second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
 `feat/map-select` is merged (PR #41). PR B `feat/carrot-king` is merged (PR #42, 668215d). The
 real-device check B7 is still open. Now: PR C `feat/final-hero-select`, hero select before every
-attempt at King Karrot (ADR 0014, amendment 11), built and tested, with the review
-to come.
+attempt at King Karrot (ADR 0014, amendment 11, PR #44), built, reviewed and fixed. `/spec-sync` and
+the merge are still to come.
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -48,11 +48,15 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
   - [x] `game-dev`: Ant, Penguin and Mermaid descriptions for this screen, and no ice or water speed notes
         there (user, 2026-12-23, 6b9c20c).
   - [ ] C3 main session: review and triage done (PR #44,
-        docs/reviews/2026-12-23-final-hero-select-fixes.md). Still open: the fixes below, spec sync,
-        `game-rules` and `codebase-overview` skills.
-    - [ ] H1 `game-dev`: held and doubled menu keys, Desert art only, tidy-ups.
-    - [ ] H2 `test-writer`: journey checks, and the sixth clear with storage blocked.
-    - [ ] H3 architect: docs that follow H1 and H2.
+        docs/reviews/2026-12-23-final-hero-select-fixes.md). The `game-rules` and
+        `codebase-overview` skills are updated. Still open: the user's `/spec-sync` run.
+    - [x] H1 `game-dev`: held and doubled menu keys, Desert art only, tidy-ups, and `LAST FIGHT` on
+          the Title row and the arena HUD (user, 2026-12-23) (f123ed3, 44a7b43).
+    - [x] H2 `test-writer`: journey checks, and the sixth clear with storage blocked (cc1dc86).
+    - [x] H3 architect: docs that follow H1 and H2.
+  - [ ] Check shard 1 on the next full CI run. It took 14.2 min on run 51221315524, over the 12 min
+        mark, with no retries. The PR adds about 14 s to it locally, so a slow runner is likely. Two
+        runs in a row over 12 min mean another look at the shards (ADR 0014, B5 and B6 results).
 - [ ] PR B (`feat/carrot-king`), merged as #42 (668215d), open items only on real devices:
   - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
         him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
@@ -76,7 +80,8 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       shots could land during the next move. Ground warnings still match their shots. Worked out from
       the code and a failed journey, not seen on a device. More evidence (2026-12-23): a journey run at
       66 ms a frame logged the `stuckDying` warning (dying for 3.5 s, cleared at 4.1 s), most likely in
-      the King Karrot TRY AGAIN journey. Likely the same cause, not checked on `main`.
+      the King Karrot TRY AGAIN journey. It came up again around TRY AGAIN in the 66 ms run after the PR
+      #44 review fixes, and not at normal speed. Likely the same cause, not checked on `main`.
 - [ ] With B7: ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user
       looks at it, then remove them or accept it in a comment (code #4).
 - [ ] Blocked storage loses changed key bindings on leaving the Controls screen, because every scene
@@ -95,7 +100,7 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       in a normal world (tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and the
       timer's picks during a rainbow (tests #6, #10).
-- [ ] Test blocked storage through to King Karrot (tests #8). Now in PR #44, step H2.
+- [x] Test blocked storage through to King Karrot (tests #8). Done in PR #44, step H2 (cc1dc86).
 - [ ] Only if CI shows a retry in them: two journeys need several round trips within an item's 10 s
       (tests #13).
 
@@ -108,10 +113,13 @@ that PR and found by reading the code:
 - [ ] A pause key held to resume pauses the game again once the browser repeats it. Ignore repeats for
       pause and Esc in `src/controls.ts` and `src/scenes/GameScene.ts`, with unit tests.
 
-## Open questions (user)
+Seen while testing PR #44:
 
-- PR #44, code #3: the Title can show `CONTINUE  (FINAL BOSS, ...)` before the player has met King
-  Karrot. Recommended: change `MAP_NAMES.king` to `LAST FIGHT`, which also changes the arena HUD.
+- [ ] Low priority: `scripts/ci-changes.test.mjs` once hit three 5 s timeouts when coverage ran beside
+      typecheck, lint and the format check. It passed alone in 26 s. The cause is unknown. If it
+      happens again, find the cause before raising the time limit.
+
+## Open questions (user)
 
 - The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
   (283,258). It is mostly text and predates map select. No journey checks that screen. Leave it, or

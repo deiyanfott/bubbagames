@@ -375,13 +375,18 @@ Design, with where each answer comes from:
 - **Changing hero is safe.** `GameScene.init` takes the hero from scene data and resets every hero
   timer. The special cooldown is set when the player is built, hero art is shared, and Victory reads
   the hero from the arena. Nothing else remembers the hero who beat the sixth boss.
-- **Backdrop.** Desert, with `MENU_WORLDS` as on a new game. His art is drawn only when the arena
+- **Backdrop.** Desert, and only Desert's art is in memory, as on map select after a boss win. The
+  first build kept both `MENU_WORLDS`, which cost a Tundra draw on every retry and about 12 MB (PR
+  #44 review, perf #1). Leaving to the Title draws Tundra then. His art is drawn only when the arena
   starts.
+- **Title row.** `MAP_NAMES.king` is `LAST FIGHT`, no longer `FINAL BOSS` (user, 2026-12-23). A player
+  who leaves the screen on the first visit sees it on CONTINUE before meeting him, so it repeats the
+  hint and says no more. The arena's HUD shows it too.
 - **Stray input.** The screen follows a fight, and Space is both jump and confirm, so a player still
-  jumping could skip the choice. Two guards: `menuKeys` ignores a press that is the browser's key
-  repeat (`key.originalEvent.repeat`), so a key held since before any menu opened does nothing, and
-  in `'final'` mode a hero can't be confirmed, by key or tap, for the first 500 ms
-  (`FINAL_CONFIRM_DELAY_MS` in `src/scenes/MenuScenes.ts`, a scene timer that sets `confirmReady`).
+  jumping could skip the choice. Two guards: a press that is the browser's key repeat is ignored, so
+  a key held since before any menu opened does nothing (`menuKey` in `src/scenes/MenuScenes.ts`, and
+  checks in Pause and Controls, where held arrows still scroll). And in `'final'` mode a hero can't be
+  confirmed, by key or tap, for the first 500 ms (`FINAL_CONFIRM_DELAY_MS` in `src/scenes/MenuScenes.ts`, a scene timer that sets `confirmReady`).
   Moving and going back work at once. The delay is longer on a slow device just after a page load
   (C1 and C2 results).
 - **Dev URL.** `?map=king&char=fairy` still goes straight to the arena, because `BootScene` starts
@@ -421,13 +426,15 @@ game (a gold power-up lets you switch).", which is no longer fully true.
 
 Journeys for C2. No unit test breaks, and none is needed: the change is in scenes, and `afterBoss`,
 `gameOverChoices` and `src/save.ts` stay as they are. Four existing journeys break or need more, and
-only one is new:
+two are new. The list is as built after the PR #44 review fixes (step H2):
 
 1. `king.spec.ts`, the sixth clear: hold Right and Space, with key repeats, from before the screen
    opens until after the confirm delay. It opens with the current hero selected and stays open, and
-   the save is already at `'king'`, level 6. With each of the six heroes selected, no text matches
-   `KARROT`, `CARROT`, `KING` or `BOSS` as a whole word. Only menu world art is in memory. Reload, CONTINUE comes back to the screen, pick another
-   hero, and the arena and the save have that hero. The checks for hard and the save stay.
+   the save is already at `'king'`, level 6. Each of the six heroes shows its description for this
+   screen, and no text matches `KARROT`, `CARROT`, `KING` or `BOSS` as a whole word. Only Desert's
+   art is in memory. Reload, change the difficulty on the Title, and CONTINUE comes back to the
+   screen. Pick another hero, and the arena and the save have that hero and the new difficulty, with
+   the arena still on hard.
 2. `candy.spec.ts`, the sixth clear by a real attack: a fresh Space sent in the screen's `create`
    event doesn't confirm. Then Enter keeps the hero, and the arena has the same hero, 3 lives and
    the carried score. Its `holdUntil` now waits for the `final select open` log entry, not for map
@@ -435,9 +442,17 @@ only one is new:
 3. `king.spec.ts`, CONTINUE: with another hero highlighted, Esc goes to the Title with the save
    unchanged. CONTINUE again, then Enter, starts the arena with the entrance in full.
 4. `king.spec.ts`, Game Over TRY AGAIN: the screen opens, another hero is picked, and the arena
-   restarts with that hero, 3 lives, a full bar and score 0.
-5. New, `touch-king.spec.ts`, landscape only: CONTINUE by tap, targets at least `TAP_MIN`, BACK to
-   the Title, CONTINUE again, tap another hero (only picks), tap again (starts the arena).
+   restarts with that hero, 3 lives, a full bar and score 0. The save keeps the cleared order and the
+   difficulty, here and in the candy journey.
+5. New, `touch-king.spec.ts`, landscape only: CONTINUE by tap, targets at least `TAP_MIN`, tap another
+   hero (only picks), and BACK to the Title writes nothing. CONTINUE again with the screen's clock
+   stopped, and a tap on the current hero does nothing. Once the clock has run, one tap on that hero
+   starts the arena.
+6. New, `king.spec.ts`: the sixth clear with storage blocked still reaches the arena, with the chosen
+   hero and all six worlds cleared.
+
+`menus.spec.ts` also checks the held key rule on the gold prompt, Pause and Controls, and that Enter
+and Space in one frame don't use up a gold switch.
 
 Journeys wait for `confirmReady` before confirming, never for a fixed time. The other King Karrot
 journeys start from the dev URL and don't change.
@@ -448,6 +463,12 @@ of 72 kB).
 C1 and C2 results (2026-12-23): C1 is built in 8a84beb and C2 in 0c4af2b. The hero descriptions above
 were approved after both. All related specs passed with no retries, and unit coverage is 100%. The
 king and candy specs take about 12 s longer locally (2.9 to 3.1 min).
+
+After the review fixes (H1 in f123ed3 and 44a7b43, H2 in cc1dc86), the whole PR adds about 20 s of
+journeys locally, inside the 1 minute limit, and game code is 65.24 of 72 kB. Shard 1 took 14.2 min on
+run 51221315524, before the fixes and with no retries. That is over the 12 min mark in the B5 and B6
+results. The PR adds only about 14 s to that shard locally, so a slow runner is likely. Check it on
+the next full run.
 
 The confirm delay, measured from the first visible frame until a hero can be confirmed:
 

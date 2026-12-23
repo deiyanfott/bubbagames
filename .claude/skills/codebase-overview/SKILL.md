@@ -26,7 +26,7 @@ reports drift.
 | `src/game/clock.ts`            | `GameClock`: game time that stands still while paused or the tab is hidden                 |
 | `src/scenes/GameScene.ts`      | The level: hero, physics, HUD, power-ups, checkpoints, puzzle gate                         |
 | `src/scenes/MapSelectScene.ts` | The six world cards after hero select and after each boss win (ADR 0014)                   |
-| `src/scenes/MenuScenes.ts`     | Boot, title, hero select (and gold switch), pause, game over, victory                      |
+| `src/scenes/MenuScenes.ts`     | Boot, title, hero select (new game, gold switch, final fight), pause, game over, victory   |
 | `src/scenes/PuzzleScene.ts`    | Riddle, brain teaser and hangman overlay                                                   |
 | `src/scenes/ControlsScene.ts`  | Key rebinding screen                                                                       |
 | `src/controls.ts`              | Key bindings, saved bindings, `ActionKeys`                                                 |
@@ -55,12 +55,13 @@ reports drift.
 Boot draws the shared art (heroes, enemies, tiles, HUD) once, then Title. Each world's three
 background layers are drawn when the world starts and removed when it ends, through
 `useWorldBackgrounds` in `src/art.ts` (ADR 0013).
-The menus keep Desert and Tundra. Game builds the level from `buildLevel(map, level)`, then each frame reads input
+The menus keep Desert and Tundra (map select after a boss and the final hero select: Desert only). Game builds the level from `buildLevel(map, level)`, then each frame reads input
 through `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates enemies and shots and spawns enemies. Timed moves that depend on movement count Arcade physics steps from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update` calls, so they last the same on 60 Hz and 120 Hz screens. Pause,
 Puzzle and the gold power-up Select run as overlays on top of the paused Game and report back
 through `gameSceneOf`. Each level start saves progress, and reaching the exit starts the next
-level. Beating a boss adds the world to the cleared list and opens map select, or King Karrot's arena
-(map `'king'`, level 6, never on map select) once all six are cleared. Beating him erases the save
+level. Beating a boss adds the world to the cleared list, saves, and opens map select, or once all
+six are cleared, hero select in its `'final'` mode. That mode opens before every attempt at King
+Karrot and starts his arena (map `'king'`, level 6, never on map select). Beating him erases the save
 and shows Victory. The hero, difficulty, score and cleared list travel in
 scene data between Title, hero select, MapSelect, Game and Game Over. Only the Title (and the
 dev URL start) reads the save.

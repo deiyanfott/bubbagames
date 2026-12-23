@@ -51,8 +51,13 @@ selected first, and Esc still means BACK TO TITLE. In King Karrot's arena there 
 Hero select before the final fight (ADR 0014, amendment 11) uses the hero select keys: Left
 and Right (or A and D) choose, Enter or Space starts and Esc goes to the Title. The current hero is
 already selected, so Enter alone keeps it. Enter and Space do nothing for the first 500 ms, so a jump
-pressed as the sixth boss falls can't skip the choice. On every menu, a key held since before the
-menu opened does nothing until it is pressed again.
+pressed as the sixth boss falls can't skip the choice.
+
+On every menu, the pause menu and the gold power-up prompt included, a key held since before the menu
+opened does nothing until it is pressed again. The one exception is the arrows on the Controls screen,
+which move through the rows for as long as they are held, except while it waits for a new key. Two
+keys for the same action pressed together (Enter and Space, for example) count as one press. Puzzles
+don't follow the held key rule yet (docs/STATUS.md).
 
 King Karrot's arena adds no new input. Power-ups on its two side shelves need a held jump, on the
 keyboard and on touch. A quick press or tap doesn't reach them.

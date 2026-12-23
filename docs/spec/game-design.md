@@ -889,15 +889,16 @@ as their entries say:
 ## King Karrot (final boss)
 
 Status: merged in PR #42 (ADR 0014, PR B). The real-device check (B7) is open. Hero select before the
-fight is built on `feat/final-hero-select`, not merged (ADR 0014, amendment 11). Named King Karrot by the user
-on 2026-12-21 (see Names).
+fight is built in PR #44, not merged (ADR 0014, amendment 11). Named King Karrot by the user on
+2026-12-21 (see Names).
 Decided by the user on 2026-12-21: King Karrot appears after the sixth world boss is
 beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy, normal
 or hard choice. He has no weaknesses and passive damage reduction. His arena has heal power-ups,
 partial and full, that appear on no other map, and a shorter rainbow. His minions are the bosses of
 the cleared worlds, one at a time in phases, each a smaller and weaker version with a few of its
 moves. Victory comes after he is beaten. He is never on map select. The only hint before he appears is
-the hero select before the fight, which says a last fight is coming but not who (user, 2026-12-23).
+that a last fight is coming, never who. The hero select before the fight says so, and so does the
+Title's CONTINUE row if the player leaves that screen (user, 2026-12-23).
 
 The user beat him from start to finish with the Fairy on a dev build on 2026-12-22 and accepted how
 the fight feels. It has not been played on a real phone or tablet yet (B7). The power-up rules
@@ -908,8 +909,10 @@ shortened to "KING" or "KARROT" anywhere players see it.
 
 In code: `MapId` `'king'` (not in `MAP_ORDER`), `FINAL_MAP`, `BossKind` `'karrot'`, textures
 `karrot_0` and `karrot_1`, log category `king`. These ids are internal and never shown. Players see
-`BOSS_NAMES.king` (`'KING KARROT'`) on the banners and the boss bar, and `MAP_NAMES.king` (`'FINAL
-BOSS'`) as the stage name in the HUD and on CONTINUE.
+`BOSS_NAMES.king` (`'KING KARROT'`) on the banners and the boss bar, and `MAP_NAMES.king` (`'LAST
+FIGHT'`) as the stage name in the arena's HUD and on the Title's CONTINUE row, for example "CONTINUE
+(LAST FIGHT, FAIRY)". It was `'FINAL BOSS'` until 2026-12-23. The user changed it because the row can
+now show before the player has met him.
 
 ### Hero select before the fight
 
