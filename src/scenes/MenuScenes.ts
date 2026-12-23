@@ -18,7 +18,7 @@ import { log } from '../log';
 import { clearProgress, loadProgress, saveProgress } from '../save';
 import { gameOverChoices } from '../game/map-select';
 import type { GameOverChoice } from '../game/map-select';
-import { keyboardOf, keysLabel, loadBindings, moveLabel } from '../controls';
+import { freshKey, keyboardOf, keysLabel, loadBindings, moveLabel } from '../controls';
 import { sfx } from '../sfx';
 import { gameSceneOf } from './GameScene';
 import { tapZone } from '../ui/tap';
@@ -40,24 +40,9 @@ export const style = (
 
 const C = Phaser.Input.Keyboard.KeyCodes;
 
-/**
- * Adds a key for a menu or prompt that reads it with `JustDown`. A key held since before the screen
- * opened does nothing until it is pressed again.
- */
-function menuKey(scene: Phaser.Scene, code: number) {
-  const key = keyboardOf(scene).addKey(code);
-  // Each screen gets new Key objects, so the browser's repeat of a held key looks like a first press
-  // to Phaser. It is read and thrown away as it arrives, which leaves no JustDown to fire later and
-  // keeps a real press that is followed by repeats in the same frame.
-  key.on('down', () => {
-    if (key.originalEvent.repeat) Phaser.Input.Keyboard.JustDown(key);
-  });
-  return key;
-}
-
 /** Shared keyboard helper: arrows/WASD to move, Enter/Space to confirm, Esc to go back. */
 export function menuKeys(scene: Phaser.Scene) {
-  const k = (c: number) => menuKey(scene, c);
+  const k = (c: number) => freshKey(scene, c);
   const keys = {
     up: [k(C.UP), k(C.W)],
     down: [k(C.DOWN), k(C.S)],
@@ -637,8 +622,8 @@ export class SelectScene extends Phaser.Scene {
       track(back.zone);
     }
     this.pressed = menuKeys(this);
-    this.yKey = menuKey(this, C.Y);
-    this.nKey = menuKey(this, C.N);
+    this.yKey = freshKey(this, C.Y);
+    this.nKey = freshKey(this, C.N);
     if (sw) this.buildConfirm();
     this.showStep();
     this.refresh();
@@ -890,25 +875,27 @@ export class PauseScene extends Phaser.Scene {
       this.scene.stop('Game');
       this.scene.start('Title');
     };
-    if (touchOnly) {
-      tapButton(this, W / 2, H / 2 + 10, 'RESUME', resume);
-      const snd = tapButton(this, W / 2, H / 2 + 76, '', () => {
-        sfx.toggleMute();
-        label();
-      });
-      const label = () => snd.text.setText(`SOUND: ${sfx.isMuted() ? 'OFF' : 'ON'}`);
-      label();
-      tapButton(this, W / 2, H / 2 + 142, 'RETURN TO TITLE', quit);
-      return;
-    }
-    const sound = this.add.text(W / 2, H / 2 + 50, '', style(18)).setOrigin(0.5);
     const b = loadBindings();
     const quitKey = [...b.pause, ...b.mute].includes(C.X) ? C.BACKSPACE : C.X;
-    const draw = () =>
-      sound.setText(
-        `${keysLabel(b, 'pause')} - RESUME     ${keysLabel(b, 'mute')} - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     ${quitKey === C.X ? 'X' : 'BACKSPACE'} - QUIT TO TITLE`,
-      );
-    draw();
+    // Only the drawing differs by mode. A keyboard paired with a phone or tablet gets the same keys.
+    let drawSound: () => void;
+    const toggleSound = () => {
+      sfx.toggleMute();
+      drawSound();
+    };
+    if (touchOnly) {
+      tapButton(this, W / 2, H / 2 + 10, 'RESUME', resume);
+      const snd = tapButton(this, W / 2, H / 2 + 76, '', toggleSound);
+      drawSound = () => snd.text.setText(`SOUND: ${sfx.isMuted() ? 'OFF' : 'ON'}`);
+      tapButton(this, W / 2, H / 2 + 142, 'RETURN TO TITLE', quit);
+    } else {
+      const sound = this.add.text(W / 2, H / 2 + 50, '', style(18)).setOrigin(0.5);
+      drawSound = () =>
+        sound.setText(
+          `${keysLabel(b, 'pause')} - RESUME     ${keysLabel(b, 'mute')} - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     ${quitKey === C.X ? 'X' : 'BACKSPACE'} - QUIT TO TITLE`,
+        );
+    }
+    drawSound();
     const kb = keyboardOf(this);
     // The pause key is often still held when this screen opens. Its repeats must not close it.
     const onPress = (code: number, act: () => void) =>
@@ -917,14 +904,7 @@ export class PauseScene extends Phaser.Scene {
       });
     b.pause.forEach((code) => code !== null && onPress(code, resume));
     onPress(C.ESC, resume);
-    b.mute.forEach(
-      (code) =>
-        code !== null &&
-        onPress(code, () => {
-          sfx.toggleMute();
-          draw();
-        }),
-    );
+    b.mute.forEach((code) => code !== null && onPress(code, toggleSound));
     onPress(quitKey, quit);
   }
 }
