@@ -118,7 +118,7 @@ jobs:
 
   # The journeys run in four shards, each on its own runner with one worker, so every shard has the
   # same timing as the whole suite had on one runner (the margins from the PR #18 review still
-  # hold). fullyParallel lets Playwright split by test, so each shard gets a quarter of the tests.
+  # hold). fullyParallel lets Playwright split by test, so each shard gets a weighted part of them.
   # See docs/decisions/0011-parallel-ci-tests.md and 0012.
   # No `name:` here. GitHub's default already names each run "e2e-shard (1, 4)" and so on, and a
   # custom name with matrix values shows unexpanded when the shards are skipped.
@@ -126,8 +126,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Slowest shard measured 10.9 min with four shards while the repo was private and 6.6 min since
-    # it went public (PR #36, ADR 0011 note 2026-12-21).
+    # With equal test counts the slowest shard had 13.3 min of tests (run 51267632452). The weights
+    # below aim at about 9.5 min a shard, plus under a minute of set-up (ADR 0011).
     timeout-minutes: 20
     strategy:
       # One failing shard must not cancel the others, or the merged report would be incomplete.
