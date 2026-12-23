@@ -1613,6 +1613,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'gold') {
       this.showBanner('GOLD POWER-UP!', 900);
       this.time.delayedCall(600, () => {
+        // The next banner replaces this one, so its text must not return after the overlay.
         this.banner.setAlpha(0);
         this.pauseUnder('Select', {
           mode: 'switch',
@@ -1669,6 +1670,7 @@ export class GameScene extends Phaser.Scene {
     // Puzzle types cycle by level: riddle, brain teaser, hangman, riddle, brain teaser
     const kind = (['riddle', 'teaser', 'hangman'] as const)[(this.level - 1) % 3];
     log.info('level', 'puzzle opened', { level: this.level, kind });
+    // The next banner replaces this one, so its text must not return after the overlay.
     this.banner.setAlpha(0);
     this.pauseUnder('Puzzle', { kind });
   }

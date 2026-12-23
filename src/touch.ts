@@ -158,16 +158,24 @@ export function otherFingerDown(
   return pointers.some((p) => p.isDown && p.id !== pointerId);
 }
 
-/** Where the on-screen controls sit, in game pixels. TouchControls draws them there. */
+// The on-screen controls, in game pixels. TouchControls draws them there. Each has an extra reach
+// around it, so a thumb that lands a little off still counts.
+/** The joystick's centre, the radius of its base and the radius of its knob. */
 export const JOY = { x: 120, y: H - 118, r: 70, knob: 30 };
+/** The ATTACK button's centre and radius. */
 export const ATTACK = { x: W - 92, y: H - 100, r: 52 };
+/** The SPECIAL button's centre, radius and the radius of its cooldown ring. */
 export const SPECIAL = { x: W - 222, y: H - 66, r: 40, ring: 50 };
+/** The menu button's centre and radius. */
 export const MENU_BUTTON = { x: W - 38, y: 38, r: 26 };
 
-/** Extra reach around each control, so a thumb that lands a little off still counts. */
+/** Extra reach around the menu button. */
 export const MENU_REACH = 18;
+/** Extra reach around ATTACK. */
 export const ATTACK_REACH = 16;
+/** Extra reach around SPECIAL's cooldown ring. */
 export const SPECIAL_REACH = 12;
+/** Extra reach around the joystick's base. */
 export const JOY_REACH = 60;
 /** The whole bottom-left corner also grabs the joystick, where a left thumb rests. */
 export const JOY_CORNER = { maxX: 280, minY: H - 260 };
