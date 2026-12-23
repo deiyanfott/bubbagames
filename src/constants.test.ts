@@ -177,6 +177,10 @@ describe("King Karrot's map", () => {
     expect(BOSS_NAMES.king).toBe('KING KARROT');
   });
 
+  it('titles his map Last Fight', () => {
+    expect(MAP_TITLES.king).toBe('Last Fight');
+  });
+
   it('makes no hero strong or weak', () => {
     for (const c of CHARACTERS) {
       expect(c.strong, c.id).not.toContain(FINAL_MAP);

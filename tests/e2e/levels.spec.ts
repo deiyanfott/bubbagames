@@ -12,11 +12,14 @@ import {
   mapSelectView,
   openGame,
   press,
+  puzzleState,
   startWorld,
   storedSaveV2,
   waitForScene,
+  waitFrames,
   worldArtLog,
   worldTextureCount,
+  throttleCpuFromEnv,
 } from './helpers';
 
 /** Moves the hero just before a point and makes them safe from enemies for the test. */
@@ -33,10 +36,49 @@ async function placeHero(page: Page, where: 'totem' | 'exit') {
   }, where);
 }
 
+/**
+ * Sends the browser's key repeat of keys that are already down. Playwright marks a second `down`
+ * of a held key as a repeat.
+ */
+async function repeatKeys(page: Page, ...keys: string[]) {
+  for (let i = 0; i < 3; i++) {
+    for (const key of keys) await page.keyboard.down(key);
+    await waitFrames(page, 2);
+  }
+}
+
+/** The riddle on screen: the highlighted option, the right one and how the player is doing. */
+async function riddleState(page: Page) {
+  return page.evaluate(() => {
+    const p = window.__game.scene.getScene('Puzzle') as unknown as {
+      choice: number;
+      busy: boolean;
+      mistakes: number;
+      puzzle: { answer: number };
+    };
+    return { choice: p.choice, busy: p.busy, mistakes: p.mistakes, answer: p.puzzle.answer };
+  });
+}
+
+/** Waits until the hero is, or is no longer, standing on something. */
+async function waitForGrounded(page: Page, grounded: boolean) {
+  await page.waitForFunction(
+    (want) =>
+      (
+        window.__game.scene.getScene('Game') as unknown as {
+          player: { body: { blocked: { down: boolean } } };
+        }
+      ).player.body.blocked.down === want,
+    grounded,
+    { timeout: GAME_WAIT_MS },
+  );
+}
+
 /** How long a lava drop gets to cost a life before the journey drops the hero again. */
 const LAVA_DROP_RETRY_MS = 3_000;
 
 test.beforeEach(async ({ page }) => {
+  await throttleCpuFromEnv(page);
   await clearStorage(page);
 });
 
@@ -129,35 +171,50 @@ test('lava costs three hits, so a weak hero loses a life on the second fall', as
   await dropUntil('life');
 });
 
-test('solving the riddle opens the gate, a wrong answer costs one hit', async ({ page }) => {
+test('solving the riddle opens the gate, a wrong answer costs one hit and held keys answer nothing', async ({
+  page,
+}) => {
   await openGame(page, '?map=desert&level=1&char=ant&diff=easy');
   await waitForScene(page, 'Game');
   const hpBefore = (await gameSnapshot(page)).hp;
 
+  // Space and D stay down from the walk into the totem. The jump has to land first, or the hero
+  // sails over it.
+  await waitForGrounded(page, true);
+  await page.keyboard.down('Space');
+  await waitForGrounded(page, false);
+  await waitForGrounded(page, true);
   await placeHero(page, 'totem');
-  await holdUntil(page, 'd', () => window.__game.scene.isActive('Puzzle'));
+  await page.keyboard.down('d');
   await waitForScene(page, 'Puzzle');
-  const answer = await page.evaluate(
-    () =>
-      (window.__game.scene.getScene('Puzzle') as unknown as { puzzle: { answer: number } }).puzzle
-        .answer,
-  );
-  await press(page, String(((answer + 1) % 4) + 1)); // a wrong answer
-  // The next puzzle appears once the feedback has been shown.
+  await repeatKeys(page, 'Space', 'd');
+  expect(await riddleState(page)).toMatchObject({ choice: 0, busy: false, mistakes: 0 });
+  await page.keyboard.up('Space');
+  await page.keyboard.up('d');
+
+  // A wrong answer, held until the next riddle is up.
+  const wrong = String((((await riddleState(page)).answer + 1) % 4) + 1);
+  await page.keyboard.down(wrong);
   await page.waitForFunction(
     () => {
-      const p = window.__game.scene.getScene('Puzzle') as unknown as { busy: boolean };
-      return !p.busy;
+      const p = window.__game.scene.getScene('Puzzle') as unknown as {
+        busy: boolean;
+        mistakes: number;
+      };
+      return p.mistakes === 1 && !p.busy;
     },
     undefined,
     { timeout: GAME_WAIT_MS },
   );
-  const next = await page.evaluate(
-    () =>
-      (window.__game.scene.getScene('Puzzle') as unknown as { puzzle: { answer: number } }).puzzle
-        .answer,
-  );
-  await press(page, String(next + 1));
+  await repeatKeys(page, wrong);
+  const next = await riddleState(page);
+  expect(next).toMatchObject({ busy: false, mistakes: 1 });
+  await page.keyboard.up(wrong);
+
+  // The options are a 2 by 2 grid and the first one is selected.
+  if (next.answer % 2) await press(page, 'ArrowRight');
+  if (next.answer >= 2) await press(page, 'ArrowDown');
+  await press(page, 'Space');
   await waitForScene(page, 'Game');
 
   const g = await gameSnapshot(page);
@@ -193,17 +250,27 @@ test('a wrong puzzle answer never takes the last hit point', async ({ page }) =>
   expect(await gameSnapshot(page)).toMatchObject({ gateSolved: true, hp: 1, lives: 3 });
 });
 
-test('hangman is solved by typing letters', async ({ page }) => {
+test('hangman is solved by typing fast, and D held from the walk guesses nothing', async ({
+  page,
+}) => {
   await openGame(page, '?map=tundra&level=3&char=penguin&diff=easy');
   await waitForScene(page, 'Game');
 
   await placeHero(page, 'totem');
-  await holdUntil(page, 'd', () => window.__game.scene.isActive('Puzzle'));
+  await page.keyboard.down('d');
   await waitForScene(page, 'Puzzle');
+  await repeatKeys(page, 'd');
+  expect((await puzzleState(page)).guessed).toBe(0);
+  await page.keyboard.up('d');
   const word = await page.evaluate(
     () => (window.__game.scene.getScene('Puzzle') as unknown as { word: string }).word,
   );
-  for (const ch of new Set(word)) await press(page, ch);
+  // Each letter goes down while the ones before it are still held.
+  const letters = [...new Set(word)];
+  for (const ch of letters) await page.keyboard.down(ch);
+  await waitFrames(page, 2);
+  expect((await puzzleState(page)).guessed).toBe(letters.length);
+  for (const ch of letters) await page.keyboard.up(ch);
   await waitForScene(page, 'Game');
 
   expect((await gameSnapshot(page)).gateSolved).toBe(true);

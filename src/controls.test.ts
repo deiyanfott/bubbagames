@@ -43,6 +43,8 @@ let storage: MemoryStorage;
 beforeEach(() => {
   storage = new MemoryStorage();
   vi.stubGlobal('window', { localStorage: storage });
+  // A successful reset drops the copy an earlier blocked-storage test left in memory.
+  resetBindings();
 });
 
 const fresh = () => structuredClone(DEFAULT_BINDINGS);
@@ -283,12 +285,126 @@ describe('clearKey', () => {
   });
 });
 
+describe('bindings while storage will not take a change', () => {
+  const attackF = () => {
+    const b = fresh();
+    b.attack = [KC.F, null];
+    return b;
+  };
+  const failOnly = (op: 'setItem' | 'removeItem') =>
+    vi.spyOn(storage, op).mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+  it('keeps a changed key for the next load when all storage is blocked', () => {
+    storage.failing = true;
+
+    saveBindings(attackF());
+
+    expect(loadBindings().attack).toEqual([KC.F, null]);
+  });
+
+  it('gives the defaults on the load after a reset when all storage is blocked', () => {
+    storage.failing = true;
+    saveBindings(attackF());
+
+    resetBindings();
+
+    expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it('prefers the changed key to the older stored one when only writing fails', () => {
+    saveBindings(attackF());
+    failOnly('setItem');
+    const attackG = fresh();
+    attackG.attack = [KC.G, null];
+
+    saveBindings(attackG);
+
+    expect(loadBindings().attack).toEqual([KC.G, null]);
+  });
+
+  it('clears the changed key and the stored one on reset when only writing fails', () => {
+    saveBindings(attackF());
+    failOnly('setItem');
+    saveBindings(attackF());
+
+    resetBindings();
+
+    expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
+    expect(storage.getItem(STORE)).toBeNull();
+  });
+
+  it('still gives the defaults after a reset when only removing fails', () => {
+    saveBindings(attackF());
+    failOnly('removeItem');
+
+    resetBindings();
+
+    expect(loadBindings()).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it.each([
+    [
+      'save',
+      () => {
+        saveBindings(fresh());
+      },
+    ],
+    ['reset', () => resetBindings()],
+  ])('follows storage again after a later %s works, another tab included', (_name, write) => {
+    storage.failing = true;
+    saveBindings(attackF());
+    storage.failing = false;
+
+    write();
+    storage.setItem(STORE, JSON.stringify({ attack: [KC.H, null] }));
+
+    expect(loadBindings().attack).toEqual([KC.H, null]);
+  });
+
+  it('is not changed by editing the object that was saved or one that was loaded', () => {
+    storage.failing = true;
+    const saved = attackF();
+    saveBindings(saved);
+
+    saved.attack[0] = KC.G;
+    loadBindings().attack[0] = KC.H;
+
+    expect(loadBindings().attack).toEqual([KC.F, null]);
+  });
+});
+
+/** A stand-in Phaser key with the flags and the 'down' event the code reads. */
+class FakeKey {
+  isDown = false;
+  downOnce = false;
+  upOnce = false;
+  originalEvent = { repeat: false };
+  private listeners: (() => void)[] = [];
+
+  on(_event: 'down', listener: () => void) {
+    this.listeners.push(listener);
+  }
+
+  /** A browser keydown. Like Phaser, only the first one while the key is up counts as going down. */
+  down(repeat = false) {
+    this.originalEvent = { repeat };
+    if (this.isDown) return;
+    this.isDown = true;
+    this.downOnce = true;
+    this.listeners.forEach((listener) => {
+      listener();
+    });
+  }
+}
+
 /** A stand-in scene whose keyboard hands out fake keys the tests can press. */
 function fakeScene(withKeyboard = true) {
-  const keys = new Map<number, { isDown: boolean; downOnce: boolean; upOnce: boolean }>();
+  const keys = new Map<number, FakeKey>();
   const keyboard = {
     addKey: (code: number) => {
-      const key = keys.get(code) ?? { isDown: false, downOnce: false, upOnce: false };
+      const key = keys.get(code) ?? new FakeKey();
       keys.set(code, key);
       return key;
     },
@@ -349,6 +465,61 @@ describe('ActionKeys', () => {
 
     expect(keys.has(KC.F)).toBe(true);
     expect(keys.has(KC.Q)).toBe(false);
+  });
+});
+
+describe('ActionKeys and a key held since before the scene started', () => {
+  const press = (code: number) => {
+    const { scene, keys } = fakeScene();
+    const ctl = new ActionKeys(scene, fresh());
+    const key = keys.get(code);
+    if (!key) throw new Error(`No key ${code}`);
+    return { ctl, key };
+  };
+
+  it.each([
+    ['pause', KC.P],
+    ['mute', KC.N],
+  ] as const)('does not count the repeat of a held %s key as a press', (action, code) => {
+    const { ctl, key } = press(code);
+
+    key.down(true);
+
+    expect(ctl.pressed(action)).toBe(false);
+  });
+
+  it.each([
+    ['pause', KC.P],
+    ['mute', KC.N],
+  ] as const)('counts a new press of the %s key once, repeats and all', (action, code) => {
+    const { ctl, key } = press(code);
+
+    key.down();
+    key.down(true);
+    key.down(true);
+
+    expect(ctl.pressed(action)).toBe(true);
+    expect(ctl.pressed(action)).toBe(false);
+  });
+
+  it('still counts the repeat of a held jump key as a press', () => {
+    const { ctl, key } = press(KC.SPACE);
+
+    key.down(true);
+
+    expect(ctl.pressed('jump')).toBe(true);
+  });
+
+  it.each([
+    ['attack', KC.Q],
+    ['left', KC.LEFT],
+    ['right', KC.RIGHT],
+  ] as const)('reads a repeating %s key as held', (action, code) => {
+    const { ctl, key } = press(code);
+
+    key.down(true);
+
+    expect(ctl.isDown(action)).toBe(true);
   });
 });
 

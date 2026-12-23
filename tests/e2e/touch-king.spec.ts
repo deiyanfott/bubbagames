@@ -103,7 +103,7 @@ test.describe('hero select before the fight', () => {
   // One layout in game pixels for both orientations, so one is enough (CI time).
   test.skip(({ viewport }) => (viewport?.width ?? 0) < (viewport?.height ?? 0), 'landscape only');
 
-  test('CONTINUE by tap lets the player go back, or pick a hero and start', async ({ page }) => {
+  test('CONTINUE by tap lets the player go back, or keep the hero and start', async ({ page }) => {
     await seedKing(page, { character: 'penguin' });
     await openTouchGame(page);
     await waitForScene(page, 'Title');
