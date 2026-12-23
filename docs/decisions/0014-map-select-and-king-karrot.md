@@ -223,6 +223,11 @@ The exact rules are in game-design.md (King Karrot, Power-ups, and Health, lives
 10. **The fight's feel is accepted.** The user beat him from start to finish with the Fairy on a dev
     build. It has not been played on a real phone or tablet yet (B7).
 
+11. **Hero select before every attempt at King Karrot** (2026-12-23). The arena has no gold power-up,
+    so the player had no last chance to pick the hero they fight best with. Design and build plan:
+    Hero select before the final fight, below. It changes decision 3 and the CONTINUE and TRY AGAIN
+    rules in decision 2.
+
 As built, with no change to a decision: hard and rage scaling take his charge from a base of 600
 px/s to 750 px/s, and 975 px/s in rage. The root's texture is 72 px tall, because art pixels are 3 px, and
 its hitbox is the planned 70 px.
@@ -335,6 +340,101 @@ B6 (2026-12-23, desktop Chrome, 4x CPU throttle, dev server):
 The bundle budget is now 519 kB in total and 72 kB of game code. The gold switch screen counts up
 to 471,425 px of shared textures, mostly text. It did so before both PRs, and what to do about it is
 an open question in docs/STATUS.md.
+
+### Hero select before the final fight (amendment 11)
+
+PR C, `feat/final-hero-select`, from `main` after PR #42.
+
+Decided by the user on 2026-12-23: hero select opens before every attempt, which means after the
+sixth world boss, after TRY AGAIN in his arena and on CONTINUE from a save at King Karrot. The
+current hero is already selected. The screen hints at a last fight and never names or shows him.
+
+| Option                                         | For                                                              | Against                                                                                  |
+| ---------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A third `SelectScene` mode, `'final'` (chosen) | Reuses the cards, stats, keyboard and touch code. No save change | Each `sw` (switch mode) check needs reading again, because "not new" now means two modes |
+| A new scene                                    | `SelectScene` stays as it is                                     | Copies about 200 lines of cards and input                                                |
+| A gold power-up in the arena                   | No menu change                                                   | Not before the fight, and undoes default 4 (only heals and rainbow there)                |
+
+Design, with where each answer comes from:
+
+- **Scene data.** `SelectData` gains mode `'final'`, with `current`, `difficulty`, `cleared` and an
+  optional `score`. Choosing a hero starts `Game` with `FINAL_MAP`, `BOSS_LEVEL` and those values.
+  `finishSwitch` and the gold Yes/No stay for `'switch'` only.
+- **Save after the sixth boss.** The boss end in `GameScene.ts` now writes the save itself, before
+  the screen opens: `map` `'king'`, `level` 6, all six worlds and the current hero. Until now the
+  arena start wrote it. Closing the tab on the screen loses nothing, and CONTINUE comes back to the
+  screen. The new hero is saved when the arena starts (`GameScene.create`), as at any level start.
+  The save shape doesn't change, so there is no migration and privacy.md stays as it is.
+- **Back.** Esc and BACK always go to the Title, from all three entry points, and write nothing. The
+  save stays at King Karrot with the old hero. After the sixth boss this drops the carried score,
+  which is never saved, as leaving map select does.
+- **What carries over is unchanged.** After the sixth boss the score carries. After TRY AGAIN and
+  CONTINUE it is 0. Lives (3) and the life bar (14) start full each time (`GameScene.init`),
+  whichever hero is chosen.
+- **Changing hero is safe.** `GameScene.init` takes the hero from scene data and resets every hero
+  timer. The special cooldown is set when the player is built, hero art is shared, and Victory reads
+  the hero from the arena. Nothing else remembers the hero who beat the sixth boss.
+- **Backdrop.** Desert, with `MENU_WORLDS` as on a new game. His art is drawn only when the arena
+  starts.
+- **Stray input.** The screen follows a fight, and Space is both jump and confirm, so a player still
+  jumping could skip the choice. Two guards: `menuKeys` ignores a press that is the browser's key
+  repeat (`key.originalEvent.repeat`), so a key held since before any menu opened does nothing, and
+  in `'final'` mode a hero can't be confirmed, by key or tap, for the first 500 ms
+  (`FINAL_CONFIRM_DELAY_MS`, a scene timer that sets `confirmReady`). Moving and going back work at
+  once.
+- **Dev URL.** `?map=king&char=fairy` still goes straight to the arena, because `BootScene` starts
+  `Game` itself.
+- **Log.** `boss end` gives `next` `'Select'` for the sixth clear. New `scene` entries:
+  `final select open` (`hero`) and `final hero` (`hero`, `kept` true or false). privacy.md already
+  allows these values.
+
+Text, at the sizes used today. The font is monospaced at 0.6 of its size, so widths are worked out,
+not measured. All fit 960 px, and the title clears the touch BACK button, which ends at x 157.
+
+| Where                                         | Text                                                                       | Width  |
+| --------------------------------------------- | -------------------------------------------------------------------------- | ------ |
+| Title, 30 px                                  | `ONE LAST FIGHT. CHOOSE YOUR HERO`                                         | 576 px |
+| Subtitle, 14 px                               | `You start with a full life bar and full lives. Take your time.`           | 521 px |
+| Hint, keyboard, 14 px                         | `LEFT / RIGHT to choose    ENTER to start    ESC to go to the title`       | 563 px |
+| Hint, touch, 14 px                            | `Tap the highlighted hero to start, or tap another to pick it`             | 504 px |
+| Hero details, in place of Strong in / Weak in | `No hero is strong or weak in this fight.`                                 | 384 px |
+| Current hero's card                           | Name plus ` (NOW)`, as in the gold switch                                  | 125 px |
+| New game subtitle, 14 px                      | `You keep this hero from world to world. A gold power-up lets you switch.` | 605 px |
+
+The strong and weak worlds are left out because they don't count in the arena, so showing them would
+steer the choice wrongly. The new game subtitle replaces "You keep this hero for the whole game (a
+gold power-up lets you switch).", which is no longer fully true.
+
+| Step | Agent         | Task                                                                                                                                                                       | Files                                                                                                                                    | Acceptance check                                                                                                                                                                                                                                           |
+| ---- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1   | `game-dev`    | The design and text above: `'final'` mode, the save at the sixth boss end, the three entry points, both input guards, log entries, and the README line on keeping one hero | `src/scenes/MenuScenes.ts`, `src/scenes/GameScene.ts`, `README.md`                                                                       | `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm check:bundle` (after a build) pass with the budget unchanged. Screenshots at 960 by 540 and phone landscape show no text cut off or overlapping. New game, gold switch and `?map=king` work as before |
+| C2   | `test-writer` | The journeys below                                                                                                                                                         | `tests/e2e/king.spec.ts`, `tests/e2e/candy.spec.ts`, `tests/e2e/touch-king.spec.ts`, `tests/e2e/helpers.ts`, `tests/e2e/king-helpers.ts` | Passes with `--repeat-each=3` and at `E2E_FRAME_MS=66`. Each fails once by hand, then reverts: no save at the boss end, no repeat check, no confirm delay. At most 1 extra CI minute across the shards                                                     |
+| C3   | main session  | `/review`, architect triage, `/spec-sync`, skills (`game-rules` rules 1 and 10, `codebase-overview`)                                                                       | `docs/`, `.claude/skills/`                                                                                                               | Fix list closed, spec sync clean                                                                                                                                                                                                                           |
+
+Journeys for C2. No unit test breaks, and none is needed: the change is in scenes, and `afterBoss`,
+`gameOverChoices` and `src/save.ts` stay as they are. Four existing journeys break or need more, and
+only one is new:
+
+1. `king.spec.ts`, the sixth clear: hold Right and Space, with key repeats, from before the screen
+   opens. It opens with the current hero selected and stays open, and the save is already at
+   `'king'`, level 6. No text on it matches `KARROT`, `CARROT`, `KING` or `BOSS` as a whole word,
+   and only menu world art is in memory. Reload, CONTINUE comes back to the screen, pick another
+   hero, and the arena and the save have that hero. The checks for hard and the save stay.
+2. `candy.spec.ts`, the sixth clear by a real attack: a fresh Space sent in the screen's `create`
+   event doesn't confirm. Then Enter keeps the hero, and the arena has the same hero, 3 lives and
+   the carried score. Its `holdUntil` now waits for Select, not for map `'king'`.
+3. `king.spec.ts`, CONTINUE: Esc on the screen goes to the Title with the save unchanged. CONTINUE
+   again, then Enter, starts the arena with the entrance in full.
+4. `king.spec.ts`, Game Over TRY AGAIN: the screen opens, another hero is picked, and the arena
+   restarts with that hero, 3 lives, a full bar and score 0.
+5. New, `touch-king.spec.ts`, one orientation: CONTINUE by tap, targets at least `TAP_MIN`, BACK to
+   the Title, CONTINUE again, tap another hero (only picks), tap again (starts the arena).
+
+Journeys wait for `confirmReady` before confirming, never for a fixed time. The other King Karrot
+journeys start from the dev URL and don't change.
+
+Budgets: no new art, and well under 1 kB gzip of game code expected, against 7.23 kB of room (64.77
+of 72 kB).
 
 ### Input and budgets
 

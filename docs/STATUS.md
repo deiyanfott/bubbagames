@@ -8,8 +8,9 @@ in #32, Sugarplum Peaks in #39. The real-device checks F6 and S6 are still open.
 panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e skip (ADR 0011,
 second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
-`feat/map-select` is merged (PR #41). PR B `feat/carrot-king` (PR #42) is built, reviewed and fixed,
-and waits for the user's merge. The real-device check B7 is still open.
+`feat/map-select` is merged (PR #41). PR B `feat/carrot-king` is merged (PR #42, 668215d). The
+real-device check B7 is still open. Now: PR C `feat/final-hero-select`, hero select before every
+attempt at King Karrot (ADR 0014, amendment 11), planned and not built.
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -36,7 +37,13 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         select, Difficulty).
   - [x] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
         Goes in the PR description (A4).
-- [ ] PR B (`feat/carrot-king`):
+- [ ] PR C (`feat/final-hero-select`), steps in ADR 0014 (Hero select before the final fight):
+  - [x] User decisions (2026-12-23): hero select before every attempt with the current hero already
+        selected, and a hint that never names him.
+  - [ ] C1 `game-dev`: `'final'` mode in `SelectScene`, the save at the sixth boss end, text, README.
+  - [ ] C2 `test-writer`: four journeys changed, one new touch journey.
+  - [ ] C3 main session: review, triage, spec sync, `game-rules` and `codebase-overview` skills.
+- [ ] PR B (`feat/carrot-king`), merged as #42 (668215d), open items only on real devices:
   - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
         him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
   - [x] B5 journeys (ADR 0014, B5 journeys). The full local suite passes.
