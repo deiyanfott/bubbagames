@@ -30,6 +30,24 @@ export async function levelBanner(page: Page): Promise<Banner> {
 }
 
 /**
+ * Shows the level name again with a long stay, so it is still up when the test pauses. The name the
+ * level opens with fades after 2 s of game time, which a slow machine spends before the pause.
+ */
+export async function holdLevelBanner(page: Page) {
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      banner: { text: string };
+      showBanner: (text: string, ms: number) => void;
+    };
+    g.showBanner(g.banner.text, 600_000);
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as { banner: Banner };
+    return g.banner.visible && g.banner.alpha > 0;
+  });
+}
+
+/**
  * Notes the level name on the Game scene's next resume, before the game's clock moves on and fades
  * it. Call while the game is paused. The scene's own resume handler is registered first, so it has
  * run by then.

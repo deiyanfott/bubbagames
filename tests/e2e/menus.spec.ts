@@ -6,6 +6,7 @@ import {
   GAME_WAIT_MS,
   gameSnapshot,
   hasSave,
+  holdLevelBanner,
   holdUntil,
   levelBanner,
   noteBannerAtResume,
@@ -122,9 +123,9 @@ test('PAUSED shows without the level banner, which returns on resume', async ({ 
   await openGame(page, '?map=tundra&level=2&char=santa');
   await waitForScene(page, 'Game');
 
+  await holdLevelBanner(page);
   await press(page, 'p');
   await waitForScene(page, 'Pause');
-  // Paused early enough that the name would still be on screen.
   const paused = await levelBanner(page);
   expect(paused.alpha).toBeGreaterThan(0);
   expect(paused.visible).toBe(false);

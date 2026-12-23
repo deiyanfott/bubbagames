@@ -7,6 +7,7 @@ import {
   GAME_WAIT_MS,
   gameSnapshot,
   heroCard,
+  holdLevelBanner,
   levelBanner,
   mapCard,
   noteBannerAtResume,
@@ -436,9 +437,9 @@ test('the level banner is hidden during Pause and returns after it', async ({ pa
   await waitForScene(page, 'Game');
   const fingers = await Fingers.on(page);
 
+  await holdLevelBanner(page);
   await fingers.tap(PAD.menu.x, PAD.menu.y);
   await waitForScene(page, 'Pause');
-  // Paused early enough that the name would still be on screen.
   const paused = await levelBanner(page);
   expect(paused.alpha).toBeGreaterThan(0);
   expect(paused.visible).toBe(false);
