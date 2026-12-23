@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   activeScenes,
+  bannerAtResume,
   clearStorage,
   GAME_WAIT_MS,
   gameSnapshot,
   hasSave,
   holdUntil,
+  levelBanner,
+  noteBannerAtResume,
   openGame,
   press,
   seedSave,
@@ -118,24 +121,19 @@ test('pause, resume and quit to the title', async ({ page }) => {
 test('PAUSED shows without the level banner, which returns on resume', async ({ page }) => {
   await openGame(page, '?map=tundra&level=2&char=santa');
   await waitForScene(page, 'Game');
-  const banner = () =>
-    page.evaluate(() => {
-      const g = window.__game.scene.getScene('Game') as unknown as {
-        banner: { visible: boolean; alpha: number };
-      };
-      return { visible: g.banner.visible, alpha: g.banner.alpha };
-    });
 
   await press(page, 'p');
   await waitForScene(page, 'Pause');
   // Paused early enough that the name would still be on screen.
-  const paused = await banner();
+  const paused = await levelBanner(page);
   expect(paused.alpha).toBeGreaterThan(0);
   expect(paused.visible).toBe(false);
+  await noteBannerAtResume(page);
   await press(page, 'p');
   await waitForScene(page, 'Game');
 
-  expect((await banner()).visible).toBe(true);
+  // As it was, not faded out: the name has the rest of its time to show.
+  expect(await bannerAtResume(page)).toEqual({ visible: true, alpha: paused.alpha });
 });
 
 test('a rebound attack key is saved, and kept for this visit when saving fails', async ({

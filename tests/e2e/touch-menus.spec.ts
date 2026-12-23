@@ -16,6 +16,7 @@ import {
   puzzleOption,
   puzzleState,
   seedSave,
+  seedSaveV2,
   selectState,
   tapTargetProblems,
   textAt,
@@ -107,6 +108,53 @@ test('Title rows are finger sized and tap anywhere along the row', async ({ page
   await fingers.tap(sound.x - 250, sound.y);
   expect(await soundText()).not.toBe(was);
   await fingers.tap(sound.x, sound.y); // sound back on for the next test
+});
+
+test('the Title hint lines are 18 px, on screen and clear of the menu', async ({ page }) => {
+  // With a save every row shows, so the menu reaches as far down as it can.
+  await seedSaveV2(page, { ...SAVE, cleared: [] });
+  await openTouchGame(page);
+  await waitForScene(page, 'Title');
+
+  const { rows, lastRow, hints } = await page.evaluate(() => {
+    interface Words {
+      type: string;
+      text: string;
+      style: { fontSize: string };
+      getBounds: () => { x: number; y: number; right: number; bottom: number };
+    }
+    const title = window.__game.scene.getScene('Title') as unknown as {
+      items: { key: string; text: Words }[];
+      children: { list: Words[] };
+    };
+    const measure = (t: Words) => {
+      const b = t.getBounds();
+      return { size: t.style.fontSize, left: b.x, top: b.y, right: b.right, bottom: b.bottom };
+    };
+    return {
+      rows: title.items.map((i) => i.key),
+      lastRow: measure(title.items[title.items.length - 1].text),
+      hints: title.children.list
+        .filter((o) => o.type === 'Text' && /^(JOYSTICK:|Push the joystick)/.test(o.text))
+        .map(measure),
+    };
+  });
+
+  expect(rows).toEqual(['continue', 'new', 'diff', 'sound', 'reset']);
+  expect(hints.map((h) => h.size)).toEqual(['18px', '18px']);
+  for (const hint of hints) {
+    expect(hint.left).toBeGreaterThanOrEqual(0);
+    expect(hint.top).toBeGreaterThanOrEqual(0);
+    expect(hint.right).toBeLessThanOrEqual(960);
+    expect(hint.bottom).toBeLessThanOrEqual(540);
+  }
+  const boxes = [lastRow, ...hints];
+  const overlaps = boxes.flatMap((a, i) =>
+    boxes
+      .slice(i + 1)
+      .filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
+  );
+  expect(overlaps).toEqual([]);
 });
 
 test('CONTINUE resumes the saved level', async ({ page }) => {

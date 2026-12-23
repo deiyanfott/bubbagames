@@ -18,6 +18,13 @@ import {
 } from './helpers';
 import { Fingers, toPage } from './touch-helpers';
 
+declare global {
+  interface Window {
+    /** Touch moves the page has had. Test use only. */
+    __moves?: number;
+  }
+}
+
 // Touches that land in the bars beside the game (ADR 0016). Runs on a phone held upright (the game
 // turns itself sideways) and held sideways. An iPad leaves bars above and below the game, a phone
 // at its sides. Points are in game coordinates, where the canvas is x 0 to 960 and y 0 to 540.
@@ -33,8 +40,11 @@ const IPAD = {
 const PHONE = {
   joystick: { x: -50, y: 422 },
   attack: { x: 1010, y: 440 },
+  menu: { x: 1010, y: 40 },
   emptyLeft: { x: -50, y: 150 },
   emptyRight: { x: 1010, y: 180 },
+  /** Where a resting palm shifts to, still on the joystick's part of the left bar. */
+  palm: { x: -90, y: 370 },
 };
 const ON_GAME = { joystick: { x: 120, y: 422 }, joystickRight: { x: 180, y: 422 } };
 
@@ -182,7 +192,13 @@ test('on an iPad, the joystick steers from the bar, and a lift or a cancel stops
 test('on a phone, the side bars work the joystick and ATTACK, and their empty part does nothing', async ({
   page,
 }) => {
-  await startLevel(page, [PHONE.joystick, PHONE.attack, PHONE.emptyLeft, PHONE.emptyRight]);
+  await startLevel(page, [
+    PHONE.joystick,
+    PHONE.attack,
+    PHONE.menu,
+    PHONE.emptyLeft,
+    PHONE.emptyRight,
+  ]);
   const fingers = await Fingers.on(page);
 
   await fingers.down(1, PHONE.emptyLeft.x, PHONE.emptyLeft.y);
@@ -211,6 +227,49 @@ test('on a phone, the side bars work the joystick and ATTACK, and their empty pa
   await expect.poll(() => shots(page), { timeout: GAME_WAIT_MS }).toBeGreaterThan(0);
   await fingers.up(4);
   await fingers.up(3);
+
+  await fingers.tap(PHONE.menu.x, PHONE.menu.y);
+  await waitForScene(page, 'Pause');
+  expect(await activeScenes(page)).toEqual(['Pause']);
+});
+
+test('on a phone, a palm resting in the left bar does not take the joystick from the thumb', async ({
+  page,
+}) => {
+  await startLevel(page, [PHONE.joystick, PHONE.palm]);
+  const fingers = await Fingers.on(page);
+  // Counts the moves the page gets, to show that the palm's moves arrived and were ignored.
+  await page.evaluate(() => {
+    window.__moves = 0;
+    window.addEventListener('touchmove', () => {
+      window.__moves = (window.__moves ?? 0) + 1;
+    });
+  });
+  const moves = () => page.evaluate(() => window.__moves ?? 0);
+
+  await fingers.down(1, PHONE.joystick.x, PHONE.joystick.y);
+  await held(page, 'left').toBe(true);
+  await fingers.down(2, ON_GAME.joystick.x, ON_GAME.joystick.y);
+  await fingers.move(2, ON_GAME.joystickRight.x, ON_GAME.joystickRight.y);
+  await waitForMoveRight(page, 40);
+
+  const before = await moves();
+  await fingers.move(1, PHONE.palm.x, PHONE.palm.y);
+  await expect.poll(moves).toBeGreaterThan(before);
+  await waitForMoveRight(page, 40);
+  expect(await actionHeld(page, 'left')).toBe(false);
+
+  await fingers.up(2);
+  await held(page, 'right').toBe(false);
+  await waitUntilStill(page);
+  const lifted = await moves();
+  await fingers.move(1, PHONE.joystick.x, PHONE.joystick.y);
+  await expect.poll(moves).toBeGreaterThan(lifted);
+  await waitFrames(page);
+  expect(await actionHeld(page, 'left')).toBe(false);
+  expect(await actionHeld(page, 'right')).toBe(false);
+  expect(await owners(page)).toEqual(['idle']);
+  await fingers.up(1);
 });
 
 test('a finger from a bar picks nothing on Pause or a puzzle, and takes the joystick back after', async ({
