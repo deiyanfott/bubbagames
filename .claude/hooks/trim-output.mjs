@@ -8,9 +8,10 @@ export const TAIL_LINES = 120;
 
 // Only plain pnpm test, lint, typecheck and coverage runs are rewritten. Anything with shell
 // operators, quotes or substitutions is left alone, so this hook can't change what a crafted
-// command does.
+// command does. test:e2e is left out on purpose: this hook approves what it rewrites, and a browser
+// run on the host needs the user's yes (.claude/rules/container-journeys.md).
 const TRIMMABLE =
-  /^pnpm (test|test:coverage|test:e2e|test:hooks|lint|typecheck|format:check|build)( [\w@/.:=,-]+)*$/;
+  /^pnpm (test|test:coverage|test:hooks|lint|typecheck|format:check|build)( [\w@/.:=,-]+)*$/;
 
 /**
  * Returns the command wrapped so only its last lines are shown, or null when the command

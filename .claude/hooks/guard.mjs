@@ -83,7 +83,7 @@ const DASH_MESSAGE =
   'and use "to" for ranges (.claude/rules/writing-style.md).';
 
 // Docker runs outside the sandbox, which blocks its socket, so only the commands in
-// .claude/agents/pen-tester.md and .claude/rules/testing.md may run. A token counts if it is
+// .claude/agents/pen-tester.md and .claude/rules/container-journeys.md may run. A token counts if it is
 // docker, podman or nerdctl, ends in /docker, or starts with DOCKER_. That catches
 // `bash -c "docker ..."` and `DOCKER_HOST=x docker info` but not `cat .dockerignore` or
 // `pnpm check:docker`.
@@ -172,7 +172,7 @@ if (tool === 'Bash') {
       DOCKER_ALLOWED.some((re) => re.test(flat)) && !(mount && /(^|\/)\.\.(\/|$)|\/\//.test(mount));
     if (!ok)
       block(
-        'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/testing.md.',
+        'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/container-journeys.md.',
       );
   }
 
