@@ -32,6 +32,7 @@ Thumbs.db
 .cache/
 .vite/
 coverage/
+blob-report/
 playwright-report/
 test-results/
 
