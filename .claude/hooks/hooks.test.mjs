@@ -3,20 +3,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { trimmedCommand } from './trim-output.mjs';
+import * as prettier from 'prettier';
+import { MAX_CHARS, summarise } from './session-start.mjs';
+import { TAIL_LINES, trimmedCommand } from './trim-output.mjs';
 
 const hooksDir = dirname(fileURLToPath(import.meta.url));
 const projectDir = join(hooksDir, '..', '..');
 
-function runHook(file, input) {
+function runHook(file, input, env = {}) {
   return spawnSync('node', [join(hooksDir, file)], {
     input: JSON.stringify(input),
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, ...env },
   });
 }
 
@@ -192,20 +202,106 @@ for (const [name, input] of allowed) {
   });
 }
 
-test('reviewer-format sends back a report without a verdict', () => {
-  const result = runHook('reviewer-format.mjs', {
-    agent_type: 'security-reviewer',
-    stop_hook_active: false,
-    last_assistant_message: 'Looks fine.',
+/** The hand-over of a report, in the shape Claude Code writes to a subagent's transcript. */
+const handback = (message) => ({
+  type: 'assistant',
+  message: { content: [{ type: 'tool_use', name: 'SubagentHandback', input: { message } }] },
+});
+const toolResult = {
+  type: 'user',
+  message: { content: [{ type: 'tool_result', content: 'delivered' }] },
+};
+const task = { type: 'user', message: { content: 'Review the change.' } };
+const nextTask = { type: 'attachment', attachment: { type: 'queued_command', prompt: 'Again.' } };
+const taskNotice = {
+  type: 'attachment',
+  attachment: { type: 'queued_command', prompt: '<task-notification>done</task-notification>' },
+};
+const TABLE = '| # | Severity | Issue |\n|---|---|---|\n';
+const GOOD_REPORT = `## Verdict: PASS\n\n## Findings\n\n${TABLE}| 1 | low | A typo |\n\n## Notes\n`;
+const EMPTY_REPORT = `## Verdict: PASS\n\n## Findings\n\n${TABLE}\n## Notes for architect\n\nNone.`;
+
+/** Runs a test body with a throwaway folder, removed afterwards. */
+function inTempDir(body) {
+  const dir = mkdtempSync(join(tmpdir(), 'hooks-test-'));
+  try {
+    return body(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** What reviewer-format answers: 'ok', 'block' or 'warn'. Without entries there is no transcript. */
+function reviewerAnswer(closing, entries) {
+  return inTempDir((dir) => {
+    const path = join(dir, 'agent.jsonl');
+    if (entries) {
+      const lines = entries.map((e) => (typeof e === 'string' ? e : JSON.stringify(e)));
+      writeFileSync(path, lines.join('\n'));
+    }
+    const { status, stdout } = runHook('reviewer-format.mjs', {
+      agent_type: 'code-reviewer',
+      stop_hook_active: false,
+      last_assistant_message: closing,
+      agent_transcript_path: path,
+    });
+    assert.equal(status, 0);
+    if (!stdout) return 'ok';
+    const answer = JSON.parse(stdout);
+    return answer.decision ?? (answer.systemMessage ? 'warn' : 'unknown');
   });
-  assert.equal(JSON.parse(result.stdout).decision, 'block');
+}
+
+for (const [name, report, expected] of [
+  ['a report in the agreed format', GOOD_REPORT, 'ok'],
+  ['"No findings." in place of a table', '## Verdict: PASS\n## Findings\n\nNo findings.', 'ok'],
+  ['a table row of dashes', `## Verdict: PASS\n## Findings\n${TABLE}| - | - | - |`, 'ok'],
+  ['a verdict with a note', GOOD_REPORT.replace('PASS', 'PASS (was FAIL)'), 'ok'],
+  ['no verdict', 'Looks fine.', 'block'],
+  ['the verdict template', GOOD_REPORT.replace('PASS', 'PASS | CONCERNS | FAIL'), 'block'],
+  ['two verdicts', `## Verdict: FAIL\n${GOOD_REPORT}`, 'block'],
+  ['an unknown verdict', GOOD_REPORT.replace('PASS', 'GOOD'), 'block'],
+  ['no findings section', '## Verdict: PASS\n', 'block'],
+  ['an empty findings section', '## Verdict: PASS\n## Findings\n\n## Notes\nText', 'block'],
+  ['a table with only its header', EMPTY_REPORT, 'block'],
+  ['a table header without its divider', '## Verdict: PASS\n## Findings\n| # |', 'block'],
+]) {
+  test(`reviewer-format answers "${expected}" to ${name}, as closing text or delivered`, () => {
+    assert.equal(reviewerAnswer(report, [task]), expected);
+    assert.equal(reviewerAnswer('Report sent.', [task, handback(report), toolResult]), expected);
+  });
+}
+
+test('reviewer-format judges the delivered report, not the closing text', () => {
+  assert.equal(reviewerAnswer(GOOD_REPORT, [task, handback(EMPTY_REPORT)]), 'block');
 });
 
-test('reviewer-format accepts a report in the agreed format', () => {
+test('reviewer-format ignores a report from before the last message to the agent', () => {
+  for (const message of [task, nextTask])
+    assert.equal(reviewerAnswer('Done.', [task, handback(GOOD_REPORT), message]), 'block');
+});
+
+test('reviewer-format keeps the report when only a notice or a reminder follows it', () => {
+  const reminder = { type: 'user', isMeta: true, message: { content: 'A reminder.' } };
+  for (const entry of [taskNotice, reminder])
+    assert.equal(reviewerAnswer('Done.', [task, handback(GOOD_REPORT), entry]), 'ok');
+});
+
+test('reviewer-format passes over a broken line in the transcript', () => {
+  assert.equal(reviewerAnswer('Done.', [task, handback(GOOD_REPORT), '{"type":"us']), 'ok');
+});
+
+test('reviewer-format warns the user when it cannot read the transcript', () => {
+  assert.equal(reviewerAnswer('Report sent.'), 'warn');
+  assert.equal(reviewerAnswer('Report sent.', ['not json']), 'warn');
+  assert.equal(reviewerAnswer(GOOD_REPORT), 'ok');
+});
+
+test('reviewer-format sends an agent back once only', () => {
   const result = runHook('reviewer-format.mjs', {
     agent_type: 'code-reviewer',
-    stop_hook_active: false,
-    last_assistant_message: '## Verdict: PASS\n## Findings\n| # |',
+    stop_hook_active: true,
+    last_assistant_message: 'Looks fine.',
   });
   assert.equal(result.stdout, '');
 });
@@ -221,7 +317,7 @@ test('reviewer-format ignores builder agents', () => {
 
 test('trim-output wraps plain test, lint and typecheck commands', () => {
   for (const command of ['pnpm test', 'pnpm lint', 'pnpm typecheck', 'pnpm test:coverage']) {
-    assert.match(trimmedCommand(command) ?? '', /tail -n \d+/, command);
+    assert.ok(trimmedCommand(command)?.includes(`${command} 2>&1 | `), command);
   }
 });
 
@@ -233,6 +329,9 @@ test('trim-output leaves other commands and shell operators alone', () => {
     'pnpm test; rm -rf x',
     'pnpm test && echo ok',
     'pnpm test $(x)',
+    'pnpm lint > x',
+    'pnpm lint | cat',
+    'pnpm lint\nrm -rf x',
     // The hook approves what it trims, and a browser run on the host needs the user's yes.
     'pnpm test:e2e',
     'pnpm test:e2e king.spec.ts',
@@ -241,15 +340,77 @@ test('trim-output leaves other commands and shell operators alone', () => {
   }
 });
 
-test('trim-output keeps the exit code of a failing command', () => {
-  // A throwaway package whose test script fails, so the wrapped command must fail too.
-  const dir = mkdtempSync(join(tmpdir(), 'trim-output-'));
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'exit 3' } }));
-  const wrapped = trimmedCommand('pnpm test');
-  assert.ok(wrapped);
-  const result = spawnSync('bash', ['-c', wrapped], { encoding: 'utf8', cwd: dir });
-  rmSync(dir, { recursive: true, force: true });
-  assert.notEqual(result.status, 0);
+// Needs no zsh, so CI checks this too. A temporary file fails in the sandbox, and some variable
+// names are read-only in zsh.
+test('trim-output uses no temporary file and no shell variable', () => {
+  const shellPart = trimmedCommand('pnpm test').replace(/'[^']*'/, 'PROGRAM');
+  assert.equal(shellPart, '(set -o pipefail; pnpm test 2>&1 | LC_ALL=C awk PROGRAM)');
+});
+
+const hasZsh = spawnSync('zsh', ['-c', 'true']).status === 0;
+
+test('zsh is there on macOS, where the Bash tool uses it', () => {
+  assert.ok(hasZsh || process.platform !== 'darwin');
+});
+
+/** Runs `pnpm test` through the wrapper, with a test script of its own. */
+function runTrimmed(shell, script) {
+  return inTempDir((dir) => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node t.cjs' } }));
+    writeFileSync(join(dir, 't.cjs'), script);
+    // Claude Code's sandbox refuses the system's own temporary folder, as a missing one does.
+    const env = { ...process.env, TMPDIR: join(dir, 'missing') };
+    return spawnSync(shell, ['-c', trimmedCommand('pnpm test')], {
+      encoding: 'utf8',
+      cwd: dir,
+      env,
+    });
+  });
+}
+
+for (const shell of ['bash', 'zsh']) {
+  const skip = shell === 'zsh' && !hasZsh ? 'zsh is not installed' : false;
+
+  test(`trim-output keeps the exit code and the output in ${shell}`, { skip }, () => {
+    for (const code of [0, 3]) {
+      const result = runTrimmed(shell, `console.log('héllo'); process.exitCode = ${code};`);
+      assert.equal(result.status, code);
+      assert.match(result.stdout, /héllo/);
+    }
+  });
+
+  test(`trim-output shows bytes that are not UTF-8 in ${shell}`, { skip }, () => {
+    const result = runTrimmed(shell, `process.stdout.write(Buffer.from([255, 254, 65, 10]));`);
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /A\n/);
+  });
+
+  test(`trim-output shows the last lines of both outputs in ${shell}`, { skip }, () => {
+    const script = (count) =>
+      `for (let i = 1; i <= ${count}; i++) (i % 2 ? console.log : console.error)('line ' + i + '.');`;
+
+    // pnpm prints a few lines of its own first, so these runs are over and under the limit.
+    const long = runTrimmed(shell, script(300)).stdout.trimEnd().split('\n');
+    const short = runTrimmed(shell, script(100)).stdout;
+
+    assert.equal(long.length, TAIL_LINES + 1);
+    assert.match(long.at(-1), /^\[trimmed: showing last 120 of 3\d\d lines\]$/);
+    assert.ok(long.includes('line 299.') && long.includes('line 300.'));
+    assert.match(short, /line 1\.[^]*line 100\./);
+    assert.doesNotMatch(short, /trimmed/);
+  });
+}
+
+test('trim-output keeps exactly the lines at its limit', () => {
+  const program = /awk '([^']*)'/.exec(trimmedCommand('pnpm test'))[1];
+  const run = (count) => {
+    const input = Array.from({ length: count }, (_, i) => `line ${i + 1}\n`).join('');
+    return spawnSync('awk', [program], { input, encoding: 'utf8' }).stdout.trimEnd().split('\n');
+  };
+
+  assert.deepEqual([run(120).length, run(120)[0]], [120, 'line 1']);
+  assert.deepEqual([run(121).length, run(121)[0]], [121, 'line 2']);
+  assert.equal(run(121).at(-1), '[trimmed: showing last 120 of 121 lines]');
 });
 
 test('trim-output approves the rewritten command so the allow rule still applies', () => {
@@ -257,4 +418,361 @@ test('trim-output approves the rewritten command so the allow rule still applies
   const output = JSON.parse(result.stdout).hookSpecificOutput;
   assert.equal(output.permissionDecision, 'allow');
   assert.match(output.updatedInput.command, /pnpm test/);
+});
+
+test('trim-output leaves a run outside the sandbox to the user', () => {
+  const input = bash('pnpm test');
+  input.tool_input.dangerouslyDisableSandbox = true;
+  const output = JSON.parse(runHook('trim-output.mjs', input).stdout).hookSpecificOutput;
+  assert.equal(output.permissionDecision, 'ask');
+  assert.equal(output.updatedInput.dangerouslyDisableSandbox, true);
+});
+
+const STATUS = `# Status
+
+**Live:** the game.
+**This phase:** hooks.
+
+## Hooks (branch)
+
+Some text.
+
+- [x] A finished step
+- [ ] First open step, which
+      goes on here
+  - [x] A finished nested step
+  - [ ] Open nested step
+
+## Open items
+
+Each item names its review.
+
+### Tests
+
+- [ ] One
+- [x] Two
+  - [ ] Nested
+
+### Needs the user
+
+- A question
+  - with a detail
+- Another
+
+#### On hold: iPad
+
+- [ ] The bug
+
+## Finished phases
+
+- [ ] Never shown
+`;
+
+test('session-start shows the phase, its open steps and the open counts', () => {
+  assert.equal(
+    summarise(STATUS),
+    `**Live:** the game.
+**This phase:** hooks.
+
+Open steps of "Hooks (branch)":
+- [ ] First open step, which goes on here
+  - [ ] Open nested step
+
+Open items by group:
+- Tests: 2
+- Needs the user: 2
+- On hold: iPad: 1
+Read docs/STATUS.md for the items themselves.`,
+  );
+});
+
+test('session-start says when there is no current phase or no open step', () => {
+  const noPhase = summarise(STATUS.replace(/## Hooks[^]*?(?=## Open)/, ''));
+  assert.match(noPhase, /No current phase has a section/);
+  assert.match(noPhase, /- Tests: 2/);
+  assert.match(summarise('# Status\n\n## Phase\n\nText.\n'), /Open steps of "Phase":\nnone/);
+});
+
+test('session-start says when the open items have another heading', () => {
+  const renamed = summarise(STATUS.replace('## Open items', '## To do'));
+  assert.match(renamed, /The heading "Open items" was not found/);
+  assert.doesNotMatch(renamed, /: 0/);
+});
+
+test('session-start stays under its limit and cuts whole lines only', () => {
+  const steps = Array.from({ length: 200 }, (_, i) => `- [ ] step ${i} ends here`).join('\n');
+  const summary = summarise(STATUS.replace('Some text.', steps));
+  assert.ok(summary.length <= MAX_CHARS, String(summary.length));
+  const lines = summary.split('\n');
+  assert.match(lines.at(-3), /ends here$/);
+  assert.match(lines.at(-2), /^\[cut/);
+  assert.match(lines.at(-1), /^Read docs\/STATUS\.md/);
+});
+
+test('session-start cuts one long step at a word', () => {
+  const line = summarise(`## Phase\n\n- [ ] ${'word '.repeat(200)}`)
+    .split('\n')
+    .find((l) => l.startsWith('- [ ]'));
+  assert.match(line, /word \.\.\.$/);
+  assert.ok(line.length <= 304, String(line.length));
+});
+
+test('session-start copes with the real STATUS.md, run as a hook', () => {
+  const { status, stdout } = runHook('session-start.mjs', {});
+  assert.equal(status, 0);
+  assert.ok(stdout.length <= MAX_CHARS);
+  assert.match(stdout, /Open items by group:\n- /);
+  assert.match(stdout, /Read docs\/STATUS\.md/);
+});
+
+test('session-start says when STATUS.md is missing', () => {
+  inTempDir((dir) => {
+    const { status, stdout } = runHook('session-start.mjs', {}, { CLAUDE_PROJECT_DIR: dir });
+    assert.equal(status, 0);
+    assert.match(stdout, /is missing/);
+  });
+});
+
+/** Says what is wrong with the frontmatter of an agent, skill or rule, or null. */
+async function frontmatterProblem(text, expectedName) {
+  const yaml = /^---\n([^]*?)\n---\n/.exec(text)?.[1];
+  // Only a rule may have none. An opening line without a closing one is always a mistake.
+  if (yaml === undefined)
+    return expectedName === null && !text.startsWith('---') ? null : 'no frontmatter';
+  try {
+    await prettier.format(yaml, { parser: 'yaml' });
+  } catch (error) {
+    return `not YAML: ${error.message.split('\n')[0]}`;
+  }
+  if (expectedName === null) return null;
+  if (!yaml.split('\n').includes(`name: ${expectedName}`)) return 'the name does not match';
+  return /^description: \S/m.test(yaml) ? null : 'no description';
+}
+
+test('every agent, skill and rule has frontmatter that parses', async () => {
+  const claudeDir = join(hooksDir, '..');
+  const list = (folder) => readdirSync(join(claudeDir, folder)).filter((f) => !f.startsWith('.'));
+  const files = [
+    ...list('agents').map((f) => [`agents/${f}`, f.replace(/\.md$/, '')]),
+    ...list('skills').map((f) => [`skills/${f}/SKILL.md`, f]),
+    ...list('rules').map((f) => [`rules/${f}`, null]),
+  ];
+  for (const folder of ['agents', 'skills', 'rules'])
+    assert.ok(
+      files.some(([f]) => f.startsWith(folder)),
+      `no file in ${folder}`,
+    );
+  for (const [file, name] of files) {
+    const text = readFileSync(join(claudeDir, file), 'utf8');
+    assert.equal(await frontmatterProblem(text, name), null, file);
+  }
+});
+
+test('the frontmatter check finds each kind of mistake', async () => {
+  const good = "---\nname: a\ndescription: 'Does: this'\n---\nText\n";
+  assert.equal(await frontmatterProblem(good, 'a'), null);
+  assert.match(await frontmatterProblem(good.replaceAll("'", ''), 'a'), /not YAML/);
+  assert.equal(await frontmatterProblem(good, 'b'), 'the name does not match');
+  assert.equal(await frontmatterProblem('---\nname: a\n---\n', 'a'), 'no description');
+  assert.equal(await frontmatterProblem('Text\n', 'a'), 'no frontmatter');
+  assert.equal(await frontmatterProblem('---\npaths: x\nText\n', null), 'no frontmatter');
+  assert.equal(await frontmatterProblem('Text\n', null), null);
+});
+
+/** Writes a program that notes how it was called, then runs the given shell lines. */
+function standIn(path, body = '') {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `#!/bin/sh\necho "$(basename "$0") $*" >> "$CALLS"\n${body}\n`);
+  chmodSync(path, 0o755);
+}
+
+/**
+ * A throwaway git project with one uncommitted TypeScript file and a stand-in pnpm.
+ * `stop` runs the hook and returns its exit code, its messages and the scripts it called.
+ */
+function inStopProject(body) {
+  inTempDir((dir) => {
+    const calls = join(dir, '..', `${basename(dir)}-calls`);
+    const file = (name, text) => {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), text);
+    };
+    file('.gitignore', 'node_modules\nbin\n');
+    file('README.md', 'Text');
+    file('docs/a.json', '{}');
+    file('config.mjs', '1');
+    file('.github/ci.yml', 'a: 1');
+    file('node_modules/.pnpm/lock.yaml', 'one');
+    standIn(join(dir, 'bin/pnpm'));
+    const git = (...args) =>
+      assert.equal(spawnSync('git', args, { cwd: dir, encoding: 'utf8' }).status, 0, args[0]);
+    git('init', '-q');
+    git('add', '.');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--no-verify', '-m', 'x');
+    file('src/a.ts', '1');
+    const stop = (input = {}) => {
+      writeFileSync(calls, '');
+      const result = runHook('stop-checks.mjs', input, {
+        CLAUDE_PROJECT_DIR: dir,
+        PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+        CALLS: calls,
+      });
+      const ran = readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean);
+      return { status: result.status, stdout: result.stdout, stderr: result.stderr, ran };
+    };
+    try {
+      body({ dir, file, stop, pnpm: (lines) => standIn(join(dir, 'bin/pnpm'), lines) });
+    } finally {
+      rmSync(calls, { force: true });
+    }
+  });
+}
+
+const ALL_CHECKS = ['pnpm lint', 'pnpm typecheck', 'pnpm test:coverage'];
+
+test('stop-checks runs nothing without an uncommitted TypeScript file', () => {
+  inStopProject(({ dir, stop }) => {
+    rmSync(join(dir, 'src'), { recursive: true });
+    const result = stop();
+    assert.deepEqual([result.status, result.ran], [0, []]);
+  });
+});
+
+test('stop-checks runs all checks once, then reuses the pass', () => {
+  inStopProject(({ stop }) => {
+    assert.deepEqual(stop().ran, ALL_CHECKS);
+    const second = stop();
+    assert.deepEqual([second.status, second.ran], [0, []]);
+  });
+});
+
+test('stop-checks runs again after a change to any file the checks depend on', () => {
+  inStopProject(({ dir, file, stop }) => {
+    stop();
+    for (const name of [
+      'src/a.ts',
+      'src/new.ts',
+      'config.mjs',
+      '.github/ci.yml',
+      'node_modules/.pnpm/lock.yaml',
+    ]) {
+      file(name, 'changed');
+      assert.deepEqual(stop().ran, ALL_CHECKS, name);
+    }
+    rmSync(join(dir, 'config.mjs'));
+    assert.deepEqual(stop().ran, ALL_CHECKS, 'a deleted file');
+  });
+});
+
+test('stop-checks reuses the pass after a change to docs only', () => {
+  inStopProject(({ file, stop }) => {
+    stop();
+    file('README.md', 'changed');
+    file('docs/a.json', 'changed');
+    assert.deepEqual(stop().ran, []);
+  });
+});
+
+for (const [index, check] of ['lint', 'typecheck', 'test:coverage'].entries()) {
+  test(`stop-checks sends Claude back when ${check} fails, and never stores that as a pass`, () => {
+    inStopProject(({ stop, pnpm }) => {
+      pnpm(`if [ "$1" = "${check}" ]; then echo "broken here"; exit 1; fi`);
+      for (const result of [stop(), stop()]) {
+        assert.equal(result.status, 2);
+        assert.match(result.stderr, new RegExp(`pnpm ${check} failed[^]*broken here`));
+        assert.deepEqual(result.ran, ALL_CHECKS.slice(0, index + 1));
+      }
+    });
+  });
+}
+
+test('stop-checks stores no pass when a file changes during the checks', () => {
+  inStopProject(({ file, stop, pnpm }) => {
+    pnpm('if [ "$1" = "typecheck" ]; then echo x >> "$CLAUDE_PROJECT_DIR/src/a.ts"; fi');
+    assert.deepEqual(stop().ran, ALL_CHECKS);
+    pnpm();
+    // Back to the text from before the checks, which never passed as a whole.
+    file('src/a.ts', '1');
+    assert.deepEqual(stop().ran, ALL_CHECKS);
+  });
+});
+
+test('stop-checks runs the checks when its stored pass is broken', () => {
+  inStopProject(({ file, stop }) => {
+    for (const broken of ['{', 'null', '{"hash":null}']) {
+      file('node_modules/.cache/claude-hooks/stop-checks.json', broken);
+      assert.deepEqual(stop().ran, ALL_CHECKS, broken);
+    }
+  });
+});
+
+test('stop-checks waits while a background agent is working, and stores no pass', () => {
+  inStopProject(({ stop }) => {
+    const waiting = stop({ background_tasks: [{ type: 'subagent', status: 'running' }] });
+    assert.deepEqual([waiting.status, waiting.ran], [0, []]);
+    assert.match(JSON.parse(waiting.stdout).systemMessage, /background agent/);
+    assert.deepEqual(stop().ran, ALL_CHECKS);
+  });
+});
+
+test('stop-checks does not wait for a shell or a finished agent', () => {
+  inStopProject(({ file, stop }) => {
+    for (const entry of [
+      { type: 'shell', status: 'running' },
+      { type: 'subagent', status: 'completed' },
+    ]) {
+      file('src/a.ts', JSON.stringify(entry));
+      assert.deepEqual(stop({ background_tasks: [entry] }).ran, ALL_CHECKS, entry.type);
+    }
+  });
+});
+
+test('stop-checks never loops, and waits for the packages to be installed', () => {
+  inStopProject(({ dir, stop }) => {
+    const again = stop({ stop_hook_active: true });
+    assert.deepEqual([again.status, again.ran], [0, []]);
+    rmSync(join(dir, 'node_modules'), { recursive: true });
+    const bare = stop();
+    assert.deepEqual([bare.status, bare.ran], [0, []]);
+  });
+});
+
+/** Runs format.mjs on one file, with stand-ins for Prettier and ESLint unless told otherwise. */
+function runFormat(name, { eslint = '', hasTools = true, exists = true } = {}) {
+  return inTempDir((dir) => {
+    const calls = join(dir, 'calls');
+    writeFileSync(calls, '');
+    if (exists) writeFileSync(join(dir, name), 'text');
+    if (hasTools) {
+      standIn(join(dir, 'node_modules/.bin/prettier'));
+      standIn(join(dir, 'node_modules/.bin/eslint'), eslint);
+    }
+    const { status, stdout } = runHook(
+      'format.mjs',
+      { tool_input: { file_path: join(dir, name) } },
+      { CLAUDE_PROJECT_DIR: dir, CALLS: calls },
+    );
+    const ran = readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean);
+    return { status, stdout, tools: ran.map((l) => l.split(' ')[0]) };
+  });
+}
+
+test('format sends code through Prettier and ESLint, and prose through Prettier only', () => {
+  assert.deepEqual(runFormat('a.ts').tools, ['prettier', 'eslint']);
+  assert.deepEqual(runFormat('a.md').tools, ['prettier']);
+});
+
+test('format hands lint problems to Claude without blocking', () => {
+  const { status, stdout } = runFormat('a.ts', { eslint: 'echo "bad line"; exit 1' });
+  assert.equal(status, 0);
+  assert.match(JSON.parse(stdout).hookSpecificOutput.additionalContext, /bad line/);
+});
+
+test('format does nothing for a missing file, another file type or missing tools', () => {
+  for (const [name, options] of [
+    ['a.ts', { exists: false }],
+    ['a.png', {}],
+    ['a.ts', { hasTools: false }],
+  ])
+    assert.deepEqual(runFormat(name, options), { status: 0, stdout: '', tools: [] }, name);
 });
