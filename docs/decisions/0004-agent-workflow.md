@@ -31,7 +31,8 @@ Adopt the agent setup from the Fuel + EV Finder project, adapted for a browser g
 3. Bash sandboxing per machine, as in the Fuel + EV Finder setup (strict sandbox mode and a strict
    network allowlist in `~/.claude/settings.json`).
 4. Sandboxing is not a security boundary on its own, so run `pen-tester` inside a container or VM.
-5. The Stop hook runs lint, typecheck and unit tests with coverage when TypeScript changed. The
+5. The Stop hook runs lint, typecheck and unit tests with coverage when TypeScript changed. It skips
+   them when the same files have passed before, and while a background agent is working. The
    SubagentStop hook enforces the reviewer report format.
 
 ## Known limits

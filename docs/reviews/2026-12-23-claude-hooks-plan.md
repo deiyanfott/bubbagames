@@ -2,7 +2,8 @@
 
 Branch `fix/claude-hooks`, from `main` at aae140e. An outside review of the Claude setup found the
 faults below, and the main session checked them. The user said go for this plan on 2026-12-23. The
-build waits for their yes (U0).
+build waited for their yes (U0), which came the same day with two choices: the stop checks wait while
+a background agent works, and a trimmed command that asks to leave the sandbox goes to the user.
 
 PR title: `fix(claude): make the hooks work in zsh and stop false alarms`.
 
@@ -46,20 +47,31 @@ Files: none kept. The main session finds out:
 
 Acceptance: the four answers are added to this file, and the temporary lines are gone.
 
+**Answers:**
+
+1. The docs say that Stop and SubagentStop inputs have `background_tasks`, a list of tasks at work
+   with a `type` and a `status`. A look at a SubagentStop input showed one running reviewer and none
+   of the many agents that had finished. The Stop input itself was not looked at.
+2. `agent_transcript_path` is there, and the `SubagentHandback` call was in the file when the hook
+   ran. A new message to an agent that is used again can be a `queued_command` attachment.
+3. Prettier's YAML parser rejects an unquoted colon and accepts the quoted text.
+4. `pnpm test` with a script that ends in `exit 3` exits with 3.
+
 ### U2. `trim-output.mjs`
 
 Today's wrapper uses a temporary file and a variable called `status`. Both are the fault. The new
 one uses neither:
 
 ```bash
-(set -o pipefail; <command> 2>&1 | awk '<keep the last 120 lines, then print them>')
+(set -o pipefail; <command> 2>&1 | LC_ALL=C awk '<keep the last 120 lines, then print them>')
 ```
 
 - `set -o pipefail` works in bash and zsh. The pipe then ends with the command's own exit code.
 - `awk` keeps the last lines in memory and counts them all, so the "[trimmed: ...]" line stays.
 - There is no file to make, so nothing can stop the command from running and showing its output.
-- `TRIMMABLE` and the approval stay exactly as they are, so nothing more is approved than today. The
-  `awk` program is fixed text, with no part of the command in it.
+- `TRIMMABLE` stays as it is. The approval stays too, except that a command that asks to run outside
+  the sandbox goes to the user. The `awk` program is fixed text, with no part of the command in it.
+- The C locale stops `awk` from failing on text that isn't valid UTF-8.
 
 Tests, in bash and in zsh:
 
@@ -251,8 +263,8 @@ Then make the same edit in the repo, in one Edit call per hook, so no half-writt
 ## Risks
 
 - **Approved commands now run.** `trim-output` has approved these pnpm scripts all along, but in zsh
-  they failed at once. The list is the same. As today, it also approves one that asks to run outside
-  the sandbox. A narrower rule belongs to the hook on hold (PR #47 review, sec #4).
+  they failed at once. The list is the same, and it includes flags that write files, such as
+  `pnpm lint --fix`. One that asks to run outside the sandbox goes to the user.
 - **Output comes at the end,** as today. A command stopped by a time limit shows nothing.
 - **The transcript's format is not a promise.** If Claude Code changes it, `reviewer-format` warns
   and lets reports through.

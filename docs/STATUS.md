@@ -10,8 +10,8 @@ beside the game in #49.
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
-**This phase:** hooks that work in zsh and don't raise false alarms, on `fix/claude-hooks`. Planned,
-nothing built.
+**This phase:** hooks that work in zsh and don't raise false alarms, on `fix/claude-hooks`. Built,
+not reviewed yet.
 
 ## Hooks (`fix/claude-hooks`)
 
@@ -19,14 +19,14 @@ The user said go for planning this on 2026-12-23. The other open items are on ho
 The design, tests, breaks, try-out and way back are in docs/reviews/2026-12-23-claude-hooks-plan.md.
 Owner of every step: the main session, because `.claude/**` edits need the user's approval.
 
-- [ ] U0 the user's yes to build it, and to pausing the checks while a background agent works (U6)
-- [ ] U1 look first: the real hook inputs, Prettier's YAML parser, the exit code of `pnpm test`
-- [ ] U2 `trim-output.mjs`: no temporary file and no variable, tested in bash and zsh
-- [ ] U3 `session-start.mjs`: this phase, its open steps and counts of open items, not a cut file
-- [ ] U4 quote four `description` lines, and test the frontmatter of every agent, skill and rule
-- [ ] U5 `reviewer-format.mjs`: read the delivered report, and reject an empty one
-- [ ] U6 `stop-checks.mjs`: reuse a pass while no relevant file has changed
-- [ ] U7 tests for `format.mjs`
+- [x] U0 the user's yes to build it, and to pausing the checks while a background agent works (U6)
+- [x] U1 look first: the real hook inputs, Prettier's YAML parser, the exit code of `pnpm test`
+- [x] U2 `trim-output.mjs`: no temporary file and no variable, tested in bash and zsh
+- [x] U3 `session-start.mjs`: this phase, its open steps and counts of open items, not a cut file
+- [x] U4 quote four `description` lines, and test the frontmatter of every agent, skill and rule
+- [x] U5 `reviewer-format.mjs`: read the delivered report, and reject an empty one
+- [x] U6 `stop-checks.mjs`: reuse a pass while no relevant file has changed
+- [x] U7 tests for `format.mjs`
 - [ ] U8 try each hook in a new session, `/review`, `/spec-sync` and the PR
 
 ## Open items
