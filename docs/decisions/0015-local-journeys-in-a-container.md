@@ -88,15 +88,18 @@ journey script looks like this:
 ```bash
 #!/usr/bin/env bash
 set -o pipefail
-export E2E_FRAME_MS=66 # Only when needed. E2E_CPU_THROTTLE works the same way.
 pnpm exec playwright test king.spec.ts --project=gameplay -g "mini boss" --repeat-each=3 \
   --global-timeout=1200000 --output=/work/results 2>&1 | tee /work/run.log | tail -n 60
 ```
 
-The 20 minute limit above leaves only 2 minutes spare for a full suite in one container, so that run
-uses `--global-timeout=1560000` (26 minutes, the limit in the go table).
+To test slow frames, add `export E2E_FRAME_MS=66` (or `E2E_CPU_THROTTLE`) before the Playwright line.
+It works only in specs that call `throttleCpuFromEnv`.
 
-A builder's own browser script goes in the same folder as an `.mjs` file. The shell script starts
+The 20 minute limit above leaves only 2 minutes spare for a full suite in one container or a big
+repeat run, so those use `--global-timeout=1560000` (26 minutes, the limit in the go table).
+
+A builder's own browser script goes in the same folder as an `.mjs` file. The shell script has the
+same first two lines, so a crash or a time-out isn't hidden by a pipe. It starts
 `pnpm exec vite --port 5173 --strictPort &`, waits for it to answer, then runs
 `timeout 5m node /work/<name>.mjs`. The `.mjs` file loads Playwright with `createRequire`, as shown in
 `.claude/agents/pen-tester.md`, and saves screenshots to `/work`.
@@ -108,8 +111,9 @@ beside it. The Playwright config takes no screenshots on failure, so the trace h
 `package.json` script and no test. Agents type the exact commands above, so the guard sees every one.
 A script that hides a `docker` call still fails inside the sandbox, because the socket is blocked.
 The gap that remains is an agent running such a script with the sandbox off. The guard can't see
-that today either. The rule in `testing.md` and the user's approval of commands outside the sandbox
-cover it.
+that today either. Only the rule in `testing.md` covers it. No setting in the repo requires the
+user's approval for a command outside the sandbox, and in auto mode an automated check may review it
+instead of the user (review of PR #47, sec #4).
 
 ### 4. Isolation: the pen-test flags, unchanged
 
@@ -117,7 +121,11 @@ No network, all capabilities dropped, `no-new-privileges`, the non-root `pwuser`
 processes, no repo mount and one writable mount, the `pt` folder. The rest of the container's file
 system can be written to, which Vite and `pnpm build` need, and is deleted when the run ends.
 
-3 GB is enough: the highest peak in the spike was 1.37 GB.
+These flags cover runs, not builds. `docker build` has network access for the base image and the
+packages, and it runs the Dockerfile and `pnpm build` from the branch. Read a fork's branch before
+building it.
+
+3 GB is enough: the highest peak in the spike was 1.37 GB, and 1.49 GB in the recheck.
 
 ### 5. Speed: software drawing is fast enough
 
@@ -128,10 +136,10 @@ arena.
 
 ### 6. One container at a time, or two shards of one run
 
-Each container has its own ports, so two runs can't clash there. They do share 10 CPUs and the
-7.7 GB Docker VM. At 3 GB each, two is the most that fits. In the spike, two side by side each kept
-at least 96% of their solo median frame rate. The full suite as two shards took under 12 minutes,
-against about 18 in one container.
+Each container has its own ports, so two runs can't clash there. They do share the
+machine's processor and memory, and two 3 GB containers are the most that fit. In the spike, two
+side by side each kept at least 96% of their solo median frame rate. The full suite as two shards
+took under 12 minutes, against about 18 in one container.
 
 The rule, confirmed by the user on 2026-12-23, is one container at a time, except that `--shard=1/2`
 and `--shard=2/2` of one run may go side by side. Build once, then start both, each with its own
@@ -266,24 +274,24 @@ chooses between two outcomes:
 
 Run on the code of `main` at 043232a. Frame rates are the median, then the slowest second:
 
-| Scene         | Container | Host (Chrome 159) |
-| ------------- | --------- | ----------------- |
-| Title         | 59.5 / 58 | 60 / 59           |
-| Candy level 6 | 60 / 52   | 60 / 59           |
-| Coral level 6 | 60 / 56   | 60 / 59           |
-| Forest 5      | 59.5 / 53 | 60 / 59           |
-| King          | 60 / 47   | 60 / 59           |
+| Scene         | Container | Host (desktop Chrome) |
+| ------------- | --------- | --------------------- |
+| Title         | 59.5 / 58 | 60 / 59               |
+| Candy level 6 | 60 / 52   | 60 / 59               |
+| Coral level 6 | 60 / 56   | 60 / 59               |
+| Forest 5      | 59.5 / 53 | 60 / 59               |
+| King          | 60 / 47   | 60 / 59               |
 
 Phaser used WebGL in both, drawn by SwiftShader in the container and Metal on the host.
 
-| Measure    | Result                                                                             | Go rule |
-| ---------- | ---------------------------------------------------------------------------------- | ------- |
-| Frame rate | Lowest median 59.5 fps                                                             | Pass    |
-| Full suite | 17.8 and 18.0 min. Each time 221 passed, 1 failed, 8 skipped                       | Pass    |
-| Failures   | The same test in both suite runs, and 10 of 10 on its own. None in the repeat step | Fail    |
-| Results    | Trace and screenshot both readable on the host                                     | Pass    |
-| Memory     | Peaks of 1.37 and 1.33 GB (suite) and 1.28 GB (repeat). No out-of-memory kills     | Pass    |
-| Rebuild    | About 4 s, the sum of the build's step times                                       | Pass    |
+| Measure    | Result                                                                               | Go rule |
+| ---------- | ------------------------------------------------------------------------------------ | ------- |
+| Frame rate | Lowest median 59.5 fps                                                               | Pass    |
+| Full suite | 17.8 and 18.0 min. Each time 221 passed, 1 failed, 8 skipped                         | Pass    |
+| Failures   | One test, in both suite runs. It failed 10 of 10 on its own. None in the repeat step | Fail    |
+| Results    | Trace and screenshot both readable on the host                                       | Pass    |
+| Memory     | Peaks of 1.37 and 1.33 GB (suite) and 1.28 GB (repeat). No out-of-memory kills       | Pass    |
+| Rebuild    | About 4 s, the sum of the build's step times                                         | Pass    |
 
 The repeat step had 162 passed, 0 failed and 12 skipped in 17.6 min.
 
@@ -304,7 +312,7 @@ the font. The recheck in the container was that test 10 times, then the full sui
 side by side.
 
 **Recheck result (2026-12-23, 4a77d3f): every row of the go table now passes.** The test passed 10 of
-10, and all of `diag.spec.ts` passed on both phone projects (16 of 16). The full suite as two shards
+10, and all of `diag.spec.ts` passed on both phone projects (16 of 16), at 1.49 GB at most. The full suite as two shards
 side by side had 222 passed, 0 failed and 8 skipped, in 11.4 and 7.9 min, at 1.30 GB each at most.
 With the panel made to take touches on purpose, the test failed. It hasn't run with the host's or
 CI's fonts yet. The PR's CI run covers that.
@@ -349,7 +357,7 @@ J8 checks the instructions.
   reads `run.log`. It writes the script file with Bash, because it has no Write tool.
 - `.claude/skills/review/SKILL.md`: step 2 asks for the journeys in the container.
 - `.claude/agents/pen-tester.md`: one line saying that the image is shared, and to rebuild it before a
-  pen test. Its commands and limits stay as they are.
+  pen test. It may also run the clean-up command. Its other commands and limits stay as they are.
 - `CLAUDE.md`: a note beside `pnpm test:e2e` that agents use the container.
 
 ## Consequences

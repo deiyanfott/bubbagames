@@ -121,9 +121,9 @@ start the production server. Not worth it. Revisit if the build grows past about
   - Last step, always: fail unless `needs.e2e-shard.result` is `success`.
 - On a green run the gate does nothing but the final check, so it costs a minute at most.
 
-The gate keeps the check name `e2e`, so anything that refers to it (a future ruleset, the PR
-checks list people are used to) doesn't change. Matrix jobs report as `e2e-shard (1, 3)` and so
-on, which are awkward to require.
+The gate keeps the check name `e2e`, so anything that refers to it (the "Protect main" ruleset,
+the PR checks list people are used to) doesn't change. Matrix jobs report as `e2e-shard (1, 3)`
+and so on, which are awkward to require.
 
 Merging needs `actions/download-artifact`, which ci.yml doesn't use yet. It is GitHub's own
 action, the counterpart of the `actions/upload-artifact` already in use, not a third-party one.
@@ -170,8 +170,12 @@ went public on 2026-12-21.
   job, so the name doesn't change with the shard count.
 - A PR doesn't have to be up to date with `main`, which would rerun the journeys after every merge.
 - Force pushes to `main` and deleting it are blocked.
-- Nobody can bypass the rules, the owner included. In an emergency the owner turns the ruleset off in
-  Settings, Rules.
+- Nobody can bypass the rules, the owner included.
+
+Green checks on a PR from a fork prove less. The fork's own copy of the workflows runs, so it can
+make all three pass. Read any workflow change in a fork PR before merging it. The weekly TypeScript
+watch also has a job named `check`, which someone with write access could run on a PR's branch. Renaming it
+is in docs/STATUS.md.
 
 Renaming one of the three jobs needs the ruleset changed too, or every PR waits for a check that never
 runs.
@@ -186,8 +190,8 @@ runs.
   out of the monthly allowance.
 - Editing a PR description starts a new run (the `edited` trigger, there before this ADR), and
   that now means three shards instead of one job. Fixed by the 2026-12-21 amendment.
-- If `e2e` becomes a required check, a gate that was skipped because the whole run was cancelled
-  counts as passing in GitHub. It is required since 2026-12-23, and the gap is open (STATUS).
+- `e2e` is a required check since 2026-12-23. A gate that was skipped because the whole run was
+  cancelled counts as passing in GitHub. That gap is open (docs/STATUS.md, CI and build).
 - A failure report is one merged HTML report, as now, plus a blob artifact per shard for a day.
 - Every journey must stand alone, because tests from one file can run on different runners. None
   depends on another today (checked above). A new journey that needs an earlier one's state fails
@@ -412,7 +416,8 @@ The stateful guard was chosen, because the user accepted the manual step on the 
 - The PR checks list shows two workflows, `CI` and `PR title`. A future ruleset requires `check`,
   `e2e` and `pr-title`. Job ids are the check names, so the move doesn't change them.
 - The cancelled-run gap in the STATUS list is unchanged by this amendment, but edits no longer
-  cause cancellations, so it can now happen only through a newer push.
+  cause cancellations. A newer push still does, and so does closing and reopening the PR or
+  cancelling a run by hand (corrected 2026-12-23, PR #47 review, sec #8).
 
 ### Build brief
 
