@@ -202,9 +202,6 @@ Each item names the review or PR it came from. Finished work is under Finished p
 
 ### Needs the user
 
-- [ ] Cloudflare dashboard: change the Worker's build command from `npm run build` to
-      `pnpm build` (docs/spec/deployment.md).
-
 Open questions:
 
 - The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
@@ -275,6 +272,9 @@ Items found done when this file was checked against the code:
 - [x] Spec drift: the Fairy's double jump, the boss arena's common power-up and when a wrong
       puzzle answer costs hp are in game-design.md. The README's maps table counts the boss
       level.
+
+- [x] Cloudflare dashboard: the Worker's build command is `pnpm build` (confirmed by the user,
+      2026-12-23).
 
 ### Held keys, pause and blocked storage (`fix/held-keys-and-pause`)
 
