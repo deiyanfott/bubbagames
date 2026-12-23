@@ -1,7 +1,6 @@
 # 0016 Touches that start beside the game
 
-Status: proposed (2026-12-23). The user said go for the touch items in docs/STATUS.md. One question
-is open: whether the empty bars also jump (Questions, below).
+Status: accepted (2026-12-23, by the user), with no jump from the bars (Questions, below).
 
 ## Context
 
@@ -112,10 +111,10 @@ Not known until a real iPad and phone are tried:
 
 ## Questions
 
-**Should a tap in the empty part of a bar jump?** Recommendation: no. A resting palm there would
+**Should a tap in the empty part of a bar jump?** No (user, 2026-12-23). A resting palm there would
 jump, and a held jump also blocks the next one, because the game sees jump as already pressed. The
-Title says "TAP ANYWHERE: JUMP", which stays true for the game itself. If the user says yes,
-"Nothing" in the table becomes "Jump" and the held-jump problem needs its own fix first.
+Title says "TAP ANYWHERE: JUMP", which stays true for the game itself. If that ever
+changes, the held-jump problem needs its own fix first.
 
 ## Consequences
 

@@ -10,7 +10,7 @@ the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents 
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
 **This phase:** touches beside the game, touch polish and new shard weights, on
-`fix/touch-letterbox-and-polish`. Planned, nothing built.
+`fix/touch-letterbox-and-polish`.
 
 ## Touches beside the game and polish (ADR 0016)
 
@@ -19,8 +19,8 @@ The user said go for the "Touch and controls" items on 2026-12-23. The letterbox
 0011 (New weights). PR title: `fix(controls): let the pads take touches beside the game`. Everything
 goes in one push, for one full CI run. No new stored data and no network.
 
-- [ ] N0 the user answers the two questions under Needs the user (main session). N1 and N2 don't
-      wait for it.
+- [x] N0 the user approved the plan on 2026-12-23: no jump from the bars, and the hangman keys and
+      the result objects are dropped.
 - [ ] N1 new weights (`game-dev`, with the usual approval for `ci.yml`). Files:
       `.github/workflows/ci.yml` (`'45:47:64:74'` and the comment on minutes a shard). Check:
       `pnpm check:shards` passes and the shards hold 45, 47, 64 and 74 tests.
@@ -159,12 +159,12 @@ All nine are from the PR #8 reviews, except the first (2026-12-17).
       pads hide under every overlay, because none of them uses the pads.
 - [ ] Rename the `touchOnly` export: N2.
 - [ ] One loop over `owners` in `sync()`: N3. The other half, no result objects per touch event, is
-      left out if the user agrees. They are a few tiny objects per touch and not per frame, and
+      dropped (user, 2026-12-23). They are a few tiny objects per touch and not per frame, and
       avoiding them makes two tested functions harder to read.
 - [ ] Recentre the joystick knob on pause: N4. Hidden pads settle it.
 - [ ] Keep "PAUSED" clear of the fading level banner: N4.
 - [ ] One layout refresh per rotation: N4.
-- [ ] Build the hangman keys once per PuzzleScene: left out if the user agrees. It saves a few ms
+- [ ] Build the hangman keys once per PuzzleScene: dropped (user, 2026-12-23). It saves a few ms
       after a lost word. Today new keys also drop a finger still held from the old word. Kept keys
       would count its lift as a guess, unless more code prevents it.
 - [ ] Check loaded key bindings for repeated keys: N4.
@@ -261,11 +261,6 @@ amendment, The other items.
 
 Open questions:
 
-- For this phase (N0): should a tap in the empty part of a bar beside the game also jump?
-  Recommendation: no, because a resting palm would jump and then block the next jump (ADR 0016).
-- For this phase (N0): may two clean-up items be dropped, the hangman keys built once and the result
-  objects? Recommendation: yes. The player gains nothing, and the first could cause a wrong guess
-  (Touch and controls, above).
 - The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
   (283,258). It is mostly text and predates map select. No journey checks that screen. Leave
   it, or leave text out of the count (ADR 0014).
