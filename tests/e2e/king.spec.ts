@@ -3,27 +3,31 @@
 // read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
 // Victory is in world-art.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { GROUND_Y } from '../../src/constants';
+import { CHARACTERS, GROUND_Y } from '../../src/constants';
 import {
   activeScenes,
+  bgKeys,
   clearStorage,
   defeatBoss,
+  expectArt,
   GAME_WAIT_MS,
+  gameSnapshot,
   mapSelectView,
   openGame,
   press,
   SCENE_WAIT_MS,
   seedSaveV2,
   storedSaveV2,
+  texturePixels,
   throttleCpuFromEnv,
   titleRowText,
   waitFrames,
-  waitForMap,
   waitForScene,
   waitGameMs,
 } from './helpers';
 import {
   beatMini,
+  finalSelect,
   hitKing,
   installScene,
   keepSafe,
@@ -32,6 +36,7 @@ import {
   startPhase,
   takeItem,
   takeUntil,
+  waitFinalSelect,
   waitForLog,
   waitIntro,
   waitingItem,
@@ -47,6 +52,27 @@ const KING_HP = 195;
 /** The heights an item's centre can appear at: the floor and the two low side shelves. */
 const FLOOR_ITEM_Y = GROUND_Y - 19;
 const SHELF_ITEM_Y = GROUND_Y - 135 - 19;
+
+/** Where each hero's card is on hero select, left to right. */
+const HERO_IDS = CHARACTERS.map((c) => c.id);
+const FAIRY = HERO_IDS.indexOf('fairy');
+
+/** Every text object on hero select, including those inside the hero cards. */
+async function selectTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    interface Shown {
+      type: string;
+      text?: string;
+      list?: Shown[];
+    }
+    const texts = (objects: Shown[]): string[] =>
+      objects.flatMap((o) => {
+        if (o.type === 'Container') return texts(o.list ?? []);
+        return o.type === 'Text' ? [o.text ?? ''] : [];
+      });
+    return texts(window.__game.scene.getScene('Select').children.list);
+  });
+}
 
 /** What the page saw of the rainbow: when it started and ended, and what a pause cost it. */
 interface RainbowSeen {
@@ -69,36 +95,90 @@ async function openArena(page: Page, cleared?: readonly string[]) {
   await keepSafe(page);
 }
 
-test('the sixth clear, on easy, opens King Karrot on hard and not Victory', async ({ page }) => {
+test('the sixth clear, on easy, saves and opens hero select, then King Karrot on hard', async ({
+  page,
+}) => {
+  // Two page loads, a boss defeat, six hero cards and two entrances, at any frame rate.
+  test.setTimeout(90_000);
   // The Coral Reef is the world still to clear, so the sixth clear is not the Nutcracker.
   const five = ['desert', 'tundra', 'cloud', 'forest', 'candy'];
-  await seedSaveV2(page, {
+  const atKing = {
     character: 'fairy',
     difficulty: 'easy',
-    cleared: five,
-    map: 'coral',
+    cleared: [...five, 'coral'],
+    map: 'king',
     level: 6,
-  });
+  };
+  await seedSaveV2(page, { ...atKing, cleared: five, map: 'coral' });
   await openGame(page, '?map=coral&level=6&char=fairy&diff=easy');
   await waitForScene(page, 'Game');
 
+  // A player still running and jumping as the screen opens. A second `down` of a held key is the
+  // browser's key repeat.
+  const repeatHeldKeys = async () => {
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('Space');
+  };
+  await repeatHeldKeys();
   await defeatBoss(page);
-  await waitForMap(page, 'king');
+  await expect
+    .poll(
+      async () => {
+        await repeatHeldKeys();
+        return page.evaluate(
+          () =>
+            window.__game.scene.isActive('Select') &&
+            (window.__game.scene.getScene('Select') as unknown as { confirmReady: boolean })
+              .confirmReady,
+        );
+      },
+      { timeout: SCENE_WAIT_MS, intervals: [50] },
+    )
+    .toBe(true);
+  // Repeats after the confirm delay has passed, so the delay can't be what holds the screen.
+  for (let i = 0; i < 5; i++) {
+    await repeatHeldKeys();
+    await waitFrames(page, 2);
+  }
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('Space');
+
+  expect(await activeScenes(page)).toEqual(['Select']);
+  expect(await finalSelect(page)).toMatchObject({ mode: 'final', current: 'fairy', index: FAIRY });
+  expect(await storedSaveV2(page)).toMatchObject(atKing);
+  await expectArt(page, bgKeys('desert', 'tundra'));
+  expect((await texturePixels(page)).worlds).toEqual(['desert', 'tundra']);
+
+  // He stays a surprise, whichever hero's details are showing.
+  const seen: string[] = [];
+  for (const step of HERO_IDS.keys()) {
+    expect((await finalSelect(page)).index).toBe((FAIRY + step) % HERO_IDS.length);
+    seen.push(...(await selectTexts(page)));
+    await press(page, 'ArrowRight');
+  }
+  expect(seen).toContain('FAIRY (NOW)');
+  expect(seen.filter((t) => /\b(KARROT|CARROT|KING|BOSS)\b/i.test(t))).toEqual([]);
+
+  // Closing the tab on the screen loses nothing.
+  await openGame(page);
+  await waitForScene(page, 'Title');
+  await press(page, 'Enter'); // CONTINUE is first when there is a save
+  await waitFinalSelect(page);
+  expect(await finalSelect(page)).toMatchObject({ current: 'fairy', index: FAIRY });
+  await press(page, 'ArrowRight');
+  const picked = HERO_IDS[FAIRY + 1];
+  await press(page, 'Enter');
   await waitForScene(page, 'Game');
 
-  expect(await activeScenes(page)).toEqual(['Game']);
+  expect(await page.evaluate(() => [scene().map, scene().level])).toEqual(['king', 6]);
+  expect((await gameSnapshot(page)).hero).toBe(picked);
   expect((await logged(page, 'arena difficulty')).map((e) => e.data)).toEqual([
     { chosen: 'easy', used: 'hard' },
   ]);
   await expect
     .poll(() => page.evaluate(() => scene().hudText.diff.text), { timeout: GAME_WAIT_MS })
     .toContain('HARD');
-  expect(await storedSaveV2(page)).toMatchObject({
-    map: 'king',
-    level: 6,
-    difficulty: 'easy',
-    cleared: [...five, 'coral'],
-  });
+  expect(await storedSaveV2(page)).toMatchObject({ ...atKing, character: picked });
 });
 
 test('his six phases follow the cleared order, each shielded, with no hit skipping one', async ({
@@ -387,7 +467,7 @@ test('King Karrot beaten as the hero dies on the last life still wins', async ({
   await waitForScene(page, 'Victory');
 });
 
-test('CONTINUE starts his arena, and his entrance plays in full after a wait on the menu', async ({
+test('CONTINUE opens hero select, ESC writes nothing, and his entrance then plays in full', async ({
   page,
 }) => {
   await openArena(page);
@@ -400,9 +480,20 @@ test('CONTINUE starts his arena, and his entrance plays in full after a wait on 
   expect(await titleRowText(page, 'continue')).toContain('FINAL BOSS');
   // Longer than the 2000 ms intro, so an old clock would have time to cut the entrance short.
   await waitGameMs(page, 3_000, 10, SCENE_WAIT_MS);
-  const seen = (await logged(page, 'move')).length;
+  const saved = await storedSaveV2(page);
 
   await press(page, 'Enter'); // CONTINUE is first when there is a save
+  await waitForScene(page, 'Select');
+  // Another hero is highlighted, so a save written on the way out would show.
+  await press(page, 'ArrowRight');
+  await press(page, 'Escape');
+  await waitForScene(page, 'Title');
+  expect(await storedSaveV2(page)).toEqual(saved);
+
+  await press(page, 'Enter');
+  await waitFinalSelect(page);
+  const seen = (await logged(page, 'move')).length;
+  await press(page, 'Enter');
   await waitForScene(page, 'Game');
 
   expect(await page.evaluate(() => [scene().map, scene().level])).toEqual(['king', 6]);
@@ -491,7 +582,7 @@ test('a respawn drops the roots lined up before it', async ({ page }) => {
   expect(early, 'roots that went before their 600 ms were up').toBe(0);
 });
 
-test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena from the start', async ({
+test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena with the chosen hero', async ({
   page,
 }) => {
   await openArena(page);
@@ -536,6 +627,10 @@ test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena from the 
   const queued = (await logged(page, 'item queued')).length;
 
   await press(page, 'Enter');
+  await waitFinalSelect(page);
+  expect(await finalSelect(page)).toMatchObject({ current: 'fairy', index: FAIRY });
+  await press(page, 'ArrowRight');
+  await press(page, 'Enter');
   await waitForScene(page, 'Game');
 
   const restarted = await page.evaluate(() => {
@@ -550,6 +645,7 @@ test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena from the 
       pickups: g.pickups.getLength(),
     };
   });
+  expect((await gameSnapshot(page)).hero).toBe(HERO_IDS[FAIRY + 1]);
   expect(restarted).toEqual({
     map: 'king',
     hp: 14,

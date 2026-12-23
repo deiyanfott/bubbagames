@@ -3,21 +3,32 @@
 // held tap. Setting his health and holding the hero next to its target are set-up shortcuts. The
 // attacks and the jump are real touches.
 import { expect, test, type Page } from '@playwright/test';
-import { GROUND_Y, W } from '../../src/constants';
+import { CHARACTERS, GROUND_Y, W } from '../../src/constants';
+import { TAP_MIN } from '../../src/touch';
 import {
+  activeScenes,
   clearStorage,
   GAME_WAIT_MS,
+  gameSnapshot,
+  heroCard,
   openTouchGame,
   SCENE_WAIT_MS,
+  storedSaveV2,
+  tapTargetProblems,
+  textAt,
   throttleCpuFromEnv,
+  titleRow,
   waitForScene,
+  waitFrames,
 } from './helpers';
 import {
+  finalSelect,
   installScene,
   keepSafe,
   logged,
   seedKing,
   takeItem,
+  waitFinalSelect,
   waitForLog,
   waitIntro,
   waitingItem,
@@ -86,6 +97,48 @@ test('a minion phase is played with the pads', async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { __hp: number }).__hp)).toBe(
     start.data?.hp,
   );
+});
+
+test.describe('hero select before the fight', () => {
+  // One layout in game pixels for both orientations, so one is enough (CI time).
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < (viewport?.height ?? 0), 'landscape only');
+
+  test('CONTINUE by tap lets the player go back, or pick a hero and start', async ({ page }) => {
+    await seedKing(page, { character: 'penguin' });
+    await openTouchGame(page);
+    await waitForScene(page, 'Title');
+    const saved = await storedSaveV2(page);
+    const fingers = await Fingers.on(page);
+    const tapContinue = async () => {
+      const row = await titleRow(page, 'continue');
+      await fingers.tap(row.x, row.y);
+      await waitFinalSelect(page);
+    };
+
+    await tapContinue();
+    expect(await tapTargetProblems(page, TAP_MIN)).toEqual([]);
+    const back = await textAt(page, 'Select', 'BACK');
+    await fingers.tap(back.x, back.y);
+    await waitForScene(page, 'Title');
+    expect(await storedSaveV2(page)).toEqual(saved);
+
+    await tapContinue();
+    const santa = CHARACTERS.findIndex((c) => c.id === 'santa');
+    const card = await heroCard(page, santa);
+    await fingers.tap(card.x, card.y);
+    await waitFrames(page);
+    expect(await activeScenes(page)).toEqual(['Select']);
+    expect((await finalSelect(page)).index).toBe(santa);
+    expect(await storedSaveV2(page)).toEqual(saved);
+
+    // The picked card has moved up and grown, so its position is read again.
+    const picked = await heroCard(page, santa);
+    await fingers.tap(picked.x, picked.y);
+    await waitForScene(page, 'Game');
+
+    expect(await gameSnapshot(page)).toMatchObject({ map: 'king', hero: 'santa' });
+    expect(await storedSaveV2(page)).toMatchObject({ map: 'king', character: 'santa' });
+  });
 });
 
 test.describe('the side shelf', () => {

@@ -10,6 +10,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
 import {
+  activeScenes,
   BOSS_CYCLE_WAIT_MS,
   bgKeys,
   clearStorage,
@@ -21,16 +22,20 @@ import {
   logEntries,
   mapSelectView,
   openGame,
+  press,
   SCENE_WAIT_MS,
   seedSaveV2,
+  setRunState,
   startWorld,
   storedSaveV2,
   throttleCpuFromEnv,
   waitForScene,
+  waitFrames,
   worldArtLog,
   worldTextureCount,
   type LogEntry,
 } from './helpers';
+import { waitFinalSelect } from './king-helpers';
 
 /** How long a gumball's ground warning shows (spec: 600 ms), read in game time. */
 const GUMBALL_WARN_MS = 600;
@@ -914,7 +919,7 @@ test('the Nutcracker calls Minis, then Elves, each move adding exactly 2 of its 
   ]);
 });
 
-test('a real attack that takes the last hp of the sixth world boss opens King Karrot', async ({
+test('a real attack on the sixth world boss opens hero select, and a jump key does not skip it', async ({
   page,
 }) => {
   // Five worlds are cleared, so the Nutcracker is the sixth clear. From a fresh dev URL start he
@@ -932,6 +937,21 @@ test('a real attack that takes the last hp of the sixth world boss opens King Ka
   await page.evaluate(() => {
     scene().nextSpawn = Number.POSITIVE_INFINITY;
   });
+  // A score and a last life for the fight to carry over, or not.
+  await setRunState(page, { score: 700, lives: 1 });
+  // A fresh press in the frame the screen is built, sooner than a test could send one. It stays
+  // down until the screen is ready, as `keyup` in the same frame would take the press back.
+  // Phaser knows a key by its `keyCode`, so the events made here have to give one.
+  const space = 32;
+  await page.evaluate((keyCode) => {
+    const select = window.__game.scene.getScene('Select');
+    select.events.once('create', () => {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      window.dispatchEvent(new KeyboardEvent('keydown', { keyCode }));
+      (window as unknown as { __earlySpace: boolean }).__earlySpace =
+        select.input.keyboard?.addKey(keyCode).isDown === true;
+    });
+  }, space);
   // Set-up shortcut: his intro makes him unhurtable, so wait for it, then leave him 1 hp. He runs
   // and hops about, so on every update the hero is put in front of him, facing him, on the side
   // with more room. The attack is the real key.
@@ -952,15 +972,41 @@ test('a real attack that takes the last hp of the sixth world boss opens King Ka
     [GROUND_Y, ATTACK_STANDOFF_PX, W] as const,
   );
 
+  // Waits on the log, so a screen that the early press skipped fails below and not on a timeout.
   await holdUntil(
     page,
     'q',
-    () => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === 'king',
+    () => window.__log.entries().some((e) => e.msg === 'final select open'),
     SCENE_WAIT_MS * 2,
   );
 
-  await waitForScene(page, 'Game');
+  // The press is read on the screen's first frames, long before it takes a confirm.
+  await waitFrames(page);
+  expect(await activeScenes(page)).toEqual(['Select']);
+  await waitFinalSelect(page);
+  await waitFrames(page);
+  expect(
+    await page.evaluate(() => (window as unknown as { __earlySpace: boolean }).__earlySpace),
+    'the screen received the early Space',
+  ).toBe(true);
+  expect(await activeScenes(page)).toEqual(['Select']);
   expect(await storedSaveV2(page)).toMatchObject({ map: 'king', level: 6 });
+  const carried = (await gameSnapshot(page)).score;
+  expect(carried).toBeGreaterThan(700);
+
+  await page.evaluate((keyCode) => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    window.dispatchEvent(new KeyboardEvent('keyup', { keyCode }));
+  }, space);
+  await press(page, 'Enter');
+  await waitForScene(page, 'Game');
+
+  expect(await gameSnapshot(page)).toMatchObject({
+    map: 'king',
+    hero: 'penguin',
+    lives: 3,
+    score: carried,
+  });
 });
 
 test('the Baboon King returns to map select, and Sugarplum Peaks starts with only candy art', async ({
