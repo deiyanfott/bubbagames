@@ -98,6 +98,9 @@ Each item names the review or PR it came from. Finished work is under Finished p
       #18 review).
 - [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect
       (PR #8 re-review).
+- [ ] Two hero descriptions in `src/constants.ts`, with the user's yes to the wording. Santa is
+      "the slowest", but Penguin and Mermaid are just as slow on land. Mermaid's leaves out the
+      Coral Reef, where she is as fast as in the lakes (spec sync, 2026-12-23).
 - [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code
       places it on levels 3 and 5 (spec sync before the PR #8 merge).
 - [ ] Run spec sync on `main` once, after the docs tidy and the code comment above, to confirm
