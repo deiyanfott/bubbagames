@@ -2,27 +2,31 @@
 //   Bottom left:  fixed joystick. Left and right move, push up to aim upward.
 //   Bottom right: ATTACK (hold to keep firing) and SPECIAL (ring shows the cooldown, glows when ready).
 //   Top right:    menu button (pause, sound, back to title).
-//   Anywhere else: tap to jump, hold for a higher jump.
+//   Anywhere else on the game: tap to jump, hold for a higher jump.
+// The controls next to an empty bar beside the game also answer a finger in it (ADR 0016).
 // See docs/spec/controls.md and docs/decisions/0007-touch-controls.md.
 import Phaser from 'phaser';
-import { H, W } from '../constants';
 import type { Action } from '../controls';
 import { log } from '../log';
-import { clampKnob, joystickActions, touch } from '../touch';
+import {
+  ATTACK,
+  ATTACK_REACH,
+  JOY,
+  JOY_CORNER,
+  JOY_REACH,
+  MENU_BUTTON,
+  MENU_REACH,
+  SPECIAL,
+  SPECIAL_REACH,
+  barControl,
+  clampKnob,
+  isBesideGame,
+  joystickActions,
+  touch,
+  type Control,
+} from '../touch';
 
 const DEPTH = 200;
-const JOY = { x: 120, y: H - 118, r: 70, knob: 30 };
-const ATTACK = { x: W - 92, y: H - 100, r: 52 };
-const SPECIAL = { x: W - 222, y: H - 66, r: 40, ring: 50 };
-const MENU_BUTTON = { x: W - 38, y: 38, r: 26 };
-
-/** Extra reach around each control, so a thumb that lands a little off still counts. */
-const MENU_REACH = 18;
-const ATTACK_REACH = 16;
-const SPECIAL_REACH = 12;
-const JOY_REACH = 60;
-/** The whole bottom-left corner also grabs the joystick, where a left thumb rests. */
-const JOY_CORNER = { maxX: 280, minY: H - 260 };
 
 /** How long the special button flashes when it becomes ready, in ms. */
 const READY_FLASH_MS = 450;
@@ -74,8 +78,6 @@ export interface TouchDiagState {
   readonly claims: number;
 }
 
-type Control = 'joy' | 'attack' | 'special' | 'menu' | 'jump';
-
 const within = (p: { x: number; y: number }, c: { x: number; y: number }, r: number) =>
   Phaser.Math.Distance.Between(p.x, p.y, c.x, c.y) <= r;
 
@@ -99,6 +101,8 @@ export class TouchControls {
   private readonly specialLabel: Phaser.GameObjects.Text;
   /** Which control each finger is on, by pointer id. */
   private readonly owners = new Map<number, Control>();
+  /** Scratch for the position of a touch that Phaser dropped, so a move allocates nothing. */
+  private readonly point = { x: 0, y: 0 };
   private knobDx = 0;
   private knobDy = 0;
   private joyHeld = false;
@@ -144,6 +148,9 @@ export class TouchControls {
     input.on(Phaser.Input.Events.POINTER_MOVE, this.move);
     input.on(Phaser.Input.Events.POINTER_UP, this.up);
     input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.up);
+    input.on(Phaser.Input.Events.POINTER_DOWN_OUTSIDE, this.downOutside);
+    // Phaser hears touch moves on the canvas only, so the bars need a listener of their own.
+    window.addEventListener('touchmove', this.touchMove, { passive: true });
     // After the game has read input for the frame, forget presses it didn't read.
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.endFrame);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
@@ -190,7 +197,24 @@ export class TouchControls {
   }
 
   private down = (p: Phaser.Input.Pointer) => {
-    const c = this.hit(p);
+    this.claim(p, this.hit(p), false);
+  };
+
+  /** A finger that landed beside the game, not on the canvas. */
+  private downOutside = (p: Phaser.Input.Pointer) => {
+    if (!isBesideGame(p.x, p.y)) {
+      // Should never happen. If it does, the controls still work and the log says so.
+      log.warn('touchui', 'outside on canvas', { id: p.id });
+      this.down(p);
+      return;
+    }
+    // Slot 0 is the mouse. After a tap in a bar, Safari can send a made-up click there.
+    if (p.id === 0) return;
+    const c = barControl(p.x, p.y);
+    if (c) this.claim(p, c, true);
+  };
+
+  private claim(p: Phaser.Input.Pointer, c: Control, isBar: boolean) {
     this.owners.set(p.id, c);
     this.claims += 1;
     log.count('ctrl.claim');
@@ -199,23 +223,54 @@ export class TouchControls {
     // after a claim is at most 1, below the watchdog's threshold of 2.
     log.setCounter('ctrl.gameDownAtClaim', log.counter('phaser.gameDown'));
     // No coordinates: the control a finger hit is enough to see where it went.
-    log.info('touchui', 'down', { id: p.id, control: c, owners: this.owners.size });
+    const data = { id: p.id, control: c, owners: this.owners.size };
+    log.info('touchui', 'down', isBar ? { ...data, bar: true } : data);
     if (c === 'joy') this.moveKnob(p);
     else if (c === 'menu') this.onMenu();
     this.sync();
-  };
+  }
 
   private move = (p: Phaser.Input.Pointer) => {
-    if (!p.isDown) return;
-    const owner = this.owners.get(p.id);
-    // A finger that was let go by releaseAll and is still on the joystick takes it back.
-    if (owner === undefined && inJoyZone(p)) {
-      this.owners.set(p.id, 'joy');
-      if (log.on('debug')) log.debug('touchui', 'rejoin', { id: p.id });
-    } else if (owner !== 'joy') return;
-    this.moveKnob(p);
-    this.sync();
+    if (p.isDown) this.steer(p.id, p);
   };
+
+  /**
+   * The moves Phaser drops: the finger started off the canvas, or is off it now. Phaser still
+   * gives the finger its pointer, so it is found by the browser's touch identifier.
+   */
+  private touchMove = (e: TouchEvent) => {
+    // A paused scene gets no input events from Phaser, so this listener does nothing either.
+    if (!this.scene.input.isActive()) return;
+    const pointers = this.scene.input.manager.pointers;
+    for (const t of e.changedTouches) {
+      // From 1: slot 0 is the mouse.
+      for (let j = 1; j < pointers.length; j++) {
+        const p = pointers[j];
+        if (!p.active || p.identifier !== t.identifier) continue;
+        const at = this.point;
+        this.scene.scale.transformXY(t.pageX, t.pageY, at);
+        if (p.downElement !== this.scene.game.canvas || isBesideGame(at.x, at.y))
+          this.steer(p.id, at);
+        break;
+      }
+    }
+  };
+
+  /** Moves the joystick for the finger that has it, or gives it to a finger that nobody owns. */
+  private steer(id: number, at: { x: number; y: number }) {
+    const owner = this.owners.get(id);
+    // A finger that was let go by releaseAll, or slid in from a bar, takes the joystick when it
+    // moves inside the joystick's area.
+    if (
+      owner === undefined &&
+      (isBesideGame(at.x, at.y) ? barControl(at.x, at.y) === 'joy' : inJoyZone(at))
+    ) {
+      this.owners.set(id, 'joy');
+      if (log.on('debug')) log.debug('touchui', 'rejoin', { id });
+    } else if (owner !== 'joy') return;
+    this.moveKnob(at);
+    this.sync();
+  }
 
   private up = (p: Phaser.Input.Pointer) => {
     const c = this.owners.get(p.id);
@@ -233,29 +288,34 @@ export class TouchControls {
     this.sync();
   };
 
-  private moveKnob(p: Phaser.Input.Pointer) {
+  private moveKnob(p: { x: number; y: number }) {
     const k = clampKnob(p.x - JOY.x, p.y - JOY.y, JOY.r);
     this.knobDx = k.dx;
     this.knobDy = k.dy;
   }
 
-  private isHeld(c: Control) {
-    for (const owner of this.owners.values()) if (owner === c) return true;
-    return false;
-  }
-
   /** Turns finger positions into actions. Runs on touch events, not every frame. */
   private sync() {
-    this.joyHeld = this.isHeld('joy');
-    this.attackHeld = this.isHeld('attack');
-    this.specialHeld = this.isHeld('special');
+    let joyHeld = false,
+      attackHeld = false,
+      specialHeld = false,
+      jumpHeld = false;
+    for (const c of this.owners.values()) {
+      if (c === 'joy') joyHeld = true;
+      else if (c === 'attack') attackHeld = true;
+      else if (c === 'special') specialHeld = true;
+      else if (c === 'jump') jumpHeld = true;
+    }
+    this.joyHeld = joyHeld;
+    this.attackHeld = attackHeld;
+    this.specialHeld = specialHeld;
     const joy = joystickActions(this.knobDx, this.knobDy, JOY.r);
     touch.set('left', this.joyHeld && joy.left);
     touch.set('right', this.joyHeld && joy.right);
     touch.set('aim', this.joyHeld && joy.aim);
     touch.set('attack', this.attackHeld);
     touch.set('special', this.specialHeld);
-    touch.set('jump', this.isHeld('jump'));
+    touch.set('jump', jumpHeld);
   }
 
   private drawBase() {
@@ -326,6 +386,8 @@ export class TouchControls {
     input.off(Phaser.Input.Events.POINTER_MOVE, this.move);
     input.off(Phaser.Input.Events.POINTER_UP, this.up);
     input.off(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.up);
+    input.off(Phaser.Input.Events.POINTER_DOWN_OUTSIDE, this.downOutside);
+    window.removeEventListener('touchmove', this.touchMove);
     this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.endFrame);
     // No listener count here: Phaser's input plugin removes all its listeners on SHUTDOWN before
     // this runs, so the count would always read 0 and look clean whatever happened.

@@ -1,5 +1,6 @@
 // Touch support: decides touch mode (ADR 0008) and holds the state of the on-screen buttons.
 // The game reads this through ActionKeys, so touch and keyboard drive the same actions.
+import { H, W } from './constants';
 import type { Action } from './controls';
 
 /** Reads the device once at load. See `touchMode` for the rule. */
@@ -155,4 +156,48 @@ export function otherFingerDown(
   pointerId: number,
 ): boolean {
   return pointers.some((p) => p.isDown && p.id !== pointerId);
+}
+
+/** Where the on-screen controls sit, in game pixels. TouchControls draws them there. */
+export const JOY = { x: 120, y: H - 118, r: 70, knob: 30 };
+export const ATTACK = { x: W - 92, y: H - 100, r: 52 };
+export const SPECIAL = { x: W - 222, y: H - 66, r: 40, ring: 50 };
+export const MENU_BUTTON = { x: W - 38, y: 38, r: 26 };
+
+/** Extra reach around each control, so a thumb that lands a little off still counts. */
+export const MENU_REACH = 18;
+export const ATTACK_REACH = 16;
+export const SPECIAL_REACH = 12;
+export const JOY_REACH = 60;
+/** The whole bottom-left corner also grabs the joystick, where a left thumb rests. */
+export const JOY_CORNER = { maxX: 280, minY: H - 260 };
+
+/** What a finger is on. A finger anywhere else on the game jumps. */
+export type Control = 'joy' | 'attack' | 'special' | 'menu' | 'jump';
+
+/** True for a position in the bars around the game, which a screen that isn't 16:9 leaves. */
+export function isBesideGame(x: number, y: number): boolean {
+  return x < 0 || y < 0 || x >= W || y >= H;
+}
+
+/**
+ * The control that a finger landing in a bar belongs to, or null for nothing. The controls next to
+ * a bar reach into it, and a bar never jumps (ADR 0016). A position on the game gives null.
+ */
+export function barControl(x: number, y: number): Exclude<Control, 'jump'> | null {
+  const menuReach = MENU_BUTTON.r + MENU_REACH;
+  const isAbove = y < 0,
+    isBelow = y >= H,
+    isLeft = x < 0,
+    isRight = x >= W;
+  if ((isAbove || isRight) && x > MENU_BUTTON.x - menuReach && y < MENU_BUTTON.y + menuReach)
+    return 'menu';
+  if ((isLeft || isBelow) && x < JOY_CORNER.maxX && y > JOY_CORNER.minY) return 'joy';
+  if (isBelow) {
+    // ATTACK and SPECIAL share the bar below, split halfway between them.
+    if (x > (SPECIAL.x + ATTACK.x) / 2) return 'attack';
+    return x >= SPECIAL.x - SPECIAL.ring - SPECIAL_REACH ? 'special' : null;
+  }
+  // The right bar's lower part is level with the joystick's corner on the other side.
+  return isRight && y > JOY_CORNER.minY ? 'attack' : null;
 }
