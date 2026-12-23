@@ -889,7 +889,7 @@ as their entries say:
 ## King Karrot (final boss)
 
 Status: merged in PR #42 (ADR 0014, PR B). The real-device check (B7) is open. Hero select before the
-fight is planned on `feat/final-hero-select` (ADR 0014, amendment 11). Named King Karrot by the user
+fight is built on `feat/final-hero-select`, not merged (ADR 0014, amendment 11). Named King Karrot by the user
 on 2026-12-21 (see Names).
 Decided by the user on 2026-12-21: King Karrot appears after the sixth world boss is
 beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy, normal
@@ -926,6 +926,13 @@ at King Karrot.
 | Back          | To the Title. The save stays at King Karrot with the current hero, and CONTINUE opens this screen again                                    |
 | Carried over  | The score after the sixth boss, otherwise 0. Always 3 lives and a full bar. Changing hero changes none of this                             |
 | Stray input   | A key held since before the screen opened does nothing, and no hero can be confirmed for the first 500 ms                                  |
+
+On this screen only, Ant's description is "Strong bite, but has to get close." and Penguin's is "Slow
+on foot, but charges in fast." (user, 2026-12-23), because their usual ones name worlds. The other
+four heroes keep theirs. The "Speed on ice" and "Speed in water" notes are left out.
+
+The 500 ms can stretch to about 2 s on a slow device just after the page loads. A confirm in that
+time does nothing and the next one works.
 
 All the exact strings are in ADR 0014 (Hero select before the final fight).
 

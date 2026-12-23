@@ -10,7 +10,8 @@ second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
 `feat/map-select` is merged (PR #41). PR B `feat/carrot-king` is merged (PR #42, 668215d). The
 real-device check B7 is still open. Now: PR C `feat/final-hero-select`, hero select before every
-attempt at King Karrot (ADR 0014, amendment 11), planned and not built.
+attempt at King Karrot (ADR 0014, amendment 11), built and tested, with the review
+to come.
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -40,8 +41,12 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
 - [ ] PR C (`feat/final-hero-select`), steps in ADR 0014 (Hero select before the final fight):
   - [x] User decisions (2026-12-23): hero select before every attempt with the current hero already
         selected, and a hint that never names him.
-  - [ ] C1 `game-dev`: `'final'` mode in `SelectScene`, the save at the sixth boss end, text, README.
-  - [ ] C2 `test-writer`: four journeys changed, one new touch journey.
+  - [x] C1 `game-dev`: `'final'` mode in `SelectScene`, the save at the sixth boss end, text, README
+        (8a84beb).
+  - [x] C2 `test-writer`: four journeys changed, one new touch journey (0c4af2b). Results and the
+        measured confirm delay are in ADR 0014.
+  - [x] `game-dev`: Ant and Penguin descriptions for this screen, and no ice or water speed notes
+        there (user, 2026-12-23, 6b9c20c).
   - [ ] C3 main session: review, triage, spec sync, `game-rules` and `codebase-overview` skills.
 - [ ] PR B (`feat/carrot-king`), merged as #42 (668215d), open items only on real devices:
   - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
@@ -64,7 +69,9 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       120 frames after the game starts or its tab regains focus, Phaser caps the frame delta that
       `delayedCall` counts. At 15 fps the 1300 ms death pause could then take about 5 s, and delayed
       shots could land during the next move. Ground warnings still match their shots. Worked out from
-      the code and a failed journey, not seen on a device.
+      the code and a failed journey, not seen on a device. More evidence (2026-12-23): a journey run at
+      66 ms a frame logged the `stuckDying` warning (dying for 3.5 s, cleared at 4.1 s), most likely in
+      the King Karrot TRY AGAIN journey. Likely the same cause, not checked on `main`.
 - [ ] With B7: ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user
       looks at it, then remove them or accept it in a comment (code #4).
 - [ ] Blocked storage loses changed key bindings on leaving the Controls screen, because every scene
