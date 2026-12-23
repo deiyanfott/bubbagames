@@ -20,6 +20,7 @@ import {
   press,
   seedSave,
   texturePixels,
+  throttleCpuFromEnv,
   waitForScene,
   waitFrames,
   worldArtLog,
@@ -230,6 +231,7 @@ test('beating King Karrot shows VICTORY with the menu worlds and erases the save
   page,
 }) => {
   await installScene(page);
+  await throttleCpuFromEnv(page);
   await seedKing(page);
   await openGame(page, '?map=king&char=fairy');
   await waitForScene(page, 'Game');

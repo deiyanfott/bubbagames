@@ -48,13 +48,11 @@ const KING_HP = 195;
 const FLOOR_ITEM_Y = GROUND_Y - 19;
 const SHELF_ITEM_Y = GROUND_Y - 135 - 19;
 
-/** What the page saw after the hero lost a life in his volley. */
-interface LostLife {
-  lost: boolean;
-  /** The move he was in, and how long it had run, when the hero was back. */
-  respawnedInto?: { state: string; age: number };
-  rootSeen: boolean;
-  charging: boolean;
+/** What the page saw of the rainbow: when it started and ended, and what a pause cost it. */
+interface RainbowSeen {
+  from: number;
+  to: number;
+  lostToPause?: number;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -264,30 +262,35 @@ test('a rainbow lasts 10 s in his arena, and a pause does not count', async ({ p
   await page.evaluate(() => {
     const g = scene();
     g.placeRainbow();
-    const w = window as unknown as { __rainbow: { from: number; to: number } };
-    w.__rainbow = { from: 0, to: 0 };
+    const w = window as unknown as { __rainbow: RainbowSeen };
+    const seen: RainbowSeen = { from: 0, to: 0 };
+    w.__rainbow = seen;
+    let last = { realMs: performance.now(), left: 0 };
     g.events.on('update', () => {
-      const on = g.powers.rainbow > g.time.now;
-      if (on && !w.__rainbow.from) w.__rainbow.from = g.time.now;
-      if (!on && w.__rainbow.from && !w.__rainbow.to) w.__rainbow.to = g.time.now;
+      const left = g.powers.rainbow - g.time.now;
+      const realMs = performance.now();
+      // No update runs while paused, so the pause is the long real gap between two of them.
+      if (seen.from && realMs - last.realMs > 3_000) seen.lostToPause = last.left - left;
+      last = { realMs, left };
+      if (left > 0 && !seen.from) seen.from = g.time.now;
+      if (left <= 0 && seen.from && !seen.to) seen.to = g.time.now;
     });
   });
   await takeItem(page);
-  const msLeft = () => page.evaluate(() => scene().powers.rainbow - scene().time.now);
 
-  const before = await msLeft();
   await press(page, 'p');
   await waitForScene(page, 'Pause');
   await waitGameMs(page, 4_000);
   await press(page, 'p');
   await waitForScene(page, 'Game');
-  expect(before - (await msLeft()), 'the pause took nothing off the rainbow').toBeLessThan(2_000);
 
   await waitForLog(page, 'king', 'rainbow ended', {}, SCENE_WAIT_MS * 1.5);
-  const span = await page.evaluate(() => {
-    const r = (window as unknown as { __rainbow: { from: number; to: number } }).__rainbow;
-    return r.to - r.from;
-  });
+  const { from, to, lostToPause } = await page.evaluate(
+    () => (window as unknown as { __rainbow: RainbowSeen }).__rainbow,
+  );
+  const span = to - from;
+  // At most the one frame that starts the game again.
+  expect(lostToPause, 'the pause took nothing off the rainbow').toBeLessThan(500);
   expect(span).toBeGreaterThan(9_500);
   expect(span).toBeLessThan(11_000);
 });
@@ -415,69 +418,77 @@ test('CONTINUE starts his arena, and his entrance plays in full after a wait on 
   expect((move?.tMs ?? 0) - (arena?.tMs ?? 0), 'first move after the intro').toBeGreaterThan(1_900);
 });
 
-test('a life lost in his volley drops the roots he casts before the respawn', async ({ page }) => {
+test('a respawn drops the roots lined up before it', async ({ page }) => {
   await openArena(page);
-  // The life goes at his second carrot, from inside the page, so no round trip delays it. The
-  // 1300 ms death timer then ends after the roots are cast (about 900 ms later) and before the
-  // first is due (800 ms after that).
+  await waitIntro(page);
+  // Phaser's timers and his move clock drift apart at low frame rates, so no step here depends on
+  // one finishing before the other. The life, the 1300 ms death timer, `respawn` and its
+  // `cancelPending` calls are the game's own.
   await page.evaluate(() => {
     const g = scene();
-    const seen: LostLife = { lost: false, rootSeen: false, charging: false };
-    (window as unknown as { __lost: LostLife }).__lost = seen;
-    g.events.on('update', () => {
-      const boss = g.boss;
-      if (!boss || seen.charging) return;
-      if (!seen.lost) {
-        if (boss.state !== 'volley' || boss.step < 2) return;
-        seen.lost = true;
-        g.loseLife('boss');
-        return;
-      }
-      if (!g.dying) seen.respawnedInto ??= { state: boss.state, age: g.time.now - boss.stateAt };
-      seen.rootSeen ||= g.enemyShots.getChildren().some((s) => s.texture.key === 'root');
-      seen.charging = boss.state === 'charge';
-    });
+    const boss = g.boss;
+    if (!boss) throw new Error('No King Karrot');
+    const seen = { roots: new Set<object>(), allDue: false };
+    (window as unknown as { __after: typeof seen }).__after = seen;
+    const respawn = g.respawn.bind(g);
+    g.respawn = () => {
+      // Set-up shortcut: lines roots up just before the respawn, and holds him still so that he
+      // casts no more afterwards.
+      boss.startRoots();
+      boss.stunnedUntil = g.time.now + 999_999;
+      respawn();
+      g.events.on('update', () => {
+        for (const s of g.enemyShots.getChildren()) if (s.texture.key === 'root') seen.roots.add(s);
+      });
+      // On the same timer clock as the root warnings (800 to 1100 ms), so every one is due first.
+      g.time.delayedCall(2000, () => {
+        seen.allDue = true;
+      });
+    };
+    g.loseLife('boss');
   });
 
   await page.waitForFunction(
-    () => (window as unknown as { __lost: LostLife }).__lost.charging,
+    () => (window as unknown as { __after: { allDue: boolean } }).__after.allDue,
     undefined,
     { timeout: SCENE_WAIT_MS, polling: 'raf' },
   );
-  const lost = await page.evaluate(() => (window as unknown as { __lost: LostLife }).__lost);
-  expect(lost.respawnedInto?.state, 'respawned after the cast').toBe('roots');
-  expect(lost.respawnedInto?.age, 'respawned before the first root was due').toBeLessThan(800);
-  expect(lost.rootSeen).toBe(false);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __after: { roots: Set<object> } }).__after.roots.size,
+    ),
+  ).toBe(0);
 
-  // Set-up shortcut: casts roots again, to show that one stands on the floor when nothing has
-  // cancelled it. A root the floor broke, like a thrown shot, would go in its first frame.
+  // Set-up shortcut: casts roots again, to show that they stand on the floor when nothing has
+  // cancelled them. A root the floor broke, like a thrown shot, would go before its time was up.
   await keepSafe(page);
   await page.evaluate(() => {
     const g = scene();
-    const stood = new Map<object, { from: number; to: number }>();
+    const stood = new Map<{ expireAt: number }, number>();
     (window as unknown as { __stood: typeof stood }).__stood = stood;
     g.boss?.startRoots();
     g.events.on('update', () => {
       for (const s of g.enemyShots.getChildren()) {
-        if (s.texture.key !== 'root') continue;
-        stood.set(s, { from: stood.get(s)?.from ?? g.time.now, to: g.time.now });
+        if (s.texture.key === 'root') stood.set(s, g.time.now);
       }
     });
   });
   await page.waitForFunction(
     () => {
-      const stood = (window as unknown as { __stood: Map<object, unknown> }).__stood;
+      const stood = (window as unknown as { __stood: Map<object, number> }).__stood;
       const up = scene().enemyShots.getChildren();
       return stood.size === 3 && !up.some((s) => s.texture.key === 'root');
     },
     undefined,
-    { timeout: GAME_WAIT_MS, polling: 'raf' },
+    { timeout: SCENE_WAIT_MS, polling: 'raf' },
   );
-  const spans = await page.evaluate(() => {
-    const w = window as unknown as { __stood: Map<object, { from: number; to: number }> };
-    return [...w.__stood.values()].map(({ from, to }) => to - from);
+  // The listener runs before the game removes expired shots, so it last sees a root on the frame
+  // that removes it, at any frame rate.
+  const early = await page.evaluate(() => {
+    const w = window as unknown as { __stood: Map<{ expireAt: number }, number> };
+    return [...w.__stood].filter(([root, lastSeen]) => lastSeen < root.expireAt).length;
   });
-  for (const span of spans) expect(span, 'a root stands for most of 600 ms').toBeGreaterThan(400);
+  expect(early, 'roots that went before their 600 ms were up').toBe(0);
 });
 
 test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena from the start', async ({
