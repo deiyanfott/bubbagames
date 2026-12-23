@@ -927,9 +927,10 @@ at King Karrot.
 | Carried over  | The score after the sixth boss, otherwise 0. Always 3 lives and a full bar. Changing hero changes none of this                             |
 | Stray input   | A key held since before the screen opened does nothing, and no hero can be confirmed for the first 500 ms                                  |
 
-On this screen only, Ant's description is "Strong bite, but has to get close." and Penguin's is "Slow
-on foot, but charges in fast." (user, 2026-12-23), because their usual ones name worlds. The other
-four heroes keep theirs. The "Speed on ice" and "Speed in water" notes are left out.
+On this screen only, three heroes have their own description (user, 2026-12-23), because their usual
+ones are about worlds or water. Ant: "Strong bite, but has to get close." Penguin: "Slow on foot, but
+charges in fast." Mermaid: "Slow on foot, but her wave crosses the screen." The other three keep
+theirs. The "Speed on ice" and "Speed in water" notes are left out.
 
 The 500 ms can stretch to about 2 s on a slow device just after the page loads. A confirm in that
 time does nothing and the next one works.

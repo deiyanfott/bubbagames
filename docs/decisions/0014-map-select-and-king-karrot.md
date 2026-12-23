@@ -401,15 +401,16 @@ not measured. All fit 960 px, and the title clears the touch BACK button, which 
 | Hero details, in place of Strong in / Weak in | `No hero is strong or weak in this fight.`                                 | 384 px |
 | Ant's description, 16 px                      | `Strong bite, but has to get close.`                                       | 326 px |
 | Penguin's description, 16 px                  | `Slow on foot, but charges in fast.`                                       | 326 px |
+| Mermaid's description, 16 px                  | `Slow on foot, but her wave crosses the screen.`                           | 442 px |
 | Current hero's card                           | Name plus ` (NOW)`, as in the gold switch                                  | 125 px |
 | New game subtitle, 14 px                      | `You keep this hero from world to world. A gold power-up lets you switch.` | 605 px |
 
 The strong and weak worlds are left out because they don't count in the arena, so showing them would
-steer the choice wrongly. For the same reason Ant and Penguin get their own descriptions on this
-screen only (user, 2026-12-23): their usual ones name worlds, which contradicts "No hero is strong or
-weak in this fight." The other four heroes keep theirs, and the "Speed on ice" and "Speed in water"
-notes are left out here. Other screens don't change. The new game subtitle replaces "You keep this hero for the whole game (a
-gold power-up lets you switch).", which is no longer fully true.
+steer the choice wrongly. For the same reason Ant, Penguin and Mermaid get their own descriptions on
+this screen only (user, 2026-12-23): their usual ones are about worlds or water, and the arena has no
+water. The other three heroes keep theirs, and the "Speed on ice" and "Speed in water" notes are left
+out here. Other screens don't change. The new game subtitle replaces "You keep this hero for the whole
+game (a gold power-up lets you switch).", which is no longer fully true.
 
 | Step | Agent         | Task                                                                                                                                                                       | Files                                                                                                                                    | Acceptance check                                                                                                                                                                                                                                           |
 | ---- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

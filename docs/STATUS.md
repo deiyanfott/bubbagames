@@ -45,7 +45,7 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         (8a84beb).
   - [x] C2 `test-writer`: four journeys changed, one new touch journey (0c4af2b). Results and the
         measured confirm delay are in ADR 0014.
-  - [x] `game-dev`: Ant and Penguin descriptions for this screen, and no ice or water speed notes
+  - [x] `game-dev`: Ant, Penguin and Mermaid descriptions for this screen, and no ice or water speed notes
         there (user, 2026-12-23, 6b9c20c).
   - [ ] C3 main session: review, triage, spec sync, `game-rules` and `codebase-overview` skills.
 - [ ] PR B (`feat/carrot-king`), merged as #42 (668215d), open items only on real devices:
