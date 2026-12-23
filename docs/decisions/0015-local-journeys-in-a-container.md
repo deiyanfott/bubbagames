@@ -111,7 +111,7 @@ beside it. The Playwright config takes no screenshots on failure, so the trace h
 `package.json` script and no test. Agents type the exact commands above, so the guard sees every one.
 A script that hides a `docker` call still fails inside the sandbox, because the socket is blocked.
 The gap that remains is an agent running such a script with the sandbox off. The guard can't see
-that today either. Only the rule in `testing.md` covers it. No setting in the repo requires the
+that today either. Only the rule in `container-journeys.md` covers it. No setting in the repo requires the
 user's approval for a command outside the sandbox, and in auto mode an automated check may review it
 instead of the user (review of PR #47, sec #4).
 
@@ -122,8 +122,9 @@ processes, no repo mount and one writable mount, the `pt` folder. The rest of th
 system can be written to, which Vite and `pnpm build` need, and is deleted when the run ends.
 
 These flags cover runs, not builds. `docker build` has network access for the base image and the
-packages, and it runs the Dockerfile and `pnpm build` from the branch. Read a fork's branch before
-building it.
+packages, and it runs the branch's Dockerfile. The step that runs the branch's own code,
+`pnpm build`, has no network (`RUN --network=none`), but a changed Dockerfile could undo that. Read a
+fork's branch before building it.
 
 3 GB is enough: the highest peak in the spike was 1.37 GB, and 1.49 GB in the recheck.
 
@@ -182,7 +183,7 @@ Running journeys needs no hook change. This one is for clean-up. In `.claude/hoo
 Change the block message to:
 
 ```js
-'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/testing.md.';
+'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/container-journeys.md.';
 ```
 
 Update the comment above `mentionsContainerTool` to name both files. In `docker/pen-test/Dockerfile`,
@@ -327,25 +328,29 @@ One PR from `test/container-trial`, title `test: run local journeys in the pen-t
 touches `docs/`, `.claude/`, `docker/`, Markdown files and two files in `tests/e2e`. Because of
 those two, CI runs the journeys on it (ADR 0011).
 
-| Step | Owner                               | Files                                                                      | Acceptance check                                                                                              |
-| ---- | ----------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| J1   | `qa-tester`                         | Scratchpad only                                                            | Every figure in the spike table is reported                                                                   |
-| J1b  | `test-writer`, then `qa-tester`     | `tests/e2e/diag.spec.ts`, `tests/e2e/touch-helpers.ts`                     | Same assertions. The recheck under Spike results has run and its figures are reported                         |
-| J2   | `architect`, then the user          | This ADR, `docs/STATUS.md`                                                 | Spike and recheck results are recorded here. The user said go on 2026-12-23                                   |
-| J3   | `game-dev`                          | `docker/pen-test/Dockerfile` (the label)                                   | `pnpm check:docker` passes and the image builds                                                               |
-| J4   | Main session (approved by the user) | `.claude/hooks/guard.mjs`, `.claude/hooks/hooks.test.mjs`                  | `pnpm test:hooks` passes, and the labelled prune case failed before the change                                |
-| J5   | Main session (approved by the user) | The `.claude/` files and `CLAUDE.md` listed below                          | The commands in `testing.md` pass the guard exactly as written                                                |
-| J6   | `game-dev`                          | `README.md`                                                                | It says people keep `pnpm test:e2e`, and agents use the container                                             |
-| J7   | `architect`                         | `docs/spec/deployment.md`, the `codebase-overview` skill, `docs/STATUS.md` | They match what was built                                                                                     |
-| J8   | `qa-tester`                         | None                                                                       | Following only `testing.md`, it runs one spec file and takes one screenshot, prunes, and `docker ps` is empty |
-| J9   | Main session                        | `docs/reviews/`                                                            | `/review`, triage and `/spec-sync`. Ask the user whether to include `pen-tester`                              |
+| Step | Owner                               | Files                                                                      | Acceptance check                                                                                                         |
+| ---- | ----------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| J1   | `qa-tester`                         | Scratchpad only                                                            | Every figure in the spike table is reported                                                                              |
+| J1b  | `test-writer`, then `qa-tester`     | `tests/e2e/diag.spec.ts`, `tests/e2e/touch-helpers.ts`                     | Same assertions. The recheck under Spike results has run and its figures are reported                                    |
+| J2   | `architect`, then the user          | This ADR, `docs/STATUS.md`                                                 | Spike and recheck results are recorded here. The user said go on 2026-12-23                                              |
+| J3   | `game-dev`                          | `docker/pen-test/Dockerfile` (the label)                                   | `pnpm check:docker` passes and the image builds                                                                          |
+| J4   | Main session (approved by the user) | `.claude/hooks/guard.mjs`, `.claude/hooks/hooks.test.mjs`                  | `pnpm test:hooks` passes, and the labelled prune case failed before the change                                           |
+| J5   | Main session (approved by the user) | The `.claude/` files and `CLAUDE.md` listed below                          | The commands in `container-journeys.md` pass the guard exactly as written                                                |
+| J6   | `game-dev`                          | `README.md`                                                                | It says people keep `pnpm test:e2e`, and agents use the container                                                        |
+| J7   | `architect`                         | `docs/spec/deployment.md`, the `codebase-overview` skill, `docs/STATUS.md` | They match what was built                                                                                                |
+| J8   | `qa-tester`                         | None                                                                       | Following only `container-journeys.md`, it runs one spec file and takes one screenshot, prunes, and `docker ps` is empty |
+| J9   | Main session                        | `docs/reviews/`                                                            | `/review`, triage and `/spec-sync`. Ask the user whether to include `pen-tester`                                         |
 
 No unit test or journey is added, and J1b changes one. The hook tests cover the only new logic, and
 J8 checks the instructions.
 
+The PR #47 review added two settings, approved by the user on 2026-12-23: Claude asks before
+`pnpm test:e2e` on the host, and before an edit to `docker/` or `.dockerignore`.
+
 ### Agent rules in J5
 
-- `.claude/rules/testing.md`: a "Running journeys in the container" section with the two commands, the
+- `.claude/rules/container-journeys.md` (first a section of `testing.md`, moved by the PR #47 review so
+  unit test sessions don't load it): the two commands, the
   script template, the browser script steps, the time limits, the clean-up, how many containers may
   run at once (decision 6), no `docker` calls in repo files, and when a host
   run is allowed. It also says that a full suite starts in the background, and that a journey must not

@@ -30,8 +30,9 @@ Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
 - [x] J7 `docs/spec/deployment.md`, the `codebase-overview` skill and this file (`architect`).
 - [x] J8 check the instructions by following only `testing.md` (`qa-tester`).
 - [ ] J9 review and triage are done, without `pen-tester`, because no file the game ships with
-      changed. Left: fix steps K1, K2, K4 and K5, and the user's answers on K6 to K8
-      (docs/reviews/2026-12-23-container-trial-fixes.md).
+      changed. Fix steps K1 to K4, K6 and K7 are built, and the user moved K8 to the `fix(claude)`
+      PR (docs/reviews/2026-12-23-container-trial-fixes.md). Left: K5, the CI result and
+      `/spec-sync`.
 
 ## Open items
 
@@ -131,7 +132,7 @@ Each item names the review or PR it came from. Finished work is under Finished p
 
 - [ ] A `fix(claude)` PR by the main session: `cat server.k*` and `cat <.env` pass the guard.
       Add hook tests (PR #42 review, sec #2, older gaps). The stricter `docker` check, step K8,
-      goes here unless the user wants it in PR #47 (PR #47 review, sec #3, #5). Also try a hook
+      goes here too (user, 2026-12-23, PR #47 review, sec #3, #5). Also try a hook
       that asks the user before a command runs outside the sandbox, except the container
       commands, `git` and `gh`. It needs the user's yes and a check that it prompts in auto mode
       (sec #4).

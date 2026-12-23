@@ -145,7 +145,7 @@ nothing for this PR.
 
 ## THE USER DECIDES
 
-Each is its own step and starts only after a yes.
+Answered on 2026-12-23: yes to K6 and K7 in this PR, and K8 goes in the separate `fix(claude)` PR.
 
 ### K6. Ask before a host browser run (sec #2, code #3)
 
