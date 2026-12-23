@@ -10,7 +10,8 @@ the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents 
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
 **This phase:** touches beside the game, touch polish and new shard weights, built on
-`fix/touch-letterbox-and-polish` (PR #49). The review fixes are built. Left is O7 (N9).
+`fix/touch-letterbox-and-polish` (PR #49). The review fixes are in. Left are the merge
+and the device check (N10).
 
 ## Touches beside the game and polish (ADR 0016)
 
@@ -87,7 +88,7 @@ passed five times at 66 ms.
   - [x] O4 container run, also on slow frames (`qa-tester`)
   - [x] O5 shard weights for the new count, 48:50:75:74 (`game-dev`)
   - [x] O6 docs: the rule, wording, shard times and new weights (`architect`)
-  - [ ] O7 `/spec-sync` and the push (main session)
+  - [x] O7 `/spec-sync` and the push (main session)
 - [ ] N10 real-device check, on the live site after the merge (the user). On an iPad, upright and
       sideways, and on a phone held sideways:
   - Press ATTACK, SPECIAL and the menu button from the bar beside them, and steer from the bar.
@@ -172,6 +173,9 @@ Each item names the review or PR it came from. Finished work is under Finished p
       places it on levels 3 and 5 (spec sync before the PR #8 merge).
 - [ ] Run spec sync on `main` once, after the docs tidy and the code comment above, to confirm
       a clean baseline.
+- [ ] Two comments that don't match the specs: "Maps in play order" on `MAP_ORDER` in
+      `src/constants.ts` (it is the card order of map select), and a heal that "stays for later" in
+      `src/game/king.ts` (it goes after its 10 s). Comments only (`/spec-sync` on PR #49).
 
 ### Touch and controls
 
@@ -232,8 +236,8 @@ amendment, The other items.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked
       2026-12-23). Docs only, never a probe of the live site. If they don't apply, decide on
       `not_found_handling` in its own PR (PR #32 review, sec #1). With the answer, correct "every
-      response" in the comments of `public/_headers` and `wrangler.jsonc` (PR #48 review, code
-      #3).
+      response" in the comments of `public/_headers`, `wrangler.jsonc` and
+      `tests/e2e/production.spec.ts` (PR #48 review, code #3, and `/spec-sync` on PR #49).
 
 ### Needs its own plan
 
