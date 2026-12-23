@@ -82,10 +82,11 @@ const DASH_MESSAGE =
   'text contains an em or en dash. Rewrite with a full stop, comma, colon or brackets, ' +
   'and use "to" for ranges (.claude/rules/writing-style.md).';
 
-// Docker runs outside the sandbox, which blocks its socket, so only the pen-test commands in
-// .claude/agents/pen-tester.md may run. A token counts if it is docker, podman or nerdctl, ends
-// in /docker, or starts with DOCKER_. That catches `bash -c "docker ..."` and
-// `DOCKER_HOST=x docker info` but not `cat .dockerignore` or `pnpm check:docker`.
+// Docker runs outside the sandbox, which blocks its socket, so only the commands in
+// .claude/agents/pen-tester.md and .claude/rules/testing.md may run. A token counts if it is
+// docker, podman or nerdctl, ends in /docker, or starts with DOCKER_. That catches
+// `bash -c "docker ..."` and `DOCKER_HOST=x docker info` but not `cat .dockerignore` or
+// `pnpm check:docker`.
 function mentionsContainerTool(cmd) {
   return cmd
     .split(/[\s;&|()$`'"]+/)
@@ -117,6 +118,8 @@ const DOCKER_PROBE_RUN =
 const DOCKER_ALLOWED = [
   /^docker (version|info|ps)$/,
   /^docker image (ls|rm) bubbagames-pentest$/,
+  // Only unused images with our own label, so other projects' images are safe.
+  /^docker image prune -f --filter label=bubbagames=pentest$/,
   /^docker build -f docker\/pen-test\/Dockerfile -t bubbagames-pentest \.$/,
   DOCKER_PROBE_RUN,
   /^docker run --rm --cap-drop ALL --security-opt no-new-privileges --memory 3g --pids-limit 512 bubbagames-pentest pnpm audit( --audit-level=(low|moderate|high|critical))?$/,
@@ -167,7 +170,10 @@ if (tool === 'Bash') {
     const mount = flat.match(DOCKER_PROBE_RUN)?.[1];
     const ok =
       DOCKER_ALLOWED.some((re) => re.test(flat)) && !(mount && /(^|\/)\.\.(\/|$)|\/\//.test(mount));
-    if (!ok) block('docker is limited to the pen-test commands in .claude/agents/pen-tester.md.');
+    if (!ok)
+      block(
+        'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/testing.md.',
+      );
   }
 
   // Commit messages, tags, PR and issue text follow the writing-style rules too.

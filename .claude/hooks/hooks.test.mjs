@@ -33,6 +33,8 @@ const EN_DASH = '\u2013';
 const PROBE =
   'docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v /private/tmp/claude-501/s/1/scratchpad/pt:/work bubbagames-pentest bash /work/probe.sh';
 
+const PRUNE = 'docker image prune -f --filter label=bubbagames=pentest';
+
 const blocked = [
   ['reading .env', { tool_name: 'Read', tool_input: { file_path: '/repo/.env' } }],
   ['cat of .env.local', bash('cat services/api/.env.local')],
@@ -97,6 +99,14 @@ const blocked = [
   ['docker in backticks inside a commit message', bash('git commit -m "x `docker info`"')],
   ['docker chained after a commit', bash('git commit -m "x" && docker run --privileged y')],
   ['docker chained after a -qm commit', bash('git commit -qm "x" && docker info')],
+  ['an image prune with no filter', bash('docker image prune -f')],
+  ['an image prune of every unused image', bash(PRUNE.replace(' -f ', ' -a -f '))],
+  ['an image prune with another label', bash('docker image prune -f --filter label=other')],
+  ['a chained image prune', bash(`${PRUNE}; docker info`)],
+  ['a system prune', bash('docker system prune -f')],
+  ['a build cache prune', bash('docker builder prune -f')],
+  ['Playwright arguments after the script', bash(`${PROBE} -g "$(id)"`)],
+  ['a repo mount', bash(PROBE.replace(/-v \S+/, '-v /Users/x/repo:/work'))],
 ];
 
 const allowed = [
@@ -120,6 +130,8 @@ const allowed = [
   ],
   ['the probe run', bash(PROBE)],
   ['the probe run from /tmp', bash(PROBE.replace('/private/tmp/', '/tmp/'))],
+  ['a journey run in its own folder', bash(PROBE.replace('/scratchpad/pt', '/scratchpad/king/pt'))],
+  ['pruning old pen-test images', bash(PRUNE)],
   [
     'pnpm audit in the image',
     bash(
