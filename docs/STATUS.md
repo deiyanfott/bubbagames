@@ -17,9 +17,12 @@ Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
 
 - [x] User: approve the spike's `docker` commands for `qa-tester`, one host frame rate run and
       the temporary comment that times a rebuild (2026-12-23).
-- [ ] J1 spike in the scratchpad (`qa-tester`). No hook change, and no repo change except that
-      comment.
-- [ ] J2 record the results in ADR 0015, then the user decides go or no-go.
+- [x] J1 spike (`qa-tester`, 2026-12-23). Speed, memory and rebuild time pass. One journey fails
+      because of the container's font, so the ADR's rules say no-go.
+- [ ] J1b fix that journey's tap point (`tests/e2e/diag.spec.ts`) and recheck in the container.
+      Approved by the user on 2026-12-23, in progress.
+- [ ] J2 the spike results are in ADR 0015. Waiting for the recheck, then the user decides go or
+      no-go, and whether two shards may run side by side.
 - [ ] J3 to J9, only after a go: image label, guard pattern and hook tests (user approval),
       agent rules, README, specs, a check of the instructions, review.
 
