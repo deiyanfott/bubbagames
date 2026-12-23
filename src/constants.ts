@@ -292,7 +292,7 @@ export const MAP_TITLES: Record<MapId, string> = {
   coral: 'Coral Reef',
   forest: 'Mossvine Wilds',
   candy: 'Sugarplum Peaks',
-  king: 'Final Boss',
+  king: 'Last Fight',
 };
 /** Swatch colour of each world's sky on map select, which draws no world art (ADR 0013). */
 export const MAP_SWATCH: Record<MapId, number> = {

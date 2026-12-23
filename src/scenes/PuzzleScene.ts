@@ -210,7 +210,8 @@ export class PuzzleScene extends Phaser.Scene {
   }
 
   private onKey(ev: KeyboardEvent) {
-    if (this.busy) return;
+    // A key held from the walk to the totem, or from the last answer, must not answer for the player.
+    if (ev.repeat || this.busy) return;
     const key = ev.key.toUpperCase();
     if (this.kind === 'hangman') {
       if (/^[A-Z]$/.test(key)) this.guess(key);

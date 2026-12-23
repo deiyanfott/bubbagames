@@ -8,6 +8,7 @@ import {
   heroCard,
   mapCard,
   openTouchGame,
+  press,
   selectState,
   waitForMoveRight,
   waitForScene,
@@ -15,12 +16,14 @@ import {
   titleRow,
   waitFrames,
   waitUntilStill,
+  throttleCpuFromEnv,
 } from './helpers';
 import { Fingers, PAD } from './touch-helpers';
 
 // Runs on a phone held upright (the game turns itself sideways) and held sideways.
 
 test.beforeEach(async ({ page }) => {
+  await throttleCpuFromEnv(page);
   await clearStorage(page);
 });
 
@@ -159,6 +162,44 @@ test('the menu button pauses, toggles sound and returns to the title', async ({ 
   const quit = await textAt(page, 'Pause', 'RETURN TO TITLE');
   await fingers.tap(quit.x, quit.y);
   await waitForScene(page, 'Title');
+  expect(await activeScenes(page)).toEqual(['Title']);
+});
+
+test('a paired keyboard works the pause screen', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) < (viewport?.height ?? 0), 'landscape only');
+  // X as the pause key, so that quitting moves to Backspace.
+  await page.evaluate(() => {
+    localStorage.setItem('bubbagames.controls.v1', JSON.stringify({ pause: [88, null] }));
+  });
+  await openTouchGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  const soundLabel = () =>
+    page.evaluate(() =>
+      window.__game.scene
+        .getScene('Pause')
+        .children.list.filter((o) => o.type === 'Text')
+        .map((o) => (o as unknown as { text: string }).text)
+        .find((t) => t.startsWith('SOUND:')),
+    );
+
+  await press(page, 'x');
+  await waitForScene(page, 'Pause');
+  expect(await soundLabel()).toBe('SOUND: ON');
+  await press(page, 'n');
+  expect(await soundLabel()).toBe('SOUND: OFF');
+  await press(page, 'x');
+  await waitForScene(page, 'Game');
+  expect(await activeScenes(page)).toEqual(['Game']);
+  await press(page, 'x');
+  await waitForScene(page, 'Pause');
+  await press(page, 'Escape');
+  await waitForScene(page, 'Game');
+  expect(await activeScenes(page)).toEqual(['Game']);
+  await press(page, 'x');
+  await waitForScene(page, 'Pause');
+  await press(page, 'Backspace');
+  await waitForScene(page, 'Title');
+
   expect(await activeScenes(page)).toEqual(['Title']);
 });
 

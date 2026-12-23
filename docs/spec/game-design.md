@@ -662,11 +662,11 @@ Hasbro trademarks), the boss (the Gingerbread Nutcracker), his helpers (gingerbr
 evil elves, in turns), the enemies and both power-ups (pink confirmed 2026-12-19). Decisions shared with Mossvine Wilds are in ADR 0012.
 
 The `MapId` stays `'candy'` in code. It is never shown to players and changing it would touch the
-save validation for no gain. `MAP_NAMES.candy` becomes `'SUGARPLUM PEAKS'` and `MAP_TITLES.candy`
+save validation for no gain. `MAP_NAMES.candy` is `'SUGARPLUM PEAKS'` and `MAP_TITLES.candy`
 `'Sugarplum Peaks'`.
 
-Sugarplum Peaks is built in its own PR (`feat/sugarplum-peaks`) after the Mossvine Wilds PR is
-merged. It comes after Mossvine Wilds in `MAP_ORDER`. Beating the Gingerbread Nutcracker led to
+Sugarplum Peaks was built in its own PR (`feat/sugarplum-peaks`, merged as #39) after Mossvine
+Wilds. It comes after Mossvine Wilds in `MAP_ORDER`. Beating the Gingerbread Nutcracker led to
 Victory in the old fixed order. Now it leads to map select, or to King Karrot when it is the sixth
 clear.
 Strong heroes: Fairy and Santa. Weak hero: the Mermaid. These are the existing lists. Only one
@@ -819,7 +819,7 @@ The art must be original:
 - The whipped cream shooter is a piping bag on a stand, not an aerosol can (no brand look).
 
 New hangman words for the shared list, each with a short hint written for children: COOKIE,
-CUPCAKE, TOFFEE, CARAMEL, SPRINKLE, LOLLIPOP, PUDDING, PRETZEL, REINDEER. Proposed hints: "A sweet
+CUPCAKE, TOFFEE, CARAMEL, SPRINKLE, LOLLIPOP, PUDDING, PRETZEL, REINDEER. Their hints: "A sweet
 biscuit to dunk in milk", "A small cake in a paper cup", "A chewy golden sweet", "Sticky golden
 sauce made from sugar", "One tiny coloured bit on top of a cake", "A sweet on a stick", "A soft
 dessert you eat with a spoon", "A twisty snack with salt on it", "It pulls a sleigh".
@@ -889,7 +889,7 @@ as their entries say:
 ## King Karrot (final boss)
 
 Status: merged in PR #42 (ADR 0014, PR B). The real-device check (B7) is open. Hero select before the
-fight is built in PR #44, not merged (ADR 0014, amendment 11). Named King Karrot by the user on
+fight is merged in PR #44 (ADR 0014, amendment 11). Named King Karrot by the user on
 2026-12-21 (see Names).
 Decided by the user on 2026-12-21: King Karrot appears after the sixth world boss is
 beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy, normal

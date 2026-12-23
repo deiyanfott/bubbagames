@@ -12,9 +12,11 @@ import {
   selectState,
   waitForScene,
   waitFrames,
+  throttleCpuFromEnv,
 } from './helpers';
 
 test.beforeEach(async ({ page }) => {
+  await throttleCpuFromEnv(page);
   await clearStorage(page);
 });
 
@@ -94,18 +96,28 @@ test('pause, resume and quit to the title', async ({ page }) => {
     expect(await activeScenes(page)).toEqual(['Pause']);
   }
   await page.keyboard.up('p');
-  await press(page, 'p');
-  await waitForScene(page, 'Game');
-  expect(await activeScenes(page)).toEqual(['Game']);
-  await press(page, 'Escape');
-  await waitForScene(page, 'Pause');
+  // Held to resume, neither key may pause again with its repeats. A new press of it still does.
+  for (const key of ['p', 'Escape']) {
+    await page.keyboard.down(key);
+    await waitForScene(page, 'Game');
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.down(key);
+      await waitFrames(page, 2);
+      expect(await activeScenes(page)).toEqual(['Game']);
+    }
+    await page.keyboard.up(key);
+    await press(page, key);
+    await waitForScene(page, 'Pause');
+  }
   await press(page, 'x');
   await waitForScene(page, 'Title');
 
   expect(await activeScenes(page)).toEqual(['Title']);
 });
 
-test('a rebound attack key is saved for the next visit', async ({ page }) => {
+test('a rebound attack key is saved, and kept for this visit when saving fails', async ({
+  page,
+}) => {
   await openGame(page);
   await waitForScene(page, 'Title');
   // Title menu without a save: NEW GAME, DIFFICULTY, CONTROLS, SOUND
@@ -135,6 +147,20 @@ test('a rebound attack key is saved for the next visit', async ({ page }) => {
 
   const saved = await page.evaluate(() => localStorage.getItem('bubbagames.controls.v1'));
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ attack: [70, 16] });
+
+  // Storage stops taking writes. The new key must still be in use after leaving the screen.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await press(page, 'Enter');
+  await press(page, 'g');
+  await press(page, 'Escape');
+  await waitForScene(page, 'Title');
+
+  expect(await keyLine(page)).toContain('ATTACK: G');
+  expect(await page.evaluate(() => localStorage.getItem('bubbagames.controls.v1'))).toBe(saved);
 });
 
 test('a gold power-up offers a hero switch, and NO keeps the current hero', async ({ page }) => {
@@ -150,9 +176,48 @@ test('a gold power-up offers a hero switch, and NO keeps the current hero', asyn
   });
   await holdUntil(page, 'd', () => window.__game.scene.isActive('Select'));
   await waitForScene(page, 'Select');
-  await press(page, 'n');
+  // N answers NO and stays down into the level, where its repeats must not turn the sound off.
+  await page.keyboard.down('n');
   await waitForScene(page, 'Game');
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down('n');
+    await waitFrames(page, 2);
+  }
   expect((await gameSnapshot(page)).hero).toBe('ant');
+  await press(page, 'p');
+  await waitForScene(page, 'Pause');
+  expect(await pauseHint(page)).toContain('SOUND ON');
+  await press(page, 'p');
+  await waitForScene(page, 'Game');
+  await page.keyboard.up('n');
+
+  // A new press of N still works.
+  await press(page, 'n');
+  await press(page, 'p');
+  await waitForScene(page, 'Pause');
+  expect(await pauseHint(page)).toContain('SOUND OFF');
+});
+
+test('with X and Backspace both pausing, the pause screen quits with Z', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('bubbagames.controls.v1', JSON.stringify({ pause: [88, 8] }));
+  });
+  await openGame(page, '?map=desert&level=1&char=ant');
+  await waitForScene(page, 'Game');
+
+  await press(page, 'x');
+  await waitForScene(page, 'Pause');
+  expect(await pauseHint(page)).toMatch(/Z - QUIT TO TITLE$/);
+  await press(page, 'Backspace');
+  await waitForScene(page, 'Game');
+  await waitFrames(page);
+  expect(await activeScenes(page)).toEqual(['Game']);
+  await press(page, 'x');
+  await waitForScene(page, 'Pause');
+  await press(page, 'z');
+  await waitForScene(page, 'Title');
+
+  expect(await activeScenes(page)).toEqual(['Title']);
 });
 
 test('a gold power-up switches to another hero', async ({ page }) => {
@@ -348,6 +413,28 @@ async function expectZoomAllowed(page: Page) {
       page.evaluate(() => (window as unknown as { __zoom: Record<string, boolean> }).__zoom),
     )
     .toEqual({ key: false, wheel: false });
+}
+
+/** The pause screen's line that lists its keys, in keyboard mode. */
+async function pauseHint(page: Page): Promise<string | undefined> {
+  return page.evaluate(() =>
+    window.__game.scene
+      .getScene('Pause')
+      .children.list.filter((o) => o.type === 'Text')
+      .map((o) => (o as unknown as { text: string }).text)
+      .find((t) => t.includes('QUIT TO TITLE')),
+  );
+}
+
+/** The Title's line that lists the player's keys. */
+async function keyLine(page: Page): Promise<string | undefined> {
+  return page.evaluate(() =>
+    window.__game.scene
+      .getScene('Title')
+      .children.list.filter((o) => o.type === 'Text')
+      .map((o) => (o as unknown as { text: string }).text)
+      .find((t) => t.startsWith('MOVE:')),
+  );
 }
 
 /** Waits for the RESET PROGRESS question to open or close. */

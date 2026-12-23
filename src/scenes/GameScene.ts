@@ -82,7 +82,7 @@ import { Boss } from '../game/bosses';
 import { GameClock } from '../game/clock';
 import { addCleared, saveProgress, clearProgress } from '../save';
 import { afterBoss } from '../game/map-select';
-import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
+import { ActionKeys, freshKey, keyboardOf, keysLabel, loadBindings } from '../controls';
 import { useWorldArt } from '../art';
 import { log } from '../log';
 import { sfx } from '../sfx';
@@ -516,7 +516,7 @@ export class GameScene extends Phaser.Scene {
     const bindings = loadBindings();
     this.ctl = new ActionKeys(this, bindings);
     const kb = keyboardOf(this);
-    this.escKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    this.escKey = freshKey(this, Phaser.Input.Keyboard.KeyCodes.ESC);
     this.specialLabel = keysLabel(bindings, 'special');
     this.pauseLabel = keysLabel(bindings, 'pause');
     kb.addCapture([37, 38, 39, 40, 32]);

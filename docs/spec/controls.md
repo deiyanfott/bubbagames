@@ -3,7 +3,8 @@
 ## Keyboard (desktop)
 
 Defaults below. Players can change any of them on the Controls screen (two keys per action). The
-change is saved in their browser only (see docs/spec/privacy.md).
+change is saved in their browser only (see docs/spec/privacy.md). If the browser won't save it, the
+change lasts until the page is reloaded. The same goes for Reset to defaults.
 
 | Action                     | Default keys               |
 | -------------------------- | -------------------------- |
@@ -16,9 +17,11 @@ change is saved in their browser only (see docs/spec/privacy.md).
 | Sound on/off               | N                          |
 
 Fixed keys that can't be rebound: Esc (always back or pause), Tab, F5, F11 and F12. In the pause
-menu, X quits to the title, or Backspace when X is bound to Pause or Sound on/off. Every action
-keeps at least one key: a change that would leave an action with no key is refused, and assigning
-a key that another action uses swaps the two.
+menu, X quits to the title. If X is bound to Pause or Sound on/off, the quit key is the first of
+Backspace, Z, C and V that is bound to neither, so one press never does two things there. The hint on
+the pause menu names it. Every action keeps at least one key: a change that would leave an action with
+no key is refused, and assigning a key that another action uses swaps the two. A key the browser gives
+no usable code for is refused with "That key can't be used".
 
 Shift (attack) and M (special) fill the empty second slots in `DEFAULT_BINDINGS` in
 `src/controls.ts` (ADR 0012, F7). Either Shift key counts. Players who already saved their own
@@ -27,8 +30,13 @@ Controls screen. On Windows, pressing Shift five times in a row can open the Sti
 Holding Shift to repeat attacks doesn't trigger it, and players who tap it rapidly can turn the
 shortcut off in Windows settings or rebind attack to another key.
 
-Menus use the arrows or WASD to move, Enter or Space to confirm and Esc to go back. Puzzles take
-1 to 4 (or arrows and Enter) and, for hangman, the letters A to Z.
+Menus use the arrows or WASD to move, Enter or Space to confirm and Esc to go back. The Controls
+screen is the exception: it moves with the arrows only. There, Enter or Space on a slot waits for the new
+key, and Backspace or Delete clears the selected slot, unless it is the action's last key. The gold
+power-up prompt also takes Y and N.
+
+Riddles and brain teasers take 1 to 4, or the arrows or WASD and then Enter or Space. Hangman takes
+the letters A to Z.
 
 Swimming: in Desert lakes and everywhere in the Coral Reef, each press of Jump is one swim
 stroke upward. Holding it does nothing more. On touch, each tap on the open screen is one stroke
@@ -56,8 +64,12 @@ pressed as the sixth boss falls can't skip the choice.
 On every menu, the pause menu and the gold power-up prompt included, a key held since before the menu
 opened does nothing until it is pressed again. The one exception is the arrows on the Controls screen,
 which move through the rows for as long as they are held, except while it waits for a new key. Two
-keys for the same action pressed together (Enter and Space, for example) count as one press. Puzzles
-don't follow the held key rule yet (docs/STATUS.md).
+keys for the same action pressed together (Enter and Space, for example) count as one press.
+
+Puzzles follow the same rule. Each press gives one answer, one letter or one move between answers,
+and holding a key never repeats it, not even when a new puzzle replaces a failed one. Back in the
+game, a Pause, Esc or Sound on/off key that is still held from an overlay does nothing until it is
+pressed again. Jump, attack, special, aim and movement keys still count while held.
 
 King Karrot's arena adds no new input. Power-ups on its two side shelves need a held jump, on the
 keyboard and on touch. A quick press or tap doesn't reach them.
@@ -88,7 +100,8 @@ A 2-in-1 laptop folded back into tablet mode is likely to report a finger as its
 and get touch controls, like any other tablet. Folded open as a laptop, it gets keyboard controls.
 
 The mode is chosen once when the page loads. Attaching or removing a keyboard cover takes effect
-on the next reload. In touch mode a physical keyboard still works with the default or saved keys.
+on the next reload. In touch mode a physical keyboard still works with the default or saved keys,
+the pause menu included. Touch screens show no key hints.
 In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode (dev build only).
 
 | Action                     | Touch control                                                       |

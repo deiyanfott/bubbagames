@@ -6,12 +6,110 @@ touch. Every merge to `main` deploys (docs/spec/deployment.md): Coral Reef in #2
 in #32, Sugarplum Peaks in #39. The real-device checks F6 and S6 are still open.
 **On `main`:** the 7-segment life bar (`HP_MAX` 14), the diagnostics log with the `?diag=1`
 panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e skip (ADR 0011,
-second amendment, #40, main at 28235b5).
+second amendment, #40).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
-`feat/map-select` is merged (PR #41). PR B `feat/carrot-king` is merged (PR #42, 668215d). The
-real-device check B7 is still open. Now: PR C `feat/final-hero-select`, hero select before every
-attempt at King Karrot (ADR 0014, amendment 11, PR #44), built, reviewed and fixed. `/spec-sync` is
-clean for it, and the merge is still to come.
+`feat/map-select` is merged (PR #41), PR B `feat/carrot-king` (PR #42, 668215d) and PR C
+`feat/final-hero-select`, hero select before every attempt at King Karrot (PR #44, 68195bb). The
+real-device check B7 is still open.
+**Now:** `fix/held-keys-and-pause` (PR #45), built, reviewed and fixed. `/spec-sync` found nothing from
+it, and only the merge is left (plan below).
+
+## Held keys, pause and blocked storage (`fix/held-keys-and-pause`)
+
+One small bug fix PR, approved by the user on 2026-12-23. The fixed behaviour is in
+docs/spec/controls.md. No ADR, because no design changes. Nothing new is stored or logged. The bindings
+fix makes the "for the current visit" promise in privacy.md true, and the review added how it works.
+
+Decisions:
+
+- **Puzzles** ignore every key repeat, for all three kinds. A press is only discarded when the browser
+  marks it as a repeat, so quick typing loses nothing, even with the last letter still down. Held
+  arrows are dropped too: the answers are a 2 by 2 grid that doesn't wrap, so holding never moved
+  further than one press. Touch needs no change, because a tap already needs its own press and lift.
+  There is no confirm delay, so a new press of Space just after the puzzle opens still answers.
+- **Pause in touch mode** gets the same keys as keyboard mode, X or Backspace to quit included. The tap
+  buttons stay as they are and no key hints are added, as on the other touch menus.
+- **Bindings** stay in memory only after a write or removal fails. Until one works again, that copy
+  wins over storage. When storage works, every scene still reads it, so a change made in another tab
+  is picked up as today. A copy kept at all times would lose that. Reloading the page ends the visit.
+- **The pause key held to resume** is included, because it is small: `menuKey` already does what is
+  needed. It covers Pause, Esc and Sound on/off. Sound was not on the approved list. It has the same
+  fault (N held to answer NO to the gold power-up turns the sound off), and it is one more word in the
+  same line. Jump, attack, special, aim and movement keep today's behaviour.
+- **One helper:** `menuKey` moves to `src/controls.ts` as `freshKey`. Puzzles, Pause and Controls act
+  on key events and not on `JustDown`, so each keeps its own `repeat` check.
+
+Steps, in order. H1 changes only `src/` files that aren't tests, and H2 only tests.
+
+- [x] H1 `game-dev` (322a7f7, 4ffdf27): `src/controls.ts`, `src/scenes/PuzzleScene.ts`,
+      `src/scenes/MenuScenes.ts`, `src/scenes/GameScene.ts`, `src/constants.ts`.
+  1. `PuzzleScene.onKey` returns first when `ev.repeat` is true.
+  2. `PauseScene.create`: only the drawing depends on touch mode. The keys are added in both modes, and
+     the sound key redraws whichever sound label is showing.
+  3. `src/controls.ts` keeps `visitBindings`, null at first. `saveBindings` sets it to a copy when the
+     write throws, `resetBindings` sets it to the defaults when the removal throws, and a success in
+     either clears it. `loadBindings` returns a copy of it when it is set, before touching storage.
+  4. Export `freshKey(scene, code)`, moved from `menuKey`. `menuKeys` and the gold prompt's Y and N
+     use it, `ActionKeys` uses it for `pause` and `mute`, and `GameScene` uses it for Esc. The other
+     actions keep `addKey`.
+  5. `MAP_TITLES.king` becomes `'Last Fight'`, in the title case of the other entries.
+  - Check: `pnpm typecheck` and `pnpm lint` pass, and `pnpm check:bundle` after a build passes with
+    the budget unchanged. In `pnpm test`, only failures that H2 fixes are allowed: the fake keys have
+    no `on` yet, and coverage waits for the new tests.
+- [x] H2 `test-writer` (f98ae97, about 6 s of journeys added): `src/controls.test.ts`,
+      `src/constants.test.ts`, `tests/e2e/levels.spec.ts`, `tests/e2e/menus.spec.ts`,
+      `tests/e2e/touch.spec.ts`, `tests/e2e/touch-king.spec.ts`.
+  - Unit, bindings: `beforeEach` calls `resetBindings()` on the new working storage, which clears the
+    memory copy, so no test-only export is needed. With all storage blocked, a changed key is still
+    there on the next load, and reset gives the defaults on the next load. With only `setItem`
+    failing, the changed key wins over the older stored one, and reset clears both. With only
+    `removeItem` failing, reset still gives the defaults. A later write that works makes loads follow
+    storage again, including a value another tab wrote. Changing a loaded or saved object doesn't
+    change the memory copy.
+  - Unit, keys: a repeat as the first event on the pause or sound key is not a press, a new press is,
+    and a new press followed by repeats before it is read counts once. A repeat on jump still counts
+    as today, and a repeat on attack or a move key still reads as held.
+  - Unit, names: `MAP_TITLES.king` is `'Last Fight'`.
+  - Riddle journey (`levels.spec.ts`, extended): press Space and keep it down, then place the hero and
+    walk into the totem with D also down. With the puzzle open, send repeats of Space and D. The first
+    option is still selected, `busy` is false and `mistakes` is 0. Then hold the wrong number through
+    the feedback and send repeats on the next riddle: `mistakes` stays 1. Give the right answer with
+    new presses of the arrows and Space.
+  - Hangman journey (`levels.spec.ts`, extended): D held from the walk, with repeats, guesses nothing.
+    Then send each different letter down without waiting and before the last one is up. All count.
+  - Pause journey (`menus.spec.ts`, extended): P held to resume, with repeats, leaves the game running,
+    and so does Esc. A new press of each still pauses.
+  - Rebind journey (`menus.spec.ts`, extended): make `setItem` throw, rebind attack to G and leave.
+    The Title's key line shows G, and storage still holds F.
+  - Touch pause (`touch.spec.ts`, one new journey, landscape only): with X saved as the pause key, X
+    pauses and resumes, the sound key changes the SOUND label, Esc resumes and Backspace quits to the
+    Title. The tap journeys stay as they are.
+  - Rename the journey in `touch-king.spec.ts` to "CONTINUE by tap lets the player go back, or keep
+    the hero and start".
+  - Check: `pnpm test:coverage` stays at 100%. The changed journeys pass with `--repeat-each=3` and at
+    `E2E_FRAME_MS=66`, use no fixed waits and add at most 30 s. Send repeats only after the scene is
+    active, and wait in frames. Undo each of these by hand once and see a test fail: the repeat check
+    in puzzles, the Pause keys in touch mode, the memory copy, `freshKey` on pause and sound, `freshKey`
+    on Esc, and the new title.
+- [x] H3 main session: `/review`, triage by `architect`, then `/spec-sync`. Results are in
+      docs/reviews/2026-12-23-held-keys-and-pause-fixes.md (Outcome):
+  - [x] J1 `game-dev` (18a6a2b): a quit key that is never also a pause or sound key, a key check in
+        `assignKey`, doc comments and the README row.
+  - [x] J2 `test-writer` (351539e): tests for J1, the sound key after the gold prompt, key-up in the
+        fake keys, and proof that repeats reach the puzzles.
+  - [x] J3 architect: privacy.md, controls.md and this file.
+  - [x] J4 main session: `/spec-sync` (2026-12-23) found nothing from this PR. The older docs gaps it
+        found are fixed here too.
+- [ ] Merge PR #45.
+
+FIX LATER from the PR #45 review:
+
+- [ ] A test-only PR: nine specs ignore `E2E_FRAME_MS`, so a slow-frame run of them proves nothing. Move
+      `throttleCpuFromEnv` into a shared Playwright fixture that every gameplay and touch spec imports.
+      `production.spec.ts` stays out, because it has no `window.__game` (tests #3).
+- [ ] With the next CI change: the comment in `.github/workflows/ci.yml` gives 6.6 min as the slowest
+      shard. Shard 1 has since taken 14.2, 9.4 and 11.4 min. Look at the shard count again if it passes
+      12 min twice in a row (perf #1).
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -38,7 +136,8 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         select, Difficulty).
   - [x] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
         Goes in the PR description (A4).
-- [ ] PR C (`feat/final-hero-select`), steps in ADR 0014 (Hero select before the final fight):
+- [x] PR C (`feat/final-hero-select`), merged as #44 (68195bb), steps in ADR 0014 (Hero select before
+      the final fight):
   - [x] User decisions (2026-12-23): hero select before every attempt with the current hero already
         selected, and a hint that never names him.
   - [x] C1 `game-dev`: `'final'` mode in `SelectScene`, the save at the sixth boss end, text, README
@@ -47,7 +146,7 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         measured confirm delay are in ADR 0014.
   - [x] `game-dev`: Ant, Penguin and Mermaid descriptions for this screen, and no ice or water speed notes
         there (user, 2026-12-23, 6b9c20c).
-  - [ ] C3 main session: review and triage done (PR #44,
+  - [x] C3 main session: review and triage done (PR #44,
         docs/reviews/2026-12-23-final-hero-select-fixes.md). The `game-rules` and
         `codebase-overview` skills are updated. `/spec-sync` (2026-12-23) found no drift from
         this PR.
@@ -84,11 +183,7 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       #44 review fixes, and not at normal speed. Likely the same cause, not checked on `main`.
 - [ ] With B7: ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user
       looks at it, then remove them or accept it in a comment (code #4).
-- [ ] Blocked storage loses changed key bindings on leaving the Controls screen, because every scene
-      reads them from storage again (`loadBindings` and `saveBindings` in `src/controls.ts`).
-      privacy.md says settings are kept for the current visit. Older than PR #42, found by reading
-      the code. Fix the code in its own PR (`game-dev`, with a unit test) by keeping the bindings in
-      memory, and leave the promise as it is.
+- [x] Blocked storage loses changed key bindings on leaving the Controls screen. Fixed in PR #45.
 - [ ] A `perf` PR: set the SPECIAL label's colour only when it changes, not every frame (perf #1),
       with the item below on setting its visibility once on touch (PR #8 review).
 - [ ] A `fix(claude)` PR by the main session: `cat server.k*` and `cat <.env` pass the guard. Add
@@ -105,13 +200,11 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       (tests #13).
 
 FIX LATER from the PR #44 review (docs/reviews/2026-12-23-final-hero-select-fixes.md), both older than
-that PR and found by reading the code:
+that PR, found by reading the code and fixed in PR #45:
 
-- [ ] A `fix(game)` PR, soon: puzzles act on key repeats, so Space held through a jump into the totem
-      can answer a riddle and D held while walking can guess a letter. A wrong answer costs a segment.
-      Ignore repeats in `src/scenes/PuzzleScene.ts`, with a journey.
-- [ ] A pause key held to resume pauses the game again once the browser repeats it. Ignore repeats for
-      pause and Esc in `src/controls.ts` and `src/scenes/GameScene.ts`, with unit tests.
+- [x] Puzzles act on key repeats, so Space held through a jump into the totem can answer a riddle and D
+      held while walking can guess a letter. A wrong answer costs a segment.
+- [x] A pause key held to resume pauses the game again once the browser repeats it.
 
 Seen while testing PR #44:
 
@@ -121,13 +214,12 @@ Seen while testing PR #44:
 
 Found by `/spec-sync` on 2026-12-23, all older than PR #44:
 
-- [ ] Pause in touch mode ignores a physical keyboard: P or Esc pauses, but only a tap resumes, mutes or
-      quits, because `PauseScene` returns before it adds its keys. controls.md says a keyboard still
-      works in touch mode. Fix in `src/scenes/MenuScenes.ts`, with a journey.
-- [ ] The Controls screen moves with the arrows only, and controls.md says menus take WASD too. Add WASD
-      or note the exception.
-- [ ] privacy.md: resetting the controls removes the key bindings from storage, and the "Written when"
-      column doesn't say so (optional).
+- [x] Pause in touch mode ignores a physical keyboard: P or Esc pauses, but only a tap resumes, mutes or
+      quits. Fixed in PR #45.
+- [x] The Controls screen moves with the arrows only, and controls.md said menus take WASD too. Noted as
+      an exception in controls.md.
+- [x] privacy.md: resetting the controls removes the key bindings from storage, and the "Written when"
+      column didn't say so. Done with the PR #45 triage.
 
 ## Open questions (user)
 
@@ -505,10 +597,10 @@ builder owns the test and code items. One docs PR can cover the spec and README 
 - [x] Spec: `game-design.md` lists Cloud Palace obstacles as sky gaps, wind and statues. The
       code also places crumbling clouds (`src/game/level.ts`), which the README already calls
       vanishing clouds. (Found by the PR #15 spec sync, like the three items below.)
-- [ ] Spec: `controls.md` doesn't say the Y and N keys answer the gold power-up prompt
-      (`src/scenes/MenuScenes.ts`).
-- [ ] Spec: `controls.md` says puzzles take 1 to 4, or the arrows and Enter. W, S and Space also
-      work (`src/scenes/PuzzleScene.ts`).
+- [x] Spec: `controls.md` doesn't say the Y and N keys answer the gold power-up prompt
+      (`src/scenes/MenuScenes.ts`). Added with PR #45.
+- [x] Spec: `controls.md` says puzzles take 1 to 4, or the arrows and Enter. WASD and Space also
+      work (`src/scenes/PuzzleScene.ts`). Written with the `fix/held-keys-and-pause` plan.
 - [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code places
       it on levels 3 and 5.
 - [ ] Spec: `game-design.md` says a wrong puzzle answer "costs one segment per mistake". The
