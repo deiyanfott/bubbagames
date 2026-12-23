@@ -31,8 +31,8 @@ Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
 - [x] J8 check the instructions by following only `testing.md` (`qa-tester`).
 - [ ] J9 review and triage are done, without `pen-tester`, because no file the game ships with
       changed. Fix steps K1 to K4, K6 and K7 are built, and the user moved K8 to the `fix(claude)`
-      PR (docs/reviews/2026-12-23-container-trial-fixes.md). Left: K5, the CI result and
-      `/spec-sync`.
+      PR (docs/reviews/2026-12-23-container-trial-fixes.md). Left: `/spec-sync` and green
+      checks on the last commit (K5).
 
 ## Open items
 
@@ -144,10 +144,10 @@ Each item names the review or PR it came from. Finished work is under Finished p
 ### CI and build
 
 - [ ] With the next CI change: the comment in `.github/workflows/ci.yml` gives 6.6 min as the
-      slowest shard. Shard 1 has since taken 14.2, 9.4, 11.4, 9.6, 10.5 and 13.9 min (the last
-      on `main` at 043232a). It hasn't passed 12 min twice in a row, so the shard count stays.
-      Look at it again if it does (PR #45 review, perf #1). PR #47's run decides: over 12 min
-      makes two in a row (PR #47 review, perf #6). The comment on the `e2e` job says "a future
+      slowest shard. Shard 1 has since taken 14.2, 9.4, 11.4, 9.6, 10.5, 13.9 and 14.0 min (the
+      last two on `main` at 043232a and PR #47 at d16db1d). That is over 12 min twice in a row, so
+      look at the shard count or the split again (ADR 0014, PR #45 review, perf #1, and PR #47
+      review, perf #6). In PR #47's run, shard 2 took 12.1 min, and 3 and 4 about 7. The comment on the `e2e` job says "a future
       ruleset", and the ruleset exists (code #9).
 - [ ] With the next CI change: rename the `check` job in `typescript-7-watch.yml`, because
       `check` is a required check in `ci.yml` (PR #47 review, sec #9).

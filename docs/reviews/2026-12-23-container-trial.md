@@ -19,7 +19,8 @@ level and paths are shortened to the repo. The reports are otherwise unchanged.
 - Hook tests, local on d16db1d: 88 passed.
 - Journeys, in the container on 4a77d3f (the last change to a test): 222 passed, 8 skipped, 0
   failed, as two shards in 11.4 and 7.9 min.
-- CI run 51267632452: RESULTS_PENDING
+- CI run 51267632452 on d16db1d: passed. 222 journeys passed, 8 skipped, 0 failed. The shards took
+  14.0, 12.1, 6.6 and 7.2 min. All of `diag.spec.ts` passed on both phone projects with CI's fonts.
 
 ## Code quality
 
