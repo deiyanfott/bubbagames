@@ -30,6 +30,9 @@ set -e
 HEX='^([0-9a-f]{40}|[0-9a-f]{64})$'
 REPO_NAME='^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
 
+# Both diffs use --no-renames, so a moved file lists its old path too, and moving code into docs/
+# counts as code.
+#
 # The one list of files that can't change how the game plays. Reads names on stdin and prints the
 # ones that are not on the list.
 code_files() {
@@ -48,7 +51,7 @@ incremental() {
   git merge-base --is-ancestor "$BEFORE" "$AFTER" || { echo "Incremental check: $BEFORE is not an ancestor of the new head (force-push or missing history)."; return 1; }
   merges=$(git rev-list --merges "$BEFORE..$AFTER") || { echo "Incremental check: could not list merges."; return 1; }
   [ -z "$merges" ] || { echo "Incremental check: the push contains a merge commit."; return 1; }
-  inc_files=$(git diff --name-only "$BEFORE" "$AFTER") || { echo "Incremental check: could not diff the push."; return 1; }
+  inc_files=$(git diff --no-renames --name-only "$BEFORE" "$AFTER") || { echo "Incremental check: could not diff the push."; return 1; }
   [ "$(printf '%s\n' "$inc_files" | code_files | grep -c . || true)" -eq 0 ] || { echo "Incremental check: the push changes more than docs."; return 1; }
 
   runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$BEFORE&status=success&per_page=20" \
@@ -94,13 +97,13 @@ else
   base="$PUSH_BEFORE" head="$PUSH_AFTER" range=".."
 fi
 if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]] \
-  || ! files=$(git diff --name-only "$base$range$head"); then
+  || ! files=$(git diff --no-renames --name-only "$base$range$head"); then
   echo "Could not list the changed files, so the journeys run."
   echo "code=true" >> "$GITHUB_OUTPUT"
   exit 0
 fi
-# Indented so a file name can't start a workflow command such as "::error::".
-printf '%s\n' "$files" | sed 's/^/  /'
+# The prefix stops a line from starting with "::", as a workflow command such as "::error::" does.
+printf '%s\n' "$files" | sed 's/^/- /'
 code=$(printf '%s\n' "$files" | code_files | grep -c . || true)
 if [ "$code" -eq 0 ]; then
   echo "Only docs or Claude config changed, so the journeys are skipped."
