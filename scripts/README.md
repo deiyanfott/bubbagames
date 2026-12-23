@@ -24,6 +24,14 @@ every shard passed, or when the `changes` job succeeded and said no code changed
 including a missing or unknown value, is red. The inputs are environment variables, listed at the
 top of the script (ADR 0011).
 
+## check-shards.sh
+
+Run `pnpm check:shards`. It lists the journeys once in full and once for each shard, with the shard
+total and weights from `.github/workflows/ci.yml`, and fails when a test is in no shard or in two.
+It only lists tests, so it needs no browser. CI runs it in the `check` job (ADR 0011).
+
+`CI_WORKFLOW=<file>` reads another workflow file. The tests use it.
+
 ## check-docker-versions.mjs
 
 Run `pnpm check:docker`. It reads `docker/pen-test/Dockerfile` and fails when the Playwright tag in

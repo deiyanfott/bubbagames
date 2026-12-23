@@ -48,6 +48,7 @@ jobs:
       - run: pnpm build
       - run: pnpm check:bundle
       - run: pnpm check:docker
+      - run: pnpm check:shards
       - run: pnpm audit --audit-level=high
       - name: No em or en dashes outside fixtures
         run: |
