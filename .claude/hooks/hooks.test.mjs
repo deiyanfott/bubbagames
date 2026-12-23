@@ -33,6 +33,8 @@ const EN_DASH = '\u2013';
 const PROBE =
   'docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v /private/tmp/claude-501/s/1/scratchpad/pt:/work bubbagames-pentest bash /work/probe.sh';
 
+const PRUNE = 'docker image prune -f --filter label=bubbagames=pentest';
+
 const blocked = [
   ['reading .env', { tool_name: 'Read', tool_input: { file_path: '/repo/.env' } }],
   ['cat of .env.local', bash('cat services/api/.env.local')],
@@ -97,6 +99,37 @@ const blocked = [
   ['docker in backticks inside a commit message', bash('git commit -m "x `docker info`"')],
   ['docker chained after a commit', bash('git commit -m "x" && docker run --privileged y')],
   ['docker chained after a -qm commit', bash('git commit -qm "x" && docker info')],
+  ['an image prune with no filter', bash('docker image prune -f')],
+  ['an image prune of every unused image', bash(PRUNE.replace(' -f ', ' -a -f '))],
+  ['an image prune with another label', bash('docker image prune -f --filter label=other')],
+  ['an image prune with any value of our label', bash(PRUNE.replace('=pentest', ''))],
+  ['an image prune with another value of our label', bash(PRUNE.replace('=pentest', '=other'))],
+  ['an image prune of everything but our label', bash(PRUNE.replace('label=', 'label!='))],
+  ['an image prune with -a at the end', bash(`${PRUNE} -a`)],
+  ['an image prune with a second filter', bash(`${PRUNE} --filter label=other`)],
+  ['an image prune with a tab', bash(PRUNE.replace(' -f ', '\t-f '))],
+  ['an image prune with a substitution', bash(`${PRUNE}$(id)`)],
+  ['an image prune with a pipe', bash(`${PRUNE} | cat`)],
+  ['an image prune with a redirect', bash(`${PRUNE} > x`)],
+  ['a command after an image prune', bash(`${PRUNE}; docker info`)],
+  ['a command before an image prune', bash(`docker info; ${PRUNE}`)],
+  ['a line after an image prune', bash(`${PRUNE}\ndocker system prune -f`)],
+  ['a line before an image prune', bash(`docker system prune -f\n${PRUNE}`)],
+  ['a system prune', bash('docker system prune -f')],
+  ['a build cache prune', bash('docker builder prune -f')],
+  ['Playwright arguments after the script', bash(`${PROBE} -g "$(id)"`)],
+  ['a command before the probe run', bash(`docker run --privileged y; ${PROBE}`)],
+  ['a line after the probe run', bash(`${PROBE}\ndocker run --privileged y`)],
+  ['a line before the probe run', bash(`docker run --privileged y\n${PROBE}`)],
+  // Each of these two is wrong in one way only, so each half of the mount rule is tested.
+  [
+    'a pt folder outside the scratchpad',
+    bash(PROBE.replace(/-v \S+/, '-v /Users/x/repo/pt:/work')),
+  ],
+  [
+    'a scratch folder that is not called pt',
+    bash(PROBE.replace(/-v \S+/, '-v /private/tmp/claude-501/s/1/scratchpad:/work')),
+  ],
 ];
 
 const allowed = [
@@ -120,6 +153,8 @@ const allowed = [
   ],
   ['the probe run', bash(PROBE)],
   ['the probe run from /tmp', bash(PROBE.replace('/private/tmp/', '/tmp/'))],
+  ['a journey run in its own folder', bash(PROBE.replace('/scratchpad/pt', '/scratchpad/king/pt'))],
+  ['pruning old pen-test images', bash(PRUNE)],
   [
     'pnpm audit in the image',
     bash(
@@ -185,13 +220,7 @@ test('reviewer-format ignores builder agents', () => {
 });
 
 test('trim-output wraps plain test, lint and typecheck commands', () => {
-  for (const command of [
-    'pnpm test',
-    'pnpm lint',
-    'pnpm typecheck',
-    'pnpm test:coverage',
-    'pnpm test:e2e',
-  ]) {
+  for (const command of ['pnpm test', 'pnpm lint', 'pnpm typecheck', 'pnpm test:coverage']) {
     assert.match(trimmedCommand(command) ?? '', /tail -n \d+/, command);
   }
 });
@@ -204,6 +233,9 @@ test('trim-output leaves other commands and shell operators alone', () => {
     'pnpm test; rm -rf x',
     'pnpm test && echo ok',
     'pnpm test $(x)',
+    // The hook approves what it trims, and a browser run on the host needs the user's yes.
+    'pnpm test:e2e',
+    'pnpm test:e2e king.spec.ts',
   ]) {
     assert.equal(trimmedCommand(command), null, command);
   }

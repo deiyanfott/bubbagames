@@ -39,6 +39,9 @@ paths:
   `test.describe.configure({ mode: 'serial' })` and check it lands on one shard.
 - Limit a run with Playwright's `--global-timeout`, never a shell `timeout` or a kill, so
   Playwright always stops its web servers.
+- A journey must not depend on text size. Fonts differ between the host, CI and the container, so
+  don't tap the centre of something that grows with its text.
+- Agents run journeys in the container, not on the host (`.claude/rules/container-journeys.md`).
 
 ## Coverage
 

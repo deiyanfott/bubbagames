@@ -36,14 +36,14 @@ reports drift.
 | `src/log.ts`                   | In-memory diagnostics log: levels, categories, counters (ADR 0010)                         |
 | `src/diag.ts`                  | `?diag=1` panel, browser and Phaser input listeners, watchdogs                             |
 | `src/save.ts`                  | Progress v2 (with the cleared list) in localStorage, validated on load, v1 migrated once   |
-| `src/art.ts`, `src/sfx.ts`     | All art (pixel maps, backgrounds per world) and sound (Web Audio)                          |
+| `src/art.ts`, `src/sfx.ts`     | All art (pixel maps, each world's art drawn on demand) and sound (Web Audio)               |
 | `src/puzzles.ts`               | Puzzle banks                                                                               |
 | `public/_headers`              | Security headers (CSP and others) applied by Cloudflare                                    |
 | `wrangler.jsonc`               | Cloudflare Worker settings (serves `dist`)                                                 |
 | `src/test-support/`            | Unit test fakes: storage, canvas, and `fake-boss-host.ts` to run the real `Boss`           |
 | `tests/e2e/`                   | Playwright journeys (King Karrot: `king`, `touch-king`) and production header checks       |
 | `scripts/`                     | CI helpers: bundle size check and budget, `ci-changes.sh` (the e2e skip decision)          |
-| `docker/pen-test/`             | Container `pen-tester` probes in (`.dockerignore` is an allow list)                        |
+| `docker/pen-test/`             | Container for `pen-tester` and agents' journeys (`.dockerignore` is an allow list)         |
 | `docs/spec/`                   | Source of truth: game design, controls, privacy, deployment                                |
 | `docs/decisions/`              | ADRs. Read before changing a decided approach                                              |
 | `docs/STATUS.md`               | Current phase, open questions, TODOs                                                       |
@@ -52,10 +52,11 @@ reports drift.
 
 ## How a level runs
 
-Boot draws the shared art (heroes, enemies, tiles, HUD) once, then Title. Each world's three
-background layers are drawn when the world starts and removed when it ends, through
-`useWorldBackgrounds` in `src/art.ts` (ADR 0013).
-The menus keep Desert and Tundra (map select after a boss and the final hero select: Desert only). Game builds the level from `buildLevel(map, level)`, then each frame reads input
+Boot draws the shared art once (`generateArt`: the heroes and what several worlds or menus show),
+then Title. Each world's own art (enemies, boss, tiles, three background layers) is drawn when the
+world starts and removed when another takes over, through `useWorldArt` in `src/art.ts` (ADR 0013).
+The menus keep Desert and Tundra (map select after a boss and the final hero select: Desert only).
+Game Over keeps the world it was lost in. Game builds the level from `buildLevel(map, level)`, then each frame reads input
 through `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates enemies and shots and spawns enemies. Timed moves that depend on movement count Arcade physics steps from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update` calls, so they last the same on 60 Hz and 120 Hz screens. Pause,
 Puzzle and the gold power-up Select run as overlays on top of the paused Game and report back
 through `gameSceneOf`. Each level start saves progress, and reaching the exit starts the next

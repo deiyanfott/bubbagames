@@ -4,7 +4,11 @@
 import type { CDPSession, Page } from '@playwright/test';
 
 /** Maps a game point to the page, the way the CSS rotation in src/style.css places the canvas. */
-async function toPage(page: Page, gx: number, gy: number): Promise<{ x: number; y: number }> {
+export async function toPage(
+  page: Page,
+  gx: number,
+  gy: number,
+): Promise<{ x: number; y: number }> {
   return page.evaluate(
     ([x, y]) => {
       const c = document.querySelector('canvas');

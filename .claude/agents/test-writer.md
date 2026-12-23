@@ -16,4 +16,6 @@ You write tests, not features.
 - Test the guarantees players rely on: saves survive a reload and reject tampered data, every
   action keeps a key, every level is finishable (floor covered once, jumpable pits, solid ground
   at the checkpoint, gate and exit), every puzzle has exactly one valid answer.
+- Run journeys and browser checks in the container, not on the host. Read
+  `.claude/rules/container-journeys.md` first.
 - If you find a bug, write a failing test and report it. Don't fix game code.

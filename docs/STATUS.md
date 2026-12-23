@@ -8,8 +8,31 @@ in #42, hero select before every attempt at King Karrot in #44, held key fixes i
 **On `main`** (at 043232a): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33) and the docs-only e2e skip
 (ADR 0011, second amendment, #40).
-**This phase:** a trial of running the local journeys in a container (ADR 0015), on the branch
-`test/container-trial`, which adds its own section here.
+**This phase:** agents run the local journeys in the pen-test container (ADR 0015, accepted
+2026-12-23), on `test/container-trial`.
+
+## Local journeys in a container (ADR 0015)
+
+Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
+
+- [x] User: approve the spike's `docker` commands for `qa-tester`, one host frame rate run and
+      the temporary comment that times a rebuild (2026-12-23).
+- [x] J1 spike (`qa-tester`, 2026-12-23). Speed, memory and rebuild time pass. One journey
+      failed because of the container's font.
+- [x] J1b that journey's tap point no longer depends on the font (4a77d3f). The recheck in the
+      container passed: 10 of 10, then the full suite with no failures.
+- [x] J2 all results are in ADR 0015 and every go rule passes. The user said go on 2026-12-23,
+      with two shards of one run side by side.
+- [x] J3 image label in `docker/pen-test/Dockerfile` (`game-dev`).
+- [x] J4 guard pattern for the clean-up command, with hook tests (main session).
+- [x] J5 agent rules and `CLAUDE.md` (main session).
+- [x] J6 `README.md` (`game-dev`).
+- [x] J7 `docs/spec/deployment.md`, the `codebase-overview` skill and this file (`architect`).
+- [x] J8 check the instructions by following only `testing.md` (`qa-tester`).
+- [x] J9 review and triage are done, without `pen-tester`, because no file the game ships with
+      changed. Fix steps K1 to K4, K6 and K7 are built, and the user moved K8 to the `fix(claude)`
+      PR (docs/reviews/2026-12-23-container-trial-fixes.md). `/spec-sync` found
+      nothing to fix (K5).
 
 ## Open items
 
@@ -22,7 +45,9 @@ Each item names the review or PR it came from. Finished work is under Finished p
       `touch-reef`, `touch-world-art`, and `world-art` in all but one test. Move
       `throttleCpuFromEnv` into a shared Playwright fixture that every gameplay and touch spec
       imports. `production.spec.ts` stays out, because it has no `window.__game` (PR #45
-      review, tests #3).
+      review, tests #3). In the same PR, the comment on `JUMP_UNDER_PANEL` in `diag.spec.ts` says
+      the panel covers the point in both orientations, not that it is near the top left (PR #47
+      review, code #11).
 - [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one
       journey in a normal world (PR #42 review, tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and
@@ -106,17 +131,26 @@ Each item names the review or PR it came from. Finished work is under Finished p
 ### Claude setup and hooks
 
 - [ ] A `fix(claude)` PR by the main session: `cat server.k*` and `cat <.env` pass the guard.
-      Add hook tests (PR #42 review, sec #2, older gaps).
-- [ ] The `codebase-overview` skill still describes art before W1: it names
-      `useWorldBackgrounds` and says boot draws the enemies and tiles. The code has
-      `useWorldArt`, for all of a world's art (left over from W1, #29).
+      Add hook tests (PR #42 review, sec #2, older gaps). The stricter `docker` check, step K8,
+      goes here too (user, 2026-12-23, PR #47 review, sec #3, #5). Also try a hook
+      that asks the user before a command runs outside the sandbox, except the container
+      commands, `git` and `gh`. It needs the user's yes and a check that it prompts in auto mode
+      (sec #4).
+- [ ] Before the next pen test: a pre-flight check that the image holds the current source,
+      because other agents' builds move the same tag (PR #47 review, sec #7).
+- [x] The `codebase-overview` skill describes `useWorldArt`, for all of a world's art, instead
+      of the art before W1 (left over from #29, fixed 2026-12-23 with ADR 0015 step J7).
 
 ### CI and build
 
 - [ ] With the next CI change: the comment in `.github/workflows/ci.yml` gives 6.6 min as the
-      slowest shard. Shard 1 has since taken 14.2, 9.4, 11.4, 9.6, 10.5 and 13.9 min (the last
-      on `main` at 043232a). It hasn't passed 12 min twice in a row, so the shard count stays.
-      Look at it again if it does (PR #45 review, perf #1).
+      slowest shard. Shard 1 has since taken 14.2, 9.4, 11.4, 9.6, 10.5, 13.9 and 14.0 min (the
+      last two on `main` at 043232a and PR #47 at d16db1d). That is over 12 min twice in a row, so
+      look at the shard count or the split again (ADR 0014, PR #45 review, perf #1, and PR #47
+      review, perf #6). In PR #47's run, shard 2 took 12.1 min, and 3 and 4 about 7. The comment on the `e2e` job says "a future
+      ruleset", and the ruleset exists (code #9).
+- [ ] With the next CI change: rename the `check` job in `typescript-7-watch.yml`, because
+      `check` is a required check in `ci.yml` (PR #47 review, sec #9).
 - [ ] A manual or nightly CI job running candy and forest journeys with `E2E_CPU_THROTTLE=80`
       (PR #39 review, tests #9).
 - [ ] Run actionlint and shellcheck in the `check` job, with a pinned binary or image and no
@@ -124,9 +158,15 @@ Each item names the review or PR it came from. Finished work is under Finished p
       doesn't read (PR #40 review, tests #5).
 - [ ] Add the per-PR coverage check for new code (90% lines, 85% branches,
       `.claude/rules/testing.md`).
-- [ ] Before `e2e` becomes a required check: a gate skipped because the whole run was cancelled
-      counts as passing in GitHub. Make the gate fail or rerun in that case (PR #19 review, ADR
-      0011).
+- [ ] `e2e` is a required check now, and a gate skipped because the whole run was cancelled counts
+      as passing in GitHub. Cancelling a run by hand takes write access, but closing and
+      reopening a PR also cancels its run on the same commit, and the PR's author can do that.
+      Not checked: whether the old gate counts until the new one reports. Merging still takes
+      write access. Run the gate with `if: always()` and fail it unless the shards passed or
+      `code=false` (PR #19 review, ADR 0011, and PR #47 review, sec #8).
+- [ ] CODEOWNERS for `.github/`, because a fork PR runs its own copy of the workflows. Only once
+      there is a second maintainer: GitHub doesn't let an author approve their own PR. Until then,
+      read any workflow change in a fork PR before merging it (PR #38 review, security #5).
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag, before the next pen
@@ -138,9 +178,6 @@ Each item names the review or PR it came from. Finished work is under Finished p
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
       Docs only, never a probe of the live site. If they don't apply, decide on
       `not_found_handling` in its own PR (PR #32 review, sec #1).
-- [ ] Run the local journeys in a container (user, 2026-12-21), because Chrome can't start
-      inside the Claude Code sandbox: its single-instance lock fails with "Operation not
-      permitted". In trial, see This phase.
 
 ### Needs its own plan
 
@@ -190,20 +227,11 @@ Each item names the review or PR it came from. Finished work is under Finished p
 
 ### Needs the user
 
-- [ ] Cloudflare dashboard: change the Worker's build command from `npm run build` to
-      `pnpm build` (docs/spec/deployment.md).
-
 Open questions:
 
 - The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
   (283,258). It is mostly text and predates map select. No journey checks that screen. Leave
   it, or leave text out of the count (ADR 0014).
-- Branch protection: the repo went public on 2026-12-21, so rulesets are now available on
-  GitHub Free. Which ruleset to add is the user's decision. Proposed: squash only, require
-  `check`, `e2e` and `pr-title`, block force pushes and deletions. `e2e` is the gate job from
-  ADR 0011. With it, a CODEOWNERS file that makes `.github/` need the owner's review, because a
-  fork PR runs its own copy of the workflows
-  (docs/reviews/2026-12-21-ci-skip-ci-on-description-edits-fixes.md).
 - Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
   nameservers to Cloudflare (ADR 0002).
 
@@ -263,6 +291,11 @@ Items found done when this file was checked against the code:
 - [x] Spec drift: the Fairy's double jump, the boss arena's common power-up and when a wrong
       puzzle answer costs hp are in game-design.md. The README's maps table counts the boss
       level.
+
+- [x] Cloudflare dashboard: the Worker's build command is `pnpm build` (confirmed by the user,
+      2026-12-23).
+- [x] The `main` branch has a ruleset, "Protect main" (user, 2026-12-23). Details in ADR 0011,
+      Branch protection.
 
 ### Held keys, pause and blocked storage (`fix/held-keys-and-pause`)
 
