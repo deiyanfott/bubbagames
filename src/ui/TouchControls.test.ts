@@ -125,14 +125,20 @@ describe('TouchControls', () => {
   let controls: InstanceType<typeof TouchControls>;
   /** The browser listeners on the stand-in window, by event. */
   let listeners: Map<string, unknown>;
+  /** The options each browser listener was added with. */
+  let listenerOptions: Map<string, unknown>;
   let onMenu: ReturnType<typeof vi.fn<() => void>>;
 
   beforeEach(() => {
     log.setThreshold('info');
     log.clear();
     listeners = new Map();
+    listenerOptions = new Map();
     vi.stubGlobal('window', {
-      addEventListener: (name: string, fn: unknown) => listeners.set(name, fn),
+      addEventListener: (name: string, fn: unknown, options: unknown) => {
+        listeners.set(name, fn);
+        listenerOptions.set(name, options);
+      },
       removeEventListener: (name: string, fn: unknown) => {
         if (listeners.get(name) === fn) listeners.delete(name);
       },
@@ -349,6 +355,7 @@ describe('TouchControls', () => {
   describe('a move that Phaser drops', () => {
     it('is listened for without blocking the page', () => {
       expect([...listeners.keys()]).toEqual(['touchmove']);
+      expect(listenerOptions.get('touchmove')).toEqual({ passive: true });
     });
 
     it('steers a finger that started in a bar, in the bar and on the game', () => {
@@ -484,6 +491,274 @@ describe('TouchControls', () => {
       // Three layers of drawing and the two button labels.
       expect(hidden).toEqual([false, false, false, false, false]);
       expect(shown).toEqual([true, true, true, true, true]);
+    });
+  });
+
+  // ADR 0016, Two fingers on the joystick, and ATTACK and SPECIAL. The joystick's centre is at
+  // x 120, so a finger left of it steers left and one right of it steers right.
+  const THUMB = { x: JOY_X + 60, y: JOY_Y };
+  const THUMB_LEFT = { x: JOY_X - 60, y: JOY_Y };
+  /** A palm in the left bar, which would steer left. */
+  const PALM = BAR.joyLeft;
+
+  /**
+   * Moves a finger that landed with landInBar or landOnGame, the way the browser and Phaser report
+   * it: a touchmove always, and a Phaser move while the finger is over the game.
+   */
+  function slide(at: At, id: number) {
+    const pointer = scene.input.manager.pointers[id];
+    browserMove(at, pointer.identifier);
+    if (at.x >= 0 && at.x < 960 && at.y >= 0 && at.y < H) {
+      scene.input.emit('pointermove', { ...pointer, ...at, isDown: true });
+    }
+  }
+
+  const lift = (id: number) => {
+    scene.input.emit('pointerup', { id });
+  };
+
+  const entries = (msg: string) =>
+    log
+      .entries()
+      .filter((e) => e.msg === msg)
+      .map((e) => e.data);
+
+  describe('a resting palm and a thumb', () => {
+    it('leaves the thumb steering when the palm lands in the bar, moves and lifts', () => {
+      landOnGame(THUMB, 1);
+
+      landInBar(PALM, 2);
+      expect(held()).toEqual(['right']);
+      slide({ x: -90, y: 500 }, 2);
+      expect(held()).toEqual(['right']);
+      lift(2);
+
+      expect(held()).toEqual(['right']);
+      expect(owners()).toEqual(['joy']);
+    });
+
+    it('gives a thumb that lands on the joystick the palm’s joystick', () => {
+      landInBar(PALM, 2);
+      expect(held()).toEqual(['left']);
+
+      landOnGame(THUMB, 1);
+      expect(held()).toEqual(['right']);
+      slide({ x: -90, y: 422 }, 2);
+
+      expect(held()).toEqual(['right']);
+      expect(owners()).toEqual(['idle', 'joy']);
+    });
+
+    it('stops the hero when the thumb lifts, and never lets the palm steer again', () => {
+      landInBar(PALM, 2);
+      landOnGame(THUMB, 1);
+
+      lift(1);
+      expect(held()).toEqual([]);
+      slide({ x: -90, y: 422 }, 2);
+      expect(held()).toEqual([]);
+      expect(owners()).toEqual(['idle']);
+
+      landOnGame(THUMB, 3);
+      expect(held()).toEqual(['right']);
+    });
+
+    it('keeps the thumb steering when the palm lifts first', () => {
+      landInBar(PALM, 2);
+      landOnGame(THUMB, 1);
+
+      lift(2);
+
+      expect(held()).toEqual(['right']);
+      expect(owners()).toEqual(['joy']);
+    });
+
+    it('hands the joystick to the palm that moves first after a pause, then to the thumb', () => {
+      landOnGame(THUMB, 1);
+      landInBar(PALM, 2);
+
+      controls.releaseAll('pause');
+      expect(owners()).toEqual([]);
+      expect(held()).toEqual([]);
+      // The idle palm was forgotten, so it can take the free joystick by moving.
+      slide({ x: -90, y: 422 }, 2);
+      expect(held()).toEqual(['left']);
+      slide(THUMB, 1);
+
+      expect(held()).toEqual(['right']);
+      slide({ x: -100, y: 422 }, 2);
+      expect(held()).toEqual(['right']);
+    });
+  });
+
+  describe('two fingers on the game', () => {
+    it('lets the newer steer, and the older again once it moves in the area', () => {
+      landOnGame(THUMB_LEFT, 1);
+      landOnGame(THUMB, 2);
+      expect(held()).toEqual(['right']);
+      slide(THUMB_LEFT, 1);
+      expect(held()).toEqual(['right']);
+
+      lift(2);
+      expect(held()).toEqual([]);
+      // A move outside the joystick's area takes nothing.
+      slide({ x: 480, y: 250 }, 1);
+      expect(held()).toEqual([]);
+      slide(THUMB_LEFT, 1);
+
+      expect(held()).toEqual(['left']);
+      expect(owners()).toEqual(['joy']);
+    });
+
+    it('lets an idle finger from the game take the joystick over from a palm', () => {
+      landOnGame(THUMB_LEFT, 1);
+      landOnGame(THUMB, 2);
+      lift(2);
+      landInBar(PALM, 3);
+
+      slide(THUMB, 1);
+
+      expect(held()).toEqual(['right']);
+      expect(owners()).toEqual(['joy', 'idle']);
+    });
+  });
+
+  describe('a finger from a bar that finds the joystick taken', () => {
+    it.each([
+      [
+        'by a thumb on the game',
+        () => {
+          landOnGame(THUMB, 1);
+        },
+      ],
+      [
+        'by another finger from a bar',
+        () => {
+          landInBar({ x: 220, y: 580 }, 1);
+        },
+      ],
+    ])('stays idle after sliding into the area, taken %s', (_who, takeIt) => {
+      takeIt();
+      landInBar(BAR.empty, 2);
+
+      slide(PALM, 2);
+      expect(owners()).toEqual(['joy', 'idle']);
+      expect(held()).toEqual(['right']);
+      lift(1);
+      slide({ x: -90, y: 422 }, 2);
+
+      expect(owners()).toEqual(['idle']);
+      expect(held()).toEqual([]);
+    });
+
+    it('is logged as idle when it lands and lifts, with no position and no unowned lift', () => {
+      landOnGame(THUMB, 1);
+      log.clear();
+
+      landInBar(PALM, 2);
+      lift(2);
+
+      expect(entries('down')).toEqual([{ id: 2, control: 'idle', owners: 2 }]);
+      expect(entries('up')).toEqual([{ id: 2, control: 'idle', owners: 1 }]);
+      expect(entries('up unowned')).toEqual([]);
+    });
+
+    it('counts as a claim, as any finger does', () => {
+      landOnGame(THUMB, 1);
+
+      landInBar(PALM, 2);
+
+      expect(controls.diagState().claims).toBe(2);
+    });
+  });
+
+  describe('a slot used again', () => {
+    it('does not leave a new finger idle because the last one in its slot was', () => {
+      landOnGame(THUMB, 1);
+      landInBar(PALM, 2);
+      lift(2);
+      lift(1);
+
+      landInBar(PALM, 2);
+
+      expect(owners()).toEqual(['joy']);
+      expect(held()).toEqual(['left']);
+    });
+
+    it('frees the joystick when the lift of the finger that had it was never reported', () => {
+      landOnGame(THUMB, 1);
+
+      // The same slot lands on ATTACK: the old finger must be gone.
+      landOnGame({ x: 868, y: 440 }, 1);
+      expect(held()).toEqual(['attack']);
+      landInBar(PALM, 2);
+
+      expect(held()).toEqual(['left', 'attack']);
+      expect(owners()).toEqual(['attack', 'joy']);
+    });
+  });
+
+  describe('shutdown with an idle finger', () => {
+    it('forgets every finger and holds nothing', () => {
+      landOnGame(THUMB, 1);
+      landInBar(PALM, 2);
+
+      scene.events.emit('shutdown');
+
+      expect(owners()).toEqual([]);
+      expect(held()).toEqual([]);
+    });
+  });
+
+  describe('two fingers on a button', () => {
+    it.each([
+      ['has read the first press', true],
+      ['has not read the first press', false],
+    ])('presses SPECIAL again for a second finger when the game %s', (_case, isRead) => {
+      landInBar(BAR.special, 1);
+      if (isRead) expect(touch.pressed('special')).toBe(true);
+
+      landOnGame({ x: 738, y: 474 }, 2);
+
+      expect(touch.pressed('special')).toBe(true);
+      expect(touch.pressed('special')).toBe(false);
+      lift(1);
+      expect(held()).toEqual(['special']);
+      lift(2);
+      expect(held()).toEqual([]);
+    });
+
+    it('holds ATTACK until the last finger lifts', () => {
+      landInBar(BAR.attack, 1);
+      landOnGame({ x: 868, y: 440 }, 2);
+
+      lift(1);
+      expect(held()).toEqual(['attack']);
+      lift(2);
+
+      expect(held()).toEqual([]);
+    });
+  });
+
+  describe('one touchmove with two changed touches', () => {
+    it.each([
+      ['ATTACK first', [2, 1]],
+      ['the joystick first', [1, 2]],
+    ])('steers the joystick finger in the bar, %s', (_order, ids) => {
+      landInBar(PALM, 1);
+      landInBar(BAR.attack, 2);
+      const move = listeners.get('touchmove') as (e: unknown) => void;
+      const to: Record<number, At> = { 1: { x: 220, y: 580 }, 2: { x: 1000, y: 460 } };
+
+      move({
+        changedTouches: ids.map((id) => ({
+          identifier: 500 + id,
+          pageX: to[id].x * PAGE.scale + PAGE.left,
+          pageY: to[id].y * PAGE.scale + PAGE.top,
+        })),
+      });
+
+      expect(held()).toEqual(['right', 'attack']);
     });
   });
 });
