@@ -8,8 +8,20 @@ in #42, hero select before every attempt at King Karrot in #44, held key fixes i
 **On `main`** (at 043232a): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33) and the docs-only e2e skip
 (ADR 0011, second amendment, #40).
-**This phase:** a trial of running the local journeys in a container (ADR 0015), on the branch
-`test/container-trial`, which adds its own section here.
+**This phase:** a trial of running the local journeys in a container (ADR 0015, proposed
+2026-12-23), on `test/container-trial`.
+
+## Local journeys in a container (ADR 0015)
+
+Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
+
+- [x] User: approve the spike's `docker` commands for `qa-tester`, one host frame rate run and
+      the temporary comment that times a rebuild (2026-12-23).
+- [ ] J1 spike in the scratchpad (`qa-tester`). No hook change, and no repo change except that
+      comment.
+- [ ] J2 record the results in ADR 0015, then the user decides go or no-go.
+- [ ] J3 to J9, only after a go: image label, guard pattern and hook tests (user approval),
+      agent rules, README, specs, a check of the instructions, review.
 
 ## Open items
 

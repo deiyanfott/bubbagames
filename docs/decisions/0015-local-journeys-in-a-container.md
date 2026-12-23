@@ -1,0 +1,297 @@
+# 0015 Run local journeys and browser scripts in the pen-test container
+
+Status: proposed (2026-12-23). The user asked for the container on 2026-12-21 and to start it on
+2026-12-23. Nothing is built until the spike below gives a go.
+
+## Context
+
+Chrome can't start inside the Claude Code sandbox, so every local journey run and browser script by
+an agent has needed the sandbox turned off for that command. Those commands run test code, a dev
+server and a browser with the user's own file access. The user's `pnpm dev` on port 5173 also
+clashes with them.
+
+The full local suite is 224 tests and takes about 13 minutes with one worker in desktop Chrome on
+the host. On CI the four shards took 8.1 to 9.7 minutes each, about 35 in total (ADR 0014, B5 and
+B6 results). Journeys are sensitive to frame rate, and CI has run as low as about 15 fps.
+
+The pen-test container (PR #33) already has most of what is needed. Its image holds the source, the
+tests, `playwright.config.ts`, the Linux dependencies and Playwright's Chromium. The guard hook
+already allows one command that runs any script from a mounted scratch folder in it, with no network.
+
+**The container narrows the sandbox exception. It doesn't remove it.** The sandbox also blocks the
+Docker socket, so `docker` commands still run with the sandbox off. What changes is that a few exact
+commands, checked by the guard, cross the boundary, and the browser, the servers and the test code
+run isolated.
+
+This is developer tooling. The game, its stored data and docs/spec/privacy.md don't change. The
+touch projects run in the container like the keyboard ones.
+
+## Decisions
+
+### 1. Share the pen-test image
+
+| Option                                 | For                                                                                                         | Against                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 1. Share `bubbagames-pentest` (chosen) | It already holds everything a journey needs. One Dockerfile, one version check, no new build or run command | The name says pen test only. Both uses move the same tag                                                 |
+| 2. A second image                      | A clear name. Free to differ from the pen test                                                              | Two Dockerfiles to keep in step, more disk, and more guard patterns, for an image with the same contents |
+
+The pen test's guarantees stay as they are, because its Dockerfile steps, `.dockerignore`, run flags
+and pre-flight don't change. If journeys ever need something the pen test must not have (network, an
+extra mount, more files), make a second image then. Don't loosen this one.
+
+The tag moves on each build. Build straight before each run, and don't build from two worktrees at
+the same time. A container that is already running keeps the image it started with.
+
+### 2. Copy the source at build time
+
+| Option                                    | For                                                                                                                                        | Against                                                                                                                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Copy at build time (chosen)            | The allow list in `.dockerignore` decides what goes in. The container never sees the repo. Dependencies are the Linux ones by construction | A rebuild after each edit. Only the source copy and `pnpm build` run again, because the install layer is cached. The spike times it                                                                      |
+| 2. Mount the repo read-only               | No rebuild                                                                                                                                 | Secrets, `.git`, `.claude` and HANDOVER.md become readable. The macOS `node_modules` must be hidden behind another volume. Vite, `tsc` and Playwright write to the app folder. Needs a new guard pattern |
+| 3. Mount only `src` and `tests` read-only | No rebuild for most edits, and fewer files exposed                                                                                         | Mounts from the repo break a pen-test rule, need a new guard pattern, and miss edits to config files                                                                                                     |
+
+Nothing new needs excluding. `.dockerignore` starts from "exclude everything", so HANDOVER.md, `docs`,
+`.git`, `.claude`, `node_modules` and `.env` files are already out.
+
+If the rebuild is too slow, a run script can copy changed files from the scratch folder over the
+app's copy before it starts. That needs no new command, but it can test a mix of old and new files,
+so it is the fallback only.
+
+### 3. The existing command, with the arguments in a script file
+
+Build, from the repo root:
+
+```bash
+docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .
+```
+
+Run:
+
+```bash
+docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v <scratch>/<run>/pt:/work bubbagames-pentest bash /work/<script>.sh
+```
+
+Both are already allowed by the guard, character for character. `<scratch>` is the session's
+scratchpad and `<run>` is any name, so each run can have its own folder. The last folder must be
+called `pt`, because the guard pattern requires it.
+
+| Option                                           | For                                                                                                                  | Against                                                                                                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Fixed command, arguments in a script (chosen) | No free text reaches the host shell. Covers journeys, env settings and browser scripts alike. No guard change to run | A small file to write for each run                                                                                                                             |
+| 2. Playwright arguments in the `docker` command  | One line                                                                                                             | A `-g` text can hold quotes, `$()` or `;`. The guard would need a pattern for free text                                                                        |
+| 3. A wrapper in `scripts/` that checks arguments | Short to type                                                                                                        | The guard reads only the command text, so it would see `node scripts/x.mjs` and not the `docker` call inside. Whoever edits the wrapper then decides what runs |
+
+The script runs inside the container, where a shell mistake can reach only the scratch folder. A
+journey script looks like this:
+
+```bash
+#!/usr/bin/env bash
+set -o pipefail
+export E2E_FRAME_MS=66 # Only when needed. E2E_CPU_THROTTLE works the same way.
+pnpm exec playwright test king.spec.ts --project=gameplay -g "mini boss" --repeat-each=3 \
+  --global-timeout=1200000 --output=/work/results 2>&1 | tee /work/run.log | tail -n 60
+```
+
+A builder's own browser script goes in the same folder as an `.mjs` file. The shell script starts
+`pnpm exec vite --port 5173 --strictPort &`, waits for it to answer, then runs
+`timeout 5m node /work/<name>.mjs`. The `.mjs` file loads Playwright with `createRequire`, as shown in
+`.claude/agents/pen-tester.md`, and saves screenshots to `/work`.
+
+Traces of failed journeys land in `<scratch>/<run>/pt/results`, and the full output in `run.log`
+beside it. The Playwright config takes no screenshots on failure, so the trace holds the pictures.
+
+**No general bypass.** No file in the repo may call `docker`: no wrapper in `scripts/`, no
+`package.json` script and no test. Agents type the exact commands above, so the guard sees every one.
+A script that hides a `docker` call still fails inside the sandbox, because the socket is blocked.
+The gap that remains is an agent running such a script with the sandbox off. The guard can't see
+that today either. The rule in `testing.md` and the user's approval of commands outside the sandbox
+cover it.
+
+### 4. Isolation: the pen-test flags, unchanged
+
+No network, all capabilities dropped, `no-new-privileges`, the non-root `pwuser`, 3 GB of memory, 512
+processes, no repo mount and one writable mount, the `pt` folder. The rest of the container's file
+system can be written to, which Vite and `pnpm build` need, and is deleted when the run ends.
+
+If the spike shows that 3 GB is too little, the limit needs its own guard pattern. That is a
+separate question for the user, and the pen-test pattern keeps its 3 GB.
+
+### 5. Speed: a spike decides
+
+A Linux container on a Mac has no GPU, so Chromium draws in software. This is the biggest unknown,
+so it is measured first, with no repo change. See Spike.
+
+### 6. One container at a time until measured
+
+Each container has its own ports, so two runs can't clash there. They do share 10 CPUs and the
+7.7 GB Docker VM. At 3 GB each, two is the most that fits. Software drawing also uses more CPU than
+the host's GPU path, so two runs could lower each other's frame rate. The rule is one at a time. The
+last spike step measures two, and doesn't affect the go.
+
+### 7. Host browser runs become the exception
+
+People keep `pnpm test:e2e` on the host, and CI stays as it is. Agents use the container. An agent
+may run a browser on the host only when the user says yes to that run, for one of these reasons:
+
+- a failure that appears only in desktop Chrome
+- frame or draw times that need the real GPU, such as performance figures for an ADR
+- Docker can't run and the user doesn't want to wait
+
+It is never an automatic fallback when Docker or a test fails.
+
+### 8. Cleaning up
+
+- `--rm` deletes each container when it ends.
+- Every script has its own time limit: `--global-timeout` for Playwright, `timeout` for a Node script.
+  When the script ends, the container ends, and the servers inside go with it. This matters because a
+  container can outlive a `docker` command that was killed.
+- Each task ends with `docker ps`, which must list no `bubbagames-pentest` container. If one is still
+  there, it stops at its time limit, or the user stops it.
+- Each rebuild leaves the old image behind without a name. A label on the image and one new guard
+  pattern let agents delete those and nothing from other projects.
+- `docker image rm bubbagames-pentest` is already allowed and removes the current image. The build
+  cache is shared with other projects, so only the user clears it (`docker builder prune`).
+
+## Hook change (needs the user's approval)
+
+Running journeys needs no hook change. This one is for clean-up. In `.claude/hooks/guard.mjs`, add to
+`DOCKER_ALLOWED`:
+
+```js
+/^docker image prune -f --filter label=bubbagames=pentest$/,
+```
+
+Change the block message to:
+
+```js
+'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/testing.md.';
+```
+
+Update the comment above `mentionsContainerTool` to name both files. In `docker/pen-test/Dockerfile`,
+add `LABEL bubbagames=pentest` before `CMD`.
+
+In `.claude/hooks/hooks.test.mjs`, add to `allowed`:
+
+```js
+['a journey run in its own folder', bash(PROBE.replace('/scratchpad/pt', '/scratchpad/king/pt'))],
+['pruning old pen-test images', bash('docker image prune -f --filter label=bubbagames=pentest')],
+```
+
+and to `blocked`:
+
+```js
+['an image prune with no filter', bash('docker image prune -f')],
+['an image prune of every unused image', bash('docker image prune -a -f --filter label=bubbagames=pentest')],
+['an image prune with another label', bash('docker image prune -f --filter label=other')],
+['a chained image prune', bash('docker image prune -f --filter label=bubbagames=pentest; docker info')],
+['a system prune', bash('docker system prune -f')],
+['a build cache prune', bash('docker builder prune -f')],
+['Playwright arguments after the script', bash(`${PROBE} -g "$(id)"`)],
+['a repo mount', bash(PROBE.replace(/-v \S+/, '-v /Users/x/repo:/work'))],
+```
+
+Images built before the label exists don't match the filter. The user can remove those once with
+`docker image prune`.
+
+## Spike
+
+Owner: `qa-tester`, with scripts in the scratchpad only. Every `docker` command is one the guard
+already allows. They need the user's yes because `pen-tester` is the only agent cleared to run them
+with the sandbox off today:
+
+```bash
+docker version
+docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .
+docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v <scratch>/<run>/pt:/work bubbagames-pentest bash /work/<script>.sh
+docker ps
+docker image ls bubbagames-pentest
+```
+
+`<script>` is one of `preflight`, `fps`, `suite`, `repeat` or `trace`. Runs that can pass 10 minutes
+start in the background, because a foreground command is cut off there.
+
+1. `preflight`: the pen-test pre-flight, plus a check that `pwuser` can write to `/work` and that the
+   dev server answers on `localhost:5173`.
+2. `fps`: start Vite and open the Title, `?map=candy&level=6`, `?map=coral&level=6`,
+   `?map=forest&level=5` and `?map=king`. Skip the first 120 frames, then count Phaser's
+   `poststep` events in each second for 10 s. Record the median and slowest second for each, and
+   whether Phaser uses WebGL or Canvas.
+3. `suite`: the full suite, twice, each with `--global-timeout`. Record the time, every failure and
+   `/sys/fs/cgroup/memory.peak`.
+4. `repeat`: `king candy forest levels --repeat-each=3`. The filters also match the touch files.
+5. `trace`: copy a spec from `/work` into the container's `tests/e2e` that saves a screenshot to
+   `/work` and then fails on purpose. Run it, and check that the trace and the screenshot can be
+   read on the host.
+6. Rebuild time after a temporary one-line comment in `src/main.ts`, undone straight after. This is
+   the spike's only repo edit and needs the user's yes. Without it, time the first real edit.
+7. Two containers side by side: first the `fps` script in both, then `--shard=1/2` and
+   `--shard=2/2`, twice.
+
+For the host comparison, run the same `fps` script once in desktop Chrome with the sandbox off. This
+needs its own yes from the user. If the answer is no, compare with the known figures only.
+
+| Measure    | Host               | CI                              | Go when the container has                                                                                     |
+| ---------- | ------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Frame rate | measured in step 2 | about 15 fps on a slow runner   | a median of 30 fps or more in every scene                                                                     |
+| Full suite | about 13 min       | about 35 min across four shards | 26 min or less, both times                                                                                    |
+| Failures   | none expected      | one retry allowed               | none across steps 3 and 4, or one that then passes 10 of 10 on its own                                        |
+| Results    | on disk            | artifacts                       | a trace and a screenshot readable on the host                                                                 |
+| Memory     | not limited        | not measured                    | a peak under 2.5 GB. Over that, ask the user about a separate pattern with a higher limit, then repeat step 3 |
+| Rebuild    | none               | not relevant                    | 60 s or less. Over that, use the copy-over fallback in decision 2                                             |
+
+**Go:** the first four rows all pass. **Two at once** is allowed later only if each container keeps 90%
+of its solo frame rate and neither run has a failure.
+
+**No-go:** any of the first four fails. Allow one attempt to fix it with Chromium launch flags inside
+the scratch script, then stop. Don't loosen journeys or raise time limits to get a pass. The user then
+chooses between two outcomes:
+
+- Partial (recommended): use the container for browser scripts, screenshots and single spec files that
+  passed in it. The full suite runs on CI, or on the host with a yes for each run.
+- Drop it: this ADR becomes rejected, with the figures kept, and host runs stay as they are.
+
+## Build plan
+
+One PR from `test/container-trial`, title `test: run local journeys in the pen-test container`. It
+touches only `docs/`, `.claude/`, `docker/` and Markdown files, so CI skips the journeys (ADR 0011).
+
+| Step | Owner                                  | Files                                                                      | Acceptance check                                                                                              |
+| ---- | -------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| J1   | `qa-tester`                            | Scratchpad only                                                            | Every figure in the spike table is reported                                                                   |
+| J2   | `architect`, then the user             | This ADR, `docs/STATUS.md`                                                 | The results are recorded here and the user says go or no-go. Stop here on a no-go                             |
+| J3   | `game-dev`                             | `docker/pen-test/Dockerfile` (the label)                                   | `pnpm check:docker` passes and the image builds                                                               |
+| J4   | Main session, with the user's approval | `.claude/hooks/guard.mjs`, `.claude/hooks/hooks.test.mjs`                  | `pnpm test:hooks` passes, and the labelled prune case failed before the change                                |
+| J5   | Main session, with the user's approval | The `.claude/` files and `CLAUDE.md` listed below                          | The commands in `testing.md` pass the guard exactly as written                                                |
+| J6   | `game-dev`                             | `README.md`                                                                | It says people keep `pnpm test:e2e`, and agents use the container                                             |
+| J7   | `architect`                            | `docs/spec/deployment.md`, the `codebase-overview` skill, `docs/STATUS.md` | They match what was built                                                                                     |
+| J8   | `qa-tester`                            | None                                                                       | Following only `testing.md`, it runs one spec file and takes one screenshot, prunes, and `docker ps` is empty |
+| J9   | Main session                           | `docs/reviews/`                                                            | `/review`, triage and `/spec-sync`. Ask the user whether to include `pen-tester`                              |
+
+No unit test or journey is added. The hook tests cover the only new logic, and J8 checks the
+instructions.
+
+### Agent rules in J5
+
+- `.claude/rules/testing.md`: a "Running journeys in the container" section with the two commands, the
+  script template, the browser script steps, the time limits, the clean-up, one run at a time, no
+  `docker` calls in repo files, and when a host run is allowed. It is the only copy. The files below
+  point to it.
+- `.claude/agents/qa-tester.md`: replace "run with `pnpm test:e2e`" with a pointer to that section.
+- `.claude/agents/test-writer.md` and `.claude/agents/game-dev.md`: one line each, for browser checks
+  and screenshots.
+- `.claude/agents/output-summariser.md`: it may run the container commands, always builds first, and
+  reads `run.log`. It writes the script file with Bash, because it has no Write tool.
+- `.claude/skills/review/SKILL.md`: step 2 asks for the journeys in the container.
+- `.claude/agents/pen-tester.md`: one line saying that the image is shared, and to rebuild it before a
+  pen test. Its commands and limits stay as they are.
+- `CLAUDE.md`: a note beside `pnpm test:e2e` that agents use the container.
+
+## Consequences
+
+- Journeys run in Playwright's Linux Chromium, closer to CI than desktop Chrome is. A bug that shows
+  only with a real GPU or in branded Chrome can be missed, so the real-device checks still matter.
+- Each edit needs a rebuild before a rerun. A forgotten build tests old code, so the rule is to build
+  before every run.
+- Files in the `pt` folder are written by the container. Read them, but never run them on the host.
+- A Playwright bump changes the tag and downloads a new base image. `pnpm check:docker` already catches
+  a mismatch.
