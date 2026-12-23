@@ -287,6 +287,16 @@ describe('ci.yml gate wiring', () => {
     expect(steps.indexOf(checkout)).toBe(0);
   });
 
+  it('merges the report only after failed shards, never for a cancelled run', () => {
+    const report = steps.filter((step) => step !== checkout && step !== decision);
+
+    expect(report).toHaveLength(6);
+    for (const step of report) {
+      // The lookahead refuses a condition that carries on to a second line.
+      expect(step).toMatch(/\n {8}if: needs\.e2e-shard\.result == 'failure'\n(?! {9})/);
+    }
+  });
+
   it('never lets a failed step or job pass', () => {
     expect(e2e).not.toContain('continue-on-error');
   });

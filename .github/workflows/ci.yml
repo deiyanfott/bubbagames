@@ -193,7 +193,8 @@ jobs:
   # counts a skipped required check as passing. scripts/e2e-gate.sh decides the result, and it
   # passes when the shards were skipped because no code changed (the whole PR is docs-only, or a
   # docs-only push followed a verified green run), so those PRs still show green. The blob reports
-  # are merged only when a shard did not pass, and never for a cancelled run.
+  # are merged only when the shards ended as failed, not cancelled. A shard that hits its 20 minute
+  # limit may count as cancelled, and then there is no merged report, which is accepted.
   e2e:
     needs: [changes, e2e-shard]
     if: ${{ always() }}
@@ -205,26 +206,26 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: ${{ !cancelled() && needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped' }}
+        if: needs.e2e-shard.result == 'failure'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: ${{ !cancelled() && needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped' }}
+        if: needs.e2e-shard.result == 'failure'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-        if: ${{ !cancelled() && needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped' }}
+        if: needs.e2e-shard.result == 'failure'
       - name: Download every shard's blob report
-        if: ${{ !cancelled() && needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped' }}
+        if: needs.e2e-shard.result == 'failure'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: blob-report-*
           merge-multiple: true
           path: all-blob-reports
       - name: Merge into one HTML report
-        if: ${{ !cancelled() && needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped' }}
+        if: needs.e2e-shard.result == 'failure'
         run: pnpm exec playwright merge-reports --reporter html ./all-blob-reports
       - name: Keep the report when a journey fails
-        if: ${{ !cancelled() && needs.e2e-shard.result != 'success' && needs.e2e-shard.result != 'skipped' }}
+        if: needs.e2e-shard.result == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
