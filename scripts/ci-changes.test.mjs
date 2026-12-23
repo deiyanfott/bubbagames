@@ -244,6 +244,40 @@ describe('ci-changes.sh, pull request pushes', () => {
     expect(r.stdout).toContain('Only docs or Claude config changed');
   });
 
+  it('counts a code file moved into docs/ as code, when the move is the whole PR', () => {
+    const r = newRepo();
+    const base = r.commit({ 'src/game.ts': 'a', 'docs/x.md': 'x' });
+    r.git('checkout', '-q', '-b', 'pr');
+    r.git('mv', 'src/game.ts', 'docs/game.ts');
+    r.git('commit', '-q', '-m', 'move');
+    const head = r.git('rev-parse', 'HEAD');
+    r.git('checkout', '-q', 'main');
+    r.git('merge', '-q', '--no-ff', '-m', 'merge', 'pr');
+
+    const result = runScript(r, prInputs({ base, p1: base, p2: head }, { ACTION: 'opened' }));
+
+    expect(result.out.code).toBe('true');
+    expect(result.stdout.split('\n')).toContain('- src/game.ts');
+  });
+
+  it('counts a code file moved into docs/ as code, when only the latest push moves it', () => {
+    const s = scenario();
+    s.git('checkout', '-q', 'pr');
+    s.git('mv', 'src/game.ts', 'docs/game.ts');
+    s.git('commit', '-q', '-m', 'move');
+    const head = s.git('rev-parse', 'HEAD');
+    s.git('checkout', '-q', 'main');
+    s.git('reset', '-q', '--hard', s.tip);
+    s.git('merge', '-q', '--no-ff', '-m', 'merge', 'pr');
+    const inputs = prInputs(s, { BEFORE: s.p2, AFTER: head, PR_HEAD: head });
+
+    const r = runScript(s, inputs, greenFixture(s));
+
+    expect(r.out.code).toBe('true');
+    expect(r.stdout).toContain('the push changes more than docs');
+    expect(r.ghCalls).toEqual([]);
+  });
+
   it.each(['opened', 'reopened'])('runs the journeys on action %s', (action) => {
     const s = scenario();
     const r = runScript(s, prInputs(s, { ACTION: action }), greenFixture(s));
@@ -408,7 +442,7 @@ describe('ci-changes.sh, pull request pushes', () => {
     const s = scenario({ p2: { '::warning::boom.ts': 'z' } });
     const r = runScript(s, prInputs(s), greenFixture(s));
     expect(r.out.code).toBe('true');
-    expect(r.stdout.split('\n')).toContain('  ::warning::boom.ts');
+    expect(r.stdout.split('\n')).toContain('- ::warning::boom.ts');
     expect(r.stdout.split('\n').some((l) => l.startsWith('::'))).toBe(false);
   });
 });

@@ -13,11 +13,15 @@ const executablePath = process.env.E2E_CHROME;
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
-  // On so that CI shards split by test, not by file, and balance evenly. workers: 1 keeps one test
-  // at a time on each runner, so the timing margins hold. Every journey must stand alone, because
+  // On so that CI shards split by test, not by file. The shard weights in ci.yml balance their run
+  // times. workers: 1 keeps one test at a time on each runner, so the timing margins hold. Every journey must stand alone, because
   // tests in a file can land on different shards (docs/decisions/0011-parallel-ci-tests.md).
   fullyParallel: true,
   workers: 1,
+  // A committed test.only would leave every other journey out of a green run.
+  forbidOnly: !!process.env.CI,
+  // Keeps commit names, emails and the diff out of the reports that CI uploads.
+  captureGitInfo: { commit: false, diff: false },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['blob']] : 'list',
   use: {

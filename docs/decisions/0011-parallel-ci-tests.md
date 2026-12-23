@@ -8,7 +8,8 @@ shards and their extra CI minutes on 2026-12-17. Amended the same day to shard b
 2026-12-21 by the user's request to skip them when only the PR description changes. Four shards
 since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). Amended again on
 2026-12-21 (second amendment, accepted) by the user's request that a docs-only push to a PR
-doesn't rerun the journeys. See the amendments and notes at the end.
+doesn't rerun the journeys. A third amendment (2026-12-23) balances the shards by time and
+closes the gap in the gate for a normal cancel. See the amendments and notes at the end.
 
 ## Context
 
@@ -121,6 +122,9 @@ start the production server. Not worth it. Revisit if the build grows past about
   - Last step, always: fail unless `needs.e2e-shard.result` is `success`.
 - On a green run the gate does nothing but the final check, so it costs a minute at most.
 
+Note (2026-12-23): the third amendment changes the gate. It always runs, a script decides the
+result, and the reports are merged only after a failed shard.
+
 The gate keeps the check name `e2e`, so anything that refers to it (the "Protect main" ruleset,
 the PR checks list people are used to) doesn't change. Matrix jobs report as `e2e-shard (1, 3)`
 and so on, which are awkward to require.
@@ -156,7 +160,8 @@ are checked in one run of `pnpm test:coverage`.
 
 `pnpm test:e2e` is unchanged: one worker, all projects, `list` reporter. A builder can run one
 shard locally with `pnpm test:e2e --shard=2/4` to reproduce a CI shard. It holds the same tests as
-CI shard 2 as long as the test list is the same.
+CI shard 2 as long as the test list is the same and, since the third amendment,
+`PWTEST_SHARD_WEIGHTS` has the value in `ci.yml`.
 
 ### Branch protection
 
@@ -166,19 +171,22 @@ went public on 2026-12-21.
 
 - Every change needs a pull request, merged by squash. No approval is required, because the only
   maintainer can't approve their own PR.
-- `check`, `e2e` and `pr-title` must pass, and only GitHub Actions can report them. `e2e` is the gate
-  job, so the name doesn't change with the shard count.
+- `check`, `e2e` and `pr-title` must pass, and only GitHub Actions can report them. `e2e` is the
+  gate job, so the name doesn't change with the shard count.
 - A PR doesn't have to be up to date with `main`, which would rerun the journeys after every merge.
 - Force pushes to `main` and deleting it are blocked.
 - Nobody can bypass the rules, the owner included.
 
 Green checks on a PR from a fork prove less. The fork's own copy of the workflows runs, so it can
-make all three pass. Read any workflow change in a fork PR before merging it. The weekly TypeScript
-watch also has a job named `check`, which someone with write access could run on a PR's branch. Renaming it
-is in docs/STATUS.md.
+make all three pass. Before merging a fork PR, read any change to the files that decide what runs:
+`.github/`, `scripts/` (above all `ci-changes.sh`, `e2e-gate.sh` and their tests),
+`playwright.config.ts`, `vitest.config.ts` and the scripts in `package.json`.
 
-Renaming one of the three jobs needs the ruleset changed too, or every PR waits for a check that never
-runs.
+No other workflow may have a job with one of these names, or it could answer for the required check.
+The weekly TypeScript watch had a job named `check` until the third amendment renamed it to `watch`.
+
+Renaming one of the three jobs needs the ruleset changed too, or every PR waits for a check that
+never runs.
 
 ## Consequences
 
@@ -190,8 +198,9 @@ runs.
   out of the monthly allowance.
 - Editing a PR description starts a new run (the `edited` trigger, there before this ADR), and
   that now means three shards instead of one job. Fixed by the 2026-12-21 amendment.
-- `e2e` is a required check since 2026-12-23. A gate that was skipped because the whole run was
-  cancelled counts as passing in GitHub. That gap is open (docs/STATUS.md, CI and build).
+- `e2e` is a required check since 2026-12-23. A gate that is skipped because the whole run was
+  cancelled counts as passing in GitHub. The third amendment closes that gap for a normal
+  cancel. A forced cancel is still open.
 - A failure report is one merged HTML report, as now, plus a blob artifact per shard for a day.
 - Every journey must stand alone, because tests from one file can run on different runners. None
   depends on another today (checked above). A new journey that needs an earlier one's state fails
@@ -303,7 +312,8 @@ on Markdown and the em and en dash check.
   and the game never loads them.
 - A change to `.github/workflows` always runs the journeys, so a broken workflow shows on its PR.
 - The earlier consequence about a cancelled run still holds: a gate skipped by a cancelled run
-  counts as passing in GitHub. The new skip path is inside the gate, so it adds no gap.
+  counts as passing in GitHub. The new skip path is inside the gate, so it adds no gap. (The third
+  amendment closed this one for a normal cancel.)
 - A new folder that holds no code (for example design notes outside `docs/`) runs the journeys
   until it is added to the list. Add it here and in `ci.yml` together.
 
@@ -777,3 +787,214 @@ Acceptance check, with run links in the PR description:
 8. Edit the PR description: `pr-title` green with the new `run-name` format. Retarget to a
    throwaway branch: the guard still fails as before. Retarget back and close and reopen.
 9. After the merge, a push to `main` runs as today (`CI, base main`, push range).
+
+## Amendment 2026-12-23 (third): balanced shards and a gate that survives a cancelled run
+
+Status: accepted (2026-12-23, by the user). The user picked the "CI and build" items of
+docs/STATUS.md as the next task, and approved the plan and its workflow edits. Built in PR #48. The
+figures are under Results.
+
+### Context
+
+Shard 1 took 13.9 and 14.0 minutes on two full runs in a row, over the 12 minute trigger in
+ADR 0014. On the second (run 51267632452, PR #47) the four shards had 13.3, 11.5, 5.9 and 6.7
+minutes of tests, 37.4 in all. An even split over four is 9.4. Set-up adds under a minute to each.
+
+Playwright gives each shard an equal count of tests, taken in order: project by project, then file
+by file. The `gameplay` journeys come first and are the slow ones (25.3 of the 37.4 minutes), so
+they fill shards 1 and 2.
+
+The gate had a separate fault. It was skipped when the whole run was cancelled, and GitHub counts a
+skipped required check as passing (Consequences, above).
+
+### Options for the split
+
+The times are estimates from that run, using the average time of a journey in each file. All of
+them are test time only, for the slowest shard.
+
+| Option                                                    | Jobs | Slowest  | A new spec                                           | Against                                                                                                |
+| --------------------------------------------------------- | ---- | -------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 1. No change                                              | 4    | 13.3 min | Always runs                                          | Over the trigger                                                                                       |
+| 2. More shards, equal counts                              | 5    | 10.7 min | Always runs                                          | Still uneven, and one more job                                                                         |
+|                                                           | 6    | 9.1 min  | Always runs                                          | Two more jobs for what four can nearly do                                                              |
+| 3. Phone projects first in the config                     | 4    | 13.6 min | Always runs                                          | Moves the same block of slow journeys to shard 3                                                       |
+| 4. Split by project: `gameplay` in three, the rest in one | 4    | 12.1 min | Always runs. A new project is left out until listed  | The phone and production journeys alone are 12.1 min. Splitting them gives 5 jobs and about 9.8 min    |
+| 5. Our own list of files for each job                     | 4    | 9.6 min  | Left out unless one job runs "everything not listed" | A list, a script and tests to keep. File names need care, because `king.spec` matches `touch-king` too |
+| 6. Playwright's shard weights (chosen)                    | 4    | 9.4 min  | Always runs                                          | `PWTEST_SHARD_WEIGHTS` is undocumented. The numbers drift as journeys are added                        |
+
+### Decision: weighted shards
+
+`e2e-shard` keeps four jobs and `--shard=N/4`, and its test step sets:
+
+```yaml
+env:
+  PWTEST_SHARD_WEIGHTS: '40:41:68:81'
+```
+
+The weights are test counts, 230 in all, skipped ones included. With each journey's own time from
+that run, the shards have 9.2, 9.5, 9.2 and 9.4 minutes of tests, so the slowest is 9.5. The 9.4 in
+the table above came from the average for each file. A slow journey near a boundary can move a shard
+by up to a minute.
+
+- **Nothing can be left out.** Playwright's own code cuts one ordered list at three points, whatever
+  the weights are, so every test lands in exactly one shard. A new journey moves the cuts a little.
+- **It fails safe.** The wrong number of weights stops every shard with an error. If a later
+  Playwright drops the setting, the split goes back to equal counts: slower, but complete.
+- **Checked** in the code of Playwright 1.66.1, the version in the lockfile (`filterForShard` in its
+  runner and the option in its CLI). The docs don't mention the setting, so `check` runs
+  `pnpm check:shards` on every run. It compares the shard lists with the full list and fails when a
+  test is in no shard or in two (PR #48 review, tests #3). It only lists tests and took 3.8 s
+  locally. Playwright leaves tests that are always skipped out of the count, but CI counted
+  our 8 skipped journeys (58, 58, 57 and 57 in run 51267632452), so 230 is right. If a later version
+  drops the setting for good, use option 5, with one job that runs everything not listed.
+- **Reports don't change.** The blob names, the merge and the check name `e2e` stay.
+- **Upkeep.** The trigger stays: a shard over 12 minutes on two runs in a row. The first answer is
+  now new weights, from several runs' times. A fifth shard stays the user's decision (ADR 0014).
+- **Not tuned further yet (2026-12-23, PR #48 review, perf #2, #3).** A fit over four full runs (888
+  timings) can't separate a runner's speed from what its shard holds. The fit says shard 4 is the
+  heaviest, and the raw times said shard 3. A fifth run made both point to shard 4 (Results, below).
+  New weights come with the next change that needs a full run anyway, or at the trigger. New `gameplay` journeys
+  push slow ones towards shard 3.
+
+`pnpm test:e2e --shard=2/4` on a laptop matches CI's shard 2 only with the same variable set.
+
+### Decision: the gate always reports
+
+The `e2e` job gets `if: ${{ always() }}`. The decision moves to `scripts/e2e-gate.sh`, tested like
+`ci-changes.sh`, with inputs through `env` only. It is green in two cases and red in all others:
+
+| `changes`                             | `e2e-shard`                   | Gate  |
+| ------------------------------------- | ----------------------------- | ----- |
+| success, `code=true`                  | success                       | Green |
+| success, `code=false`                 | skipped                       | Green |
+| success, `code=true`                  | failure, cancelled or skipped | Red   |
+| failure, cancelled or skipped         | anything                      | Red   |
+| anything with a missing or odd output | anything                      | Red   |
+
+- The script also reads why the journeys were skipped. `code=true` with a reason is red, and so is
+  `code=false` without a known one. `incremental` needs an `https` link to the earlier run.
+- The old gate didn't read the result of `changes` itself, so a `changes` job that failed after it
+  wrote `code=false` would have passed. The script needs both.
+- `scripts/e2e-gate.test.mjs` tests the script, its use in `ci.yml`, and that it accepts every
+  decision `ci-changes.sh` can write.
+- The gate now checks out the repo on every run, because the decision is in a file. If the checkout
+  fails, the script is missing and the job is red. The checkout and the decision steps carry
+  `if: always()`, so a cancelled run can't skip them.
+- The steps that merge the report run only when `needs.e2e-shard.result == 'failure'`. After a
+  cancelled run there is nothing worth merging, and a new run on the same branch waits until the old
+  one has ended. The plan had `!cancelled()` here, which didn't work: the `e2e` job starts after the
+  cancel, so the steps still ran and the merge failed (runs 51309153706 and 51309712700). The gate
+  was red both times.
+- A shard that hits its 20 minute limit may count as cancelled, and then there is no merged report.
+  That is accepted.
+- Keeping the decision inline was the alternative: no checkout, but no test can run it.
+- `check` and `pr-title` don't depend on another job, so a cancelled run leaves them cancelled, not
+  skipped (seen for `check`, see Results).
+
+**Looked up in GitHub's docs (2026-12-23):** a job and its steps with `always()` keep going when a
+run is cancelled. A required check passes with `success`, `skipped` or `neutral`, so a cancelled one
+blocks the merge and a skipped one doesn't, which was the gap. Only the newest run of a workflow
+counts for a commit. The proof below tests the first and the last.
+
+**What stays open:** a forced cancel, which takes write access, may still skip the gate, and a
+skipped gate counts as passing. It is untested (docs/STATUS.md, CI and build). Don't merge a commit
+whose run was force cancelled until a new run is green.
+
+### Decision: lint the workflows and shell scripts
+
+`check` gets one step that runs actionlint on `.github/workflows` and shellcheck on `scripts/*.sh`.
+actionlint also passes the workflows' `run:` blocks to shellcheck.
+
+- Both are release binaries at an exact version, downloaded with `curl --fail --retry 3` from their
+  GitHub releases. Their SHA-256 values are written in `ci.yml`, and
+  `sha256sum --check --strict` runs before anything is unpacked. No new action, no secret and no
+  new permission.
+- actionlint 1.7.12, `actionlint_1.7.12_linux_amd64.tar.gz`:
+  `8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8`. shellcheck 0.12.0,
+  `shellcheck-v0.12.0.linux.x86_64.tar.gz`:
+  `11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e`. Both are the digests GitHub
+  shows for the release files (2026-12-23). They prove the file never changes later, not who built
+  it.
+- A container image was the alternative. ADR 0015 bans `docker` calls in repo files.
+- Dependabot doesn't update these two, so a new version is a change by hand.
+- The first run found nothing, so the step stayed in this PR.
+
+### The other items
+
+| Item                                      | When             | Why                                                                                                                                                                                                               |
+| ----------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two old comments in `ci.yml`              | This PR          | The same lines change                                                                                                                                                                                             |
+| Job `check` in `typescript-7-watch.yml`   | This PR          | Renamed to `watch`. No rule needs its name                                                                                                                                                                        |
+| Per-PR coverage check                     | Closed           | `vitest.config.ts` asks for 100% on every file it counts, new ones included, so the 90% and 85% for new code are already met. Scenes and art aren't gated by that table. Reopen it if a threshold is ever lowered |
+| Slow-frame job                            | Own PR           | After the test-only PR that makes every spec honour `E2E_FRAME_MS`. It should use that and not `E2E_CPU_THROTTLE`, which barely changes the frame time (`tests/e2e/helpers.ts`)                                   |
+| Headers missing from `production.spec.ts` | The test-only PR | A test change with its own review, not CI                                                                                                                                                                         |
+| pnpm major                                | Own PR           | Changes the lockfile, the Dockerfile and what Cloudflare builds with                                                                                                                                              |
+| `_headers` on a 404                       | Own docs change  | Cloudflare's headers page for Workers static assets doesn't say (checked 2026-12-23), so it stays open. It has nothing to do with CI                                                                              |
+| Bundle check for other file types         | Waits            | Until CSS or a file in `public/` ships                                                                                                                                                                            |
+| Digest for the pen-test image             | Waits            | Until a pen test after a Playwright bump. Before that, each bump would need a new digest by hand for no gain                                                                                                      |
+| CODEOWNERS                                | Waits            | Until there is a second maintainer                                                                                                                                                                                |
+
+### Build brief
+
+One PR from `main`, branch `ci/rebalance-and-gate`, title
+`ci: balance the shards and fail the gate on a cancelled run`. L1 to L4 all touch `ci.yml`, so one
+builder does them in order and pushes once. Workflow edits are on the ask list.
+
+| Step | Owner                                          | Files                                                                                                                        | Acceptance check                                                                                                                                                                                |
+| ---- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L0   | Main session                                   | None                                                                                                                         | The look-ups are answered, and the versions and SHA-256 values for L4 are recorded. The user says yes to the plan                                                                               |
+| L1   | `game-dev`, with the user's yes                | `.github/workflows/ci.yml`                                                                                                   | With the weights set, `playwright test --list --shard=N/4` gives 40, 41, 68 and 81 tests. The four lists together equal the full list, with no test twice                                       |
+| L2   | `game-dev`, then `test-writer`. The user's yes | `scripts/e2e-gate.sh`, `scripts/e2e-gate.test.mjs`, `.github/workflows/ci.yml`, `scripts/README.md`                          | Unit tests cover every row of the gate table, with empty and unknown values, and that `ci.yml` uses `always()`, passes both results and calls the script. Making any red row green fails a test |
+| L3   | `game-dev`, with the user's yes                | `.github/workflows/ci.yml`, `.github/workflows/typescript-7-watch.yml`                                                       | The shard time comment has the new figures, the gate comment names the ruleset, and only `ci.yml` has a job named `check`                                                                       |
+| L4   | `game-dev`, with the user's yes                | `.github/workflows/ci.yml`, and small fixes in `scripts/*.sh`                                                                | The step passes. Once by hand on the PR: a wrong hash fails it, and so does an unquoted variable in a script. Both are reverted                                                                 |
+| L5   | `architect`. Main session for `.claude/`       | `docs/spec/deployment.md`, this ADR, `docs/STATUS.md`, `.claude/rules/testing.md` (the line about the per-PR coverage check) | They match what was built and measured                                                                                                                                                          |
+| L6   | Main session                                   | None                                                                                                                         | The proof below, with run links in the PR description                                                                                                                                           |
+| L7   | Main session                                   | `docs/reviews/`                                                                                                              | `/review`, triage and `/spec-sync`                                                                                                                                                              |
+
+No journey is added. The change doesn't touch the game, its stored data or either input mode, and
+docs/spec/privacy.md is unaffected.
+
+**Proof on the PR (L6):**
+
+1. A full run is green. The slowest shard has at most 11 minutes of tests, and the passed and
+   skipped counts of the four shards add up to the full list.
+2. Push a small code commit and cancel its run by hand while the shards run. `e2e` ends red, not
+   skipped, its log says the shards were cancelled, and the PR can't be merged.
+3. Rerun, and while the shards run, close and reopen the PR. The old run's `e2e` is red. When the
+   new run is green on the same commit, the PR can be merged. If the old red check still blocks it,
+   stop and go back to the architect.
+4. Push a docs-only commit after a green run. The shards are skipped and `e2e` is green.
+5. After the merge, the run on `main` is green.
+
+A failed `changes` job is covered by the unit tests only.
+
+### Results (PR #48, 2026-12-23)
+
+**Shards.** Whole job times in minutes, with the time spent on tests in brackets:
+
+| Run                                            | Shard 1   | Shard 2   | Shard 3     | Shard 4     |
+| ---------------------------------------------- | --------- | --------- | ----------- | ----------- |
+| `main` at 153d63e, equal counts                | 10.7      | 10.1      | 8.8         | 5.8         |
+| 51306148400 at 1b21c61, the first with weights | 8.3 (7.9) | 9.7 (9.2) | 10.5 (10.1) | 9.6 (9.2)   |
+| 51311025636 at 854e09c, weights                | 6.2 (5.9) | 6.3 (5.9) | 8.1 (7.7)   | 8 (7.7)     |
+| 51316745130 at 03addb9, weights                | 8 (7.6)   | 7.6 (7.2) | 10.5 (10.0) | 13.4 (13.0) |
+
+All three weighted runs had 222 passed, 8 skipped and 0 failed. The shards hold 40, 41, 68 and 81
+tests, checked by `pnpm check:shards`, which took 5 s on CI.
+
+Two of the three runs met the 11 minute limit. In the third, shard 4 took 13.0 minutes of tests. Most
+of that was a slow runner: half its journeys ran at least 1.67 times as long as in the run before, and
+nearly all were slower by a similar amount. The weights add to it. Over the three runs the shards averaged 7.0,
+7.3, 9.0 and 9.7 minutes, so shards 3 and 4 still hold too much. It is one run over 12 minutes, and
+the trigger is two in a row. The next new weights should take tests from shard 4 first.
+
+**Gate.** Run 51310463532 at 854e09c was cancelled by hand after `check` had passed. `e2e` ended as
+a failure, not skipped, and it alone blocked the PR. In its rerun, closing and reopening the PR
+cancelled the run: `e2e` was a failure again and `check` was cancelled. The new run on the same
+commit (51311025636) passed, and the PR could then be merged, so the old red check doesn't count. A
+docs-only push after it (run 51313161492 at 9707e14) passed with the shards skipped.
+
+**Linters.** No findings on the first run. A planted unquoted variable (run 51309153706) and a wrong
+hash (run 51309712700) each failed `check`. Both were reverted.
+
+**Still to add:** proof step 5, the run on `main` after the merge.

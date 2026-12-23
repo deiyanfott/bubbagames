@@ -42,7 +42,7 @@ reports drift.
 | `wrangler.jsonc`               | Cloudflare Worker settings (serves `dist`)                                                 |
 | `src/test-support/`            | Unit test fakes: storage, canvas, and `fake-boss-host.ts` to run the real `Boss`           |
 | `tests/e2e/`                   | Playwright journeys (King Karrot: `king`, `touch-king`) and production header checks       |
-| `scripts/`                     | CI helpers: bundle size check and budget, `ci-changes.sh` (the e2e skip decision)          |
+| `scripts/`                     | CI helpers: bundle size check, `ci-changes.sh` (e2e skip), `e2e-gate.sh` (e2e result)      |
 | `docker/pen-test/`             | Container for `pen-tester` and agents' journeys (`.dockerignore` is an allow list)         |
 | `docs/spec/`                   | Source of truth: game design, controls, privacy, deployment                                |
 | `docs/decisions/`              | ADRs. Read before changing a decided approach                                              |

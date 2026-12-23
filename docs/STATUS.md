@@ -5,34 +5,34 @@ Palace, Coral Reef, Mossvine Wilds, Sugarplum Peaks), played in any order from m
 King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/deployment.md):
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45.
-**On `main`** (at 043232a): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
-the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33) and the docs-only e2e skip
-(ADR 0011, second amendment, #40).
-**This phase:** agents run the local journeys in the pen-test container (ADR 0015, accepted
-2026-12-23), on `test/container-trial`.
+**On `main`** (at 153d63e): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
+journeys in (ADR 0015, #47), and the docs-only e2e skip (ADR 0011, second amendment, #40).
+**This phase:** balanced CI shards and a gate that survives a cancelled run (ADR 0011, third
+amendment, accepted 2026-12-23), on `ci/rebalance-and-gate` (#48).
 
-## Local journeys in a container (ADR 0015)
+## Balanced shards and the gate (ADR 0011, third amendment)
 
-Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
+Details, files and acceptance checks: the amendment's build brief. The user said go on 2026-12-23.
 
-- [x] User: approve the spike's `docker` commands for `qa-tester`, one host frame rate run and
-      the temporary comment that times a rebuild (2026-12-23).
-- [x] J1 spike (`qa-tester`, 2026-12-23). Speed, memory and rebuild time pass. One journey
-      failed because of the container's font.
-- [x] J1b that journey's tap point no longer depends on the font (4a77d3f). The recheck in the
-      container passed: 10 of 10, then the full suite with no failures.
-- [x] J2 all results are in ADR 0015 and every go rule passes. The user said go on 2026-12-23,
-      with two shards of one run side by side.
-- [x] J3 image label in `docker/pen-test/Dockerfile` (`game-dev`).
-- [x] J4 guard pattern for the clean-up command, with hook tests (main session).
-- [x] J5 agent rules and `CLAUDE.md` (main session).
-- [x] J6 `README.md` (`game-dev`).
-- [x] J7 `docs/spec/deployment.md`, the `codebase-overview` skill and this file (`architect`).
-- [x] J8 check the instructions by following only `testing.md` (`qa-tester`).
-- [x] J9 review and triage are done, without `pen-tester`, because no file the game ships with
-      changed. Fix steps K1 to K4, K6 and K7 are built, and the user moved K8 to the `fix(claude)`
-      PR (docs/reviews/2026-12-23-container-trial-fixes.md). `/spec-sync` found
-      nothing to fix (K5).
+- [x] L0 look-ups, tool versions and hashes (main session), and the user's yes to the plan and its
+      workflow edits (2026-12-23).
+- [x] L1 shard weights (`game-dev`). The slowest shard took 10.5, 8.1 and 13.4 min on
+      the first three runs. The last was mostly a slow runner. Over 12 min on two runs in a row
+      means new weights.
+- [x] L2 the `e2e` gate always reports, and its decision is in a tested script (`game-dev`, then
+      `test-writer`). From the PR #19 review and the PR #47 review, sec #8.
+- [x] L3 two old comments in `ci.yml`, and the job `check` in `typescript-7-watch.yml` renamed
+      (`game-dev`). PR #45 review, perf #1, and PR #47 review, code #9, sec #9.
+- [x] L4 actionlint and shellcheck in `check`, pinned and checked by hash (`game-dev`). PR #40
+      review, tests #5.
+- [x] L5 specs, this file and the coverage line in `testing.md` (`architect`, and the main session
+      for `.claude/`).
+- [x] L6 proof on the PR, with a run cancelled by hand and a PR closed and reopened (main
+      session).
+- [x] L7 `/review`, triage, the fixes (steps M1 to M5 in
+      docs/reviews/2026-12-23-ci-rebalance-and-gate-fixes.md) and `/spec-sync`. Left: the run on
+      `main` after the merge.
 
 ## Open items
 
@@ -71,7 +71,7 @@ Each item names the review or PR it came from. Finished work is under Finished p
       re-review).
 - [ ] `tests/e2e/production.spec.ts` doesn't check the COOP and CORP headers or `connect-src`,
       which docs/spec/deployment.md lists. Of the CSP it checks only `default-src`, `script-src`
-      and `frame-ancestors` (spec sync before the PR #8 merge).
+      and `frame-ancestors` (spec sync before the PR #8 merge). In the test-only PR above.
 
 ### Performance and clean-up
 
@@ -98,6 +98,9 @@ Each item names the review or PR it came from. Finished work is under Finished p
       #18 review).
 - [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect
       (PR #8 re-review).
+- [ ] Two hero descriptions in `src/constants.ts`, with the user's yes to the wording. Santa is
+      "the slowest", but Penguin and Mermaid are just as slow on land. Mermaid's leaves out the
+      Coral Reef, where she is as fast as in the lakes (spec sync, 2026-12-23).
 - [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code
       places it on levels 3 and 5 (spec sync before the PR #8 merge).
 - [ ] Run spec sync on `main` once, after the docs tidy and the code comment above, to confirm
@@ -138,35 +141,27 @@ Each item names the review or PR it came from. Finished work is under Finished p
       (sec #4).
 - [ ] Before the next pen test: a pre-flight check that the image holds the current source,
       because other agents' builds move the same tag (PR #47 review, sec #7).
-- [x] The `codebase-overview` skill describes `useWorldArt`, for all of a world's art, instead
-      of the art before W1 (left over from #29, fixed 2026-12-23 with ADR 0015 step J7).
 
 ### CI and build
 
-- [ ] With the next CI change: the comment in `.github/workflows/ci.yml` gives 6.6 min as the
-      slowest shard. Shard 1 has since taken 14.2, 9.4, 11.4, 9.6, 10.5, 13.9 and 14.0 min (the
-      last two on `main` at 043232a and PR #47 at d16db1d). That is over 12 min twice in a row, so
-      look at the shard count or the split again (ADR 0014, PR #45 review, perf #1, and PR #47
-      review, perf #6). In PR #47's run, shard 2 took 12.1 min, and 3 and 4 about 7. The comment on the `e2e` job says "a future
-      ruleset", and the ruleset exists (code #9).
-- [ ] With the next CI change: rename the `check` job in `typescript-7-watch.yml`, because
-      `check` is a required check in `ci.yml` (PR #47 review, sec #9).
-- [ ] A manual or nightly CI job running candy and forest journeys with `E2E_CPU_THROTTLE=80`
-      (PR #39 review, tests #9).
-- [ ] Run actionlint and shellcheck in the `check` job, with a pinned binary or image and no
-      new third-party action. shellcheck also covers `scripts/ci-changes.sh`, which actionlint
-      doesn't read (PR #40 review, tests #5).
-- [ ] Add the per-PR coverage check for new code (90% lines, 85% branches,
-      `.claude/rules/testing.md`).
-- [ ] `e2e` is a required check now, and a gate skipped because the whole run was cancelled counts
-      as passing in GitHub. Cancelling a run by hand takes write access, but closing and
-      reopening a PR also cancels its run on the same commit, and the PR's author can do that.
-      Not checked: whether the old gate counts until the new one reports. Merging still takes
-      write access. Run the gate with `if: always()` and fail it unless the shards passed or
-      `code=false` (PR #19 review, ADR 0011, and PR #47 review, sec #8).
-- [ ] CODEOWNERS for `.github/`, because a fork PR runs its own copy of the workflows. Only once
-      there is a second maintainer: GitHub doesn't let an author approve their own PR. Until then,
-      read any workflow change in a fork PR before merging it (PR #38 review, security #5).
+The shards, the gate, the workflow lint and the renamed job are steps L1 to L4 above. Reasons for
+the timing of the rest: ADR 0011, third amendment, The other items.
+
+- [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy
+      and forest journeys on slow frames, with `E2E_FRAME_MS=66` and not `E2E_CPU_THROTTLE`,
+      which barely changes the frame time (PR #39 review, tests #9).
+- [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
+      as passing. Until then, don't merge a commit whose run was force cancelled before a new run
+      is green (PR #48 review, sec #3).
+- [ ] New shard weights with the next change that needs a full run anyway, or when a shard passes
+      12 min on two runs in a row (it did once, 13.4 min). Shard 4 holds too much and shards 1 and 2
+      too little (ADR 0011, PR #48 review,
+      perf #2, #3).
+- [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
+      because a fork PR runs its own copy of them. Only once there is a second maintainer: GitHub
+      doesn't let an author approve their own PR. Until then, read any change to the files listed
+      in ADR 0011, Branch protection, before merging a fork PR (PR #38 review, security #5, and
+      PR #48 review, sec #2).
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag, before the next pen
@@ -176,8 +171,11 @@ Each item names the review or PR it came from. Finished work is under Finished p
       lockfile.
 - [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
-      Docs only, never a probe of the live site. If they don't apply, decide on
-      `not_found_handling` in its own PR (PR #32 review, sec #1).
+      Cloudflare's headers page for Workers static assets doesn't say either way (checked
+      2026-12-23). Docs only, never a probe of the live site. If they don't apply, decide on
+      `not_found_handling` in its own PR (PR #32 review, sec #1). With the answer, correct "every
+      response" in the comments of `public/_headers` and `wrangler.jsonc` (PR #48 review, code
+      #3).
 
 ### Needs its own plan
 
@@ -266,6 +264,14 @@ Open questions:
       down?
 
 ## Finished phases
+
+### Local journeys in a container (`test/container-trial`)
+
+Merged as #47 (153d63e). Agents run journeys, browser scripts and screenshots in the pen-test
+container, and two shards of one run may go side by side. Steps J1 to J9, the spike's figures and
+the user's go are in ADR 0015, the commands are in `.claude/rules/container-journeys.md`, and the
+review steps K1 to K8 are in docs/reviews/2026-12-23-container-trial-fixes.md. K8, the stricter
+`docker` check, is still open under Claude setup and hooks.
 
 ### Docs tidy (2026-12-23)
 
