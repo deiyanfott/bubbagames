@@ -18,7 +18,15 @@ import { log } from '../log';
 import { clearProgress, loadProgress, saveProgress } from '../save';
 import { gameOverChoices } from '../game/map-select';
 import type { GameOverChoice } from '../game/map-select';
-import { freshKey, keyboardOf, keysLabel, loadBindings, moveLabel } from '../controls';
+import {
+  freshKey,
+  keyName,
+  keyboardOf,
+  keysLabel,
+  loadBindings,
+  moveLabel,
+  pauseQuitKey,
+} from '../controls';
 import { sfx } from '../sfx';
 import { gameSceneOf } from './GameScene';
 import { tapZone } from '../ui/tap';
@@ -876,7 +884,9 @@ export class PauseScene extends Phaser.Scene {
       this.scene.start('Title');
     };
     const b = loadBindings();
-    const quitKey = [...b.pause, ...b.mute].includes(C.X) ? C.BACKSPACE : C.X;
+    const quitKey = pauseQuitKey(b);
+    // The hint spells Backspace out, where the Controls screen's cells need the short name.
+    const quitName = quitKey === C.BACKSPACE ? 'BACKSPACE' : keyName(quitKey);
     // Only the drawing differs by mode. A keyboard paired with a phone or tablet gets the same keys.
     let drawSound: () => void;
     const toggleSound = () => {
@@ -892,7 +902,7 @@ export class PauseScene extends Phaser.Scene {
       const sound = this.add.text(W / 2, H / 2 + 50, '', style(18)).setOrigin(0.5);
       drawSound = () =>
         sound.setText(
-          `${keysLabel(b, 'pause')} - RESUME     ${keysLabel(b, 'mute')} - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     ${quitKey === C.X ? 'X' : 'BACKSPACE'} - QUIT TO TITLE`,
+          `${keysLabel(b, 'pause')} - RESUME     ${keysLabel(b, 'mute')} - SOUND ${sfx.isMuted() ? 'OFF' : 'ON'}     ${quitName} - QUIT TO TITLE`,
         );
     }
     drawSound();

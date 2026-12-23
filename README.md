@@ -48,15 +48,15 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
 Defaults are below. Players can change any of them (two keys per action) on the **Controls** screen from the title menu. Their choice is saved in this browser only.
 
-| Action                     | Default keys                                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Move                       | Left/Right arrows or A / D                                                                              |
-| Jump / swim                | Space or Up arrow                                                                                       |
-| Attack (hold to repeat)    | Q or Shift                                                                                              |
-| Aim upward while attacking | Hold W                                                                                                  |
-| Special move               | E or M                                                                                                  |
-| Pause                      | P (Esc always pauses too. While paused, X quits to title, or Backspace if X is your pause or sound key) |
-| Sound on/off               | N                                                                                                       |
+| Action                     | Default keys                                                                                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Move                       | Left/Right arrows or A / D                                                                                                                                                                |
+| Jump / swim                | Space or Up arrow                                                                                                                                                                         |
+| Attack (hold to repeat)    | Q or Shift                                                                                                                                                                                |
+| Aim upward while attacking | Hold W                                                                                                                                                                                    |
+| Special move               | E or M                                                                                                                                                                                    |
+| Pause                      | P (Esc always pauses too. While paused, X quits to title. If X is your pause or sound key, the first of Backspace, Z, C and V that is neither quits instead, and the pause menu names it) |
+| Sound on/off               | N                                                                                                                                                                                         |
 
 Map select: the arrow keys or WASD move between the cards, Enter or Space starts the chosen world and Esc goes back (to hero select during a new game, to the title otherwise). On Game Over, Up and Down (or W and S) choose TRY AGAIN, MAP SELECT or BACK TO TITLE, and Enter or Space confirms.
 

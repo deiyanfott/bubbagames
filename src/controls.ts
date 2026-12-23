@@ -102,8 +102,9 @@ export function keysLabel(b: Bindings, a: Action): string {
 const clone = (b: Bindings): Bindings => structuredClone(b);
 
 // When the browser won't save or remove the bindings, this copy keeps the player's choice until the
-// page is reloaded (docs/spec/controls.md). It is null while storage works, so a change made in
-// another tab is still picked up.
+// page is reloaded (docs/spec/controls.md). It covers failed writes and removals only, not a read
+// that fails after a write worked. It is null while storage works, so a change made in another tab
+// is still picked up.
 let visitBindings: Bindings | null = null;
 
 /** Logs why saved bindings were not used as they were. Key codes are never logged. */
@@ -111,6 +112,15 @@ function rejectBindings(reason: string) {
   log.warn('save', 'bindings reset', { reason });
 }
 
+/** Whether a value is a key code that can be bound: a whole number from 1 to 511. */
+function isKeyCode(k: unknown): k is number {
+  return typeof k === 'number' && Number.isInteger(k) && k > 0 && k < 512;
+}
+
+/**
+ * The player's key bindings, or the defaults for anything missing or unusable. Returns a copy, and
+ * the copy kept for this visit after a failed save or reset wins over storage.
+ */
 export function loadBindings(): Bindings {
   if (visitBindings) return clone(visitBindings);
   let raw: string | null;
@@ -144,15 +154,19 @@ export function loadBindings(): Bindings {
       continue;
     }
     const slots = v.map((k) => {
-      const ok = Number.isInteger(k) && (k as number) > 0 && (k as number) < 512;
-      if (ok && RESERVED.includes(k as number)) rejectBindings('reserved key');
-      return ok && !RESERVED.includes(k as number) ? (k as number) : null;
+      const ok = isKeyCode(k);
+      if (ok && RESERVED.includes(k)) rejectBindings('reserved key');
+      return ok && !RESERVED.includes(k) ? k : null;
     });
     if (slots.some((k) => k !== null)) out[id] = [slots[0], slots[1]];
   }
   return out;
 }
 
+/**
+ * Saves the bindings in this browser. If the browser won't save them, they still last until the page
+ * is reloaded.
+ */
 export function saveBindings(b: Bindings) {
   try {
     window.localStorage.setItem(STORE, JSON.stringify(b));
@@ -163,6 +177,10 @@ export function saveBindings(b: Bindings) {
   }
 }
 
+/**
+ * Removes the saved bindings and returns the defaults. If the browser won't remove them, the
+ * defaults still last until the page is reloaded.
+ */
 export function resetBindings(): Bindings {
   try {
     window.localStorage.removeItem(STORE);
@@ -176,10 +194,12 @@ export function resetBindings(): Bindings {
 
 /**
  * Put `code` in one slot. If another action already uses that key, the two swap keys,
- * so no key ever does two things. Returns an error message instead when the change
- * would leave another action with no key at all.
+ * so no key ever does two things. Returns an error message instead when the key can't be
+ * used or the change would leave another action with no key at all.
  */
 export function assignKey(b: Bindings, action: Action, slot: 0 | 1, code: number): string | null {
+  // A browser can report 0 for a key it has no code for. The next load would drop it.
+  if (!isKeyCode(code)) return "That key can't be used";
   if (RESERVED.includes(code)) return `${keyName(code)} can't be used`;
   const old = b[action][slot];
   // Check first, change second, so a refused change leaves everything as it was
@@ -204,6 +224,17 @@ export function clearKey(b: Bindings, action: Action, slot: 0 | 1): string | nul
   if (b[action][slot === 0 ? 1 : 0] === null) return 'Every action needs at least one key';
   b[action][slot] = null;
   return null;
+}
+
+/**
+ * The key that quits to the title from the pause menu: the first of X, Backspace, Z, C and V that
+ * is bound to neither pause nor sound, so one press never does two things there.
+ */
+export function pauseQuitKey(b: Bindings): number {
+  const taken = [...b.pause, ...b.mute];
+  // Pause and sound have four slots between them, so at least one of these five is always free.
+  const [quitKey] = [K.X, K.BACKSPACE, K.Z, K.C, K.V].filter((k) => !taken.includes(k));
+  return quitKey;
 }
 
 /**
