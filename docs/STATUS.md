@@ -10,8 +10,8 @@ beside the game in #49.
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
-**This phase:** hooks that work in zsh and don't raise false alarms, on `fix/claude-hooks`. Built,
-not reviewed yet.
+**This phase:** hooks that work in zsh and don't raise false alarms, on `fix/claude-hooks`. Built
+and reviewed. The fix list waits for the user.
 
 ## Hooks (`fix/claude-hooks`)
 
@@ -27,7 +27,10 @@ Owner of every step: the main session, because `.claude/**` edits need the user'
 - [x] U5 `reviewer-format.mjs`: read the delivered report, and reject an empty one
 - [x] U6 `stop-checks.mjs`: reuse a pass while no relevant file has changed
 - [x] U7 tests for `format.mjs`
-- [ ] U8 try each hook in a new session, `/review`, `/spec-sync` and the PR
+- [ ] U8 try each hook in a new session, `/review`, `/spec-sync` and the PR (draft #50). The review
+      is in (CONCERNS, docs/reviews/2026-12-23-fix-claude-hooks.md) and triaged: 21 fix now, 2 later,
+      5 won't fix. Steps V1 to V6 are in docs/reviews/2026-12-23-fix-claude-hooks-fix-list.md and
+      wait for the user's yes
 
 ## Open items
 
@@ -112,7 +115,13 @@ the hooks phase runs (user, 2026-12-23).
       goes here too (user, 2026-12-23, PR #47 review, sec #3, #5). Also try a hook
       that asks the user before a command runs outside the sandbox, except the container
       commands, `git` and `gh`. It needs the user's yes and a check that it prompts in auto mode
-      (sec #4).
+      (sec #4). It would also cover what `trim-output` doesn't recognise, such as `pnpm lint "src"`
+      (PR #50 review, sec #3).
+- [ ] `settings.json` allows `pnpm lint`, `test`, `test:hooks` and others with any flag. `--config`
+      runs a file, and `--output-file` can overwrite one under `.claude/`. Narrow the rules, and the
+      pattern in `trim-output.mjs` with them (PR #50 review, sec #2).
+- [ ] Add `*.pem`, `*.key` and `*.p8` to `.gitignore`, so that no key file is committed by accident
+      (PR #50 review, privacy note).
 - [ ] Before the next pen test: a pre-flight check that the image holds the current source,
       because other agents' builds move the same tag (PR #47 review, sec #7).
 

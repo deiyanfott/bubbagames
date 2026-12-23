@@ -137,10 +137,11 @@ Breaks: remove the quotes from `game-dev.md`. Point the search at an empty folde
 
 ### U5. `reviewer-format.mjs`
 
-**Finding the report.** Use `last_assistant_message` if it is a valid report. Otherwise use the
-message of the last `SubagentHandback` call in `agent_transcript_path`. Only a call after the last
-message to the agent counts, because an agent that is used again has its older reports in the same
-file. A tool result is not a message to the agent.
+**Finding the report.** Use the message of the last `SubagentHandback` call in
+`agent_transcript_path`, because that is what the caller gets. Without one, use
+`last_assistant_message`. Only a call after the last message to the agent counts, because an agent
+that is used again has its older reports in the same file. A tool result is not a message to the
+agent. (Corrected after the review, code #2. The first version had the order the other way round.)
 
 **When it can't tell:**
 
@@ -155,8 +156,9 @@ The last row is on purpose. A false alarm costs a whole second report, and the m
 every report anyway. If U1 shows the call can arrive in the file late, the hook tries again for up
 to one second first.
 
-**A valid report** has one `## Verdict:` line that starts with one of the three words and names no
-other, and a `## Findings` section with something in it. A table header and its line of dashes alone
+**A valid report** has one `## Verdict:` line that starts with one of the three words, and a
+`## Findings` section with something in it. A note after the word is fine, such as "PASS (was
+FAIL)". The template's list of all three is not. A table header and its line of dashes alone
 don't count. "No findings." does, and so does a row of dashes.
 
 The reason sent back asks the agent to deliver the report again with `SubagentHandback` if it has
@@ -236,6 +238,7 @@ No change to the hook. With stand-in `prettier` and `eslint` programs in a throw
 1. `pnpm test:hooks`, `pnpm lint` and `pnpm format:check` pass.
 2. Try each hook in a new session, as listed below.
 3. Run `/review` and triage it, then `/spec-sync`. No `pen-tester`: nothing here ships to the site.
+   The fix list is docs/reviews/2026-12-23-fix-claude-hooks-fix-list.md, steps V1 to V6.
 4. Open the PR. CI skips the journeys, because only `.claude/` and `docs/` change.
 
 ## Trying each hook before relying on it
@@ -244,13 +247,13 @@ A saved hook file works at once, in this session too, so each is tried as a copy
 whole `.claude/hooks` folder to the scratchpad, change the copy and pipe a made-up input into it.
 Then make the same edit in the repo, in one Edit call per hook, so no half-written file is live.
 
-| Hook              | Then see it work                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------------- |
-| `trim-output`     | `pnpm typecheck` in the Bash tool, sandbox on: output and exit 0. Then with a planted type error: not 0  |
-| `session-start`   | A new session shows the phase, its open steps and the counts                                             |
-| `reviewer-format` | One reviewer on a small diff ends without being sent back                                                |
-| `stop-checks`     | Two stops with one uncommitted `.ts` change: the second is quick. Then break a test: the stop is refused |
-| `format`          | Unchanged. An edit still comes back formatted                                                            |
+| Hook              | Then see it work                                                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trim-output`     | `pnpm typecheck` in the Bash tool, sandbox on: output and exit 0. Then with a planted type error: not 0                                                                          |
+| `session-start`   | A new session shows the phase, its open steps and the counts                                                                                                                     |
+| `reviewer-format` | One reviewer on a small diff ends without being sent back                                                                                                                        |
+| `stop-checks`     | Two stops with one uncommitted `.ts` change: the second is quick. Then break a test: the stop is refused. Then stop with a background agent at work: "skipped" (review, code #9) |
+| `format`          | Unchanged. An edit still comes back formatted                                                                                                                                    |
 
 ## Turning back
 
@@ -263,9 +266,15 @@ Then make the same edit in the repo, in one Edit call per hook, so no half-writt
 ## Risks
 
 - **Approved commands now run.** `trim-output` has approved these pnpm scripts all along, but in zsh
-  they failed at once. The list is the same, and it includes flags that write files, such as
-  `pnpm lint --fix`. One that asks to run outside the sandbox goes to the user.
-- **Output comes at the end,** as today. A command stopped by a time limit shows nothing.
-- **The transcript's format is not a promise.** If Claude Code changes it, `reviewer-format` warns
-  and lets reports through.
+  they failed at once. The list is the same. It takes flags that write files (`pnpm lint --fix`) and
+  flags that load and run a file (`--config`). For most scripts `settings.json` allows the same. For
+  `build` it allows only the plain command, so there the hook approves more than the settings do
+  (review, sec #1, #4). Step V1 of the fix list closes that. A command that asks to run outside the
+  sandbox goes to the user.
+- **Output comes at the end,** as today. A command stopped by a time limit shows nothing, and one in
+  the background looks as if it hangs (review, code #7, step V1).
+- **The transcript's format is not a promise.** At 79fcade the hook warns and lets reports through
+  only when no line is JSON. After any other change it would send every reviewer back once (review,
+  code #1). Step V3 makes it warn for an unknown shape too. A new name for the hand-over tool would
+  still send reviewers back.
 - **A stored pass can hide a flaky test** until a file changes. CI still runs it.
