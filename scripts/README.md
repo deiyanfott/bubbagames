@@ -17,6 +17,13 @@ is accepted. More than that goes back to the architect (ADR 0013, decision 6).
 `--assets=<dir>` and `--budget=<file>` point the check at other files. The tests use them. CI and
 `pnpm check:bundle` pass neither.
 
+## e2e-gate.sh
+
+The `e2e` job in `.github/workflows/ci.yml` runs it to decide the check's result. It is green when
+every shard passed, or when the `changes` job succeeded and said no code changed. Anything else,
+including a missing or unknown value, is red. The inputs are environment variables, listed at the
+top of the script (ADR 0011).
+
 ## check-docker-versions.mjs
 
 Run `pnpm check:docker`. It reads `docker/pen-test/Dockerfile` and fails when the Playwright tag in
