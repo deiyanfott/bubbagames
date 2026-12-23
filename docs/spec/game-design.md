@@ -34,6 +34,18 @@ a trench, broken ice, falling off the world) costs three hits' worth: 3, 6 or 9 
 the hero back on the last safe ground. Difficulty never changes damage (see Difficulty), so these
 numbers are the same on easy, normal and hard.
 
+A boss beaten while the hero is dying (a shot still in flight, for example) counts as a win, for
+every boss (user, 2026-12-22). The lost life stays deducted, but the hero doesn't respawn and Game
+Over doesn't show, even when it was the last life. The boss end runs on as usual, and the next
+world or arena starts with 3 lives as always.
+
+### Paused time
+
+Time spent paused, in a puzzle, in the gold switch or with the tab hidden doesn't count towards
+anything timed, in every world: power-ups, invulnerability, cooldowns, boss moves and the arena's
+items (user, 2026-12-22). A wait on a menu doesn't count either, so a boss's entrance always plays
+in full however long the player stayed on the menu before it (`src/game/clock.ts`).
+
 | Hero on this world | Per enemy hit      | Enemy hits to lose a life | Per hazard | Hazards to lose a life |
 | ------------------ | ------------------ | ------------------------- | ---------- | ---------------------- |
 | Strong             | 1 hp (½ segment)   | 14 (was 20)               | 3 hp       | 5 (was 7)              |
@@ -125,7 +137,7 @@ Wilds and Sugarplum Peaks also use blue and pink, blue first. Their effects are 
 world's Power-ups section.
 
 King Karrot's arena is the exception: it places only the two heal power-ups, which appear nowhere
-else, and rainbow, which lasts 5 s there and 30 s everywhere else (see King Karrot, Power-ups).
+else, and rainbow, which lasts 10 s there and 30 s in the six worlds (see King Karrot, Power-ups).
 
 ## Puzzles
 
@@ -146,14 +158,14 @@ Difficulty changes only enemy spawn rate, enemies on screen, enemy speed and bos
 Difficulty is chosen on the Title before NEW GAME or CONTINUE and applies to the six worlds. The
 Title starts with the saved difficulty. CONTINUE uses the difficulty shown on the Title, so a
 player can change it before CONTINUE without losing their cleared worlds, and the new value is
-saved at the next level start (user, 2026-12-22). King Karrot's arena (PR B) always uses Hard,
-whatever the player chose, and the chosen difficulty stays saved for the worlds.
+saved at the next level start (user, 2026-12-22). King Karrot's arena always uses Hard, whatever
+the player chose, and its HUD shows HARD. The chosen difficulty stays saved for the worlds.
 
 ## Map select
 
-Status: built in PR A (`feat/map-select`, PR #41, ADR 0014). King Karrot is still to come in
-PR B, so until then the sixth clear goes to Victory. Decided by the user on 2026-12-21: map select comes
-after hero select, clearing a world returns to it with that world marked cleared, cleared worlds
+Status: built in PR A (`feat/map-select`, PR #41, ADR 0014). The sixth clear leads to King Karrot
+(PR B, `feat/carrot-king`). Decided by the user on 2026-12-21: map select comes after hero select,
+clearing a world returns to it with that world marked cleared, cleared worlds
 can be replayed, and progress keeps a list of cleared worlds. King Karrot never appears on it.
 
 The screen shows the six worlds as cards in a 3 by 2 grid in `MAP_ORDER`. Each card has the
@@ -169,9 +181,9 @@ Rules, accepted by the user on 2026-12-21:
 | Difficulty                | Stays on the Title. Map select shows it but doesn't change it. CONTINUE uses the one shown on the Title (user, 2026-12-22)                                                                   |
 | Lives                     | Each world started from map select starts with 3 lives. The score carries from a boss win into the next world picked on map select. Every Game Over choice resets it to 0 (user, 2026-12-22) |
 | After a world boss        | The world joins the cleared list (once, in the order first cleared), the save moves to map select, map select opens                                                                          |
-| Sixth world cleared       | Straight to King Karrot instead of map select (user, 2026-12-21). Until PR B it goes to Victory and erases the save                                                                          |
+| Sixth world cleared       | Straight to King Karrot instead of map select, whichever world was the sixth (user, 2026-12-21). The arena start writes the save                                                             |
 | Replaying a cleared world | Allowed. Beating its boss again changes nothing in the list                                                                                                                                  |
-| CONTINUE                  | A level in progress resumes that level. A save on map select opens map select. Both use the difficulty shown on the Title. A King Karrot save starts his arena (PR B)                        |
+| CONTINUE                  | A level in progress resumes that level. A save on map select opens map select. Both use the difficulty shown on the Title. A King Karrot save starts his arena                               |
 | Game Over on a world      | TRY AGAIN (that world's level 1), MAP SELECT, BACK TO TITLE                                                                                                                                  |
 | Back from map select      | To hero select during a new game, to the Title otherwise                                                                                                                                     |
 | Existing saves            | Migrated once: every world before the saved one in the old order counts as cleared (privacy.md)                                                                                              |
@@ -180,10 +192,10 @@ Rules, accepted by the user on 2026-12-21:
 
 Progress is saved when each level starts, when a world boss is beaten and when Game Over MAP
 SELECT is chosen. It holds the hero, the difficulty, the list of cleared worlds and the position:
-a world and level in progress, or "on map select" (ADR 0014). PR B adds King Karrot's arena as a
-position. The cleared list also travels between scenes in memory, so a visit with blocked
-storage still reaches Victory. Beating the last world boss erases the save. CONTINUE on the title
-screen resumes as Map select says. See docs/spec/privacy.md for exactly what is stored.
+a world and level in progress, King Karrot's arena, or "on map select" (ADR 0014). The cleared list
+also travels between scenes in memory, so a visit with blocked storage still reaches King Karrot
+and Victory. Beating King Karrot erases the save. CONTINUE on the title screen resumes as Map
+select says. See docs/spec/privacy.md for exactly what is stored.
 
 ## Coral Reef (world 4)
 
@@ -423,8 +435,7 @@ stays `'forest'`.
 Mossvine Wilds was built in its own PR (`feat/mossvine-wilds`, merged as #32) after the background
 memory change in ADR 0012 (task B1). The Coral Reef it follows merged on 2026-12-19. It comes after
 the Coral Reef in `MAP_ORDER`. Beating the Driftlight Empress leads to Mossvine Wilds level 1, and
-beating the Baboon King leads to Sugarplum Peaks level 1. Beating the Gingerbread Nutcracker, the
-last boss in `MAP_ORDER`, leads to Victory.
+beating the Baboon King leads to Sugarplum Peaks level 1 (the old fixed order, see Worlds).
 Strong heroes: Ant and Elfvis. Weak heroes: Penguin and Santa. These are the existing lists.
 
 ### Terrain and movement
@@ -650,9 +661,9 @@ save validation for no gain. `MAP_NAMES.candy` becomes `'SUGARPLUM PEAKS'` and `
 `'Sugarplum Peaks'`.
 
 Sugarplum Peaks is built in its own PR (`feat/sugarplum-peaks`) after the Mossvine Wilds PR is
-merged. It comes after Mossvine Wilds in `MAP_ORDER`. Beating the Baboon King then leads to
-Sugarplum Peaks level 1, and beating the Gingerbread Nutcracker leads to Victory, the end of the
-game.
+merged. It comes after Mossvine Wilds in `MAP_ORDER`. Beating the Gingerbread Nutcracker led to
+Victory in the old fixed order. Now it leads to map select, or to King Karrot when it is the sixth
+clear.
 Strong heroes: Fairy and Santa. Weak hero: the Mermaid. These are the existing lists. Only one
 hero is weak here, which is fine because each hero still has two strong and two weak worlds.
 
@@ -872,45 +883,49 @@ as their entries say:
 
 ## King Karrot (final boss)
 
-Status: designed, not built (ADR 0014, PR B). Named King Karrot by the user on 2026-12-21 (see
-Names). Decided by the user on 2026-12-21: King Karrot appears straight after the sixth world boss
-is beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy,
-normal or hard choice. He has no weaknesses and passive damage reduction. His arena has heal
-power-ups, partial and full, that appear on no other map, and rainbow lasts only 5 s there. His
-minions are the bosses of the cleared worlds, one at a time in phases, each a smaller and weaker
-version with a few of its moves. Victory comes after he is beaten. He is never on map select and
-nothing on screen hints at him before he appears.
+Status: built on `feat/carrot-king` (ADR 0014, PR B, steps B1 to B6), not merged. The real-device
+check (B7) is open. Named King Karrot by the user on 2026-12-21 (see Names).
+Decided by the user on 2026-12-21: King Karrot appears straight after the sixth world boss is
+beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy, normal
+or hard choice. He has no weaknesses and passive damage reduction. His arena has heal power-ups,
+partial and full, that appear on no other map, and a shorter rainbow. His minions are the bosses of
+the cleared worlds, one at a time in phases, each a smaller and weaker version with a few of its
+moves. Victory comes after he is beaten. He is never on map select and nothing on screen hints at
+him before he appears.
 
-The user accepted the numbers below on 2026-12-21, except the rainbow spawn points, which are the
-architect's proposal. All may be tuned after the real-device check (B7), with the user's yes.
+The user beat him from start to finish with the Fairy on a dev build on 2026-12-22 and accepted how
+the fight feels. It has not been played on a real phone or tablet yet (B7). The power-up rules
+changed after the user's play sessions (ADR 0014, Amendments). Further tuning needs the user's yes.
 
 The name is always written in full, "KING KARROT" on screen and King Karrot in docs, never
 shortened to "KING" or "KARROT" anywhere players see it.
 
 In code: `MapId` `'king'` (not in `MAP_ORDER`), `FINAL_MAP`, `BossKind` `'karrot'`, textures
-`karrot_0` and `karrot_1`, `BOSS_NAMES.king` `'KING KARROT'`, `MAP_NAMES.king` `'FINAL BOSS'`, log
-category `king`. These ids are internal and never shown.
+`karrot_0` and `karrot_1`, log category `king`. These ids are internal and never shown. Players see
+`BOSS_NAMES.king` (`'KING KARROT'`) on the banners and the boss bar, and `MAP_NAMES.king` (`'FINAL
+BOSS'`) as the stage name in the HUD and on CONTINUE.
 
 ### Reveal
 
 After the sixth world boss's "DEFEATED!" banner (3400 ms, as today) King Karrot's arena starts.
-Its banner reads "SOMETHING STIRS BELOW..." for 1400 ms, then "KING KARROT". He rises out of the
-soil during a 2000 ms intro and can't be hurt until it ends, like every boss intro.
+Its banner reads "SOMETHING STIRS BELOW..." for 1400 ms, then "KING KARROT" for 1400 ms. He rises
+out of the soil during a 2000 ms intro. Until it ends he can't be hurt or stunned and touching him
+does nothing. The intro plays in full after any wait on a menu (Paused time).
 
 ### Arena
 
 The standard one-screen arena: a flat floor, three shelves, no pits, so there are no hazards. Dry
 land, normal walking and jumping. The hero starts with 3 lives and a full bar.
 
-| Rule             | In King Karrot's arena                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| Difficulty       | Always `DIFFICULTIES.hard`, whatever the player chose. The chosen difficulty stays saved                 |
-| Strong and weak  | None. Every hero takes `HIT` (2 hp) per enemy hit, as on a normal world. No hero lists `'king'`          |
-| Power-ups        | The two heals and rainbow (5 s here only). No pink, blue or gold is placed or dropped, so no hero switch |
-| Health           | 150 x hard's 1.3 = 195 hp (a world boss on hard has 78)                                                  |
-| Damage reduction | Every hit on King Karrot does 75% of its damage (25% passive reduction). Mini bosses take full damage    |
-| Contact          | Touching King Karrot or a mini boss is 1 hit                                                             |
-| Rage             | Below 50% health he moves 1.3 times faster, as every boss does. Mini bosses never rage                   |
+| Rule             | In King Karrot's arena                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| Difficulty       | Always `DIFFICULTIES.hard`, whatever the player chose. The HUD shows HARD. The chosen one stays saved |
+| Strong and weak  | None. Every hero takes `HIT` (2 hp) per enemy hit, as on a normal world. No hero lists `'king'`       |
+| Power-ups        | The two heals and rainbow (10 s here). No pink, blue or gold is placed or dropped, so no hero switch  |
+| Health           | 150 x hard's 1.3 = 195 hp (a world boss on hard has 78)                                               |
+| Damage reduction | Every hit on King Karrot does 75% of its damage (25% passive reduction). Mini bosses take full damage |
+| Contact          | Touching King Karrot or a mini boss is 1 hit                                                          |
+| Rage             | Below 50% health he moves 1.3 times faster, as every boss does. Mini bosses never rage                |
 
 "No weaknesses" also means no power-up resists any of his attacks.
 
@@ -921,12 +936,22 @@ repeat in this order after the intro: volley, roots, charge, stomp, volley, root
 whose end depends on movement (charge, stomp) count physics steps (ADR 0012, Sugarplum Peaks plan
 rules).
 
-| Move   | Rule                                                                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Volley | Lobs 3 baby carrots at the hero (5 in rage), 400 ms apart, the way the Lava Monster throws. Each breaks on the floor. 1 hit each. Ends 600 ms after the last                                                                                            |
-| Roots  | His leaf crown shakes for 600 ms (warning), then roots burst from the floor at 3 x positions (5 in rage), one at the hero's x. Each has a ground warning of 800 ms plus 150 ms per root, then stands 70 px tall for 600 ms. 1 hit each. Ends at 2200 ms |
-| Charge | Lowers his leafy top facing the far wall for 450 ms (warning), then charges at 600 px/s like the Evil Pirate Queen's dash. Stops at x 110 or `W` - 110, or at 2500 ms. Jump over him or stand on a shelf                                                |
-| Stomp  | Jumps at the hero like the Evil Pirate Queen's jump. On landing a small camera shake and two soil shockwaves, about 36 px tall, run along the floor each way at 320 px/s. 1 hit each. Ends on landing plus 600 ms, or at 3000 ms                        |
+The table gives base values. The arena is always hard, so in play every speed is multiplied by
+1.25, and by 1.3 again in rage. The volley's gaps are divided by the same numbers. Warnings and
+action lengths don't scale.
+
+| In play        | Base     | Hard     | Hard and rage |
+| -------------- | -------- | -------- | ------------- |
+| Charge speed   | 600 px/s | 750 px/s | 975 px/s      |
+| Soil shockwave | 320 px/s | 400 px/s | 520 px/s      |
+| Volley gap     | 400 ms   | 320 ms   | about 246 ms  |
+
+| Move   | Rule                                                                                                                                                                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Volley | Lobs 3 baby carrots at the hero (5 in rage), 400 ms apart, the way the Lava Monster throws. Each breaks on the floor. 1 hit each. Ends 600 ms after the last                                                                                                                          |
+| Roots  | His leaf crown shakes for 600 ms (warning), then roots burst from the floor at 3 x positions (5 in rage), one at the hero's x. Each has a ground warning of 800 ms plus 150 ms per root, then stands for 600 ms (texture 72 px tall, hitbox 24 by 70 px). 1 hit each. Ends at 2200 ms |
+| Charge | Lowers his leafy top facing the far wall for 450 ms (warning), then charges at 600 px/s like the Evil Pirate Queen's dash. Stops at x 110 or `W` - 110, or at 2500 ms. Jump over him or stand on a shelf                                                                              |
+| Stomp  | Jumps at the hero like the Evil Pirate Queen's jump. On landing a small camera shake and two soil shockwaves, about 36 px tall, run along the floor each way at 320 px/s. 1 hit each. Ends on landing plus 600 ms, or at 3000 ms                                                      |
 
 ### Minion phases
 
@@ -941,6 +966,9 @@ the Driftlight Empress) appear at `GROUND_Y` - 190 as their full versions do. Wh
 is alive King Karrot is **shielded**: a glowing ring of carrot leaves around him, hits on him do no
 damage and he only lobs one carrot every 3000 ms. When the mini boss is beaten the shield drops
 and his queue goes on from where it stopped.
+
+King Karrot's body stops a mini boss's shots, as it stops the hero's, shielded or not. The shot
+breaks on him, does him no damage and doesn't change his shield. His own shots leave him freely.
 
 Each mini boss is its world boss's art at half size (drawn at `PX`, not `PX` x 2), with half the
 body size. It has 20 x 1.3 = 26 hp, uses its world boss's speeds and timings, never rages, never
@@ -965,33 +993,64 @@ Only the two heals and rainbow appear in the arena (user, 2026-12-21). The heals
 this arena places them. A unit test checks that no world level, puzzle reward or enemy drop ever
 gives one.
 
-| Power-up   | Texture       | Effect                                        | Where                                                                                                                                                 |
-| ---------- | ------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Small heal | `pw_heal`     | Restores 6 hp (3 segments), capped at 14      | One on the top shelf when the fight starts. Each beaten mini boss drops one where it fell (six in all)                                                |
-| Full heal  | `pw_fullheal` | Refills the bar to `HP_MAX` (14)              | One on the top shelf when King Karrot first falls below 50%                                                                                           |
-| Rainbow    | `pw_rainbow`  | Invincible for **5 s** (30 s everywhere else) | Proposed by the architect: one on the middle shelf as the mini bosses of phases 2, 4 and 6 appear, unless a rainbow is already waiting. Never dropped |
+| Power-up   | Texture       | Effect                                       | Brought by an event                                           | Timer odds |
+| ---------- | ------------- | -------------------------------------------- | ------------------------------------------------------------- | ---------- |
+| Small heal | `pw_heal`     | Restores 6 hp (3 segments), capped at 14     | Each beaten mini boss (six in all). One also starts the fight | 65%        |
+| Full heal  | `pw_fullheal` | Refills the bar to `HP_MAX` (14)             | King Karrot first falls below 50% (once)                      | 15%        |
+| Rainbow    | `pw_rainbow`  | Invincible for **10 s** (30 s in the worlds) | The mini bosses of phases 2, 4 and 6 appear                   | 20%        |
 
-A heal is picked up only when the hero has less than `HP_MAX`. At a full bar the hero passes
-through it and it stays, so it is never wasted. Heals stay until picked up and are not lost when
-the hero loses a life. A small heal is a green orb with a white leaf. A full heal is a golden orb
-with a white heart and a sparkle. Neither uses a red cross on white, which is a protected emblem.
+**One at a time.** Only one power-up waits in the arena at any moment. It disappears 10 s after it
+appears and blinks for its last 3 s. At a full bar the hero passes through a heal and it stays
+where it is, but its 10 s run on, so a heal can't be saved for later.
 
-The rainbow's 5 s applies only on King Karrot's map. The duration becomes a lookup by map in
-`src/constants.ts`, 30 s for every world and 5 s for `'king'`. A rainbow on the shelf is not lost
-when the hero loses a life, and a running one ends on death as it does today. It protects against
-everything that hurts, King Karrot and the mini bosses included, as rainbow does everywhere.
+**Where.** Every item appears at a random spot. A surface is picked first, each with the same
+chance: the floor (x 220 to 740) or one of the two low side shelves (x 114 to 222 and 738 to 846).
+Then a random x on it. The item's centre is 19 px above its surface, at y 377 on the floor and 242 on
+a shelf. It never appears within 60 px across and 55 px up or down of the hero. The top shelf is
+never used, because Santa and the Penguin can barely reach it. The side shelves need a held jump. A
+quick tap isn't enough.
+
+**The timer.** The first timed item comes 8 s after the arena starts, or when the starting heal is
+gone if that is later. If an event item has the slot then, the first timed item comes as soon as the
+slot and the queue are empty. After that, the next one comes 4 to 8 s (random) after the last item goes,
+whether it was picked up or ran out. While a rainbow is running on the hero the timer picks only
+between the two heals, by the same weights (65 to 15). A phase rainbow still comes.
+
+**Event items.** The mini boss heals, the full heal below 50% and the phase rainbows are event
+items:
+
+- An event item replaces a waiting starting or timed item and gets its own 10 s.
+- A full heal is never replaced, whether an event or the timer brought it.
+- An event item never replaces another event item.
+- An event item that can't take the slot queues. The queue empties in order, one item each time the
+  slot is free, and goes before the timer. A queued item's 10 s start when it appears.
+
+So a mini boss beaten while its phase's rainbow still waits brings its heal after the rainbow goes.
+
+A waiting item, the timer and the queue carry on when the hero loses a life. They run on game time,
+so a pause doesn't count (Paused time).
+
+A small heal is a green orb with a white leaf. A full heal is a golden orb with a white heart and a
+sparkle. Neither uses a red cross on white, which is a protected emblem.
+
+Rainbow's length is a lookup by map in `src/constants.ts` (`powerMs`), 10 s for `'king'` and 30 s
+for the worlds. It protects against everything that hurts, King Karrot and the mini bosses
+included, as rainbow does everywhere.
 
 ### Losing, Game Over, CONTINUE and Victory
 
 - Losing a life: back to the arena start with a full bar, as in every boss arena. King Karrot
   keeps his health, phase and shield. A mini boss on the field stays with its health (the respawn
-  clear must not remove it). Shots are cleared.
-- Game Over: TRY AGAIN restarts the arena from the start (King Karrot at full health, phase one,
-  heals and rainbows reset, 3 lives). BACK TO TITLE keeps his save. There is no MAP SELECT here.
+  clear must not remove it). Shots are cleared, and shots, bolts and roots that were lined up don't
+  fire. The waiting item, the timer and the queue carry on.
+- Game Over: TRY AGAIN restarts the arena from the start (King Karrot at full health, phase one, 3
+  lives, score 0). The item, timer and queue are cleared and the fight starts with its small heal
+  again. BACK TO TITLE keeps his save. There is no MAP SELECT here.
 - CONTINUE with a King Karrot save starts the arena from the start. Pause, then quit to title,
   keeps it.
-- Beating him: "KING KARROT\nDEFEATED!" as for every boss, then Victory. The save is erased, as
-  beating the last boss does today (user, 2026-12-21).
+- Beating him: "KING KARROT\nDEFEATED!" as for every boss, then Victory. The item, timer and queue
+  are cleared as he falls. The save is erased (user, 2026-12-21). It counts as a win even if the
+  hero is dying (Damage).
 
 ### Art and sound
 
@@ -1022,23 +1081,33 @@ Kingdom (Atari 2600, see Names) or other known vegetable characters.
 
 New log category `king`. Game state only.
 
-| Point                    | Level   | Records                                        | Why                                         |
-| ------------------------ | ------- | ---------------------------------------------- | ------------------------------------------- |
-| Arena difficulty         | Info    | Chosen difficulty, difficulty used (`hard`)    | Shows the arena ignored the chosen tier     |
-| Phase start              | Info    | Phase 1 to 6, mini boss kind, King Karrot's hp | Phase order and thresholds                  |
-| Threshold clamp          | Verbose | Damage asked, damage taken, threshold          | A hit that would skip a phase               |
-| Shield on and off        | Info    | Phase, mini alive or not                       | A shield stuck on would make him unbeatable |
-| Heal picked up or passed | Info    | Kind, hp before and after, or `full`           | The amounts and the full-bar rule           |
-| Rainbow placed and ended | Info    | Phase, length in ms                            | The 5 s rule applies only here              |
-| Mini boss defeated       | Info    | Kind, heal dropped                             | Each phase ends                             |
+The names below are the messages in code (`kingLog` in `src/game/king.ts`).
 
-The existing boss rows cover every move change and the defeat.
+| Message                   | Level   | Records                                                                                                | Why                                         |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `arena difficulty`        | Info    | `chosen`, `used` (always `hard`)                                                                       | Shows the arena ignored the chosen tier     |
+| `phase start`             | Info    | `phase` 1 to 6, `mini` (boss kind), `hp` (King Karrot's)                                               | Phase order and thresholds                  |
+| `threshold clamp`         | Verbose | `asked`, `taken`, `threshold`                                                                          | A hit that would skip a phase               |
+| `shield on`, `shield off` | Info    | `phase`, `miniAlive`                                                                                   | A shield stuck on would make him unbeatable |
+| `item placed`             | Info    | `kind`, `source` (`start`, `mini`, `half`, `phase` or `timed`), `phase` (0 before the first), `x`, `y` | What appeared, why and where                |
+| `item queued`             | Info    | `kind`, `source`                                                                                       | An event item waits its turn                |
+| `item gone`               | Info    | `kind`, `reason` (`expired` or `replaced`)                                                             | The 10 s life and the replacing rule        |
+| `heal picked up`          | Info    | `kind`, `before`, `after` (hp)                                                                         | The amounts                                 |
+| `heal passed`             | Info    | `kind`, `hp`, `result` `full`. Once per pass, not per frame                                            | The full-bar rule                           |
+| `rainbow placed`          | Info    | `phase`, `ms`, `x`, `y`. Follows its `item placed`                                                     | The arena's own length                      |
+| `rainbow ended`           | Info    | `phase`, `ms`                                                                                          | The 10 s rule applies only here             |
+| `mini defeated`           | Info    | `kind`, `heal` (`placed` or `queued`)                                                                  | Each phase ends                             |
+
+A pickup also logs `power-up` under `level`, as in every world. The existing boss rows cover every
+move change (with `mini` true for a mini boss) and the defeat. `move stopped` under `boss` marks a
+move cut short by a phase.
 
 ### Controls on keyboard and touch
 
 Nothing new in the fight: move, jump, attack (with aim up) and special, on the keyboard and on
-touch. Heals and the rainbow are picked up by walking or jumping into them. The top shelf is in reach of every
-hero's jump, with a tap on touch. Map select controls are in docs/spec/controls.md.
+touch. Heals and the rainbow are picked up by walking or jumping into them. The two side shelves
+need a held jump: hold Jump on the keyboard, or hold the tap on touch. A quick tap isn't enough. No
+item appears on the top shelf. Map select controls are in docs/spec/controls.md.
 
 ### Names
 

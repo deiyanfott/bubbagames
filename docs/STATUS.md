@@ -8,8 +8,8 @@ in #32, Sugarplum Peaks in #39. The real-device checks F6 and S6 are still open.
 panel (ADR 0010, PR #18), the pen-test container (#33) and the docs-only e2e skip (ADR 0011,
 second amendment, #40, main at 28235b5).
 **This phase: map select and King Karrot** (ADR 0014, accepted 2026-12-21). PR A
-`feat/map-select` (PR #41) is built and its review fixes are done. PR B `feat/carrot-king`
-follows.
+`feat/map-select` is merged (PR #41). PR B `feat/carrot-king` (PR #42) is built, reviewed and fixed,
+and waits for the user's merge. The real-device check B7 is still open.
 
 ## Map select and King Karrot (ADR 0014)
 
@@ -18,13 +18,11 @@ docs/spec/privacy.md (Progress version 2). Steps, owners and acceptance checks: 
 plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
 
 - [x] User decisions (2026-12-21): defaults 1 to 3 and 5 to 11 accepted as proposed. Default 4
-      changed: only rainbow (besides the heals) in his arena, lasting 5 s there and 30 s
-      everywhere else.
+      changed: only rainbow (besides the heals) in his arena. Amended 2026-12-22 after play: 10 s
+      rainbow, random spots, a timer, one item at a time (ADR 0014, Amendments).
 - [x] B0 name search (2026-12-21): "The Carrot King" dropped (the villain of Carrot Kingdom,
       Atari 2600). The user chose King Karrot. Results in game-design.md (King Karrot, Names).
-- [ ] Rainbow spawn points in the arena (middle shelf as the phase 2, 4 and 6 minis appear) are
-      the architect's proposal. Check them in the B7 device session.
-- [ ] PR A: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
+- [x] PR A, merged as #41: A1 save v2 and migration, A2 `MapSelectScene` and the new flow, A3 journeys, A4
       README and bundle, A5 review, triage, spec sync, skills (`game-rules` rules 3 and 8,
       `privacy-rules` key list, `codebase-overview`).
   - [x] A1 to A3 built: save v2 and migration, `MapSelectScene` and the new flow, journeys.
@@ -36,17 +34,58 @@ plan. PR A `feat/map-select` first, then PR B `feat/carrot-king`.
         Title, which starts at the saved one and can be changed before CONTINUE. Every Game Over
         choice resets the score to 0. Recorded in ADR 0014 decision 2 and game-design.md (Map
         select, Difficulty).
-  - [ ] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
+  - [x] Bundle after the fixes: total 465.47 kB of 511 kB, game code 58.51 kB of 63 kB gzip.
         Goes in the PR description (A4).
-  - [ ] FIX LATER for PR B: rebalance the e2e shards before B5 (slowest went from about 7 to
-        9.0 min), a B5 journey for the sixth clear on a world other than candy, B1 save check
-        for a King Karrot position, B6 bundle budget raise, B8 pen test in the container.
-- [ ] PR B: B1 `'king'` map id and arena, B2 `WORLD_ART.king`, B3 King Karrot, minis, heals and the 5 s rainbow, B4
-      banner, sound, log points, B5 journeys, B6 W3 figures and bundle, B7 real-device check, B8
-      review with `pen-tester` in the container.
+- [ ] PR B (`feat/carrot-king`):
+  - [x] B1 to B4: map id and arena, art, the fight, banners, sound and log points. The user beat
+        him with the Fairy on a dev build on 2026-12-22 and accepted the fight's feel.
+  - [x] B5 journeys (ADR 0014, B5 journeys). The full local suite passes.
+  - [x] Shard times checked on CI: no rebalance needed, and the king specs take 2.43 of the 3 min
+        allowed (ADR 0014, B5 and B6 results).
+  - [x] B6 W3 figures and the bundle budget (ADR 0014, B5 and B6 results).
+  - [ ] B7 real-device check on a phone and a tablet. Not played on either yet.
+  - [x] B8 review, pen test in the container, fixes K1 to K6 and spec sync K7
+        (docs/reviews/2026-12-23-carrot-king-fixes.md).
+  - [ ] FIX LATER, with B7: check that shots fired by a mini boss standing inside King Karrot,
+        which break on him at once, don't look like a failed move.
+  - [ ] FIX LATER: the mini Evil Pirate Queen's shot (`mini_bullet`) is only 12 by 9 px. Check it
+        can be seen on a phone and make it bigger if not.
+
+FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
+
+- [ ] With B7: timers at low frame rates, on every boss and older than PR #42. For about the first
+      120 frames after the game starts or its tab regains focus, Phaser caps the frame delta that
+      `delayedCall` counts. At 15 fps the 1300 ms death pause could then take about 5 s, and delayed
+      shots could land during the next move. Ground warnings still match their shots. Worked out from
+      the code and a failed journey, not seen on a device.
+- [ ] With B7: ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user
+      looks at it, then remove them or accept it in a comment (code #4).
+- [ ] Blocked storage loses changed key bindings on leaving the Controls screen, because every scene
+      reads them from storage again (`loadBindings` and `saveBindings` in `src/controls.ts`).
+      privacy.md says settings are kept for the current visit. Older than PR #42, found by reading
+      the code. Fix the code in its own PR (`game-dev`, with a unit test) by keeping the bindings in
+      memory, and leave the promise as it is.
+- [ ] A `perf` PR: set the SPECIAL label's colour only when it changes, not every frame (perf #1),
+      with the item below on setting its visibility once on touch (PR #8 review).
+- [ ] A `fix(claude)` PR by the main session: `cat server.k*` and `cat <.env` pass the guard. Add
+      hook tests (sec #2, older gaps).
+- [ ] A `refactor` PR: heal kinds are checked twice and some casts have no reason beside them
+      (code #5, #6). Move the enemy drop and puzzle reward rolls out of the scene into one pure
+      function, tested for every map (tests #9).
+- [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one journey
+      in a normal world (tests #5).
+- [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and the
+      timer's picks during a rainbow (tests #6, #10).
+- [ ] With the next change to map select or saving: test blocked storage through to King Karrot
+      (tests #8).
+- [ ] Only if CI shows a retry in them: two journeys need several round trips within an item's 10 s
+      (tests #13).
 
 ## Open questions (user)
 
+- The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
+  (283,258). It is mostly text and predates map select. No journey checks that screen. Leave it, or
+  leave text out of the count.
 - Branch protection: the repo went public on 2026-12-21, so rulesets are now available on GitHub
   Free. Which ruleset to add is the user's decision. Proposed: squash only, require `check`, `e2e`
   and `pr-title`, block force pushes and deletions. `e2e` is the gate job from ADR 0011. With it,

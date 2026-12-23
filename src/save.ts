@@ -1,6 +1,13 @@
 // Progress is kept in the browser's localStorage on this device only.
 // Nothing personal is stored and nothing leaves the device.
-import { CHARACTERS, DIFFICULTIES, LEVELS_PER_MAP, MAP_ORDER } from './constants';
+import {
+  BOSS_LEVEL,
+  CHARACTERS,
+  DIFFICULTIES,
+  FINAL_MAP,
+  LEVELS_PER_MAP,
+  MAP_ORDER,
+} from './constants';
 import { errorName, log } from './log';
 import type { CharId, Difficulty, MapId } from './constants';
 
@@ -9,7 +16,7 @@ export interface Progress {
   difficulty: Difficulty;
   /** Worlds whose boss was beaten, each once, in the order first cleared. Never 'king'. */
   cleared: MapId[];
-  /** The world in progress, or null on map select. Null together with `level`. */
+  /** The map in progress, or null on map select. Null together with `level`. */
   map: MapId | null;
   level: number | null;
 }
@@ -64,6 +71,10 @@ function parseJson(raw: string, fail: (check: string) => null): Record<string, u
   return p as Record<string, unknown>;
 }
 
+/** King Karrot's position counts only at his arena and with all six worlds cleared. */
+const isKingPlace = (map: unknown, level: unknown, cleared: readonly MapId[]) =>
+  map === FINAL_MAP && level === BOSS_LEVEL && allCleared(cleared);
+
 /** Validates stored v2 text. `fail` is told which check failed, never the text itself. */
 function parse(raw: string, fail: (check: string) => null): Progress | null {
   const p = parseJson(raw, fail);
@@ -72,11 +83,10 @@ function parse(raw: string, fail: (check: string) => null): Progress | null {
   if (!isCharId(p.character)) return fail('character');
   const difficulty = isDifficulty(p.difficulty) ? p.difficulty : 'normal';
   const cleared = checkedCleared(p.cleared);
-  // Anything but a valid world and level means "on map select".
-  const place =
-    isMapId(p.map) && isLevel(p.level)
-      ? { map: p.map, level: p.level }
-      : { map: null, level: null };
+  // Anything but a valid world and level, or King Karrot's arena, means "on map select".
+  let place: Pick<Progress, 'map' | 'level'> = { map: null, level: null };
+  if (isMapId(p.map) && isLevel(p.level)) place = { map: p.map, level: p.level };
+  else if (isKingPlace(p.map, p.level, cleared)) place = { map: FINAL_MAP, level: BOSS_LEVEL };
   return { character: p.character, difficulty, cleared, ...place };
 }
 

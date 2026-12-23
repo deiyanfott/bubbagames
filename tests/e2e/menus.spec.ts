@@ -8,7 +8,6 @@ import {
   openGame,
   press,
   seedSave,
-  seedSaveV2,
   waitForScene,
 } from './helpers';
 
@@ -222,30 +221,6 @@ test('GAME OVER: ENTER tries again from level 1 and ESC goes to the title', asyn
   await loseLastLife();
   await waitForScene(page, 'GameOver');
   await press(page, 'Escape');
-  await waitForScene(page, 'Title');
-});
-
-test('VICTORY: ENTER goes back to the title', async ({ page }) => {
-  // Five worlds are cleared, so this boss is the sixth clear. Fewer would return to map select.
-  await seedSaveV2(page, {
-    character: 'fairy',
-    cleared: ['desert', 'tundra', 'cloud', 'coral', 'forest'],
-    map: 'candy',
-    level: 6,
-  });
-  await openGame(page, '?map=candy&level=6&char=fairy');
-  await waitForScene(page, 'Game');
-  // Set-up shortcut: beating the last map's boss is what leads to VICTORY.
-  await page.evaluate(() => {
-    const g = window.__game.scene.getScene('Game') as unknown as {
-      boss?: object;
-      onBossDefeated: (b: object) => void;
-    };
-    if (!g.boss) throw new Error('Level 6 has no boss');
-    g.onBossDefeated(g.boss);
-  });
-  await waitForScene(page, 'Victory');
-  await press(page, 'Enter');
   await waitForScene(page, 'Title');
 });
 

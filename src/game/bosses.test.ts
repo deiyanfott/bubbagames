@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DIFFICULTIES } from '../constants';
+import { FRAME_MS, FakeFight } from '../test-support/fake-boss-host';
+import { KING_HP, MINI_HP, type PastBoss } from './king';
 
-// Phaser needs a browser. The boss module only extends a sprite class at load time.
-vi.mock('phaser', () => ({
-  default: { Physics: { Arcade: { Sprite: vi.fn() } }, TintModes: { FILL: 1, MULTIPLY: 0 } },
+// Phaser needs a browser. The boss tests run the real class against a stand-in.
+vi.mock('phaser', async () => ({
+  default: (await import('../test-support/fake-boss-host')).fakePhaser,
 }));
 
 const {
@@ -109,7 +112,7 @@ describe('boss move queues', () => {
       expect(
         q.filter((m) => summons.has(m)),
         boss,
-      ).toHaveLength(boss === 'baboon' || boss === 'nutcracker' ? 2 : 1);
+      ).toHaveLength(boss === 'karrot' ? 0 : boss === 'baboon' || boss === 'nutcracker' ? 2 : 1);
     }
     expect(BOSS_QUEUES.baboon.filter((m) => m === 'chimps')).toHaveLength(1);
     expect(BOSS_QUEUES.baboon.filter((m) => m === 'fairies')).toHaveLength(1);
@@ -405,5 +408,288 @@ describe('a defeat mid-run', () => {
     const endRun = vi.fn();
     runningBoss(1, endRun).takeDamage(5);
     expect(endRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("King Karrot's hits", () => {
+  function karrot(over: Record<string, unknown>) {
+    const g = { onBossDefeated: vi.fn(), placeFullHeal: vi.fn() };
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    const startPhase = vi.fn();
+    Object.assign(boss, {
+      bossKind: 'karrot',
+      hp: 195,
+      maxHp: 195,
+      phase: 0,
+      state: 'volley',
+      invulnerable: false,
+      game2: g,
+      startPhase,
+      setTint: () => ({ setTintMode: vi.fn() }),
+      scene: { time: { delayedCall: vi.fn() } },
+      ...over,
+    });
+    return { boss, g, startPhase };
+  }
+
+  it('takes three quarters of each hit', () => {
+    const { boss, startPhase } = karrot({});
+
+    boss.takeDamage(10);
+
+    expect(boss.hp).toBe(187.5);
+    expect(startPhase).not.toHaveBeenCalled();
+  });
+
+  it('stops a huge hit at the next threshold and starts that phase', () => {
+    const { boss, startPhase } = karrot({});
+
+    boss.takeDamage(999);
+
+    expect(boss.hp).toBe(166);
+    expect(startPhase).toHaveBeenCalledOnce();
+  });
+
+  it('takes no damage while shielded', () => {
+    const { boss } = karrot({ invulnerable: true });
+
+    boss.takeDamage(999);
+
+    expect(boss.hp).toBe(195);
+  });
+
+  it('places the full heal when he first falls below half', () => {
+    const { boss, g } = karrot({ hp: 108, phase: 3 });
+
+    boss.takeDamage(20);
+
+    expect(g.placeFullHeal).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a hip shake in King Karrot's intro", () => {
+  const RISE_MS = 2000;
+  const VOLLEY_GAP_MS = 400;
+  const FRAME_MS = 16;
+
+  it('does not stun him, so his first volley keeps its gaps', () => {
+    const enemyShot = vi.fn();
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    Object.assign(boss, {
+      bossKind: 'karrot',
+      mini: false,
+      state: 'intro',
+      stateAt: 0,
+      step: 0,
+      hp: 195,
+      maxHp: 195,
+      x: 790,
+      queue: [],
+      // As Elfvis's special leaves it: still running 900 ms after the rise ends.
+      stunnedUntil: RISE_MS + 900,
+      stepMeter: { take: () => 0 },
+      texture: { key: 'karrot_0' },
+      body: { reset: vi.fn(), setVelocityX: vi.fn() },
+      game2: { player: { x: 200 }, diff: { enemySpeed: 1 }, physicsSteps: 0, enemyShot },
+      setTexture: vi.fn(),
+      setCrop: vi.fn(),
+      setFlipX: vi.fn(),
+    });
+    const risenAt = RISE_MS + 1;
+    boss.update(risenAt);
+
+    boss.update(risenAt + FRAME_MS);
+    expect(enemyShot).toHaveBeenCalledOnce();
+    expect(enemyShot.mock.calls[0]?.[0]).toBe('babycarrot');
+
+    boss.update(risenAt + VOLLEY_GAP_MS);
+    expect(enemyShot).toHaveBeenCalledOnce();
+
+    boss.update(risenAt + VOLLEY_GAP_MS + 1);
+    expect(enemyShot).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** An action happens on the first frame at or after its time. */
+const near = (actual: number, expected: number) => {
+  expect(actual).toBeGreaterThanOrEqual(expected - 0.01);
+  expect(actual).toBeLessThanOrEqual(expected + FRAME_MS + 0.01);
+};
+
+/** King Karrot on hard, risen and on the first frame of `move`. */
+function karrotIn(move: string, rage = false) {
+  const fight = new FakeFight(DIFFICULTIES.hard.enemySpeed);
+  const boss = new Boss(fight.host, 'karrot', KING_HP);
+  if (rage) boss.hp = KING_HP * 0.4;
+  fight.runUntil(() => boss.state === move);
+  fight.shots.length = 0;
+  return { fight, boss, body: boss.body as Phaser.Physics.Arcade.Body };
+}
+
+/** The moves a boss goes through from the one it is in, until there are `count` of them. */
+function movesMade(fight: InstanceType<typeof FakeFight>, boss: { state: string }, count: number) {
+  const moves = [boss.state];
+  fight.runUntil(() => {
+    if (boss.state !== moves.at(-1)) moves.push(boss.state);
+    return moves.length === count;
+  });
+  return moves;
+}
+
+describe("King Karrot's moves", () => {
+  it('runs his queue in order and starts it again', () => {
+    const { fight, boss } = karrotIn('volley');
+
+    const moves = movesMade(fight, boss, 8);
+
+    const queue = ['volley', 'roots', 'charge', 'stomp', 'volley', 'roots', 'stomp'];
+    expect(moves).toEqual([...queue, 'volley']);
+  });
+
+  it.each([
+    ['3 carrots, 320 ms apart', false, 3, 320],
+    ['5 carrots in rage', true, 5, 400 / (1.25 * 1.3)],
+  ])('throws a volley of %s', (_case, rage, count, gapMs) => {
+    const { fight, boss } = karrotIn('volley', rage);
+    const startedAt = boss.stateAt;
+
+    fight.runUntil(() => boss.state !== 'volley');
+
+    expect(fight.shots.map((s) => s.name)).toEqual(Array<string>(count).fill('babycarrot'));
+    fight.shots.forEach((shot, i) => {
+      near(shot.at - startedAt, i * gapMs);
+    });
+  });
+
+  it.each([
+    ['3 roots', false, [800, 950, 1100]],
+    ['5 roots in rage', true, [800, 950, 1100, 1250, 1400]],
+  ])('bursts %s, each after its ground warning', (_case, rage, warnings) => {
+    const { fight, boss } = karrotIn('roots', rage);
+
+    fight.runUntil(() => boss.state !== 'roots');
+
+    expect(fight.warnings.map((w) => w.ms)).toEqual(warnings);
+    expect(fight.shots).toHaveLength(warnings.length);
+    fight.shots.forEach((root, i) => {
+      expect(root.name).toBe('root');
+      expect(root.x).toBe(fight.warnings[i].x);
+      near(root.at - fight.warnings[i].at, warnings[i]);
+      expect(root.noSolid).toBe(true);
+      expect(root.size).toEqual([24, 70]);
+      expect(root.expireAt).toBeCloseTo(root.at + 600, 5);
+    });
+  });
+
+  it('bursts no root once the pending casts are cancelled', () => {
+    const { fight, boss } = karrotIn('roots');
+    fight.frame();
+
+    boss.cancelPending();
+    fight.run(1500);
+
+    expect(fight.warnings).toHaveLength(3);
+    expect(fight.shots).toEqual([]);
+  });
+
+  it.each([
+    ['left to x 110', 790, -1],
+    ['right to 110 short of the far wall', 150, 1],
+  ])('charges %s after a 450 ms warning', (_case, fromX, dir) => {
+    const { fight, boss, body } = karrotIn('roots');
+    fight.runUntil(() => boss.state === 'charge');
+    boss.x = fromX;
+    const chargeAt = boss.stateAt;
+
+    fight.runUntil(() => body.velocity.x !== 0);
+    const spedAt = fight.now;
+    const speed = body.velocity.x;
+    fight.runUntil(() => boss.state !== 'charge');
+
+    near(spedAt - chargeAt, 450);
+    expect(speed).toBe(dir * 750);
+    expect(body.velocity.x).toBe(0);
+    const pastTheStop = dir < 0 ? 110 - boss.x : boss.x - 850;
+    expect(pastTheStop).toBeGreaterThan(0);
+    expect(pastTheStop).toBeLessThanOrEqual(750 / 60);
+  });
+
+  it('gives up a charge on time when he never reaches the wall', () => {
+    const { fight, boss, body } = karrotIn('charge');
+    fight.pinned = true;
+    const chargeAt = boss.stateAt;
+
+    fight.runUntil(() => boss.state !== 'charge');
+
+    near(fight.now - chargeAt, 2500);
+    expect(body.velocity.x).toBe(0);
+  });
+
+  it('sends a soil wave each way when his stomp lands', () => {
+    const { fight, boss } = karrotIn('stomp');
+    const startedAt = boss.stateAt;
+
+    fight.runUntil(() => boss.state !== 'stomp');
+
+    expect(fight.shots.map((s) => [s.name, s.vx])).toEqual([
+      ['soilwave', -400],
+      ['soilwave', 400],
+    ]);
+    expect(fight.shots[0].grounded).toBe(true);
+    expect(fight.shots[0].at - startedAt).toBeGreaterThan(300);
+  });
+
+  it('lobs one carrot every 3000 ms while a mini boss lives', () => {
+    const { fight, boss } = karrotIn('volley');
+    boss.takeDamage(999);
+    fight.runUntil(() => boss.state === 'shield');
+    const shieldAt = boss.stateAt;
+    fight.shots.length = 0;
+
+    fight.run(9100);
+
+    expect(fight.shots.map((s) => s.name)).toEqual(['babycarrot', 'babycarrot', 'babycarrot']);
+    fight.shots.forEach((shot, i) => {
+      near(shot.at - shieldAt, (i + 1) * 3000);
+    });
+  });
+});
+
+describe('mini bosses', () => {
+  function mini(kind: PastBoss) {
+    const fight = new FakeFight(DIFFICULTIES.hard.enemySpeed);
+    const boss = new Boss(fight.host, kind, MINI_HP, 800);
+    // Below half health a world boss rages. A mini boss keeps the smaller counts.
+    boss.hp = 1;
+    boss.begin();
+    return { fight, boss };
+  }
+
+  it.each<[PastBoss, string, string, Record<string, number>]>([
+    ['lavaboss', 'throw', 'walk', { mini_lavaball: 2 }],
+    ['queen', 'dash', 'shoot', { mini_bullet: 2 }],
+    ['stormking', 'drift', 'bolts', { mini_bolt: 2 }],
+    ['empress', 'drift', 'pulse', { mini_shock: 6 }],
+    ['baboon', 'toss', 'pound', { mini_rock: 2, mini_quake: 2 }],
+    ['nutcracker', 'run', 'crack', { mini_walnut: 2 }],
+  ])('%s runs only %s and %s, with its own smaller shots', (kind, first, second, expected) => {
+    const { fight, boss } = mini(kind);
+
+    const moves = movesMade(fight, boss, 3);
+
+    expect(moves).toEqual([first, second, first]);
+    const counts: Record<string, number> = {};
+    for (const shot of fight.shots) counts[shot.name] = (counts[shot.name] ?? 0) + 1;
+    expect(counts).toEqual(expected);
+  });
+
+  it("drops none of the Storm King's bolts once the pending casts are cancelled", () => {
+    const { fight, boss } = mini('stormking');
+    fight.runUntil(() => fight.warnings.length > 0);
+
+    boss.cancelPending();
+    fight.run(1200);
+
+    expect(fight.shots).toEqual([]);
   });
 });

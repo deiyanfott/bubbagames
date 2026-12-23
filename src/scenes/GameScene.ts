@@ -7,6 +7,7 @@ import {
   BOSS_WIND_PUSH,
   COMMON_POWERS,
   DIFFICULTIES,
+  FINAL_MAP,
   FONT,
   GRAVITY,
   GROUND_Y,
@@ -24,8 +25,10 @@ import {
   T,
   W,
   charById,
+  difficultyFor,
   jumpPx,
   powerDesc,
+  powerMs,
   speedPx,
   SPECIAL_COOLDOWN_MS,
 } from '../constants';
@@ -39,6 +42,22 @@ import {
   WORLD_BOSS,
   solidAt,
 } from '../game/level';
+import {
+  KING_HP,
+  MINI_HP,
+  REVEAL_MS,
+  ArenaSlot,
+  arenaItemSpot,
+  itemShows,
+  bossWorld,
+  healedHp,
+  kingLog,
+  miniOrder,
+  stopsAtKing,
+  type ArenaEntry,
+  type ArenaItem,
+  type ArenaSource,
+} from '../game/king';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
 import { GUMBALL_DROP_Y } from '../game/candy';
 import {
@@ -60,7 +79,9 @@ import {
   MOSQUITO_SPAWN_Y,
 } from '../game/forest';
 import { Boss } from '../game/bosses';
-import { addCleared, allCleared, saveProgress, clearProgress } from '../save';
+import { GameClock } from '../game/clock';
+import { addCleared, saveProgress, clearProgress } from '../save';
+import { afterBoss } from '../game/map-select';
 import { ActionKeys, keyboardOf, keysLabel, loadBindings } from '../controls';
 import { useWorldArt } from '../art';
 import { log } from '../log';
@@ -108,7 +129,8 @@ type TimedPower = 'pink' | 'blue' | 'rainbow';
 interface Theme {
   top: string;
   fill: string;
-  pit: string;
+  /** Texture of a pit. Only maps whose levels have pits or cracks set it. */
+  pit?: string;
   plat: string;
   /** Texture of a crumbling tile. Only maps whose levels have cracks set it. */
   crack?: string;
@@ -170,6 +192,13 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     sky: '#f7d6e4',
     bossBar: 0xf6757a,
   },
+  king: {
+    top: 'king_top',
+    fill: 'king_fill',
+    plat: 'plat_king',
+    sky: '#3b2a4f',
+    bossBar: 0xf77622,
+  },
 };
 /** Enemy shots that keep their angle. Everything else tumbles as it flies. */
 const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
@@ -179,11 +208,20 @@ const NON_SPINNING_SHOTS: ReadonlySet<string> = new Set([
   'thornbolt',
   'quake',
   'branchfall',
+  'mini_bullet',
+  'mini_bolt',
+  'mini_quake',
+  'soilwave',
+  'root',
 ]);
+/** Ground shockwaves, which stop at the arena walls. */
+const WAVE_SHOTS: ReadonlySet<string> = new Set(['quake', 'mini_quake', 'soilwave']);
 /** A cream splat on the floor fades within 1 s (user decision 7). It is art only. */
 const SPLAT_FADE_MS = 800;
 /** The gumball landing marker floats this far above the floor, clear of the touch pads. */
 const GUMBALL_MARK_RISE_PX = 120;
+/** A heal touched again after this long counts as a new pass, for the log, in ms. */
+const HEAL_PASS_GAP_MS = 500;
 /** A boss's speech floats this far above its centre, over the plume of the tallest one. */
 const BOSS_SAY_RISE_PX = 100;
 
@@ -251,6 +289,10 @@ export class GameScene extends Phaser.Scene {
   playerShots!: Phaser.GameObjects.Group;
   pickups!: Phaser.GameObjects.Group;
   boss?: Boss;
+  /** The mini boss King Karrot has on the field. */
+  mini?: Boss;
+  /** The boss and the mini boss, so one set of colliders covers both. */
+  private bosses!: Phaser.GameObjects.Group;
   cracks: Crack[] = [];
 
   ctl!: ActionKeys;
@@ -294,6 +336,11 @@ export class GameScene extends Phaser.Scene {
   private reefWarned = false;
   private pinkWasOn = false;
   private pinkWarned = false;
+  /** A rainbow ran in King Karrot's arena on the last frame, so its end can be logged. */
+  private rainbowWasOn = false;
+  /** King Karrot's one power-up slot, and the pickup that is in it. */
+  private arena?: ArenaSlot;
+  private arenaPickup?: Phaser.Physics.Arcade.Sprite;
   private lastSaveLogAt = 0;
   private totemZone?: Phaser.GameObjects.Rectangle;
   private exitZone?: Phaser.GameObjects.Rectangle;
@@ -320,11 +367,38 @@ export class GameScene extends Phaser.Scene {
     this.physicsSteps += 1;
   };
 
+  /** It outlives level restarts, so `time.now` stays on one timeline. */
+  private readonly clock = new GameClock();
+  private clockHooked = false;
+
+  /**
+   * Feeds this scene's step from `clock`, once, so every deadline kept as a time (`time.now` and
+   * the `t` of `update`) stands still while the game is paused or the tab is hidden. Timers and
+   * physics count frame deltas, which already do.
+   */
+  private hookClock() {
+    if (this.clockHooked) return;
+    this.clockHooked = true;
+    const step = this.sys.step.bind(this.sys);
+    this.sys.step = (time: number, delta: number) => {
+      step(this.clock.read(time, delta), delta);
+    };
+    this.game.events.on(Phaser.Core.Events.VISIBLE, () => {
+      log.info('scene', 'clock held', { cause: 'tab hidden' });
+      this.clock.resumed();
+    });
+  }
+
   init(data: GameData) {
+    this.hookClock();
+    // Phaser only moves `time.now` on a step, so without this `create` and the bosses it builds
+    // would set deadlines that are already past.
+    this.time.now = this.clock.sceneStarted(this.game.loop.now);
     this.map = data.map;
     this.level = data.level;
     this.difficulty = data.difficulty;
-    this.diff = DIFFICULTIES[data.difficulty];
+    // `difficulty` stays the chosen one, which is what gets saved.
+    this.diff = DIFFICULTIES[difficultyFor(data.map, data.difficulty)];
     this.charDef = charById(data.character);
     this.lives = data.lives ?? LIVES;
     this.physicsSteps = 0;
@@ -335,12 +409,14 @@ export class GameScene extends Phaser.Scene {
     this.powers = { pink: 0, blue: 0, rainbow: 0 };
     this.pinkWasOn = false;
     this.pinkWarned = false;
+    this.rainbowWasOn = false;
     this.checkpointReached = false;
     this.gateSolved = false;
     this.puzzleOpen = false;
     this.levelDone = false;
     this.dying = false;
-    this.boss = undefined;
+    this.boss = this.mini = undefined;
+    this.arena = this.arenaPickup = undefined;
     this.flag = this.totem = this.exitDoor = undefined;
     this.totemZone = this.exitZone = undefined;
     this.inWater = false;
@@ -416,11 +492,17 @@ export class GameScene extends Phaser.Scene {
     this.enemyShots = this.add.group();
     this.playerShots = this.add.group();
     this.pickups = this.add.group();
+    this.bosses = this.add.group();
 
     this.buildBackground();
     this.buildTerrain();
     this.buildPlayer();
     this.buildColliders();
+    // After the player, so it isn't placed on top of the hero.
+    if (this.map === FINAL_MAP) {
+      this.arena = new ArenaSlot(this.time.now);
+      this.bringArenaItem('heal', 'start');
+    }
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.def.length, H);
@@ -450,14 +532,27 @@ export class GameScene extends Phaser.Scene {
           },
         )
       : undefined;
-    const label = this.def.boss
-      ? `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`
-      : `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
-    this.showBanner(label, 2000);
+    if (this.map === FINAL_MAP) {
+      kingLog.difficulty(this.difficulty, difficultyFor(this.map, this.difficulty));
+      this.revealKing();
+    } else {
+      const label = this.def.boss
+        ? `${MAP_NAMES[this.map]} BOSS\n${BOSS_NAMES[this.map]}`
+        : `${MAP_NAMES[this.map]}  LEVEL ${this.level}`;
+      this.showBanner(label, 2000);
+    }
     this.nextSpawn = this.time.now + 2500;
 
     this.events.off('resume', this.onResume);
     this.events.on('resume', this.onResume);
+  }
+
+  /** King Karrot's two banners, shown while he rises. */
+  private revealKing() {
+    this.showBanner('SOMETHING STIRS BELOW...', REVEAL_MS);
+    this.time.delayedCall(REVEAL_MS, () => {
+      this.showBanner(BOSS_NAMES[FINAL_MAP], REVEAL_MS);
+    });
   }
 
   /**
@@ -480,6 +575,7 @@ export class GameScene extends Phaser.Scene {
 
   // An arrow function, so it can be passed to events.on and off without losing `this`.
   private onResume = () => {
+    this.clock.resumed();
     this.puzzleOpen = false;
     this.input.keyboard?.resetKeys();
     log.info('scene', 'onResume', {
@@ -555,6 +651,7 @@ export class GameScene extends Phaser.Scene {
     }
     const pitTex = theme.pit;
     const addPit = (x: number, w: number) => {
+      if (!pitTex) throw new Error(`The ${this.map} theme has no pit texture`);
       this.animated.push(
         this.add
           .tileSprite(x, PIT_SURFACE, w, H - PIT_SURFACE, pitTex)
@@ -630,8 +727,9 @@ export class GameScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(2);
     } else {
-      const hpTotal = Math.round(60 * this.diff.bossHp);
+      const hpTotal = this.map === FINAL_MAP ? KING_HP : Math.round(60 * this.diff.bossHp);
       this.boss = new Boss(this, WORLD_BOSS[this.map], hpTotal);
+      this.bosses.add(this.boss);
     }
   }
 
@@ -705,23 +803,34 @@ export class GameScene extends Phaser.Scene {
       },
       (s) => isShot(s) && !s.noSolid && !s.follow,
     );
-    this.physics.add.collider(this.enemyShots, this.solids, (s) => {
-      this.shotLands(s as Shot);
-    });
+    this.physics.add.collider(
+      this.enemyShots,
+      this.solids,
+      (s) => {
+        this.shotLands(s as Shot);
+      },
+      (s) => isShot(s) && !s.noSolid,
+    );
+    // King Karrot's body stops a mini boss's shots, as it does the hero's, without harm to him.
+    this.physics.add.overlap(
+      this.enemyShots,
+      this.bosses,
+      (s) => {
+        this.shotLands(s as Shot);
+      },
+      (s, b) => b === this.boss && isShot(s) && stopsAtKing(s.texture.key),
+    );
     this.physics.add.overlap(p, this.pickups, (_p, pk) => {
       this.collectPower(pk as Phaser.Physics.Arcade.Sprite);
     });
 
-    const boss = this.boss;
-    if (boss) {
-      this.physics.add.collider(boss, this.solids);
-      this.physics.add.overlap(p, boss, () => {
-        this.touchEnemy(boss);
-      });
-      this.physics.add.overlap(boss, this.playerShots, (_b, s) => {
-        this.shotHits(s as Shot, boss);
-      });
-    }
+    this.physics.add.collider(this.bosses, this.solids);
+    this.physics.add.overlap(p, this.bosses, (_p, b) => {
+      this.touchEnemy(b as Foe);
+    });
+    this.physics.add.overlap(this.playerShots, this.bosses, (s, b) => {
+      this.shotHits(s as Shot, b as Foe);
+    });
     const totemTrigger = this.totemZone ?? this.totem;
     if (totemTrigger)
       this.physics.add.overlap(p, totemTrigger, () => {
@@ -764,6 +873,7 @@ export class GameScene extends Phaser.Scene {
     t('powers', 16, 76, 14, '#ffffff');
     t('special', 16, 98, 13, '#c0cbdc');
     t('boss', W / 2, 40, 14, '#ffffff', 0.5);
+    t('mini', W / 2, 75, 14, '#ffffff', 0.5);
     this.banner = this.add
       .text(W / 2, H / 2 - 60, '', { ...this.textStyle(40, '#fee761'), align: 'center' })
       .setOrigin(0.5)
@@ -797,15 +907,14 @@ export class GameScene extends Phaser.Scene {
     }
     this.hudText.name.setText(this.charDef.name);
     this.hudText.lives.setText(`LIVES x${this.lives}`);
-    this.hudText.stage.setText(
-      this.def.boss
-        ? `${MAP_NAMES[this.map]} - BOSS`
-        : `${MAP_NAMES[this.map]}  LEVEL ${this.level}/${NORMAL_LEVELS}`,
-    );
+    let stage = `${MAP_NAMES[this.map]}  LEVEL ${this.level}/${NORMAL_LEVELS}`;
+    if (this.map === FINAL_MAP) stage = MAP_NAMES[this.map];
+    else if (this.def.boss) stage = `${MAP_NAMES[this.map]} - BOSS`;
+    this.hudText.stage.setText(stage);
     this.hudText.score.setText(`SCORE ${String(this.score).padStart(6, '0')}`);
-    this.hudText.diff.setText(
-      touchOnly ? this.diff.label : `${this.diff.label}   [${this.pauseLabel}] PAUSE`,
-    );
+    // The HUD names the difficulty being played, which is always hard in King Karrot's arena.
+    const played = DIFFICULTIES[difficultyFor(this.map, this.difficulty)].label;
+    this.hudText.diff.setText(touchOnly ? played : `${played}   [${this.pauseLabel}] PAUSE`);
     const pw: string[] = [];
     (['pink', 'blue', 'rainbow'] as TimedPower[]).forEach((k) => {
       const left = this.powers[k] - t;
@@ -835,6 +944,24 @@ export class GameScene extends Phaser.Scene {
       );
       this.hudText.boss.setText(BOSS_NAMES[this.map]);
     } else this.hudText.boss.setText('');
+    this.drawMiniBar(g);
+  }
+
+  /** The mini boss's name and health under King Karrot's, in its world's colour. */
+  private drawMiniBar(g: Phaser.GameObjects.Graphics) {
+    const mini = this.mini;
+    if (!mini?.active) {
+      this.hudText.mini.setText('');
+      return;
+    }
+    const world = bossWorld(mini.bossKind);
+    const bw = 280,
+      x = W / 2 - bw / 2,
+      y = 95;
+    g.fillStyle(0x1a1a2e).fillRect(x - 3, y - 3, bw + 6, 12);
+    g.fillStyle(0x3a4466).fillRect(x, y, bw, 6);
+    g.fillStyle(themeFor(world).bossBar).fillRect(x, y, bw * Math.max(0, mini.hp / mini.maxHp), 6);
+    this.hudText.mini.setText(BOSS_NAMES[world]);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -888,6 +1015,16 @@ export class GameScene extends Phaser.Scene {
       heroX: Math.round(this.player.x),
       wall: barkAgainstWall(this.player.x, this.bossWindDir, this.def.length),
     });
+  }
+
+  /** Logs the end of a rainbow in King Karrot's arena. */
+  private checkRainbowEnd() {
+    if (this.map !== FINAL_MAP) return;
+    const on = this.has('rainbow');
+    if (this.rainbowWasOn && !on) {
+      kingLog.rainbowEnded(this.boss?.phase ?? 0, powerMs('rainbow', this.map));
+    }
+    this.rainbowWasOn = on;
   }
 
   /**
@@ -1252,6 +1389,14 @@ export class GameScene extends Phaser.Scene {
     return out;
   }
 
+  /**
+   * The boss, then the mini boss. In that order, a blast that beats the mini boss finds King
+   * Karrot still shielded.
+   */
+  private bossList(): Boss[] {
+    return [this.boss, this.mini].filter((b): b is Boss => !!b?.active);
+  }
+
   onEnemyKilled(e: Enemy) {
     this.score += e.def.score;
     sfx.kill();
@@ -1277,23 +1422,38 @@ export class GameScene extends Phaser.Scene {
       e.destroy();
     });
     this.enemyShots.clear(true, true);
+    // King Karrot's waiting item goes with him, and so does anything queued behind it.
+    this.removeArenaPickup();
+    this.arena = undefined;
     this.time.delayedCall(1300, () => {
       b.destroy();
     });
     this.showBanner(`${BOSS_NAMES[this.map]}\nDEFEATED!`, 2600);
     log.info('boss', 'defeated', { kind: b.bossKind, levelDone: true });
     this.time.delayedCall(3400, () => {
-      const cleared = addCleared(this.cleared, this.map);
-      // Until King Karrot (PR B), the sixth clear goes to Victory.
-      const won = allCleared(cleared);
+      // King Karrot's arena is not a world, so it never joins the list.
+      const cleared = this.map === FINAL_MAP ? this.cleared : addCleared(this.cleared, this.map);
+      const next = afterBoss(this.map, cleared);
       log.info('scene', 'boss end', {
-        next: won ? 'Victory' : 'MapSelect',
+        next: { victory: 'Victory', king: 'Game', select: 'MapSelect' }[next],
         cleared: cleared.length,
         lives: this.lives,
         map: this.map,
         level: this.level,
       });
-      if (won) {
+      if (next === 'king') {
+        // Level start writes the save. The hero starts with full lives, the score carries.
+        this.scene.start('Game', {
+          map: FINAL_MAP,
+          level: BOSS_LEVEL,
+          character: this.charDef.id,
+          difficulty: this.difficulty,
+          score: this.score,
+          cleared,
+        });
+        return;
+      }
+      if (next === 'victory') {
         clearProgress();
         this.scene.start('Victory', {
           character: this.charDef.id,
@@ -1305,7 +1465,7 @@ export class GameScene extends Phaser.Scene {
       saveProgress({
         character: this.charDef.id,
         difficulty: this.difficulty,
-        cleared,
+        cleared: [...cleared],
         map: null,
         level: null,
       });
@@ -1319,7 +1479,87 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  // ---------------------------------------------------------------- King Karrot
+  /** Brings on the mini boss of King Karrot's phase `phase` (1 to 6). */
+  spawnMini(phase: number, x: number) {
+    const kind = miniOrder(this.cleared)[phase - 1];
+    kingLog.phaseStart(phase, kind, this.boss?.hp ?? 0);
+    const mini = new Boss(this, kind, MINI_HP, x);
+    this.mini = mini;
+    this.bosses.add(mini);
+    this.burst('poof', mini.x, mini.y, 2);
+    mini.begin();
+  }
+
+  /** A beaten mini boss brings a small heal. */
+  onMiniDefeated(mini: Boss) {
+    sfx.kill();
+    this.burst('boom', mini.x, mini.y, 1.6);
+    kingLog.miniDefeated(mini.bossKind, this.bringArenaItem('heal', 'mini'));
+    mini.destroy();
+    this.mini = undefined;
+  }
+
+  placeFullHeal() {
+    this.bringArenaItem('fullheal', 'half');
+  }
+
+  placeRainbow() {
+    this.bringArenaItem('rainbow', 'phase');
+  }
+
+  /** The starting heal or an event item. It may have to wait its turn in the slot. */
+  private bringArenaItem(kind: ArenaItem, source: ArenaSource): 'placed' | 'queued' {
+    const entry = { kind, source };
+    const result = this.arena?.bring(entry, this.time.now);
+    if (!result?.placed) {
+      kingLog.itemQueued(entry);
+      return 'queued';
+    }
+    if (result.replaced) {
+      this.removeArenaPickup();
+      kingLog.itemGone(result.replaced, 'replaced');
+    }
+    this.showArenaItem(entry);
+    return 'placed';
+  }
+
+  /** Puts the slot's item at a random spot in the arena. */
+  private showArenaItem(entry: ArenaEntry) {
+    const spot = arenaItemSpot(this.def.plats, this.player);
+    this.arenaPickup = this.dropPower(entry.kind, spot.x, spot.y, true);
+    const phase = this.boss?.phase ?? 0;
+    const x = Math.round(spot.x);
+    kingLog.itemPlaced(entry, phase, x, spot.y);
+    if (entry.kind === 'rainbow')
+      kingLog.rainbowPlaced(phase, powerMs('rainbow', this.map), x, spot.y);
+  }
+
+  private removeArenaPickup() {
+    const s = this.arenaPickup;
+    if (!s) return;
+    this.tweens.killTweensOf(s);
+    s.destroy();
+    this.arenaPickup = undefined;
+  }
+
+  /**
+   * King Karrot's item slot: expiry, the next item and the blink. It runs while a life is being
+   * lost too, and stops with the fight.
+   */
+  private tickArenaItems(t: number) {
+    if (!this.arena) return;
+    const { expired, placed } = this.arena.update(t, this.has('rainbow'));
+    if (expired) {
+      this.removeArenaPickup();
+      kingLog.itemGone(expired, 'expired');
+    }
+    if (placed) this.showArenaItem(placed);
+    this.arenaPickup?.setVisible(itemShows(this.arena.msLeft(t), t));
+  }
+
   // ---------------------------------------------------------------- power-ups
+  /** A `placed` power-up stays until something else removes it. */
   dropPower(kind: PowerId, x: number, y: number, placed = false) {
     const s = this.physics.add.sprite(x, y, `pw_${kind}`);
     this.pickups.add(s);
@@ -1337,14 +1577,27 @@ export class GameScene extends Phaser.Scene {
       duration: 600,
       ease: 'Sine.inOut',
     });
+    return s;
   }
 
   private collectPower(s: Phaser.Physics.Arcade.Sprite) {
     if (this.dying || this.levelDone) return;
     const kind = s.getData('kind') as PowerId;
+    const heals = kind === 'heal' || kind === 'fullheal';
+    const healed = heals ? healedHp(kind, this.hp) : null;
+    // At a full bar the hero passes through a heal and it stays for later.
+    if (heals && healed === null) {
+      this.logHealPass(s, kind);
+      return;
+    }
     log.info('level', 'power-up', { kind, hero: this.charDef.id });
     s.destroy();
-    sfx.power();
+    if (s === this.arenaPickup) {
+      this.arenaPickup = undefined;
+      this.arena?.empty(this.time.now);
+    }
+    if (heals) sfx.heal();
+    else sfx.power();
     this.score += 50;
     if (kind === 'gold') {
       this.showBanner('GOLD POWER-UP!', 900);
@@ -1358,8 +1611,20 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
-    this.powers[kind] = this.time.now + POWERS[kind].ms;
+    if (kind === 'heal' || kind === 'fullheal') {
+      const before = this.hp;
+      this.hp = healed ?? this.hp;
+      kingLog.healPicked(kind, before, this.hp);
+    } else this.powers[kind] = this.time.now + powerMs(kind, this.map);
     this.showBanner(`${POWERS[kind].label}: ${powerDesc(kind, this.map).toUpperCase()}`, 1100);
+  }
+
+  /** Logs a heal passed at a full bar once, not on every frame the hero overlaps it. */
+  private logHealPass(s: Phaser.Physics.Arcade.Sprite, kind: 'heal' | 'fullheal') {
+    const t = this.time.now;
+    const last = s.getData('passedAt') as number | undefined;
+    s.setData('passedAt', t);
+    if (last === undefined || t - last > HEAL_PASS_GAP_MS) kingLog.healPassed(kind, this.hp);
   }
 
   /** Called by the gold power-up overlay. No id (or the same hero) means the player kept their hero. */
@@ -1571,12 +1836,15 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(1300, () => {
       // A paused scene never fires this timer, which would leave the hero dying forever.
       log.info('life', 'death timer', {
-        next: this.lives > 0 ? 'respawn' : 'GameOver',
+        next: this.levelDone ? 'boss end' : this.lives > 0 ? 'respawn' : 'GameOver',
         running: this.scene.isActive(),
         lives: this.lives,
         map: this.map,
         level: this.level,
       });
+      // A shot still in flight can beat the boss while the hero is dying. The win stands, so the
+      // boss end runs on and the hero stays off screen. The next scene starts with full lives.
+      if (this.levelDone) return;
       if (this.lives > 0) this.respawn();
       else
         this.scene.start('GameOver', {
@@ -1596,6 +1864,9 @@ export class GameScene extends Phaser.Scene {
     });
     this.enemyShots.clear(true, true);
     this.playerShots.clear(true, true);
+    // The mini boss stays on the field, but shots it or King Karrot had lined up don't fire.
+    if (this.map === FINAL_MAP) this.boss?.cancelPending();
+    this.mini?.cancelPending();
     const x = this.def.boss ? 2 * T : this.checkpointReached ? this.def.checkpointX : 3 * T;
     p.setPosition(x, GROUND_Y - 40)
       .setAngle(0)
@@ -1765,8 +2036,7 @@ export class GameScene extends Phaser.Scene {
           },
         });
         // A copy, because a defeat in this loop refills the shared enemy array.
-        const foes: Foe[] = [...this.enemyList()];
-        if (this.boss?.active) foes.push(this.boss);
+        const foes: Foe[] = [...this.enemyList(), ...this.bossList()];
         foes.forEach((e) => {
           if (e.active && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 230) {
             e.stunnedUntil = t + (e.isBoss ? 900 : 2000);
@@ -1832,8 +2102,7 @@ export class GameScene extends Phaser.Scene {
     sfx.boom();
     this.burst('boom', x, y, 1.6);
     // A copy, because a defeat in this loop refills the shared enemy array.
-    const foes: Foe[] = [...this.enemyList()];
-    if (this.boss?.active) foes.push(this.boss);
+    const foes: Foe[] = [...this.enemyList(), ...this.bossList()];
     foes.forEach((e) => {
       if (e.active && Phaser.Math.Distance.Between(x, y, e.x, e.y) < 90) e.takeDamage(dmg);
     });
@@ -1858,19 +2127,22 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.checkPinkEnd();
+    this.checkRainbowEnd();
+    this.tickArenaItems(t);
     this.updateShots(t);
     this.enemyList().forEach((e) => {
       if (e.active) e.update(t, dtMs);
     });
     for (const s of this.enemyShotList()) {
       if (s.y > H + 60 || t > s.expireAt) s.destroy();
-      else if (s.texture.key === 'quake' && (s.x < 0 || s.x > W)) {
-        // The Baboon King's shockwaves run to the walls and stop there.
+      else if (WAVE_SHOTS.has(s.texture.key) && (s.x < 0 || s.x > W)) {
+        // Shockwaves run to the walls and stop there.
         s.destroy();
       } else if (NON_SPINNING_SHOTS.has(s.texture.key)) continue;
       else s.angle += dt * 360;
     }
     if (this.boss?.active) this.boss.update(t);
+    if (this.mini?.active) this.mini.update(t);
 
     if (!this.dying && !this.levelDone) {
       this.updatePlayer(t, dt);

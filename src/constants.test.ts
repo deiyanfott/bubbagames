@@ -7,6 +7,9 @@ import {
   LEVELS_PER_MAP,
   MAP_NAMES,
   MAP_ORDER,
+  FINAL_MAP,
+  difficultyFor,
+  powerMs,
   MAP_TITLES,
   NORMAL_LEVELS,
   SPECIAL_COOLDOWN_MS,
@@ -67,8 +70,9 @@ describe('levels and maps', () => {
     expect(MAP_ORDER).toEqual(['desert', 'tundra', 'cloud', 'coral', 'forest', 'candy']);
   });
 
-  it('gives every map at least one common power-up', () => {
-    for (const powers of Object.values(COMMON_POWERS)) expect(powers.length).toBeGreaterThan(0);
+  it('gives every world at least one common power-up and King Karrot none', () => {
+    for (const map of MAP_ORDER) expect(COMMON_POWERS[map].length, map).toBeGreaterThan(0);
+    expect(COMMON_POWERS.king).toEqual([]);
   });
 });
 
@@ -158,5 +162,43 @@ describe('Sugarplum Peaks', () => {
       expect(text.toLowerCase()).not.toContain('candy');
     expect(powerDesc('pink', 'candy').toLowerCase()).not.toContain('candy');
     expect(powerDesc('blue', 'candy').toLowerCase()).not.toContain('candy');
+  });
+});
+
+describe("King Karrot's map", () => {
+  const chosen = ['easy', 'normal', 'hard'] as const;
+
+  it('is never in MAP_ORDER', () => {
+    expect(FINAL_MAP).toBe('king');
+    expect(MAP_ORDER).not.toContain(FINAL_MAP);
+  });
+
+  it('writes his name in full', () => {
+    expect(BOSS_NAMES.king).toBe('KING KARROT');
+  });
+
+  it('makes no hero strong or weak', () => {
+    for (const c of CHARACTERS) {
+      expect(c.strong, c.id).not.toContain(FINAL_MAP);
+      expect(c.weak, c.id).not.toContain(FINAL_MAP);
+    }
+  });
+
+  it.each(chosen)('plays on hard when %s was chosen', (difficulty) => {
+    expect(difficultyFor(FINAL_MAP, difficulty)).toBe('hard');
+  });
+
+  it.each(chosen)('leaves a world on %s', (difficulty) => {
+    for (const map of MAP_ORDER) expect(difficultyFor(map, difficulty)).toBe(difficulty);
+  });
+
+  it('cuts rainbow to 10 seconds in his arena only', () => {
+    expect(powerMs('rainbow', FINAL_MAP)).toBe(10000);
+    for (const map of MAP_ORDER) expect(powerMs('rainbow', map), map).toBe(30000);
+  });
+
+  it('leaves the other power-ups at their usual length', () => {
+    expect(powerMs('pink', FINAL_MAP)).toBe(10000);
+    expect(powerMs('blue', 'desert')).toBe(10000);
   });
 });

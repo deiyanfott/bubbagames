@@ -17,7 +17,6 @@ import {
   expectArt,
   GAME_WAIT_MS,
   gameSnapshot,
-  hasSave,
   holdUntil,
   logEntries,
   mapSelectView,
@@ -915,7 +914,9 @@ test('the Nutcracker calls Minis, then Elves, each move adding exactly 2 of its 
   ]);
 });
 
-test('a real attack that takes the last boss hp ends the game with Victory', async ({ page }) => {
+test('a real attack that takes the last hp of the sixth world boss opens King Karrot', async ({
+  page,
+}) => {
   // Five worlds are cleared, so the Nutcracker is the sixth clear. From a fresh dev URL start he
   // would be the first, and the win would go back to map select.
   await seedSaveV2(page, {
@@ -931,8 +932,6 @@ test('a real attack that takes the last boss hp ends the game with Victory', asy
   await page.evaluate(() => {
     scene().nextSpawn = Number.POSITIVE_INFINITY;
   });
-  // The level wrote a save when it began, so its absence below is the Victory clearing it.
-  expect(await hasSave(page)).toBe(true);
   // Set-up shortcut: his intro makes him unhurtable, so wait for it, then leave him 1 hp. He runs
   // and hops about, so on every update the hero is put in front of him, facing him, on the side
   // with more room. The attack is the real key.
@@ -953,11 +952,15 @@ test('a real attack that takes the last boss hp ends the game with Victory', asy
     [GROUND_Y, ATTACK_STANDOFF_PX, W] as const,
   );
 
-  await holdUntil(page, 'q', () => window.__game.scene.isActive('Victory'), SCENE_WAIT_MS * 2);
+  await holdUntil(
+    page,
+    'q',
+    () => (window.__game.scene.getScene('Game') as unknown as { map: string }).map === 'king',
+    SCENE_WAIT_MS * 2,
+  );
 
-  await waitForScene(page, 'Victory');
-  // Beating the last boss ends the run, so the save is gone.
-  await expect.poll(() => hasSave(page)).toBe(false);
+  await waitForScene(page, 'Game');
+  expect(await storedSaveV2(page)).toMatchObject({ map: 'king', level: 6 });
 });
 
 test('the Baboon King returns to map select, and Sugarplum Peaks starts with only candy art', async ({

@@ -154,8 +154,13 @@ if (tool === 'Read' || tool === 'Edit' || tool === 'Write' || tool === 'MultiEdi
 if (tool === 'Bash') {
   const cmd = String(ti.command ?? '');
 
+  // Phaser's `scene.key` looks like a key file here. It has no exemption, because the shell can turn
+  // any allowed name into a real file.
   if (SECRET_PATH.test(cmd))
-    block('commands that touch .env files, keys or credentials are not allowed.');
+    block(
+      'commands that touch .env files, keys or credentials are not allowed. ' +
+        'A script that reads a Phaser `key` property belongs in a file.',
+    );
 
   if (mentionsContainerTool(withoutMessages(cmd))) {
     const flat = cmd.trim().replace(/ +/g, ' ');

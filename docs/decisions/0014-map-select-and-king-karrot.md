@@ -5,7 +5,8 @@ clarifying questions and accepted the proposed defaults the same day, with defau
 (rainbow only, 5 s, in his arena). The end boss is named King Karrot (user, 2026-12-21). The
 user's first name, "The Carrot King", was dropped because an existing game character has it
 (game-design.md, King Karrot, Names). The file name and the branch `feat/carrot-king` keep the
-first title.
+first title. Amended 2026-12-22 after B1 to B4 were built and the user played the fight (see
+Amendments). Where a decision below differs from an amendment, the amendment holds.
 
 ## Context
 
@@ -149,9 +150,9 @@ stays in the save for later worlds. No hero is strong or weak there: every enemy
 
 Power-ups in the arena (default 4, decided by the user on 2026-12-21, changed from the first
 proposal of none): besides the two heals (decision 7), only the rainbow power-up appears, and
-there it lasts **5 seconds**. The 5 s applies only to King Karrot's map. Everywhere else rainbow
-keeps its 30 s. Pink, blue and gold never appear or drop there, so there is no hero switch. Where
-rainbow spawns is the architect's proposal in game-design.md (King Karrot, Power-ups).
+there it lasts **5 seconds** (10 since amendment 5). The short time applies only to King Karrot's
+map. Everywhere else rainbow keeps its 30 s. Pink, blue and gold never appear or drop there, so
+there is no hero switch. Where and when items appear is in amendments 2 to 6.
 
 ### 5. Minions are smaller copies of the past bosses with their own art keys
 
@@ -187,6 +188,45 @@ carrot every 3000 ms. When the mini boss is beaten the shield drops and his move
 unit test checks no other world's levels or drops ever give one. Amounts and placement are in
 game-design.md (King Karrot, Power-ups).
 
+## Amendments (2026-12-22, all decided or accepted by the user)
+
+The exact rules are in game-design.md (King Karrot, Power-ups, and Health, lives and checkpoints).
+
+1. **The arena HUD shows HARD.** The HUD names the difficulty being played, not the chosen one.
+   Before, nothing said which to show.
+2. **Random spots.** Every heal and rainbow appears at a random spot on the floor or one of the two
+   low side shelves. Before: the starting and full heals on the top shelf, the rainbow on the
+   middle shelf and a mini boss's heal where it fell. The top shelf is out because Santa and the
+   Penguin can barely reach it. The side shelves need a held jump, a quick tap isn't enough.
+3. **A timer as well as events.** The user asked for more power-ups after playing the fight three
+   times. The first timed item comes at 8 s, or when the starting heal is gone if later, then 4 to
+   8 s after the last item goes. Odds: small heal 65%, rainbow 20%, full heal 15%, and no timed
+   rainbow while one is active. Before: events only. The timing and odds were proposed defaults, and
+   the user accepted them after play.
+4. **One item at a time, for 10 s.** An item disappears 10 s after it appears and blinks for its
+   last 3 s. Before: heals stayed until picked up, so they were never wasted. Now they can't be
+   saved for later. The user set both limits together with the 10 s rainbow.
+5. **Rainbow lasts 10 s in the arena.** Before: 5 s (default 4). The user first asked for
+   30 s, then chose 10 before playing it, because more rainbows at 30 s each could make the fight
+   too easy. The six worlds keep 30 s.
+6. **What replaces what.** An event item (mini boss heal, full heal below 50%, phase rainbow)
+   replaces a waiting starting or timed item, except a full heal, which is never replaced. An event
+   item never replaces another event item. It queues, in order. With one slot, the
+   next phase's rainbow would otherwise wipe out the heal just earned from a mini boss.
+7. **King Karrot's body stops mini boss shots,** as it stops the hero's, with no damage to him and
+   no effect on his shield. Before: they flew through him.
+8. **A boss beaten while the hero is dying is a win,** for every boss. The life stays deducted.
+   Before, nothing in the spec said which came first, the win or the death.
+9. **Paused time doesn't count** towards power-ups or other timed effects, in every world, and a
+   wait on a menu no longer skips a boss's entrance. Before: deadlines were kept against the page's
+   clock, which runs on through a pause (`src/game/clock.ts`).
+10. **The fight's feel is accepted.** The user beat him from start to finish with the Fairy on a dev
+    build. It has not been played on a real phone or tablet yet (B7).
+
+As built, with no change to a decision: hard and rage scaling take his charge from a base of 600
+px/s to 750 px/s, and 975 px/s in rage. The root's texture is 72 px tall, because art pixels are 3 px, and
+its hitbox is the planned 70 px.
+
 ## Build plan
 
 Two PRs, in this order, each from `main` after the one before merges. Each step's acceptance
@@ -195,9 +235,9 @@ every step. No coverage threshold may go down. The rules carried over in ADR 001
 Peaks build plan) apply: moves whose end depends on movement count physics steps, journeys wait
 on log entries with `polling: 'raf'`, and time limits are at least 4x the 60 fps game time.
 
-PR A, `feat/map-select`, makes the game playable in any order with the sixth clear going to
-Victory. It carries these docs. PR B, `feat/carrot-king`, adds King Karrot and moves Victory
-behind him. Splitting keeps each review small, and main is releasable after PR A.
+PR A, `feat/map-select`, makes the game playable in any order. In PR A alone the sixth clear still
+went to Victory. PR B, `feat/carrot-king`, adds King Karrot and moves Victory behind him. Steps B1
+to B4 are built (2026-12-22). Their rows keep the original brief, which the amendments change. Splitting keeps each review small, and main is releasable after PR A.
 
 ### PR A: map select and the version 2 save
 
@@ -211,21 +251,96 @@ behind him. Splitting keeps each review small, and main is releasable after PR A
 
 ### PR B: King Karrot
 
-| Step | Agent         | Task                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Files                                                                                                                                                                                                                | Acceptance check                                                                                                                                                                                                                                                                                                                                           |
-| ---- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B0   | main session  | Done 2026-12-21: web and IP Australia searches, the user chose King Karrot (game-design.md, Names)                                                                                                                                                                                                                                                                                                                                                                                                                                             | `docs/`                                                                                                                                                                                                              | Decision recorded                                                                                                                                                                                                                                                                                                                                          |
-| B1   | `game-dev`    | `'king'` in `MapId`, `FINAL_MAP`, entries in every map table, `BOSS_NAMES.king` `'KING KARROT'`, theme, flat arena with three shelves and no pits, hard forced in the arena, `damagePerHit` gives `HIT` there, rainbow lasts 5 s on this map only. Save accepts a King Karrot position (decision 1). Boss end goes to his arena after the sixth clear. Dev URL `?map=king` (level forced to 6, dev build only)                                                                                                                                 | `src/constants.ts`, `src/constants.test.ts`, `src/game/level.ts`, `src/game/level.test.ts`, `src/game/health.ts`, its test, `src/save.ts`, `src/save.test.ts`, `src/scenes/GameScene.ts`, `src/scenes/MenuScenes.ts` | Unit tests: no hero lists `'king'` as strong or weak, the arena has no pits and three shelves, `MAP_ORDER` has no `'king'`, a King Karrot save without all six cleared fails its check, the arena's difficulty is hard for each chosen difficulty, rainbow lasts 5000 ms in the arena and 30000 ms on every world                                          |
-| B2   | `game-dev`    | `WORLD_ART.king`: backgrounds, tiles, shelves, King Karrot's frames, `mini_<kind>` frames from the existing boss pixel maps at `PX`, shots, `pw_heal` and `pw_fullheal` (decision 5)                                                                                                                                                                                                                                                                                                                                                           | `src/art.ts`, `src/art.test.ts`                                                                                                                                                                                      | W1b tests pass for `'king'`: under 300,000 px, no key shared with another world, every mini and shot key resident                                                                                                                                                                                                                                          |
-| B3   | `game-dev`    | King Karrot: `BossKind` `'karrot'`, queue and moves, damage reduction, phase thresholds with the clamp, shield, mini bosses (`BossKind` reuse with a `mini` flag or a `MiniBoss` class, builder's choice, said in the PR) with their two moves each, heal and rainbow placement and pickup rules. Pure helpers in a new `src/game/king.ts`                                                                                                                                                                                                     | `src/game/king.ts`, `src/game/king.test.ts`, `src/game/bosses.ts`, `src/game/bosses.test.ts`, `src/scenes/GameScene.ts`                                                                                              | Unit tests: reduced damage (a 10 hp hit takes 7.5), the clamp stops at each threshold, phase order follows `cleared`, a mini queue holds only its two moves, heal adds 6 hp capped at 14, full heal sets 14, no heal at full hp, no world level or drop table gives a heal, the arena places no pink, blue or gold and only the rainbows in game-design.md |
-| B4   | `game-dev`    | Reveal banner, the `heal` sound, `king` log points (game-design.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `src/sfx.ts`, `src/log.ts`, `src/scenes/GameScene.ts`                                                                                                                                                                | Log entries unit test. A phone-landscape screenshot shows "KING KARROT" whole on the boss bar and the banner                                                                                                                                                                                                                                               |
-| B5   | `test-writer` | Journeys in `tests/e2e/king.spec.ts`: the sixth clear opens King Karrot (not Victory) on easy and the arena logs hard, phases in cleared order with him shielded, a mini defeat drops a heal, both heal amounts and the full-hp rule, a rainbow in the arena ends after 5 s, damage reduction, Game Over TRY AGAIN restarts the arena, CONTINUE from his save, his defeat shows Victory and erases the save. Victory journeys move here. One touch run of a phase. Phases are reached with a dev hook that sets his health, never a long fight | `tests/e2e/king.spec.ts`, `tests/e2e/touch-king.spec.ts`, `tests/e2e/menus.spec.ts`, `tests/e2e/helpers.ts`                                                                                                          | Passes with `--repeat-each=3`. Each fails once by hand, then reverts: no reduction, no clamp, heal outside the arena, rainbow at 30 s in the arena. New journeys add at most 3 minutes across the shards. If the slowest shard passes 15 minutes, back to the architect (a fifth shard is a user decision)                                                 |
-| B6   | `game-dev`    | W3 figures at 4x throttle: sixth boss to King Karrot's arena draw time, his world pixels, shared peak. `pnpm check:bundle --write`                                                                                                                                                                                                                                                                                                                                                                                                             | `scripts/` budget file only                                                                                                                                                                                          | Draw under 100 ms, shared peak under `SHARED_ART_PIXELS`, game code growth at most 25 kB gzip (ADR 0013 decision 6). Figures in the PR description                                                                                                                                                                                                         |
-| B7   | `qa-tester`   | Real-device check on an iPad and a phone: map select taps, the King Karrot fight on touch, heal and rainbow pickups on shelves reachable with a tap jump, mini boss shots readable beside the pads                                                                                                                                                                                                                                                                                                                                             | None (report only)                                                                                                                                                                                                   | Written report. Does not block the merge (decided, as for Mossvine and Sugarplum)                                                                                                                                                                                                                                                                          |
-| B8   | main session  | `/review` with `pen-tester` in the container (the save format changed), architect triage, `/spec-sync`, skills as in A5                                                                                                                                                                                                                                                                                                                                                                                                                        | `docs/`, `.claude/skills/`                                                                                                                                                                                           | Fix list closed, spec sync clean                                                                                                                                                                                                                                                                                                                           |
+| Step | Agent         | Task                                                                                                                                                                                                                                                                                                                                                                                                           | Files                                                                                                                                                                                                                               | Acceptance check                                                                                                                                                                                                                                                                                                                                           |
+| ---- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B0   | main session  | Done 2026-12-21: web and IP Australia searches, the user chose King Karrot (game-design.md, Names)                                                                                                                                                                                                                                                                                                             | `docs/`                                                                                                                                                                                                                             | Decision recorded                                                                                                                                                                                                                                                                                                                                          |
+| B1   | `game-dev`    | `'king'` in `MapId`, `FINAL_MAP`, entries in every map table, `BOSS_NAMES.king` `'KING KARROT'`, theme, flat arena with three shelves and no pits, hard forced in the arena, `damagePerHit` gives `HIT` there, rainbow lasts 5 s on this map only. Save accepts a King Karrot position (decision 1). Boss end goes to his arena after the sixth clear. Dev URL `?map=king` (level forced to 6, dev build only) | `src/constants.ts`, `src/constants.test.ts`, `src/game/level.ts`, `src/game/level.test.ts`, `src/game/health.ts`, its test, `src/save.ts`, `src/save.test.ts`, `src/scenes/GameScene.ts`, `src/scenes/MenuScenes.ts`                | Unit tests: no hero lists `'king'` as strong or weak, the arena has no pits and three shelves, `MAP_ORDER` has no `'king'`, a King Karrot save without all six cleared fails its check, the arena's difficulty is hard for each chosen difficulty, rainbow lasts 5000 ms in the arena and 30000 ms on every world                                          |
+| B2   | `game-dev`    | `WORLD_ART.king`: backgrounds, tiles, shelves, King Karrot's frames, `mini_<kind>` frames from the existing boss pixel maps at `PX`, shots, `pw_heal` and `pw_fullheal` (decision 5)                                                                                                                                                                                                                           | `src/art.ts`, `src/art.test.ts`                                                                                                                                                                                                     | W1b tests pass for `'king'`: under 300,000 px, no key shared with another world, every mini and shot key resident                                                                                                                                                                                                                                          |
+| B3   | `game-dev`    | King Karrot: `BossKind` `'karrot'`, queue and moves, damage reduction, phase thresholds with the clamp, shield, mini bosses (`BossKind` reuse with a `mini` flag or a `MiniBoss` class, builder's choice, said in the PR) with their two moves each, heal and rainbow placement and pickup rules. Pure helpers in a new `src/game/king.ts`                                                                     | `src/game/king.ts`, `src/game/king.test.ts`, `src/game/bosses.ts`, `src/game/bosses.test.ts`, `src/constants.ts`, `src/game/level.ts`, `src/art.ts`, `src/scenes/GameScene.ts`                                                      | Unit tests: reduced damage (a 10 hp hit takes 7.5), the clamp stops at each threshold, phase order follows `cleared`, a mini queue holds only its two moves, heal adds 6 hp capped at 14, full heal sets 14, no heal at full hp, no world level or drop table gives a heal, the arena places no pink, blue or gold and only the rainbows in game-design.md |
+| B4   | `game-dev`    | Reveal banner, the `heal` sound, `king` log points (game-design.md)                                                                                                                                                                                                                                                                                                                                            | `src/sfx.ts`, `src/log.ts`, `src/scenes/GameScene.ts`                                                                                                                                                                               | Log entries unit test. A phone-landscape screenshot shows "KING KARROT" whole on the boss bar and the banner                                                                                                                                                                                                                                               |
+| B5   | `test-writer` | Rebalance the shards first. Then the journeys listed under B5 journeys below. Phases are reached by setting his health through `window.__game`, never by a long fight                                                                                                                                                                                                                                          | `tests/e2e/king.spec.ts`, `tests/e2e/king-helpers.ts`, `tests/e2e/touch-king.spec.ts`, `tests/e2e/menus.spec.ts`, `tests/e2e/candy.spec.ts`, `tests/e2e/world-art.spec.ts`, `tests/e2e/touch-menus.spec.ts`, `tests/e2e/helpers.ts` | Passes with `--repeat-each=3`. Each fails once by hand, then reverts: no reduction, no clamp, rainbow at 30 s in the arena, no item expiry, mini shots passing through him. New journeys add at most 3 minutes across the shards. If the slowest shard passes 15 minutes, back to the architect (a fifth shard is a user decision)                         |
+| B6   | `game-dev`    | W3 figures at 4x throttle: sixth boss to King Karrot's arena draw time, his world pixels, shared peak. `pnpm check:bundle --write`                                                                                                                                                                                                                                                                             | `scripts/` budget file only                                                                                                                                                                                                         | Draw under 100 ms, shared peak under `SHARED_ART_PIXELS`, game code growth at most 25 kB gzip (ADR 0013 decision 6). Figures in the PR description                                                                                                                                                                                                         |
+| B7   | `qa-tester`   | Real-device check on an iPad and a phone: map select taps, the King Karrot fight on touch, heal and rainbow pickups on the side shelves reachable with a held tap, mini boss shots readable beside the pads (the 12 by 9 px `mini_bullet` most of all), shots a mini boss fires from inside King Karrot not looking like a failed move                                                                         | None (report only)                                                                                                                                                                                                                  | Written report. Does not block the merge (decided, as for Mossvine and Sugarplum)                                                                                                                                                                                                                                                                          |
+| B8   | main session  | `/review` with `pen-tester` in the container (the save format changed), architect triage, `/spec-sync`, skills as in A5                                                                                                                                                                                                                                                                                        | `docs/`, `.claude/skills/`                                                                                                                                                                                                          | Fix list closed, spec sync clean                                                                                                                                                                                                                                                                                                                           |
+
+### B5 journeys
+
+For `test-writer`. Numbers and log messages are in game-design.md (King Karrot). Item spots, timed
+kinds and gaps are random, so read them from the `king` log entries and never assume one.
+
+New, in `king.spec.ts` unless a file is named:
+
+1. The sixth clear on a world other than candy, chosen difficulty easy, opens King Karrot and not
+   Victory. The log shows `arena difficulty` with `used` `hard`, the HUD shows HARD and the save
+   holds `'king'`, level 6, still on easy.
+2. Phases follow the cleared order (use a list that isn't `MAP_ORDER`), with King Karrot shielded
+   while the mini boss lives. A hit past a threshold stops at it, and a hit does 75%.
+3. A beaten mini boss brings a small heal at a random spot (`source` `mini`), `placed` or
+   `queued`. The small heal gives 6 hp capped at 14, the full heal gives 14, and at a full bar the
+   hero passes through.
+4. One-item slot: the starting heal expires at 10 s and a timed item follows at once, with never
+   more than one pickup in the scene. An event item replaces a timed small heal (`item gone`,
+   `replaced`). A mini boss beaten while its phase's rainbow waits queues its heal, which appears
+   when the rainbow goes. The full set of slot rules stays in the unit tests.
+5. A rainbow picked up in the arena ends after 10 s of game time, with a pause in the middle that
+   doesn't count.
+6. A mini boss's shot breaks on King Karrot: his health and shield don't change.
+7. A boss beaten while the hero is dying counts as a win. Once with a world boss (map select, world
+   cleared) and once with King Karrot (Victory), each on the last life, so Game Over would show if
+   the rule broke.
+8. The entrance plays in full after a wait on a menu longer than the 2000 ms intro (the journey
+   waits 3 s): King Karrot is still in his intro just after the arena starts and his first move
+   comes after 2000 ms.
+9. Game Over TRY AGAIN restarts the arena at full health with a fresh starting heal and nothing
+   queued. No MAP SELECT is offered.
+10. CONTINUE from his save starts the arena.
+11. His defeat shows Victory and erases the save.
+12. Touch, in `touch-king.spec.ts`: one phase played with the pads, and a side-shelf item reached
+    with a held tap.
+13. Added in the review (K5): a lost life keeps his health, phase and shield, the mini boss's health
+    and the waiting item, and the respawn drops the roots lined up before it.
+
+Four existing journeys expect Victory straight after the sixth clear and must go through King Karrot
+now: `menus.spec.ts:228`, `candy.spec.ts:918`, `world-art.spec.ts:228` and
+`touch-menus.spec.ts:278`. The candy one can end at King Karrot's arena. The other three can start
+from a King Karrot save. Journey 11 and the `menus.spec.ts` one are now merged into
+`world-art.spec.ts` to save CI time.
+
+Limits: at most 3 extra CI minutes across the shards, and a fifth shard is the user's decision. The
+plan was to rebalance the shards first. CI times showed no need to (B5 and B6 results).
+
+Journeys must not depend on frame rate. `delayedCall` counts Phaser's smoothed frame delta, while
+boss moves use the frame timestamp, so at low frame rates the two drift apart and a test can't
+assume which ends first. A journey that did failed on CI and was redesigned (fed03d4). Set
+`E2E_FRAME_MS` (`tests/e2e/helpers.ts`, for example 66 for about 15 fps) to check one.
+
+### B5 and B6 results
+
+B5: the twelve journeys are built and the full local suite passes (219 passed, 5 skipped). Each of
+the breaks in the B5 row made its journey fail. The shards were not rebalanced. On CI, after the
+review fixes (run 51206768743, no retries), shards 1 to 4 took 8.1, 8.5, 8.6 and 9.7 min, against
+9.7, 8.7, 8.7 and 8.5 on PR #41. The king and touch-king specs take 2.43 of the 3 min allowed. Look
+again if a shard passes 12 min on two runs in a row.
+
+B6 (2026-12-23, desktop Chrome, 4x CPU throttle, dev server):
+
+| Figure                                      | Result                                    | Limit      |
+| ------------------------------------------- | ----------------------------------------- | ---------- |
+| Sixth boss to King Karrot's arena, art draw | 28 ms (27 to 30, 10 runs)                 | 100 ms     |
+| King Karrot's world art                     | 144,648 px                                | 300,000 px |
+| Shared art peak on the screens checked      | 266,568 px                                | 283,258 px |
+| Game code growth over both PRs, gzip        | 7.76 kB (57.01 to 64.77 kB)               | 25 kB      |
+| Mean CPU a frame                            | 0.46 ms, against 0.50 ms for a world boss | None       |
+
+The bundle budget is now 519 kB in total and 72 kB of game code. The gold switch screen counts up
+to 471,425 px of shared textures, mostly text. It did so before both PRs, and what to do about it is
+an open question in docs/STATUS.md.
+
+### Input and budgets
 
 On touch: map select is tap to pick and tap again to start, like hero select, with BACK as a tap
 button. Heals and the rainbow are picked up by walking or jumping into them, with the joystick and
-a tap. Nothing in the King Karrot fight needs a new input on either device.
+a tap, held for the side shelves. Nothing in the King Karrot fight needs a new input on either device.
 
 Budgets: CI time at most 2 minutes for PR A and 3 for PR B across the four shards. Bundle at most
 25 kB gzip of game code for both PRs together. King Karrot's art under 300,000 px, the arena draw

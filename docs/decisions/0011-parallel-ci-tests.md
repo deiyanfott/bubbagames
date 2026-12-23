@@ -198,7 +198,8 @@ Task 1, `ci.yml`:
 
 - Rename the journeys job to `e2e-shard` with the matrix, `fail-fast: false`, `timeout-minutes:
 20`, the `--shard` argument and the blob upload described above. Keep checkout, pnpm, Node,
-  install and `playwright install --with-deps chromium` as they are.
+  install and `playwright install --with-deps chromium` as they are. (The install step has since
+  dropped `--with-deps`, see "Note 2026-12-23: browser install" below.)
 - Add the `e2e` gate job described above. Pin `actions/download-artifact` to its current release
   commit with the version in a comment. Use the already pinned `actions/upload-artifact`.
 - Comment the matrix (why three, why one worker per runner, link this ADR) and the gate (why it
@@ -535,6 +536,18 @@ The repo is now public, so standard runners are free and the fourth set-up no lo
 billed minutes. The original text above (three shards, `e2e-shard (1, 3)`, the PR #19 build
 brief and result) is history. Instructions that name a shard count now use four:
 `--list --shard=N/4` and `pnpm test:e2e --shard=2/4`.
+
+## Note 2026-12-23: browser install
+
+The shards now run `playwright install chromium` without `--with-deps`, with a 5 minute limit on the
+step (f25053d, PR #42). `--with-deps` also downloads Ubuntu packages, and a slow mirror used up a
+shard's whole 20 minutes that way (run 51105376788). A retry was rejected: it would probably use the
+same mirror, and a killed `apt` run can leave its lock behind.
+
+The runner image already has what Chromium needs. Run 51206768743 passed all four shards with no
+retries, and the install took 6 to 9 s a shard. Courier New and monospace fall back to the same
+fonts with and without the packages, so text widths don't change. If a later runner image lacks a
+library or changes the font, put `--with-deps` back and keep a step limit.
 
 ## Amendment 2026-12-21 (second): skip the journeys on a docs-only push to a PR
 

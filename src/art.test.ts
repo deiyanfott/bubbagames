@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAP_ORDER, W, H, type MapId } from './constants';
+import { FINAL_MAP, MAP_ORDER, W, H, type MapId } from './constants';
 import * as level from './game/level';
 import { log } from './log';
 import {
@@ -489,5 +489,73 @@ describe('Sugarplum Peaks art', () => {
         ...backgroundKeys('candy'),
       ]),
     );
+  });
+});
+
+describe("King Karrot's world art", () => {
+  const minis = ['lavaboss', 'queen', 'stormking', 'empress', 'baboon', 'nutcracker'];
+  const miniShots = ['lavaball', 'bullet', 'bolt', 'shock', 'rock', 'quake', 'walnut'];
+  const kingKeys = [
+    ...backgroundKeys(FINAL_MAP),
+    ...['king_top', 'king_fill', 'plat_king', 'karrot_0', 'karrot_1'],
+    ...minis.flatMap((boss) => [`mini_${boss}_0`, `mini_${boss}_1`]),
+    ...miniShots.map((shot) => `mini_${shot}`),
+    ...['babycarrot', 'root', 'soilwave', 'leafshield', 'pw_heal', 'pw_fullheal'],
+  ];
+  const size = (key: string) => {
+    const { width, height } = textures.get(key).source;
+    return [width, height];
+  };
+
+  it('keeps his frames, tiles, backgrounds, minis, shots and heals resident', () => {
+    useWorldArt(scene, [FINAL_MAP]);
+
+    expect(worldKeys(scene, FINAL_MAP)).toEqual([...kingKeys].sort());
+    expect(missingWorldTextures(scene, FINAL_MAP)).toEqual([]);
+  });
+
+  it('draws at most 300,000 px besides his backgrounds', () => {
+    useWorldArt(scene, [FINAL_MAP]);
+
+    const pixels = kingKeys
+      .filter((key) => !key.startsWith('bg_'))
+      .map((key) => size(key))
+      .reduce((sum, [width, height]) => sum + width * height, 0);
+    expect(pixels).toBeLessThanOrEqual(WORLD_ART_PIXELS);
+  });
+
+  it('shares no key with another world or the shared art', () => {
+    const taken = new Set<string>();
+    for (const map of MAP_ORDER) {
+      const other = fakeScene();
+      generateArt(other.scene);
+      useWorldArt(other.scene, [map]);
+      for (const key of other.textures.getTextureKeys()) taken.add(key);
+    }
+
+    expect(kingKeys.filter((key) => taken.has(key))).toEqual([]);
+  });
+
+  it('draws each mini boss at half the size of its world boss', () => {
+    const full = fakeScene();
+    useWorldArt(full.scene, MAP_ORDER);
+    useWorldArt(scene, [FINAL_MAP]);
+
+    for (const boss of minis)
+      for (const frame of [0, 1]) {
+        const big = full.textures.get(`${boss}_${frame}`).source;
+        expect(size(`mini_${boss}_${frame}`), boss).toEqual([big.width / 2, big.height / 2]);
+      }
+  });
+
+  it('draws each mini shot the size of its world shot', () => {
+    const full = fakeScene();
+    useWorldArt(full.scene, MAP_ORDER);
+    useWorldArt(scene, [FINAL_MAP]);
+
+    for (const shot of miniShots) {
+      const world = full.textures.get(shot).source;
+      expect(size(`mini_${shot}`), shot).toEqual([world.width, world.height]);
+    }
   });
 });

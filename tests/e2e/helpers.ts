@@ -324,7 +324,7 @@ export async function waitFrames(page: Page, frames = 10) {
  * `minFrames` frames. Use it when the rule under test works on time (a log written at most every
  * 2 s, say), where a frame count covers a different span of game time at every frame rate.
  */
-export async function waitGameMs(page: Page, ms: number, minFrames = 10) {
+export async function waitGameMs(page: Page, ms: number, minFrames = 10, timeout = GAME_WAIT_MS) {
   const start = await page.evaluate(() => ({
     time: window.__game.loop.time,
     frame: window.__game.loop.frame,
@@ -333,7 +333,7 @@ export async function waitGameMs(page: Page, ms: number, minFrames = 10) {
     ([t, f, span, frames]) =>
       window.__game.loop.time >= t + span && window.__game.loop.frame >= f + frames,
     [start.time, start.frame, ms, minFrames] as const,
-    { timeout: GAME_WAIT_MS },
+    { timeout },
   );
 }
 
@@ -587,8 +587,26 @@ export async function waitForMap(page: Page, map: string) {
  * journey does not depend on a fast frame rate. 80 is the example because 4 did not slow the
  * game enough to show a frame-rate dependency. Does nothing when the variable is unset. The
  * setting stays for the page's later navigations.
+ *
+ * `E2E_FRAME_MS` (for example 66, about 15 fps) instead holds up every game frame for that long.
+ * CPU throttling barely changes the frame time, so this is the way to check a journey at a low
+ * frame rate, where Phaser's timers fall behind its frame timestamps for the first 120 frames.
  */
 export async function throttleCpuFromEnv(page: Page) {
+  const frameMs = Number(process.env.E2E_FRAME_MS ?? 0);
+  if (frameMs > 0) {
+    await page.addInitScript((ms) => {
+      const wait = setInterval(() => {
+        const game = (window as Partial<Window>).__game;
+        if (!game?.events) return;
+        clearInterval(wait);
+        game.events.on('prestep', () => {
+          const until = performance.now() + ms;
+          while (performance.now() < until);
+        });
+      }, 1);
+    }, frameMs);
+  }
   const rate = Number(process.env.E2E_CPU_THROTTLE ?? 1);
   if (!(rate > 1)) return;
   const session = await page.context().newCDPSession(page);

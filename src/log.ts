@@ -26,7 +26,8 @@ export type LogCategory =
   | 'reef'
   | 'swim'
   | 'forest'
-  | 'candy';
+  | 'candy'
+  | 'king';
 
 /** A value an entry may hold. Nothing nested, so an entry can't carry an object by accident. */
 export type LogValue = number | boolean | string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, HAZARD_HITS, HP_MAX, type MapId } from '../constants';
+import { CHARACTERS, HAZARD_HITS, HIT, HP_MAX, type MapId } from '../constants';
 import { damagePerHit, hazardDamage, lifeBar } from './health';
 
 const hero = (strong: MapId[], weak: MapId[]) => ({ strong, weak });
@@ -72,5 +72,11 @@ describe('the life bar', () => {
 
   it('returns the same array for the same hit points, so the HUD allocates nothing per frame', () => {
     expect(lifeBar(9)).toBe(lifeBar(9));
+  });
+});
+
+describe("damage in King Karrot's arena", () => {
+  it.each(CHARACTERS)('costs $name a normal hit', (hero) => {
+    expect(damagePerHit(hero, 'king')).toBe(HIT);
   });
 });

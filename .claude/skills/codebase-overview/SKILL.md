@@ -11,41 +11,44 @@ reports drift.
 
 ## Where things live
 
-| Path                           | What it holds                                                                            |
-| ------------------------------ | ---------------------------------------------------------------------------------------- |
-| `src/main.ts`                  | Phaser game config and scene list. Dev-only `window.__game`                              |
-| `src/constants.ts`             | Game data: maps, heroes, difficulties, power-ups, screen size                            |
-| `src/game/level.ts`            | Seeded level generation and spawn tables                                                 |
-| `src/game/enemies.ts`          | Enemy kinds and their behaviour                                                          |
-| `src/game/bosses.ts`           | Bosses and their move queues                                                             |
-| `src/game/forest.ts`           | Mossvine Wilds rules: flytrap, fire ants, mosquito, branches, chimp, fairy               |
-| `src/game/candy.ts`            | Sugarplum Peaks rules: gumball landing and pops, reindeer pit lookahead, lobs            |
-| `src/game/steps.ts`            | Physics step counting: `StepMeter`, `stepsTimedOut`, `PHYSICS_STEP_MS`, `closeOpenMove`  |
-| `src/game/map-select.ts`       | Map select rules: first open card, card moves on the 3 by 2 grid, Game Over choices      |
-| `src/scenes/GameScene.ts`      | The level: hero, physics, HUD, power-ups, checkpoints, puzzle gate                       |
-| `src/scenes/MapSelectScene.ts` | The six world cards after hero select and after each boss win (ADR 0014)                 |
-| `src/scenes/MenuScenes.ts`     | Boot, title, hero select (and gold switch), pause, game over, victory                    |
-| `src/scenes/PuzzleScene.ts`    | Riddle, brain teaser and hangman overlay                                                 |
-| `src/scenes/ControlsScene.ts`  | Key rebinding screen                                                                     |
-| `src/controls.ts`              | Key bindings, saved bindings, `ActionKeys`                                               |
-| `src/touch.ts`                 | Touch mode detection and on-screen button state (read by `ActionKeys`)                   |
-| `src/ui/TouchControls.ts`      | Joystick, ATTACK, SPECIAL and menu button, drawn over the level                          |
-| `src/orientation.ts`           | Landscape in touch mode: fullscreen and lock, or CSS rotation                            |
-| `src/log.ts`                   | In-memory diagnostics log: levels, categories, counters (ADR 0010)                       |
-| `src/diag.ts`                  | `?diag=1` panel, browser and Phaser input listeners, watchdogs                           |
-| `src/save.ts`                  | Progress v2 (with the cleared list) in localStorage, validated on load, v1 migrated once |
-| `src/art.ts`, `src/sfx.ts`     | All art (pixel maps, backgrounds per world) and sound (Web Audio)                        |
-| `src/puzzles.ts`               | Puzzle banks                                                                             |
-| `public/_headers`              | Security headers (CSP and others) applied by Cloudflare                                  |
-| `wrangler.jsonc`               | Cloudflare Worker settings (serves `dist`)                                               |
-| `tests/e2e/`                   | Playwright journeys and the production header checks                                     |
-| `scripts/`                     | CI helpers: bundle size check and budget, `ci-changes.sh` (the e2e skip decision)        |
-| `docker/pen-test/`             | Container `pen-tester` probes in (`.dockerignore` is an allow list)                      |
-| `docs/spec/`                   | Source of truth: game design, controls, privacy, deployment                              |
-| `docs/decisions/`              | ADRs. Read before changing a decided approach                                            |
-| `docs/STATUS.md`               | Current phase, open questions, TODOs                                                     |
-| `.claude/`                     | Agents, skills, rules, hooks (tests in `.claude/hooks/hooks.test.mjs`)                   |
-| `.github/`                     | CI, Dependabot, the TypeScript 7 watch and the PR template                               |
+| Path                           | What it holds                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `src/main.ts`                  | Phaser game config and scene list. Dev-only `window.__game`                                |
+| `src/constants.ts`             | Game data: maps, heroes, difficulties, power-ups, screen size                              |
+| `src/game/level.ts`            | Seeded level generation and spawn tables                                                   |
+| `src/game/enemies.ts`          | Enemy kinds and their behaviour                                                            |
+| `src/game/bosses.ts`           | Bosses and their move queues                                                               |
+| `src/game/forest.ts`           | Mossvine Wilds rules: flytrap, fire ants, mosquito, branches, chimp, fairy                 |
+| `src/game/candy.ts`            | Sugarplum Peaks rules: gumball landing and pops, reindeer pit lookahead, lobs              |
+| `src/game/steps.ts`            | Physics step counting: `StepMeter`, `stepsTimedOut`, `PHYSICS_STEP_MS`, `closeOpenMove`    |
+| `src/game/map-select.ts`       | Map select rules: first open card, card moves on the 3 by 2 grid, Game Over choices        |
+| `src/game/king.ts`             | King Karrot rules: phases, damage, mini bosses, arena items and their one slot, log points |
+| `src/game/clock.ts`            | `GameClock`: game time that stands still while paused or the tab is hidden                 |
+| `src/scenes/GameScene.ts`      | The level: hero, physics, HUD, power-ups, checkpoints, puzzle gate                         |
+| `src/scenes/MapSelectScene.ts` | The six world cards after hero select and after each boss win (ADR 0014)                   |
+| `src/scenes/MenuScenes.ts`     | Boot, title, hero select (and gold switch), pause, game over, victory                      |
+| `src/scenes/PuzzleScene.ts`    | Riddle, brain teaser and hangman overlay                                                   |
+| `src/scenes/ControlsScene.ts`  | Key rebinding screen                                                                       |
+| `src/controls.ts`              | Key bindings, saved bindings, `ActionKeys`                                                 |
+| `src/touch.ts`                 | Touch mode detection and on-screen button state (read by `ActionKeys`)                     |
+| `src/ui/TouchControls.ts`      | Joystick, ATTACK, SPECIAL and menu button, drawn over the level                            |
+| `src/orientation.ts`           | Landscape in touch mode: fullscreen and lock, or CSS rotation                              |
+| `src/log.ts`                   | In-memory diagnostics log: levels, categories, counters (ADR 0010)                         |
+| `src/diag.ts`                  | `?diag=1` panel, browser and Phaser input listeners, watchdogs                             |
+| `src/save.ts`                  | Progress v2 (with the cleared list) in localStorage, validated on load, v1 migrated once   |
+| `src/art.ts`, `src/sfx.ts`     | All art (pixel maps, backgrounds per world) and sound (Web Audio)                          |
+| `src/puzzles.ts`               | Puzzle banks                                                                               |
+| `public/_headers`              | Security headers (CSP and others) applied by Cloudflare                                    |
+| `wrangler.jsonc`               | Cloudflare Worker settings (serves `dist`)                                                 |
+| `src/test-support/`            | Unit test fakes: storage, canvas, and `fake-boss-host.ts` to run the real `Boss`           |
+| `tests/e2e/`                   | Playwright journeys (King Karrot: `king`, `touch-king`) and production header checks       |
+| `scripts/`                     | CI helpers: bundle size check and budget, `ci-changes.sh` (the e2e skip decision)          |
+| `docker/pen-test/`             | Container `pen-tester` probes in (`.dockerignore` is an allow list)                        |
+| `docs/spec/`                   | Source of truth: game design, controls, privacy, deployment                                |
+| `docs/decisions/`              | ADRs. Read before changing a decided approach                                              |
+| `docs/STATUS.md`               | Current phase, open questions, TODOs                                                       |
+| `.claude/`                     | Agents, skills, rules, hooks (tests in `.claude/hooks/hooks.test.mjs`)                     |
+| `.github/`                     | CI, Dependabot, the TypeScript 7 watch and the PR template                                 |
 
 ## How a level runs
 
@@ -56,8 +59,9 @@ The menus keep Desert and Tundra. Game builds the level from `buildLevel(map, le
 through `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates enemies and shots and spawns enemies. Timed moves that depend on movement count Arcade physics steps from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update` calls, so they last the same on 60 Hz and 120 Hz screens. Pause,
 Puzzle and the gold power-up Select run as overlays on top of the paused Game and report back
 through `gameSceneOf`. Each level start saves progress, and reaching the exit starts the next
-level. Beating a boss adds the world to the cleared list and opens map select, or Victory once all
-six are cleared (King Karrot in PR B). The hero, difficulty, score and cleared list travel in
+level. Beating a boss adds the world to the cleared list and opens map select, or King Karrot's arena
+(map `'king'`, level 6, never on map select) once all six are cleared. Beating him erases the save
+and shows Victory. The hero, difficulty, score and cleared list travel in
 scene data between Title, hero select, MapSelect, Game and Game Over. Only the Title (and the
 dev URL start) reads the save.
 

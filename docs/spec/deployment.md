@@ -36,11 +36,13 @@ The production journeys (`tests/e2e/production.spec.ts`) check these on every pu
 
 ## Continuous integration
 
-GitHub Actions runs two workflows. `CI` (`.github/workflows/ci.yml`) runs when a pull request is
+GitHub Actions runs three workflows. `CI` (`.github/workflows/ci.yml`) runs when a pull request is
 opened, pushed to or reopened, and on every push to `main`. `PR title`
-(`.github/workflows/pr-title.yml`) runs on the same pull request events plus `edited`. Actions are
-pinned to commit SHAs and Dependabot keeps them current. A newer push to the same branch cancels
-the older run. The two workflows use separate concurrency groups, so one never cancels the other.
+(`.github/workflows/pr-title.yml`) runs on the same pull request events plus `edited`.
+`TypeScript 7 watch` (`.github/workflows/typescript-7-watch.yml`) runs weekly or by hand (ADR 0006).
+Actions are pinned to commit SHAs and Dependabot keeps them current. A newer push to the same branch
+cancels the older run. `CI` and `PR title` use separate concurrency groups, so one never cancels the
+other.
 
 | Job                  | Runs                                                                                                                                                                                                                                                         | Limit  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
@@ -107,9 +109,9 @@ After the build, `pnpm check:bundle` gzips the JavaScript in `dist/assets` and c
 numbers with `scripts/bundle-budget.json`: all JavaScript, and the game code outside Phaser.
 `vite.config.ts` puts Phaser in its own `phaser-<hash>.js` chunk, and the script tells the two
 apart by that name. Both files load on the first page view, and nothing is fetched mid-game (ADR
-0013 decision 3, user decision of 2026-12-20). The budget is the size when the check landed plus
-10%, rounded up to the next kB (453.06 kB and 46.10 kB gzip, so 499 kB and 51 kB). The step
-prints both sizes on every run and fails when either is over.
+0013 decision 3, user decision of 2026-12-20). `scripts/bundle-budget.json` holds the current
+budget in bytes. It started as the size when the check landed plus 10%, rounded up to the next kB.
+The step prints both sizes on every run and fails when either is over.
 
 The budget is a regression gate, not a world allowance. A PR that adds a world raises it on
 purpose with `pnpm check:bundle --write` and writes the growth of each number in its description.

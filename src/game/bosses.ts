@@ -1,17 +1,33 @@
 // The final bosses: the Lava Monster, the Evil Pirate Queen, the Storm King, the Driftlight Empress,
-// the Baboon King and the Gingerbread Nutcracker.
+// the Baboon King and the Gingerbread Nutcracker, and King Karrot, who calls smaller copies of them.
 import Phaser from 'phaser';
 import { BOSS_PULL_PUSH, GRAVITY, GROUND_Y, T, W, pulseOrbCount } from '../constants';
 import { log } from '../log';
 import { BOSS_SUMMONS, type EnemyKind } from './level';
 import { gumballLandingX } from './candy';
 import { barkAgainstWall } from './forest';
+import {
+  KING_DAMAGE_SHARE,
+  MINI_PULSE_ORBS,
+  MINI_QUEUES,
+  MINI_SHOT_PREFIX,
+  crossesHalf,
+  farWallX,
+  hitKing,
+  kingLog,
+  placesRainbow,
+  rootWarnMs,
+  rootXs,
+  shotCount,
+  type PastBoss,
+} from './king';
 import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
 import type { Enemy } from './enemies';
 
-export type BossKind = 'lavaboss' | 'queen' | 'stormking' | 'empress' | 'baboon' | 'nutcracker';
+export type BossKind =
+  'lavaboss' | 'queen' | 'stormking' | 'empress' | 'baboon' | 'nutcracker' | 'karrot';
 
 /** Every move any boss can be in. A typo in a queue is a type error. */
 export type BossMove =
@@ -43,7 +59,15 @@ export type BossMove =
   | 'hop'
   | 'rain'
   | 'minis'
-  | 'elves';
+  | 'elves'
+  | 'volley'
+  | 'roots'
+  | 'charge'
+  | 'stomp'
+  /** King Karrot calls a mini boss. */
+  | 'call'
+  /** King Karrot waits behind his shield while a mini boss fights. */
+  | 'shield';
 
 /** Each boss's move order after its intro. The queue refills when it runs out. */
 export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
@@ -53,6 +77,7 @@ export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
   empress: ['drift', 'pulse', 'sting', 'pull', 'drift', 'summon', 'pulse', 'sting'],
   baboon: ['toss', 'bark', 'chimps', 'pound', 'drum', 'toss', 'bark', 'fairies', 'pound'],
   nutcracker: ['run', 'crack', 'minis', 'hop', 'rain', 'run', 'crack', 'elves', 'hop'],
+  karrot: ['volley', 'roots', 'charge', 'stomp', 'volley', 'roots', 'stomp'],
 };
 
 /** Bosses that float with no gravity. */
@@ -91,6 +116,45 @@ export function poundTimedOut(steps: number, limitMs: number = POUND_END_MS): bo
 const BOSS_FRAME_KEYS = Object.fromEntries(
   Object.keys(BOSS_QUEUES).map((k) => [k, [`${k}_0`, `${k}_1`] as const]),
 ) as Record<BossKind, readonly [string, string]>;
+const MINI_FRAME_KEYS = Object.fromEntries(
+  Object.keys(MINI_QUEUES).map((k) => [k, [`mini_${k}_0`, `mini_${k}_1`] as const]),
+) as Record<PastBoss, readonly [string, string]>;
+
+/** Each boss's physics box at full size: width, height, x offset and y offset. */
+const BOSS_BOXES: Readonly<Record<BossKind, readonly [number, number, number, number]>> = {
+  lavaboss: [110, 120, 17, 18],
+  queen: [80, 118, 28, 20],
+  stormking: [100, 120, 22, 12],
+  empress: [100, 130, 16, 8],
+  // Ground boss with gravity, like the queen. The box stops at his feet.
+  baboon: [96, 120, 24, 24],
+  // The box is narrower than the shako and plume above it.
+  nutcracker: [72, 132, 24, 12],
+  // The width of his tapered body, so shots don't hit the air beside his root tip.
+  karrot: [72, 118, 30, 20],
+};
+
+/** King Karrot (spec, King Karrot, Moves and Minion phases). Warnings don't scale with speed. */
+const RISE_MS = 2000;
+const KARROT_STAND_Y = GROUND_Y - 69;
+const VOLLEY_GAP_MS = 400;
+const VOLLEY_END_MS = 600;
+const ROOT_SHAKE_MS = 600;
+const ROOT_STAND_MS = 600;
+const ROOT_END_MS = 2200;
+/** The root's texture is 72 px tall and its box 70. */
+const ROOT_HALF_TEXTURE = 36;
+const CHARGE_WARN_MS = 450;
+const CHARGE_SPEED = 600;
+const CHARGE_END_MS = 2500;
+const CHARGE_STOP_MARGIN_PX = 110;
+const STOMP_LIFT = 760;
+const STOMP_MIN_AIR_MS = 300;
+const STOMP_REST_MS = 600;
+const STOMP_END_MS = 3000;
+const SOILWAVE_SPEED = 320;
+const CALL_MS = 900;
+const SHIELD_LOB_MS = 3000;
 const QUAKE_SPEED = 340;
 /** The shockwave is about 36 px tall (spec), so its centre sits half that above the floor. */
 const QUAKE_HALF_HEIGHT = 18;
@@ -257,9 +321,24 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   private readonly stepMeter: StepMeter;
   private stepsAtPhase = 0;
   private clackAt = -Infinity;
+  /** A half-size copy of a world boss, called by King Karrot. */
+  readonly mini: boolean;
+  /** How many of King Karrot's phases have begun. */
+  phase = 0;
+  /** Raised when something cuts his move or the hero respawns, so delayed shots don't fire. */
+  private cancels = 0;
+  private landedAt = 0;
+  private shield?: Phaser.GameObjects.Image;
 
-  constructor(scene: GameScene, kind: BossKind, hp: number) {
-    super(scene, W - 170, isFloater(kind) ? GROUND_Y - 190 : GROUND_Y - 80, `${kind}_0`);
+  constructor(scene: GameScene, kind: BossKind, hp: number, miniAt?: number) {
+    const mini = miniAt !== undefined;
+    super(
+      scene,
+      miniAt ?? W - 170,
+      isFloater(kind) ? GROUND_Y - 190 : GROUND_Y - (mini ? 40 : 80),
+      `${mini ? 'mini_' : ''}${kind}_0`,
+    );
+    this.mini = mini;
     this.bossKind = kind;
     this.game2 = scene;
     this.hp = hp;
@@ -267,39 +346,43 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     const b = this.body as Phaser.Physics.Arcade.Body;
-    if (kind === 'lavaboss') {
-      b.setSize(110, 120);
-      b.setOffset(17, 18);
-    } else if (kind === 'queen') {
-      b.setSize(80, 118);
-      b.setOffset(28, 20);
-    } else if (kind === 'baboon') {
-      // Ground boss with gravity, like the queen. The box stops at his feet.
-      b.setSize(96, 120);
-      b.setOffset(24, 24);
-    } else if (kind === 'nutcracker') {
-      // Ground boss with gravity. The box is narrower than the shako and plume above it.
-      b.setSize(72, 132);
-      b.setOffset(24, 12);
-    } else if (kind === 'empress') {
-      b.setSize(100, 130);
-      b.setOffset(16, 8);
-      b.setAllowGravity(false);
-    } else {
-      b.setSize(100, 120);
-      b.setOffset(22, 12);
-      b.setAllowGravity(false);
-    }
+    const [w, h, ox, oy] = BOSS_BOXES[kind];
+    const scale = mini ? 0.5 : 1;
+    b.setSize(w * scale, h * scale);
+    b.setOffset(ox * scale, oy * scale);
+    if (isFloater(kind)) b.setAllowGravity(false);
     this.setDepth(4);
     this.stateAt = scene.time.now;
     this.stepMeter = new StepMeter(scene.physicsSteps);
+    // He starts under the soil, where nothing can touch him.
+    if (kind === 'karrot') {
+      b.enable = false;
+      this.rise(0);
+    }
+  }
+
+  /** Starts a mini boss's first move. It has no intro, as his call is its warning. */
+  begin() {
+    this.next(this.scene.time.now);
+  }
+
+  /** Drops delayed shots that haven't fired, when his move is cut short or the hero respawns. */
+  cancelPending() {
+    this.cancels += 1;
   }
 
   readonly solid = true;
 
   takeDamage(amount: number) {
-    if (this.hp <= 0 || this.state === 'intro') return false;
-    this.hp -= amount;
+    if (this.hp <= 0 || this.state === 'intro' || this.invulnerable) return false;
+    const before = this.hp;
+    let startsPhase = false;
+    if (this.bossKind === 'karrot') {
+      ({ hp: this.hp, startsPhase } = hitKing(before, amount, this.maxHp, this.phase));
+      if (startsPhase && before - amount * KING_DAMAGE_SHARE < this.hp) {
+        kingLog.clamp(amount, before - this.hp, this.hp);
+      }
+    } else this.hp -= amount;
     this.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.scene.time.delayedCall(
       70,
@@ -314,23 +397,46 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       closeOpenMove(this.state === 'run' && this.step === 2, () => {
         this.endRun('defeat');
       });
-      this.game2.onBossDefeated(this);
+      if (this.mini) this.game2.onMiniDefeated(this);
+      else this.game2.onBossDefeated(this);
       return true;
     }
+    if (this.bossKind !== 'karrot') return false;
+    if (crossesHalf(before, this.hp, this.maxHp)) this.game2.placeFullHeal();
+    if (startsPhase) this.startPhase();
     return false;
   }
 
   private get rage() {
-    return this.hp < this.maxHp / 2;
+    return !this.mini && this.hp < this.maxHp / 2;
+  }
+
+  /** Stops King Karrot's move and raises the shield, ready to call the next mini boss. */
+  private startPhase() {
+    this.phase += 1;
+    this.cancelPending();
+    log.info('boss', 'move stopped', { kind: this.bossKind, move: this.state });
+    this.invulnerable = true;
+    kingLog.shield(true, this.phase, !!this.game2.mini?.active);
+    this.shield = this.scene.add.image(this.x, this.y, 'leafshield').setDepth(5);
+    (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
+    this.enter('call', this.scene.time.now);
   }
 
   private next(t: number) {
     if (!this.queue.length) {
-      this.queue = [...BOSS_QUEUES[this.bossKind]];
+      // Only world bosses have mini copies, so a mini's kind is a PastBoss.
+      this.queue = [
+        ...(this.mini ? MINI_QUEUES[this.bossKind as PastBoss] : BOSS_QUEUES[this.bossKind]),
+      ];
     }
     const move = this.queue.shift();
     // The queue is refilled just above, so there is always a next move.
     if (move === undefined) throw new Error('Boss move queue is empty');
+    this.enter(move, t);
+  }
+
+  private enter(move: BossMove, t: number) {
     this.state = move;
     this.stateAt = t;
     this.step = 0;
@@ -341,6 +447,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       move,
       hp: Math.round(this.hp),
       enraged: this.rage,
+      mini: this.mini,
     });
   }
 
@@ -350,6 +457,11 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
    * alternate.
    */
   private frameFor(t: number): 0 | 1 {
+    // King Karrot's frame 1 is the crown shake and the charge.
+    if (this.bossKind === 'karrot') {
+      const shaking = this.state === 'roots' && t - this.stateAt < ROOT_SHAKE_MS;
+      return shaking || this.state === 'charge' || this.state === 'call' ? 1 : 0;
+    }
     if (this.bossKind === 'baboon') return this.state === 'bark' ? 1 : 0;
     if (this.bossKind === 'nutcracker') return t - this.clackAt < CLACK_OPEN_MS ? 1 : 0;
     return Math.floor(t / 300) % 2 ? 1 : 0;
@@ -363,19 +475,33 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
     this.moveSteps += this.stepMeter.take(g.physicsSteps);
-    const frameKey = BOSS_FRAME_KEYS[this.bossKind][this.frameFor(t)];
+    const keys = this.mini
+      ? MINI_FRAME_KEYS[this.bossKind as PastBoss]
+      : BOSS_FRAME_KEYS[this.bossKind];
+    const frameKey = keys[this.frameFor(t)];
     if (this.texture.key !== frameKey) this.setTexture(frameKey);
     if (this.hp <= 0) {
       b.setVelocity(0, 0);
       return;
     }
+    // Before the stun check, so a hero's special can't freeze his rise halfway.
+    if (this.bossKind === 'karrot' && this.state === 'intro') {
+      this.rise(age / RISE_MS);
+      if (age > RISE_MS) this.finishRise(t);
+      return;
+    }
+    this.shield?.setPosition(this.x, this.y).setAngle(t / 25);
     if (t < this.stunnedUntil) {
       b.setVelocityX(0);
       return;
     }
 
+    if (this.bossKind === 'karrot') {
+      this.updateKarrot(t, age, toward, ms);
+      return;
+    }
     if (this.bossKind === 'stormking') {
-      this.updateKing(t, age, toward, ms);
+      this.updateStormKing(t, age, toward, ms);
       return;
     }
     if (this.bossKind === 'empress') {
@@ -402,21 +528,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       switch (this.state) {
         case 'throw': {
           b.setVelocityX(0);
-          const shots = this.rage ? 5 : 3;
+          const shots = shotCount(3, 5, this.rage, this.mini);
           if (age > this.step * (420 / ms) && this.step < shots) {
             this.step++;
-            const dx = p.x - this.x;
-            const flight = Math.max(0.7, Math.abs(dx) / 420);
-            g.enemyShot(
-              'lavaball',
-              this.x,
-              this.y - 50,
-              dx / flight + (Math.random() - 0.5) * 120,
-              -750 * flight,
-              true,
-              1,
-              true,
-            );
+            this.lob(this.shotKey('lavaball'), true);
           }
           if (age > shots * (420 / ms) + 600) this.next(t);
           break;
@@ -482,14 +597,14 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         }
         case 'shoot': {
           b.setVelocityX(0);
-          const shots = this.rage ? 4 : 3;
+          const shots = shotCount(3, 4, this.rage, this.mini);
           if (age > 300 + this.step * (380 / ms) && this.step < shots) {
             this.step++;
             const ang = Phaser.Math.Angle.Between(this.x, this.y - 20, p.x, p.y);
             g.enemyShot(
-              'bullet',
-              this.x + toward * 40,
-              this.y - 20,
+              this.shotKey('bullet'),
+              this.x + toward * 40 * this.sizeScale,
+              this.y - 20 * this.sizeScale,
               Math.cos(ang) * 420 * ms,
               Math.sin(ang) * 420 * ms,
               false,
@@ -559,21 +674,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       case 'toss': {
         // Rocks are lobbed like the Lava Monster's fireballs. Blue resists them (flagged elemental).
         b.setVelocityX(0);
-        const shots = this.rage ? 5 : 3;
+        const shots = shotCount(3, 5, this.rage, this.mini);
         if (age > this.step * (TOSS_GAP_MS / ms) && this.step < shots) {
           this.step++;
-          const dx = p.x - this.x;
-          const flight = Math.max(0.7, Math.abs(dx) / 420);
-          g.enemyShot(
-            'rock',
-            this.x,
-            this.y - 50,
-            dx / flight + (Math.random() - 0.5) * 120,
-            -750 * flight,
-            true,
-            1,
-            true,
-          );
+          this.lob(this.shotKey('rock'), true);
         }
         if (age > shots * (TOSS_GAP_MS / ms) + TOSS_END_MS) this.next(t);
         break;
@@ -617,8 +721,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
           // Two dust shockwaves run along the floor, one each way, until the walls.
           for (const dir of [-1, 1])
             g.enemyShot(
-              'quake',
-              this.x + dir * 40,
+              this.shotKey('quake'),
+              this.x + dir * 40 * this.sizeScale,
               GROUND_Y - QUAKE_HALF_HEIGHT - 2,
               dir * QUAKE_SPEED * ms,
               0,
@@ -661,6 +765,183 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.x = Phaser.Math.Clamp(this.x, T, W - T);
   }
 
+  private get sizeScale() {
+    return this.mini ? 0.5 : 1;
+  }
+
+  /** A mini boss's shots have King Karrot's own texture keys (ADR 0014 decision 5). */
+  private shotKey(shot: string) {
+    return this.mini ? `${MINI_SHOT_PREFIX}${shot}` : shot;
+  }
+
+  /** Lobs a shot at the hero, the way the Lava Monster throws. */
+  private lob(key: string, resistedByBlue: boolean) {
+    const dx = this.game2.player.x - this.x;
+    const flight = Math.max(0.7, Math.abs(dx) / 420);
+    this.game2.enemyShot(
+      key,
+      this.x,
+      this.y - 50 * this.sizeScale,
+      dx / flight + (Math.random() - 0.5) * 120,
+      -750 * flight,
+      true,
+      1,
+      resistedByBlue,
+    );
+  }
+
+  /** Shows the part of him above the soil, `progress` 0 (buried) to 1 (risen). */
+  private rise(progress: number) {
+    const up = Math.min(1, progress);
+    this.y = KARROT_STAND_Y + this.height * (1 - up);
+    this.setCrop(0, 0, this.width, this.height * up);
+  }
+
+  private finishRise(t: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    this.setCrop();
+    b.enable = true;
+    b.reset(this.x, KARROT_STAND_Y);
+    // The spec: he can't be stunned during his intro. A stun left over from it would hold the
+    // first volley, then release the carrots that fell due in a bunch.
+    this.stunnedUntil = 0;
+    this.next(t);
+  }
+
+  /**
+   * King Karrot fights on the ground like the Evil Pirate Queen. His moves are in
+   * `BOSS_QUEUES.karrot`. `call` and `shield` are the two halves of a minion phase.
+   */
+  private updateKarrot(t: number, age: number, toward: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    if (this.state !== 'charge') this.setFlipX(toward < 0);
+    switch (this.state) {
+      case 'volley': {
+        b.setVelocityX(0);
+        const shots = this.rage ? 5 : 3;
+        const gap = VOLLEY_GAP_MS / ms;
+        if (this.step < shots && age > this.step * gap) {
+          this.step++;
+          this.lob('babycarrot', false);
+        }
+        if (age > (shots - 1) * gap + VOLLEY_END_MS) this.next(t);
+        break;
+      }
+      case 'roots':
+        b.setVelocityX(0);
+        if (this.step === 0) {
+          this.step = 1;
+          this.startRoots();
+        }
+        if (age > ROOT_END_MS) this.next(t);
+        break;
+      case 'charge':
+        this.updateCharge(t, age, ms);
+        break;
+      case 'stomp':
+        this.updateStomp(t, ms);
+        break;
+      case 'call':
+        b.setVelocityX(0);
+        if (age > CALL_MS) this.callMini(t);
+        break;
+      case 'shield':
+        b.setVelocityX(0);
+        if (!this.game2.mini?.active) {
+          this.invulnerable = false;
+          kingLog.shield(false, this.phase, false);
+          this.shield?.destroy();
+          this.shield = undefined;
+          this.next(t);
+        } else if (age > (this.step + 1) * SHIELD_LOB_MS) {
+          this.step++;
+          this.lob('babycarrot', false);
+        }
+        break;
+    }
+    this.x = Phaser.Math.Clamp(this.x, T, W - T);
+  }
+
+  /** Roots burst from the floor, each after its ground warning. */
+  private startRoots() {
+    const g = this.game2;
+    const cast = this.cancels;
+    rootXs(this.rage, g.player.x).forEach((x, i) => {
+      g.groundWarning(x, rootWarnMs(i));
+      g.time.delayedCall(rootWarnMs(i), () => {
+        if (!this.active || this.hp <= 0 || cast !== this.cancels) return;
+        const root = g.enemyShot('root', x, GROUND_Y - ROOT_HALF_TEXTURE, 0, 0, false);
+        (root.body as Phaser.Physics.Arcade.Body).setSize(24, 70).setOffset(3, 2);
+        // It grows out of the floor, so the floor must not break it like a thrown shot.
+        root.noSolid = true;
+        root.expireAt = g.time.now + ROOT_STAND_MS;
+      });
+    });
+  }
+
+  private updateCharge(t: number, age: number, ms: number) {
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    if (this.step === 0) {
+      this.step = 1;
+      this.dir = this.x > W / 2 ? -1 : 1;
+      this.setFlipX(this.dir < 0);
+      b.setVelocityX(0);
+    }
+    if (age < CHARGE_WARN_MS) {
+      this.x += Math.sin(age / 20) * 1.5;
+      return;
+    }
+    b.setVelocityX(this.dir * CHARGE_SPEED * ms);
+    const atWall =
+      this.dir < 0 ? this.x < CHARGE_STOP_MARGIN_PX : this.x > W - CHARGE_STOP_MARGIN_PX;
+    if (!atWall && !stepsTimedOut(this.moveSteps, CHARGE_END_MS)) return;
+    b.setVelocityX(0);
+    this.next(t);
+  }
+
+  /** A jump at the hero, then two soil shockwaves along the floor from where he lands. */
+  private updateStomp(t: number, ms: number) {
+    const g = this.game2;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    const onGround = b.blocked.down || b.touching.down;
+    if (this.step === 0 && onGround) {
+      this.step = 1;
+      this.stepsAtPhase = this.moveSteps;
+      b.setVelocity((g.player.x - this.x) * 0.9, -STOMP_LIFT);
+    } else if (
+      this.step === 1 &&
+      stepsTimedOut(this.moveSteps - this.stepsAtPhase, STOMP_MIN_AIR_MS) &&
+      onGround
+    ) {
+      this.step = 2;
+      this.landedAt = t;
+      b.setVelocityX(0);
+      g.cameras.main.shake(200, 0.006);
+      for (const dir of [-1, 1])
+        g.enemyShot(
+          'soilwave',
+          this.x + dir * 40,
+          GROUND_Y - QUAKE_HALF_HEIGHT - 2,
+          dir * SOILWAVE_SPEED * ms,
+          0,
+          false,
+        ).setFlipX(dir < 0);
+    }
+    const rested = this.step === 2 && t - this.landedAt > STOMP_REST_MS;
+    if (rested || stepsTimedOut(this.moveSteps, STOMP_END_MS)) {
+      b.setVelocityX(0);
+      this.next(t);
+    }
+  }
+
+  /** The mini boss of this phase appears, and a rainbow with every second one. */
+  private callMini(t: number) {
+    const g = this.game2;
+    this.enter('shield', t);
+    g.spawnMini(this.phase, farWallX(g.player.x));
+    if (placesRainbow(this.phase)) g.placeRainbow();
+  }
+
   /** Logs the end of a run: where he stopped, why, and whether the hero was against that wall. */
   private endRun(reason: RunEndReason) {
     log.info('boss', 'nutcracker run end', {
@@ -688,25 +969,13 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         break;
       case 'crack': {
         b.setVelocityX(0);
-        const shots = crackCount(this.rage);
+        const shots = this.mini ? shotCount(3, 5, false, true) : crackCount(this.rage);
         const gap = CRACK_GAP_MS / ms;
         if (this.step < shots && age > this.step * gap) {
           this.step++;
           this.clackAt = t;
-          const dx = p.x - this.x;
-          const flight = Math.max(0.7, Math.abs(dx) / 420);
-          // Walnut shells are lobbed like the Lava Monster's fireballs and flagged elemental, so
-          // blue resists them.
-          g.enemyShot(
-            'walnut',
-            this.x,
-            this.y - 50,
-            dx / flight + (Math.random() - 0.5) * 120,
-            -750 * flight,
-            true,
-            1,
-            true,
-          );
+          // Walnut shells are flagged elemental, so blue resists them.
+          this.lob(this.shotKey('walnut'), true);
         }
         if (age > (shots - 1) * gap + CRACK_END_MS) this.next(t);
         break;
@@ -799,7 +1068,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** The Storm King floats above the arena and only comes down to swoop. */
-  private updateKing(t: number, age: number, toward: number, ms: number) {
+  private updateStormKing(t: number, age: number, toward: number, ms: number) {
     const g = this.game2;
     const p = g.player;
     const b = this.body as Phaser.Physics.Arcade.Body;
@@ -821,17 +1090,16 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       case 'bolts': {
         if (this.step === 0) {
           this.step = 1;
-          const n = this.rage ? 5 : 3;
+          const n = shotCount(3, 5, this.rage, this.mini);
           const xs: number[] = [p.x];
           for (let i = 1; i < n; i++) xs.push(60 + Math.random() * (W - 120));
+          const cast = this.cancels;
           xs.forEach((x, i) => {
             g.groundWarning(x, 800 + i * 160);
-            g.time.delayedCall(
-              800 + i * 160,
-              () =>
-                this.active &&
-                g.enemyShot('bolt', x, -10, 0, 1100 * ms, false, 1, true).setScale(1.6),
-            );
+            g.time.delayedCall(800 + i * 160, () => {
+              if (!this.active || cast !== this.cancels) return;
+              g.enemyShot(this.shotKey('bolt'), x, -10, 0, 1100 * ms, false, 1, true).setScale(1.6);
+            });
           });
         }
         if (age > 1900) this.next(t);
@@ -906,12 +1174,12 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         else if (this.step === 0) {
           this.step = 1;
           g.sfxZap();
-          const n = pulseOrbCount(this.rage);
+          const n = this.mini ? MINI_PULSE_ORBS : pulseOrbCount(this.rage);
           for (let i = 0; i < n; i++) {
             const ang = (i / n) * Math.PI * 2;
             // Shock orbs are flagged elemental so blue resists them, as it does Cloud Palace bolts.
             g.enemyShot(
-              'shock',
+              this.shotKey('shock'),
               this.x,
               this.y,
               Math.cos(ang) * ORB_SPEED * ms,

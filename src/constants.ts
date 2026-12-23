@@ -78,9 +78,14 @@ export const PULL_DEAD_ZONE_PX = 16;
 export const BOSS_PULL_PUSH = 260;
 export const HURT_INVULN_MS = 1000;
 
-export type MapId = 'desert' | 'tundra' | 'cloud' | 'coral' | 'forest' | 'candy';
+export type MapId = 'desert' | 'tundra' | 'cloud' | 'coral' | 'forest' | 'candy' | 'king';
 /** Maps in play order. Only maps that have been built are listed. */
 export const MAP_ORDER: MapId[] = ['desert', 'tundra', 'cloud', 'coral', 'forest', 'candy'];
+/**
+ * King Karrot's arena (ADR 0014). It is never in `MAP_ORDER`, so it is never on map select or in a
+ * cleared list. It is only a boss level.
+ */
+export const FINAL_MAP: MapId = 'king';
 /** Levels 1-5 are normal stages, level 6 is the boss arena. */
 export const NORMAL_LEVELS = 5;
 export const BOSS_LEVEL = NORMAL_LEVELS + 1;
@@ -219,13 +224,27 @@ export const DIFFICULTIES: Record<Difficulty, DiffDef> = {
   hard: { label: 'HARD', spawnRate: 1.45, maxAlive: 1.4, enemySpeed: 1.25, bossHp: 1.3 },
 };
 
-export type PowerId = 'pink' | 'blue' | 'gold' | 'rainbow';
+/** The difficulty a map plays at. King Karrot's arena is always hard, whatever was chosen. */
+export function difficultyFor(map: MapId, chosen: Difficulty): Difficulty {
+  return map === FINAL_MAP ? 'hard' : chosen;
+}
+
+/** `heal` and `fullheal` appear only in King Karrot's arena. */
+export type PowerId = 'pink' | 'blue' | 'gold' | 'rainbow' | 'heal' | 'fullheal';
 export const POWERS: Record<PowerId, { label: string; ms: number; color: number; desc: string }> = {
   pink: { label: 'PINK', ms: 10000, color: 0xf6757a, desc: 'Pass through blockers' },
   blue: { label: 'BLUE', ms: 10000, color: 0x0099db, desc: 'Resist the elements' },
   gold: { label: 'GOLD', ms: 0, color: 0xfeae34, desc: 'Switch character (once)' },
   rainbow: { label: 'RAINBOW', ms: 30000, color: 0xffffff, desc: 'Invincible' },
+  heal: { label: 'HEAL', ms: 0, color: 0x63c74d, desc: '3 segments back' },
+  fullheal: { label: 'FULL HEAL', ms: 0, color: 0xf7a41d, desc: 'Life bar refilled' },
 };
+
+/** Maps where rainbow lasts a different time from `POWERS.rainbow.ms`. */
+const RAINBOW_MS: Partial<Record<MapId, number>> = { king: 10000 };
+/** How long a power-up lasts on a map. */
+export const powerMs = (kind: PowerId, map: MapId) =>
+  (kind === 'rainbow' ? RAINBOW_MS[map] : undefined) ?? POWERS[kind].ms;
 
 /** What the pink and blue power-ups do on each map. */
 export const POWER_DESC: Partial<Record<MapId, Partial<Record<PowerId, string>>>> = {
@@ -246,6 +265,7 @@ export const COMMON_POWERS: Record<MapId, PowerId[]> = {
   coral: ['blue', 'pink'],
   forest: ['blue', 'pink'],
   candy: ['blue', 'pink'],
+  king: [],
 };
 
 export const MAP_NAMES: Record<MapId, string> = {
@@ -255,6 +275,7 @@ export const MAP_NAMES: Record<MapId, string> = {
   coral: 'CORAL REEF',
   forest: 'MOSSVINE WILDS',
   candy: 'SUGARPLUM PEAKS',
+  king: 'FINAL BOSS',
 };
 export const MAP_TITLES: Record<MapId, string> = {
   desert: 'Desert',
@@ -263,6 +284,7 @@ export const MAP_TITLES: Record<MapId, string> = {
   coral: 'Coral Reef',
   forest: 'Mossvine Wilds',
   candy: 'Sugarplum Peaks',
+  king: 'Final Boss',
 };
 /** Swatch colour of each world's sky on map select, which draws no world art (ADR 0013). */
 export const MAP_SWATCH: Record<MapId, number> = {
@@ -272,6 +294,8 @@ export const MAP_SWATCH: Record<MapId, number> = {
   coral: 0x2a9fc4,
   forest: 0x4f9a5a,
   candy: 0xf59ad0,
+  // Map select never shows his arena. The entry completes the table.
+  king: 0x3b2a4f,
 };
 export const BOSS_NAMES: Record<MapId, string> = {
   desert: 'THE LAVA MONSTER',
@@ -280,6 +304,7 @@ export const BOSS_NAMES: Record<MapId, string> = {
   coral: 'THE DRIFTLIGHT EMPRESS',
   forest: 'THE BABOON KING',
   candy: 'THE GINGERBREAD NUTCRACKER',
+  king: 'KING KARROT',
 };
 
 /** Shock orbs in one pulse ring: 8, or 12 below half health. */

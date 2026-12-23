@@ -98,6 +98,16 @@ export const sfx = {
       tone(784, 0.18);
     }, 180);
   },
+  heal: () => {
+    // A soft rising chime, unlike the square-wave jingle of the other power-ups.
+    tone(659, 0.12, 'sine', 0.08);
+    setTimeout(() => {
+      tone(880, 0.12, 'sine', 0.08);
+    }, 100);
+    setTimeout(() => {
+      tone(1319, 0.3, 'sine', 0.08);
+    }, 200);
+  },
   select: () => {
     tone(880, 0.06, 'square', 0.04);
   },

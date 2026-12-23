@@ -145,7 +145,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm exec playwright install --with-deps chromium
+      # No --with-deps: it downloads Ubuntu packages, and a slow mirror used a shard's whole
+      # 20 minutes that way (run 51105376788). The time limit makes a slow download fail early.
+      - run: pnpm exec playwright install chromium
+        timeout-minutes: 5
       - run: pnpm test:e2e --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
       # The blob report holds the traces of failed journeys. Artifact names must be unique per
       # shard, and the blobs only need to live long enough for the gate job to merge them.

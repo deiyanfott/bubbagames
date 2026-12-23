@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_LEVEL, COMMON_POWERS, GROUND_Y, MAP_ORDER, NORMAL_LEVELS, T, W } from '../constants';
-import type { MapId } from '../constants';
+import type { MapId, PowerId } from '../constants';
 import {
   BOSS_SUMMONS,
   ENEMY_TEX,
@@ -582,5 +582,41 @@ describe('Sugarplum Peaks levels', () => {
 
   it('has its own layout, unlike the Mossvine Wilds', () => {
     expect(candy(3).segs).not.toEqual(buildLevel('forest', 3).segs);
+  });
+});
+
+describe("King Karrot's arena", () => {
+  it('is flat with three shelves, no pits and no placed power-ups', () => {
+    const def = buildLevel('king', BOSS_LEVEL);
+
+    expect(def.boss).toBe(true);
+    expect(def.length).toBe(W);
+    expect(def.segs).toEqual([{ x: 0, w: W }]);
+    expect(def.plats).toHaveLength(3);
+    expect([def.pits, def.lakes, def.cracks, def.statics]).toEqual([[], [], [], []]);
+  });
+
+  it('lists no power-up, as the fight places them at random', () => {
+    expect(buildLevel('king', BOSS_LEVEL).pickups).toEqual([]);
+  });
+
+  it('is the only map that places or drops a heal', () => {
+    for (const map of MAP_ORDER) {
+      const kinds: PowerId[] = [...COMMON_POWERS[map]];
+      for (let level = 1; level <= BOSS_LEVEL; level++)
+        kinds.push(...buildLevel(map, level).pickups.map((p) => p.kind));
+
+      expect(kinds, map).not.toContain('heal');
+      expect(kinds, map).not.toContain('fullheal');
+    }
+  });
+
+  it.each(NORMAL)('is what level %i builds too, as his map has only the boss', (level) => {
+    expect(buildLevel('king', level)).toEqual(buildLevel('king', BOSS_LEVEL));
+  });
+
+  it('spawns and summons no enemy kinds', () => {
+    expect(worldEnemyKinds('king')).toEqual([]);
+    expect(WORLD_BOSS.king).toBe('karrot');
   });
 });

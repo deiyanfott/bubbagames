@@ -5,6 +5,7 @@ import {
   BOSS_LEVEL,
   CHARACTERS,
   MAP_TITLES,
+  FINAL_MAP,
   DIFFICULTIES,
   FONT,
   H,
@@ -131,11 +132,13 @@ export class BootScene extends Phaser.Scene {
     // Developer shortcut (dev server only, removed from production builds):
     // ?map=tundra&level=6&char=santa&diff=hard (level 6 is the boss)
     const params = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
-    if (params?.get('level')) {
+    const isKing = params?.get('map') === FINAL_MAP;
+    if (params && (isKing || params.get('level'))) {
       this.scene.start('Game', {
         // Dev server only, so these values are not validated.
         map: (params.get('map') ?? 'desert') as MapId,
-        level: Number(params.get('level')),
+        // King Karrot's map is only a boss arena.
+        level: isKing ? BOSS_LEVEL : Number(params.get('level')),
         character: (params.get('char') ?? 'ant') as CharId,
         difficulty: (params.get('diff') ?? 'normal') as Difficulty,
         cleared: loadProgress()?.cleared ?? [],
@@ -207,10 +210,10 @@ export class TitleScene extends Phaser.Scene {
     this.items = [];
     const opts: [string, string][] = [];
     if (save) {
-      const where =
-        save.map && save.level
-          ? `${MAP_NAMES[save.map]} ${save.level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${save.level}`}`
-          : 'MAP SELECT';
+      let where = 'MAP SELECT';
+      if (save.map === FINAL_MAP) where = MAP_NAMES[save.map];
+      else if (save.map && save.level)
+        where = `${MAP_NAMES[save.map]} ${save.level === BOSS_LEVEL ? 'BOSS' : `LEVEL ${save.level}`}`;
       opts.push(['continue', `CONTINUE  (${where}, ${charById(save.character).name})`]);
     }
     opts.push(['new', 'NEW GAME'], ['diff', '']);
@@ -890,7 +893,7 @@ export class GameOverScene extends Phaser.Scene {
   }
   create(data: GameOverData) {
     this.info = data;
-    this.choices = gameOverChoices();
+    this.choices = gameOverChoices(data.map);
     this.index = 0;
     this.rows = [];
     useWorldArt(this, [data.map]);
@@ -903,7 +906,9 @@ export class GameOverScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.choices.forEach((c, i) => {
       const label =
-        c === 'again' ? `TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1` : GAME_OVER_LABELS[c];
+        c === 'again' && data.map !== FINAL_MAP
+          ? `TRY AGAIN FROM ${MAP_NAMES[data.map]} LEVEL 1`
+          : GAME_OVER_LABELS[c];
       if (touchOnly) {
         const button = tapButton(
           this,
@@ -933,9 +938,10 @@ export class GameOverScene extends Phaser.Scene {
     const { map, character, difficulty, cleared } = this.info;
     log.info('scene', 'game over choice', { choice });
     if (choice === 'title') this.scene.start('Title');
-    else if (choice === 'again')
-      this.scene.start('Game', { map, level: 1, character, difficulty, cleared });
-    else {
+    else if (choice === 'again') {
+      const level = map === FINAL_MAP ? BOSS_LEVEL : 1;
+      this.scene.start('Game', { map, level, character, difficulty, cleared });
+    } else {
       // The save moves to map select, so CONTINUE comes back here and not into the lost level.
       saveProgress({ character, difficulty, cleared: [...cleared], map: null, level: null });
       // Game Over resets the score on every choice, so none is passed on.
