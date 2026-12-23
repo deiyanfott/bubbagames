@@ -9,32 +9,38 @@ in #42, hero select before every attempt at King Karrot in #44, held key fixes i
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
-**This phase:** touches beside the game, touch polish and new shard weights, on
-`fix/touch-letterbox-and-polish`.
+**This phase:** touches beside the game, touch polish and new shard weights, built on
+`fix/touch-letterbox-and-polish`. Next is `/review` (N9).
 
 ## Touches beside the game and polish (ADR 0016)
 
 The user said go for the "Touch and controls" items on 2026-12-23. The letterbox design is in ADR
-0016, what the player will see is in docs/spec/controls.md (Planned), and the weights are in ADR
-0011 (New weights). PR title: `fix(controls): let the pads take touches beside the game`. Everything
-goes in one push, for one full CI run. No new stored data and no network.
+0016, what the player sees is in docs/spec/controls.md (Touches beside the game), and the weights
+are in ADR 0011 (New weights). PR title:
+`fix(controls): let the pads take touches beside the game`. Everything goes in one push, for one
+full CI run. No new stored data and no network.
+
+Results before the push (2026-12-23): 1367 unit tests with 100% coverage, and 13 more journeys (230
+to 243). In the container the full suite had 235 passed, 8 skipped and 0 failed, and
+`touch-letterbox` passed three times and once at 66 ms a frame. The bundle is 472.15 kB of 519, and
+the game code 65.68 kB of 72.
 
 - [x] N0 the user approved the plan on 2026-12-23: no jump from the bars, and the hangman keys and
       the result objects are dropped.
-- [ ] N1 new weights (`game-dev`, with the usual approval for `ci.yml`). Files:
+- [x] N1 new weights, replaced in N7 (`game-dev`, with the usual approval for `ci.yml`). Files:
       `.github/workflows/ci.yml` (`'45:47:64:74'` and the comment on minutes a shard). Check:
       `pnpm check:shards` passes and the shards hold 45, 47, 64 and 74 tests.
-- [ ] N2 rename `touchOnly` to `touchMode`, in its own commit with no other change (`game-dev`).
+- [x] N2 rename `touchOnly` to `touchMode`, in its own commit with no other change (`game-dev`).
       Files: `src/touch.ts`, `src/main.ts`, the scenes that import it (`GameScene`,
       `MapSelectScene`, `MenuScenes`, `PuzzleScene`) and `src/touch.test.ts`. Check: no
       `touchOnly` or `detectTouchOnly` left in `src/` or `tests/`, typecheck, lint and unit tests
       pass.
-- [ ] N3 touches in the bars (`game-dev`, after N0 and N2). Files: `src/touch.ts` (the bar areas as
+- [x] N3 touches in the bars (`game-dev`, after N0 and N2). Files: `src/touch.ts` (the bar areas as
       a pure function), `src/ui/TouchControls.ts`, and the comment in `src/diag.ts` that says Phaser
       only hears canvas touches. `sync()` in TouchControls reads `owners` in one loop. First check,
       in the container: moves of a finger that starts in a bar reach the window, on an upright and a
-      sideways screen. If they don't, stop and go back to the architect.
-- [ ] N4 the small items (`game-dev`, after N2). Check: the unit tests and N6.
+      sideways screen. They do.
+- [x] N4 the small items (`game-dev`, after N2). Check: the unit tests and N6.
   - `src/scenes/GameScene.ts`, `src/ui/TouchControls.ts`: `pauseUnder` hides the pads and the level
     banner, and `onResume` shows them. This also settles the pushed knob.
   - `src/scenes/MenuScenes.ts`: the two touch hint lines on the Title at 18 px, near y 500 and 522,
@@ -43,13 +49,13 @@ goes in one push, for one full CI run. No new stored data and no network.
     It reads the orientation when it runs.
   - `src/controls.ts`: a repeated key in loaded bindings gives the defaults, with a log entry that
     names no key.
-- [ ] N5 unit tests (`test-writer`, after N3 and N4). Files: `src/touch.test.ts`,
+- [x] N5 unit tests (`test-writer`, after N3 and N4). Files: `src/touch.test.ts`,
       `src/ui/TouchControls.test.ts`, `src/controls.test.ts`, `src/orientation.test.ts` (new). Cover
       every bar area and its edges, a bar down, move, up and cancel, a slide each way, a paused
       scene, pause, resume and shutdown with a finger in a bar, slot 0 ignored, an outside touch
       with a canvas position, no position in the log, several rotation events in one frame, and one
       key twice on one action and on two. Check: `pnpm test:coverage`, no threshold lowered.
-- [ ] N6 journeys (`test-writer`, run by `qa-tester` in the container). File:
+- [x] N6 journeys (`test-writer`, run by `qa-tester` in the container). File:
       `tests/e2e/touch-letterbox.spec.ts` (new), about four journeys. It runs in both phone
       projects, with an iPad size (1024 by 1366 upright, 1366 by 1024 sideways) and the phone's own
       size. It uses `throttleCpuFromEnv`.
@@ -63,12 +69,14 @@ goes in one push, for one full CI run. No new stored data and no network.
     and come back, and the banner is hidden during Pause.
   - Check: these, all `touch*` files, `diag` and `menus` pass, and the new file passes three times,
     then once at 66 ms a frame. The two "taps outside the game canvas" journeys pass unchanged.
-- [ ] N7 set the weights again for the new journeys (`game-dev`): ADR 0011, New weights.
-- [ ] N8 docs (`architect`): controls.md from planned to built, privacy.md (repeated keys are no
-      longer accepted on load), a note in ADR 0010 on the outside count, ADR 0016 status, the new
-      weights in ADR 0011 and deployment.md, and this file.
+- [x] N7 set the weights again for the new journeys (`game-dev`): 48:50:73:72, about 9 minutes of
+      tests a shard by estimate (ADR 0011, New weights).
+- [x] N8 docs (`architect`): controls.md from planned to built, privacy.md (repeated keys are no
+      longer accepted on load), notes in ADR 0008 and ADR 0010, ADR 0016 status, the new weights in
+      ADR 0011 and deployment.md, and this file.
 - [ ] N9 `/review`, triage, fixes and `/spec-sync` (main session). Ask the user about `pen-tester`
-      first, because this PR ships to the live site.
+      first, because this PR ships to the live site. After the PR's own run, put the measured shard
+      times in ADR 0011, New weights.
 - [ ] N10 real-device check, on the live site after the merge (the user). On an iPad, upright and
       sideways, and on a phone held sideways:
   - Press ATTACK, SPECIAL and the menu button from the bar beside them, and steer from the bar.
@@ -152,22 +160,23 @@ Each item names the review or PR it came from. Finished work is under Finished p
 
 ### Touch and controls
 
-All nine are from the PR #8 reviews, except the first (2026-12-17).
+All nine are from the PR #8 reviews, except the first (2026-12-17). They close when
+`fix/touch-letterbox-and-polish` merges. The real-device check is N10.
 
-- [ ] Touches that start in the letterbox bars are ignored: N3.
-- [ ] Hide the touch pads behind the hangman panel, and enlarge the Title's footer hint: N4. The
+- [x] Touches that start in the letterbox bars are ignored: N3.
+- [x] Hide the touch pads behind the hangman panel, and enlarge the Title's footer hint: N4. The
       pads hide under every overlay, because none of them uses the pads.
-- [ ] Rename the `touchOnly` export: N2.
-- [ ] One loop over `owners` in `sync()`: N3. The other half, no result objects per touch event, is
+- [x] Rename the `touchOnly` export: N2.
+- [x] One loop over `owners` in `sync()`: N3. The other half, no result objects per touch event, is
       dropped (user, 2026-12-23). They are a few tiny objects per touch and not per frame, and
       avoiding them makes two tested functions harder to read.
-- [ ] Recentre the joystick knob on pause: N4. Hidden pads settle it.
-- [ ] Keep "PAUSED" clear of the fading level banner: N4.
-- [ ] One layout refresh per rotation: N4.
-- [ ] Build the hangman keys once per PuzzleScene: dropped (user, 2026-12-23). It saves a few ms
+- [x] Recentre the joystick knob on pause: N4. Hidden pads settle it.
+- [x] Keep "PAUSED" clear of the fading level banner: N4.
+- [x] One layout refresh per rotation: N4.
+- [x] Build the hangman keys once per PuzzleScene: dropped (user, 2026-12-23). It saves a few ms
       after a lost word. Today new keys also drop a finger still held from the old word. Kept keys
       would count its lift as a guess, unless more code prevents it.
-- [ ] Check loaded key bindings for repeated keys: N4.
+- [x] Check loaded key bindings for repeated keys: N4.
 
 ### Claude setup and hooks
 
@@ -182,7 +191,7 @@ All nine are from the PR #8 reviews, except the first (2026-12-17).
 
 ### CI and build
 
-New shard weights are steps N1 and N7 above. Reasons for the timing of the rest: ADR 0011, third
+New shard weights are done in step N7 above. Reasons for the timing of the rest: ADR 0011, third
 amendment, The other items.
 
 - [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy

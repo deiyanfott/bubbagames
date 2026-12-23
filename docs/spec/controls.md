@@ -23,6 +23,10 @@ the pause menu names it. Every action keeps at least one key: a change that woul
 no key is refused, and assigning a key that another action uses swaps the two. A key the browser gives
 no usable code for is refused with "That key can't be used".
 
+Saved bindings that hold one key twice, on two actions or on one, are replaced by the defaults when
+they load. Only a hand-edited save can hold them. The stored copy stays until the player changes a
+key or resets.
+
 Shift (attack) and M (special) fill the empty second slots in `DEFAULT_BINDINGS` in
 `src/controls.ts` (ADR 0012, F7). Either Shift key counts. Players who already saved their own
 bindings keep them as saved, and they get the new defaults only after Reset to defaults on the
@@ -71,6 +75,9 @@ and holding a key never repeats it, not even when a new puzzle replaces a failed
 game, a Pause, Esc or Sound on/off key that is still held from an overlay does nothing until it is
 pressed again. Jump, attack, special, aim and movement keys still count while held.
 
+The level's name, shown when a level starts, is hidden while Pause or another overlay is open, on
+the keyboard and on touch. It returns for the rest of its time.
+
 King Karrot's arena adds no new input. Power-ups on its two side shelves need a held jump, on the
 keyboard and on touch. A quick press or tap doesn't reach them.
 
@@ -108,7 +115,7 @@ In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode
 | -------------------------- | ------------------------------------------------------------------- |
 | Move                       | Fixed joystick, bottom left. Left or right past 30% of its radius   |
 | Aim upward while attacking | Push the joystick up past 55% of its radius                         |
-| Jump / swim                | Tap anywhere that isn't a control. Hold for a higher jump           |
+| Jump / swim                | Tap the game anywhere but on a control. Hold for a higher jump      |
 | Attack (hold to repeat)    | ATTACK button, bottom right                                         |
 | Special move               | SPECIAL button, left of ATTACK                                      |
 | Pause, sound, title        | Menu button, top right. Opens Resume, Sound on/off, Return to title |
@@ -151,27 +158,27 @@ In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode
   left, goes to the Title. As on the keyboard, no tap starts the fight for the first 500 ms.
 - The hero select shows the attack and special names without keyboard keys.
 - The Controls screen is hidden in touch mode, because it rebinds keyboard keys.
+- The on-screen controls are hidden while Pause, a puzzle or the gold power-up prompt is open. They
+  come back with the game, with the joystick knob in the middle.
+- The Title's two hint lines are 18 px text in touch mode, about 13 CSS pixels on a phone.
 
-### Planned: `fix/touch-letterbox-and-polish` (not built yet)
+### Touches beside the game (ADR 0016)
 
-Touches beside the game (ADR 0016):
+A screen that isn't 16:9 leaves empty bars beside the game: above and below it on an iPad, left and
+right of it on most phones. During a level, the controls next to a bar also answer a finger that
+lands in it:
 
-- During a level, the joystick, ATTACK, SPECIAL and the menu button also answer a finger that lands
-  in the empty bar next to them. The rest of a bar does nothing. The areas are in ADR 0016.
-- A thumb that slides from the joystick into a bar keeps steering. Today the knob freezes.
-- In menus and overlays a tap in a bar still does nothing.
+| Control     | Bars it reaches into, next to the control |
+| ----------- | ----------------------------------------- |
+| Joystick    | Left of the game and below it             |
+| ATTACK      | Right of the game and below it            |
+| SPECIAL     | Below the game only                       |
+| Menu button | Right of the game and above it            |
 
-What the player sees:
-
-| Where                          | Before                                                                     | After                                                                            |
-| ------------------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Pause, puzzles, gold prompt    | Dimmed pads show behind the panel, sometimes with the joystick knob pushed | No pads. They come back when the game does, with the knob in the middle          |
-| Pause in a level's first 2.4 s | The level's name shows through the word PAUSED                             | Only PAUSED. The name returns for the rest of its time. The same on the keyboard |
-| Title, the two hint lines      | 13 px text, about 9 px on a phone                                          | 18 px text, about 13 px on a phone, same words. Touch mode only                  |
-
-Saved key bindings that put one key on two actions, or twice on one, are replaced by the defaults
-when they load. Only a hand-edited save can hold them. The stored copy stays until the player
-changes a key or resets.
+- A phone held sideways has no bar below the game, so SPECIAL gets no extra area there.
+- The rest of a bar does nothing. A tap there doesn't jump. The exact areas are in ADR 0016.
+- A thumb that slides from the joystick into a bar keeps steering until it lifts.
+- In menus and overlays a tap in a bar does nothing.
 
 ## Landscape
 

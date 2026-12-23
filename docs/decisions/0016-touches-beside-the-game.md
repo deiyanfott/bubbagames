@@ -1,12 +1,13 @@
 # 0016 Touches that start beside the game
 
-Status: accepted (2026-12-23, by the user), with no jump from the bars (Questions, below).
+Status: accepted (2026-12-23, by the user), with no jump from the bars (Questions, below). Built on
+`fix/touch-letterbox-and-polish`. Not tried on a real device yet.
 
 ## Context
 
 The game is 16:9. A screen of another shape leaves bars: above and below the game on an iPad, left
-and right of it on most phones. A finger that lands in a bar does nothing today, even right beside
-the joystick or a button.
+and right of it on most phones. Before this change, a finger that landed in a bar did nothing, even
+right beside the joystick or a button. "Today" in the Context and Options tables means before it.
 
 What Phaser 4.3.0 does, read in its code (`TouchManager`, `InputManager`, `InputPlugin`,
 `ScaleManager`):
@@ -50,9 +51,13 @@ and y 0 to 540.
 | Above the game or right of it, with x over 878 and y under 82 | Menu     |
 | Anywhere else in a bar                                        | Nothing  |
 
-280 is the joystick's corner today. 676 is SPECIAL's reach (738 less 62), 803 is halfway between
-SPECIAL and ATTACK, and 878 and 82 are the menu button's reach. The code works them out from its
-own constants.
+280 is the joystick's corner. 676 is SPECIAL's reach (738 less 62), 803 is halfway between SPECIAL
+and ATTACK, and 878 and 82 are the menu button's reach. The positions and reaches of the controls
+are constants in `src/touch.ts`, and `barControl()` there works the areas out from them.
+`TouchControls` draws the controls from the same constants.
+
+SPECIAL reaches only into a bar below the game. A phone leaves bars at the sides, so there SPECIAL
+has no extra area. ATTACK is between it and the right bar.
 
 ### Rules
 
@@ -60,15 +65,17 @@ own constants.
   keeps the button held.
 - The new listener handles only the moves Phaser drops: the finger started off the canvas, or is off
   it now. It finds Phaser's pointer by the touch's identifier, and turns the page position into a
-  game position with `scale.transformXY`.
+  game position with `scale.transformXY`. "Off it now" is judged from that game position
+  (`isBesideGame()`), not from the element under the finger.
 - A finger on the joystick steers from anywhere, bar or canvas, until it lifts.
 - A finger that nobody owns takes the joystick when it moves inside the joystick's area, on the
-  canvas or in a bar. This is today's rule for a finger held through a pause, and it now also covers
-  one that slides in from a bar.
+  canvas or in a bar. This was already the rule for a finger held through a pause, and it now also
+  covers one that slides in from the empty part of a bar.
 - The listener does nothing while the scene is paused, and is removed with the controls. Every
   finger is let go at a pause, a resume and a scene change, as now.
 - A cancelled touch (a system gesture, palm rejection) arrives as an up and lets go of the control.
-- Slot 0, the mouse, is ignored in the bars.
+- Slot 0, the mouse, is ignored in the bars. Only unit tests cover this, because in Chromium Phaser
+  already filters out the made-up click.
 - In a menu, a finger that lands in a bar and lifts over a button does nothing, because a tap needs
   its down on the button too.
 - If Phaser reports a touch as outside but its position is on the canvas, the controls use the
@@ -78,9 +85,11 @@ own constants.
 
 ## Diagnostics
 
-- The `down` log entry gets `bar: true` for a bar touch. No position is logged.
-- `phaser.outside` still counts every bar touch. ADR 0010 calls a rise in it "the bug", which holds
-  only for touches on the canvas. The build adds a note there.
+- The `down` log entry gets `bar: true` when a control takes a bar touch. No position is logged.
+- A tap in the empty part of a bar writes no `down`, because no control takes it. Its lift writes
+  `up unowned`, so that entry alone no longer means a missed touch.
+- `phaser.outside` still counts every bar touch. ADR 0010 called a rise in it "the bug", which holds
+  only for touches on the canvas. A note there says so.
 - The canvas count and the watchdog for missed touches don't change, because bar touches were never
   in them.
 - Both "taps outside the game canvas" journeys in `tests/e2e/diag.spec.ts` stay as they are. They
@@ -100,8 +109,9 @@ warning in the log. Nothing shows that this is the cause.
 
 ## What needs a device
 
-Certain from the code: everything in the Context table. The first acceptance check of the build
-confirms in the container that moves from a bar reach the window.
+Certain from the code: everything in the Context table. The container journeys
+(`tests/e2e/touch-letterbox.spec.ts`) also show, in Chromium, that the moves of a finger that starts
+in a bar reach the window, with the screen upright and sideways.
 
 Not known until a real iPad and phone are tried:
 
@@ -113,8 +123,8 @@ Not known until a real iPad and phone are tried:
 
 **Should a tap in the empty part of a bar jump?** No (user, 2026-12-23). A resting palm there would
 jump, and a held jump also blocks the next one, because the game sees jump as already pressed. The
-Title says "TAP ANYWHERE: JUMP", which stays true for the game itself. If that ever
-changes, the held-jump problem needs its own fix first.
+Title says "TAP ANYWHERE: JUMP", which stays true for the game itself. If the bars should ever jump,
+the held-jump problem needs its own fix first.
 
 ## Consequences
 

@@ -62,10 +62,13 @@ today, a player who writes a valid save by hand can mark worlds cleared and star
 fight. The data stays in their own browser and there is nothing to protect.
 
 The checks cover shape, not history. A player who writes a valid save by hand can start any
-released world or its boss, and a bindings entry that passes the checks can put one key on
-several actions. Both are accepted (review of `feat/mossvine-wilds`, 2026-12-20, pen #1 and #2):
+released world or its boss. This is accepted (review of `feat/mossvine-wilds`, 2026-12-20, pen #1):
 the data stays in the player's own browser, there is no score or account to protect, and Reset
-Progress or Controls reset puts things back.
+Progress puts things back.
+
+Key bindings that hold one key twice, on two actions or on one, are no longer accepted (pen #2 of
+the same review accepted them). They load as the defaults, and the stored copy stays until the
+player changes a key or resets.
 
 ## Network
 
@@ -90,7 +93,9 @@ lists: page visibility (`document.visibilityState`), window focus (`document.has
 canvas size on the page, whether a page came back from the browser's back and forward cache
 (`pageshow` `persisted`) and the audio context state. The results stay in memory for the current
 visit. They are never stored or sent. Finger positions and pointer ids are also kept in memory
-only and cleared on release, pause, resume and scene shutdown. Reading any other device
+only and cleared on release, pause, resume and scene shutdown. During a level in touch mode, this
+includes fingers in the empty bars beside the game (ADR 0016). The browser's touch identifier is
+only compared, to match a move to its finger, and never logged. Reading any other device
 information needs the architect to add it here first.
 
 ## Diagnostics
@@ -124,7 +129,8 @@ to 60 characters). The values may only be:
   something else
 - Phaser pointer slot numbers (0 to 4: slot 0 is the mouse, 1 to 4 are touches) and their down,
   touch and canvas flags
-- control names (`joy`, `attack`, `special`, `menu`, `jump`), owner counts and button labels
+- control names (`joy`, `attack`, `special`, `menu`, `jump`), whether the finger landed in a bar
+  beside the game (`bar`), owner counts and button labels
 - scene keys, scene events and the data keys passed (not their values)
 - the device information in the section above, plus page visibility, window and Phaser focus,
   the fullscreen state, `pageshow` `persisted` and the audio context state

@@ -68,7 +68,7 @@ Phones and tablets get on-screen controls automatically. That includes iPads wit
 | --------------------------- | ---------------------------------------------------------------------------- |
 | Move                        | Joystick, bottom left                                                        |
 | Aim upward while attacking  | Push the joystick up                                                         |
-| Jump / swim                 | Tap anywhere else on the screen (hold for a higher jump)                     |
+| Jump / swim                 | Tap anywhere else on the game (hold for a higher jump)                       |
 | Attack (hold to repeat)     | ATTACK button, bottom right                                                  |
 | Special move                | SPECIAL button. Its ring fills while it recharges and glows when it is ready |
 | Pause, sound, back to title | Menu button, top right                                                       |

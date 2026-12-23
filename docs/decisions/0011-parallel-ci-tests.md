@@ -854,8 +854,8 @@ by up to a minute.
   timings) can't separate a runner's speed from what its shard holds. The fit says shard 4 is the
   heaviest, and the raw times said shard 3. A fifth run made both point to shard 4 (Results, below).
   New `gameplay` journeys push slow ones towards shard 3.
-- **Trigger met (2026-12-23).** Shard 4 passed 12 minutes on two runs in a row. The next PR sets new
-  weights (New weights, below).
+- **Trigger met (2026-12-23).** Shard 4 passed 12 minutes on two runs in a row. The next PR set the
+  weights to 48:50:73:72 (New weights, below), so the numbers above are the first ones, not today's.
 
 `pnpm test:e2e --shard=2/4` on a laptop matches CI's shard 2 only with the same variable set.
 
@@ -1000,26 +1000,36 @@ hash (run 51309712700) each failed `check`. Both were reverted.
 
 **After the merge** (proof step 5): the run on `main` is green (51320118130 at cdc8e14).
 
-### New weights (planned 2026-12-23, `fix/touch-letterbox-and-polish`)
+### New weights (2026-12-23, `fix/touch-letterbox-and-polish`)
 
-Six full runs, with 222 journeys timed in each, give these minutes of tests:
+The weights are now **48:50:73:72**, for 243 tests. They were worked out in two steps.
+
+**Before the new journeys.** Six full runs, with 222 journeys timed in each, gave these minutes of
+tests for the 230:
 
 | Weights                 | Measured by | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
 | ----------------------- | ----------- | ------- | ------- | ------- | ------- |
-| 40:41:68:81, today      | Median      | 7.3     | 7.4     | 8.9     | 9.8     |
-| 40:41:68:81, today      | Mean        | 7.4     | 7.6     | 8.7     | 10.1    |
+| 40:41:68:81, the first  | Median      | 7.3     | 7.4     | 8.9     | 9.8     |
+| 40:41:68:81, the first  | Mean        | 7.4     | 7.6     | 8.7     | 10.1    |
 | 45:47:64:74 (chosen)    | Median      | 8.3     | 8.4     | 8.3     | 8.3     |
 | 45:47:70:68, not chosen | Mean        | 8.5     | 8.5     | 8.5     | 8.5     |
 
 The median is used because the two slow runs hit shard 4, which pulls its mean up.
 
-The weights go in first. The PR also adds touch journeys, which run in the phone projects, late in
-the list. So the last step before the push sets them again:
+**With the 13 new journeys.** The plan was to keep those three cuts and add the new tests to
+whichever shard they fell in. The build instead worked out the best cuts again for all 243:
 
-1. Keep the three cuts at the same tests as 45:47:64:74 does now.
-2. Raise each shard's number by the new tests that fall in it, so the weights again add up to the
-   full count. `pnpm check:shards` must pass, and `--list` must show the cuts where they were.
-3. Add the new journeys' own times. If a shard would pass 9.5 minutes, move a cut.
+1. Each old journey counts with its median over the six CI runs.
+2. Each new journey has no CI time yet, so it counts with its container time times 1.74. That is how
+   much longer CI took than the container over the 222 journeys timed in both.
+3. The three cuts go where the slowest shard is shortest.
+
+| Weights     | Measured by | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
+| ----------- | ----------- | ------- | ------- | ------- | ------- |
+| 48:50:73:72 | Median      | 8.9     | 8.9     | 8.8     | 8.8     |
+
+By the mean, each shard also comes to about 9 minutes. These are estimates. The PR's own run is the
+first measurement.
 
 A slow runner can still push a shard past 12 minutes. Two in a row with these weights is the point
 to ask the user about a fifth shard.
