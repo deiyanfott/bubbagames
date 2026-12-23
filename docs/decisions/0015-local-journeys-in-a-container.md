@@ -1,7 +1,7 @@
 # 0015 Run local journeys and browser scripts in the pen-test container
 
 Status: proposed (2026-12-23). The user asked for the container on 2026-12-21 and to start it on
-2026-12-23. The spike has run (see Spike results). One test fix is being rechecked, and steps J3
+2026-12-23. The spike has run (see Spike results). The one failing test is fixed and rechecked, and steps J3
 to J9 wait for the user's go or no-go.
 
 ## Context
@@ -303,18 +303,22 @@ now. The assertions stay the same, and only the tap point changes, to one that d
 font. The recheck in the container is that test 10 times, then the full suite once as two shards
 side by side.
 
-**RECHECK RESULT: PENDING.** Not in yet. Replace this line with the figures.
+**Recheck result (2026-12-23, 4a77d3f): every row of the go table now passes.** The test passed 10 of
+10, and all of `diag.spec.ts` passed on both phone projects (16 of 16). The full suite as two shards
+side by side had 222 passed, 0 failed and 8 skipped, in 11.4 and 7.9 min, at 1.30 GB each at most.
+With the panel made to take touches on purpose, the test failed. It hasn't run with the host's or
+CI's fonts yet. The PR's CI run covers that.
 
 ## Build plan
 
 One PR from `test/container-trial`, title `test: run local journeys in the pen-test container`. It
-touches `docs/`, `.claude/`, `docker/`, Markdown files and one file in `tests/e2e`. Because of that
-last one, CI runs the journeys on it (ADR 0011).
+touches `docs/`, `.claude/`, `docker/`, Markdown files and two files in `tests/e2e`. Because of
+those two, CI runs the journeys on it (ADR 0011).
 
 | Step | Owner                                  | Files                                                                      | Acceptance check                                                                                              |
 | ---- | -------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | J1   | `qa-tester`                            | Scratchpad only                                                            | Every figure in the spike table is reported                                                                   |
-| J1b  | `test-writer`, then `qa-tester`        | `tests/e2e/diag.spec.ts`                                                   | Same assertions. The recheck under Spike results has run and its figures are reported                         |
+| J1b  | `test-writer`, then `qa-tester`        | `tests/e2e/diag.spec.ts`, `tests/e2e/touch-helpers.ts`                     | Same assertions. The recheck under Spike results has run and its figures are reported                         |
 | J2   | `architect`, then the user             | This ADR, `docs/STATUS.md`                                                 | Spike and recheck results are recorded here and the user says go or no-go. Stop here on a no-go               |
 | J3   | `game-dev`                             | `docker/pen-test/Dockerfile` (the label)                                   | `pnpm check:docker` passes and the image builds                                                               |
 | J4   | Main session, with the user's approval | `.claude/hooks/guard.mjs`, `.claude/hooks/hooks.test.mjs`                  | `pnpm test:hooks` passes, and the labelled prune case failed before the change                                |

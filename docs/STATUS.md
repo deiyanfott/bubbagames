@@ -19,10 +19,10 @@ Steps J1 to J9, owners and acceptance checks: ADR 0015 build plan.
       the temporary comment that times a rebuild (2026-12-23).
 - [x] J1 spike (`qa-tester`, 2026-12-23). Speed, memory and rebuild time pass. One journey fails
       because of the container's font, so the ADR's rules say no-go.
-- [ ] J1b fix that journey's tap point (`tests/e2e/diag.spec.ts`) and recheck in the container.
-      Approved by the user on 2026-12-23, in progress.
-- [ ] J2 the spike results are in ADR 0015. Waiting for the recheck, then the user decides go or
-      no-go, and whether two shards may run side by side.
+- [x] J1b that journey's tap point no longer depends on the font (4a77d3f). The recheck in the
+      container passed: 10 of 10, then the full suite with no failures.
+- [ ] J2 all results are in ADR 0015 and every go rule passes. The user decides go or no-go, and
+      whether two shards may run side by side.
 - [ ] J3 to J9, only after a go: image label, guard pattern and hook tests (user approval),
       agent rules, README, specs, a check of the instructions, review.
 
