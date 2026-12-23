@@ -10,9 +10,9 @@ Review the current changes against `$ARGUMENTS` (use `main` if empty).
 1. Get the change set: `git diff --stat <base>...HEAD` and `git diff <base>...HEAD`, plus any
    uncommitted changes from `git status`. List the changed files.
 2. Ask `output-summariser` to run `pnpm test:coverage` and return the pass/fail counts and the
-   coverage table. If scenes, controls or `public/_headers` changed, also ask it to run
-   `pnpm test:e2e` and return the journey results. Reviewers can't run commands, so this is their
-   test data.
+   coverage table. If scenes, controls or `public/_headers` changed, also ask it to run the full
+   journey suite in the container (`.claude/rules/testing.md`) and return the results. Reviewers
+   can't run commands, so this is their test data.
 3. Launch these subagents **in parallel**, giving each the list of changed files and the diff
    (and the test summaries to `test-quality-reviewer`):
    - `code-reviewer`

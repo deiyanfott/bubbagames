@@ -60,6 +60,7 @@ contents, passing test output, search results and anything already in `docs/`.
 
 - `pnpm install`, `pnpm dev` (http://localhost:5173), `pnpm build`
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:coverage`, `pnpm test:e2e`
+- Agents run the journeys in the container instead of `pnpm test:e2e` (`.claude/rules/testing.md`)
 - `pnpm test:hooks` to test the guardrail hooks
 - `pnpm format` to apply Prettier
 - Dev shortcut: `http://localhost:5173/?map=tundra&level=6&char=santa&diff=hard` (level 6 is the boss)

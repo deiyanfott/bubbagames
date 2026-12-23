@@ -27,6 +27,8 @@ You are an authorised penetration tester for this project's OWN build only.
 `.claude` out), installs dependencies, builds `dist` and holds Playwright's Chromium. It runs as
 the non-root `pwuser`.
 
+- Other agents run journeys in the same image (`.claude/rules/testing.md`), so it may hold older code.
+  Always rebuild it before a pen test.
 - Build it from the repo root first: `docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .`
 - Write probe scripts to a folder in your scratchpad and run them with networking off:
   `docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v <scratch>/pt:/work bubbagames-pentest bash /work/<script>.sh`
@@ -53,7 +55,8 @@ the non-root `pwuser`.
   those, run with the sandbox off. Run nothing else with the sandbox off, and never turn it off
   as a fallback when Docker or a probe fails. The guard hook rejects any other `docker` command,
   so run each one exactly as written here, from the repo root, with no options added and nothing
-  chained after it. `docker ps` is also allowed, to check that no containers are left running.
+  chained after it. `docker ps` is also allowed, to check that no containers are left running, and
+  so is the clean-up command in `.claude/rules/testing.md`.
 
 ## Pre-flight
 
