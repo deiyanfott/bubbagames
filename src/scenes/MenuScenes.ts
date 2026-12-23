@@ -41,12 +41,23 @@ export const style = (
 const C = Phaser.Input.Keyboard.KeyCodes;
 
 /**
- * Shared keyboard helper: arrows/WASD to move, Enter/Space to confirm, Esc to go back. A key held
- * since before the menu opened does nothing until it is pressed again.
+ * Adds a key for a menu or prompt that reads it with `JustDown`. A key held since before the screen
+ * opened does nothing until it is pressed again.
  */
+function menuKey(scene: Phaser.Scene, code: number) {
+  const key = keyboardOf(scene).addKey(code);
+  // Each screen gets new Key objects, so the browser's repeat of a held key looks like a first press
+  // to Phaser. It is read and thrown away as it arrives, which leaves no JustDown to fire later and
+  // keeps a real press that is followed by repeats in the same frame.
+  key.on('down', () => {
+    if (key.originalEvent.repeat) Phaser.Input.Keyboard.JustDown(key);
+  });
+  return key;
+}
+
+/** Shared keyboard helper: arrows/WASD to move, Enter/Space to confirm, Esc to go back. */
 export function menuKeys(scene: Phaser.Scene) {
-  const kb = keyboardOf(scene);
-  const k = (c: number) => kb.addKey(c);
+  const k = (c: number) => menuKey(scene, c);
   const keys = {
     up: [k(C.UP), k(C.W)],
     down: [k(C.DOWN), k(C.S)],
@@ -55,15 +66,10 @@ export function menuKeys(scene: Phaser.Scene) {
     ok: [k(C.ENTER), k(C.SPACE)],
     back: [k(C.ESC)],
   };
-  // Each menu gets new Key objects, so the browser's repeat of a held key looks like a first press
-  // to Phaser. It is read and thrown away as it arrives, which leaves no JustDown to fire later and
-  // keeps a real press that is followed by repeats in the same frame.
-  for (const key of Object.values(keys).flat()) {
-    key.on('down', () => {
-      if (key.originalEvent.repeat) Phaser.Input.Keyboard.JustDown(key);
-    });
-  }
-  return (name: keyof typeof keys) => keys[name].some((key) => Phaser.Input.Keyboard.JustDown(key));
+  // Every key of the action is read before deciding, or a second key pressed in the same frame
+  // would still count on the next one.
+  return (name: keyof typeof keys) =>
+    keys[name].map((key) => Phaser.Input.Keyboard.JustDown(key)).some(Boolean);
 }
 
 export function backdrop(scene: Phaser.Scene, map: MapId = 'desert') {
@@ -497,19 +503,28 @@ type SelectData = { difficulty: Difficulty } & (
   | { mode: 'final'; current: CharId; cleared: readonly MapId[]; score?: number }
 );
 
-/** The text above the hero cards in each mode. */
-const SELECT_HEADINGS: Record<SelectData['mode'], { title: string; subtitle: string }> = {
+/** The heading above the hero cards and the hint below them, in each mode. */
+const SELECT_TEXT: Record<
+  SelectData['mode'],
+  { title: string; subtitle: string; keyboardHint: string; touchHint: string }
+> = {
   new: {
     title: 'CHOOSE YOUR HERO',
     subtitle: 'You keep this hero from world to world. A gold power-up lets you switch.',
+    keyboardHint: 'LEFT / RIGHT to choose    ENTER to start    ESC to go back',
+    touchHint: 'Tap a hero, then tap it again to start',
   },
   switch: {
     title: 'CHOOSE YOUR NEW HERO',
     subtitle: 'You keep your life bar and lives. Take your time.',
+    keyboardHint: 'LEFT / RIGHT to choose    ENTER to confirm    ESC to keep your current hero',
+    touchHint: 'Tap a hero, then tap it again to switch',
   },
   final: {
     title: 'ONE LAST FIGHT. CHOOSE YOUR HERO',
     subtitle: 'You start with a full life bar and full lives. Take your time.',
+    keyboardHint: 'LEFT / RIGHT to choose    ENTER to start    ESC to go to the title',
+    touchHint: 'Tap the highlighted hero to start, or tap another to pick it',
   },
 };
 
@@ -560,7 +575,8 @@ export class SelectScene extends Phaser.Scene {
     const sw = this.data2.mode === 'switch';
     if (sw) this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.93).setOrigin(0);
     else {
-      useWorldArt(this, MENU_WORLDS);
+      // The final fight's screen draws only its backdrop's world, to save memory on every retry.
+      useWorldArt(this, this.data2.mode === 'final' ? ['desert'] : MENU_WORLDS);
       backdrop(this, 'desert');
     }
     if (this.data2.mode === 'final') {
@@ -569,14 +585,14 @@ export class SelectScene extends Phaser.Scene {
         this.confirmReady = true;
       });
     }
-    const heading = SELECT_HEADINGS[this.data2.mode];
+    const text = SELECT_TEXT[this.data2.mode];
     const current = this.data2.mode === 'new' ? undefined : this.data2.current;
     const track = <T extends Phaser.GameObjects.GameObject>(o: T) => {
       this.chooser.push(o);
       return o;
     };
-    track(this.add.text(W / 2, 40, heading.title, style(30, '#fee761')).setOrigin(0.5));
-    track(this.add.text(W / 2, 76, heading.subtitle, style(14, '#c0cbdc')).setOrigin(0.5));
+    track(this.add.text(W / 2, 40, text.title, style(30, '#fee761')).setOrigin(0.5));
+    track(this.add.text(W / 2, 76, text.subtitle, style(14, '#c0cbdc')).setOrigin(0.5));
     this.cards = CHARACTERS.map((c, i) => {
       const x = 95 + i * 154;
       const box = this.add.rectangle(0, 0, 136, 150, 0x1a1a2e, 0.85).setStrokeStyle(3, 0x5a6988);
@@ -603,21 +619,7 @@ export class SelectScene extends Phaser.Scene {
         style(16, '#ffffff', { lineSpacing: 6, wordWrap: { width: 820 } }),
       ),
     );
-    const hints: Record<SelectData['mode'], [keyboard: string, touch: string]> = {
-      new: [
-        'LEFT / RIGHT to choose    ENTER to start    ESC to go back',
-        'Tap a hero, then tap it again to start',
-      ],
-      switch: [
-        'LEFT / RIGHT to choose    ENTER to confirm    ESC to keep your current hero',
-        'Tap a hero, then tap it again to switch',
-      ],
-      final: [
-        'LEFT / RIGHT to choose    ENTER to start    ESC to go to the title',
-        'Tap the highlighted hero to start, or tap another to pick it',
-      ],
-    };
-    const hint = hints[this.data2.mode][touchOnly ? 1 : 0];
+    const hint = touchOnly ? text.touchHint : text.keyboardHint;
     track(this.add.text(W / 2, H - 14, hint, style(14, '#c0cbdc')).setOrigin(0.5));
     if (touchOnly) {
       const back = tapButton(
@@ -635,8 +637,8 @@ export class SelectScene extends Phaser.Scene {
       track(back.zone);
     }
     this.pressed = menuKeys(this);
-    this.yKey = keyboardOf(this).addKey(C.Y);
-    this.nKey = keyboardOf(this).addKey(C.N);
+    this.yKey = menuKey(this, C.Y);
+    this.nKey = menuKey(this, C.N);
     if (sw) this.buildConfirm();
     this.showStep();
     this.refresh();
@@ -744,13 +746,13 @@ export class SelectScene extends Phaser.Scene {
       }
     });
     const isFinal = this.data2.mode === 'final';
-    // The final arena has no ice or water, so their speed notes are left off there.
     const extra = [
       c.iceSpeed ? `Speed on ice: ${c.iceSpeed}` : '',
       c.waterSpeed ? `Speed in water: ${c.waterSpeed}` : '',
     ]
       .filter(Boolean)
       .join('.  ');
+    // The final arena has no ice or water, so the speed notes are left off there.
     const blurb = isFinal ? (c.finalBlurb ?? c.blurb) : c.blurb + (extra ? `  ${extra}.` : '');
     // Strong and weak worlds don't count in the final fight, so listing them would mislead.
     const affinity = isFinal
@@ -828,7 +830,7 @@ export class SelectScene extends Phaser.Scene {
     } else this.finishSwitch();
   }
 
-  /** First tap picks a hero, a second tap on the same hero starts. */
+  /** A tap on the picked hero starts, and a tap on another picks it. */
   private tapHero(i: number) {
     if (this.step !== 'choose') return;
     if (i === this.index) {
@@ -908,17 +910,22 @@ export class PauseScene extends Phaser.Scene {
       );
     draw();
     const kb = keyboardOf(this);
-    b.pause.forEach((code) => code !== null && kb.addKey(code).on('down', resume));
-    kb.addKey(C.ESC).on('down', resume);
+    // The pause key is often still held when this screen opens. Its repeats must not close it.
+    const onPress = (code: number, act: () => void) =>
+      kb.addKey(code).on('down', (_key: Phaser.Input.Keyboard.Key, ev: KeyboardEvent) => {
+        if (!ev.repeat) act();
+      });
+    b.pause.forEach((code) => code !== null && onPress(code, resume));
+    onPress(C.ESC, resume);
     b.mute.forEach(
       (code) =>
         code !== null &&
-        kb.addKey(code).on('down', () => {
+        onPress(code, () => {
           sfx.toggleMute();
           draw();
         }),
     );
-    kb.addKey(quitKey).on('down', quit);
+    onPress(quitKey, quit);
   }
 }
 
