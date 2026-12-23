@@ -889,7 +889,7 @@ as their entries say:
 ## King Karrot (final boss)
 
 Status: merged in PR #42 (ADR 0014, PR B). The real-device check (B7) is open. Hero select before the
-fight is built in PR #44, not merged (ADR 0014, amendment 11). Named King Karrot by the user on
+fight is merged in PR #44 (ADR 0014, amendment 11). Named King Karrot by the user on
 2026-12-21 (see Names).
 Decided by the user on 2026-12-21: King Karrot appears after the sixth world boss is
 beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy, normal
