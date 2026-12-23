@@ -47,13 +47,16 @@ function isNewMessage(entry) {
     );
   if (entry.type !== 'user' || entry.isMeta) return false;
   const content = entry.message?.content;
-  return typeof content === 'string' || (content ?? []).some((b) => b.type === 'text');
+  return (
+    typeof content === 'string' ||
+    (Array.isArray(content) && content.some((b) => b?.type === 'text'))
+  );
 }
 
 /**
  * The report the agent delivered with the SubagentHandback tool since the last message to it, ''
- * when there is none, or null when the transcript can't be read. An agent that is used again has its
- * older reports in the same file, so only the newest part counts.
+ * when there is none, or null when the transcript or the report can't be read. An agent that is used
+ * again has its older reports in the same file, so only the newest part counts.
  */
 function deliveredReport(path) {
   let text;
@@ -63,7 +66,7 @@ function deliveredReport(path) {
     return null;
   }
   let report = '';
-  let hasEntries = false;
+  let hasKnownShape = false;
   for (const line of text.split('\n')) {
     let entry;
     try {
@@ -72,14 +75,16 @@ function deliveredReport(path) {
       // An empty or half-written line.
       continue;
     }
-    hasEntries = true;
     if (isNewMessage(entry)) report = '';
     if (entry.type !== 'assistant' || !Array.isArray(entry.message?.content)) continue;
-    for (const block of entry.message.content)
-      if (block.type === 'tool_use' && block.name === 'SubagentHandback')
-        report = String(block.input?.message ?? '');
+    hasKnownShape = true;
+    for (const block of entry.message.content) {
+      if (block?.type !== 'tool_use' || block.name !== 'SubagentHandback') continue;
+      const message = block.input?.message;
+      report = typeof message === 'string' ? message : null;
+    }
   }
-  return hasEntries ? report : null;
+  return hasKnownShape ? report : null;
 }
 
 const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
