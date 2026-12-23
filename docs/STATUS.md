@@ -11,8 +11,8 @@ second amendment, #40).
 `feat/map-select` is merged (PR #41), PR B `feat/carrot-king` (PR #42, 668215d) and PR C
 `feat/final-hero-select`, hero select before every attempt at King Karrot (PR #44, 68195bb). The
 real-device check B7 is still open.
-**Now:** `fix/held-keys-and-pause` (PR #45), built and reviewed, with the review fixes J1, J2 and J4 to
-come (plan below).
+**Now:** `fix/held-keys-and-pause` (PR #45), built, reviewed and fixed. `/spec-sync` found nothing from
+it, and only the merge is left (plan below).
 
 ## Held keys, pause and blocked storage (`fix/held-keys-and-pause`)
 
@@ -41,8 +41,8 @@ Decisions:
 
 Steps, in order. H1 changes only `src/` files that aren't tests, and H2 only tests.
 
-- [x] H1 `game-dev` (322a7f7, 4ffdf27): `src/controls.ts`, `src/scenes/PuzzleScene.ts`, `src/scenes/MenuScenes.ts`,
-      `src/scenes/GameScene.ts`, `src/constants.ts`.
+- [x] H1 `game-dev` (322a7f7, 4ffdf27): `src/controls.ts`, `src/scenes/PuzzleScene.ts`,
+      `src/scenes/MenuScenes.ts`, `src/scenes/GameScene.ts`, `src/constants.ts`.
   1. `PuzzleScene.onKey` returns first when `ev.repeat` is true.
   2. `PauseScene.create`: only the drawing depends on touch mode. The keys are added in both modes, and
      the sound key redraws whichever sound label is showing.
@@ -56,8 +56,9 @@ Steps, in order. H1 changes only `src/` files that aren't tests, and H2 only tes
   - Check: `pnpm typecheck` and `pnpm lint` pass, and `pnpm check:bundle` after a build passes with
     the budget unchanged. In `pnpm test`, only failures that H2 fixes are allowed: the fake keys have
     no `on` yet, and coverage waits for the new tests.
-- [x] H2 `test-writer` (f98ae97, about 6 s of journeys added): `src/controls.test.ts`, `src/constants.test.ts`, `tests/e2e/levels.spec.ts`,
-      `tests/e2e/menus.spec.ts`, `tests/e2e/touch.spec.ts`, `tests/e2e/touch-king.spec.ts`.
+- [x] H2 `test-writer` (f98ae97, about 6 s of journeys added): `src/controls.test.ts`,
+      `src/constants.test.ts`, `tests/e2e/levels.spec.ts`, `tests/e2e/menus.spec.ts`,
+      `tests/e2e/touch.spec.ts`, `tests/e2e/touch-king.spec.ts`.
   - Unit, bindings: `beforeEach` calls `resetBindings()` on the new working storage, which clears the
     memory copy, so no test-only export is needed. With all storage blocked, a changed key is still
     there on the next load, and reset gives the defaults on the next load. With only `setItem`
@@ -90,15 +91,16 @@ Steps, in order. H1 changes only `src/` files that aren't tests, and H2 only tes
     active, and wait in frames. Undo each of these by hand once and see a test fail: the repeat check
     in puzzles, the Pause keys in touch mode, the memory copy, `freshKey` on pause and sound, `freshKey`
     on Esc, and the new title.
-- [ ] H3 main session: `/review`, triage by `architect`, then `/spec-sync`. Update the
-      `codebase-overview` skill only if its `src/controls.ts` row needs it. Review and triage are done
-      (docs/reviews/2026-12-23-held-keys-and-pause-fixes.md):
-  - [x] J1 `game-dev` (18a6a2b): a quit key that is never also a pause or sound key, a key check in `assignKey`, doc
-        comments and the README row.
-  - [x] J2 `test-writer` (351539e): tests for J1, the sound key after the gold prompt, key-up in the fake keys, and
-        proof that repeats reach the puzzles.
+- [x] H3 main session: `/review`, triage by `architect`, then `/spec-sync`. Results are in
+      docs/reviews/2026-12-23-held-keys-and-pause-fixes.md (Outcome):
+  - [x] J1 `game-dev` (18a6a2b): a quit key that is never also a pause or sound key, a key check in
+        `assignKey`, doc comments and the README row.
+  - [x] J2 `test-writer` (351539e): tests for J1, the sound key after the gold prompt, key-up in the
+        fake keys, and proof that repeats reach the puzzles.
   - [x] J3 architect: privacy.md, controls.md and this file.
-  - [ ] J4 main session: `/spec-sync`.
+  - [x] J4 main session: `/spec-sync` (2026-12-23) found nothing from this PR. The older docs gaps it
+        found are fixed here too.
+- [ ] Merge PR #45.
 
 FIX LATER from the PR #45 review:
 
@@ -181,8 +183,7 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       #44 review fixes, and not at normal speed. Likely the same cause, not checked on `main`.
 - [ ] With B7: ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user
       looks at it, then remove them or accept it in a comment (code #4).
-- [ ] Blocked storage loses changed key bindings on leaving the Controls screen. In
-      `fix/held-keys-and-pause` (plan above).
+- [x] Blocked storage loses changed key bindings on leaving the Controls screen. Fixed in PR #45.
 - [ ] A `perf` PR: set the SPECIAL label's colour only when it changes, not every frame (perf #1),
       with the item below on setting its visibility once on touch (PR #8 review).
 - [ ] A `fix(claude)` PR by the main session: `cat server.k*` and `cat <.env` pass the guard. Add
@@ -199,11 +200,11 @@ FIX LATER from the PR #42 review (docs/reviews/2026-12-23-carrot-king-fixes.md):
       (tests #13).
 
 FIX LATER from the PR #44 review (docs/reviews/2026-12-23-final-hero-select-fixes.md), both older than
-that PR, found by reading the code and now in `fix/held-keys-and-pause` (plan above):
+that PR, found by reading the code and fixed in PR #45:
 
-- [ ] Puzzles act on key repeats, so Space held through a jump into the totem can answer a riddle and D
+- [x] Puzzles act on key repeats, so Space held through a jump into the totem can answer a riddle and D
       held while walking can guess a letter. A wrong answer costs a segment.
-- [ ] A pause key held to resume pauses the game again once the browser repeats it.
+- [x] A pause key held to resume pauses the game again once the browser repeats it.
 
 Seen while testing PR #44:
 
@@ -213,10 +214,10 @@ Seen while testing PR #44:
 
 Found by `/spec-sync` on 2026-12-23, all older than PR #44:
 
-- [ ] Pause in touch mode ignores a physical keyboard: P or Esc pauses, but only a tap resumes, mutes or
-      quits. In `fix/held-keys-and-pause` (plan above).
-- [ ] The Controls screen moves with the arrows only, and controls.md says menus take WASD too. Add WASD
-      or note the exception.
+- [x] Pause in touch mode ignores a physical keyboard: P or Esc pauses, but only a tap resumes, mutes or
+      quits. Fixed in PR #45.
+- [x] The Controls screen moves with the arrows only, and controls.md said menus take WASD too. Noted as
+      an exception in controls.md.
 - [x] privacy.md: resetting the controls removes the key bindings from storage, and the "Written when"
       column didn't say so. Done with the PR #45 triage.
 
@@ -596,8 +597,8 @@ builder owns the test and code items. One docs PR can cover the spec and README 
 - [x] Spec: `game-design.md` lists Cloud Palace obstacles as sky gaps, wind and statues. The
       code also places crumbling clouds (`src/game/level.ts`), which the README already calls
       vanishing clouds. (Found by the PR #15 spec sync, like the three items below.)
-- [ ] Spec: `controls.md` doesn't say the Y and N keys answer the gold power-up prompt
-      (`src/scenes/MenuScenes.ts`).
+- [x] Spec: `controls.md` doesn't say the Y and N keys answer the gold power-up prompt
+      (`src/scenes/MenuScenes.ts`). Added with PR #45.
 - [x] Spec: `controls.md` says puzzles take 1 to 4, or the arrows and Enter. WASD and Space also
       work (`src/scenes/PuzzleScene.ts`). Written with the `fix/held-keys-and-pause` plan.
 - [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code places

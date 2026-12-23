@@ -30,9 +30,13 @@ Controls screen. On Windows, pressing Shift five times in a row can open the Sti
 Holding Shift to repeat attacks doesn't trigger it, and players who tap it rapidly can turn the
 shortcut off in Windows settings or rebind attack to another key.
 
-Menus use the arrows or WASD to move, Enter or Space to confirm and Esc to go back. Riddles and
-brain teasers take 1 to 4, or the arrows or WASD and then Enter or Space. Hangman takes the letters A
-to Z.
+Menus use the arrows or WASD to move, Enter or Space to confirm and Esc to go back. The Controls
+screen is the exception: it moves with the arrows only. There, Enter or Space on a slot waits for the new
+key, and Backspace or Delete clears the selected slot, unless it is the action's last key. The gold
+power-up prompt also takes Y and N.
+
+Riddles and brain teasers take 1 to 4, or the arrows or WASD and then Enter or Space. Hangman takes
+the letters A to Z.
 
 Swimming: in Desert lakes and everywhere in the Coral Reef, each press of Jump is one swim
 stroke upward. Holding it does nothing more. On touch, each tap on the open screen is one stroke

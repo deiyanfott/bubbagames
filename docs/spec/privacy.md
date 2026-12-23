@@ -11,7 +11,7 @@ approves.
 
 | Key                        | Holds                                                                                                                                                        | Written when                                                                                  | Read when                                                    |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `bubbagames.biomebound.v2` | Progress: version (`2`), hero id, difficulty, the list of cleared world ids, and the world (or King Karrot's arena) and level in progress or "on map select" | A level starts, a world boss is beaten, Game Over MAP SELECT is chosen, a v1 save is migrated | The title screen, and a dev URL level start (dev build only) |
+| `bubbagames.biomebound.v2` | Progress: version (`2`), hero id, difficulty, the list of cleared world ids, and the world (or King Karrot's arena) and level in progress or "on map select" | A level starts, a world boss is beaten, Game Over MAP SELECT is chosen, a v1 save is migrated | The title screen, a dev URL level start, and to log an erase |
 | `bubbagames.controls.v1`   | Two key codes per action                                                                                                                                     | A key is changed or cleared. Removed when controls are reset                                  | Any scene with input                                         |
 
 Both are validated on load (`src/save.ts`, `loadBindings` in `src/controls.ts`). Unknown,
@@ -34,7 +34,9 @@ Map select needs the list of cleared worlds, so the progress key is `bubbagames.
 Example: `{"v":2,"character":"santa","difficulty":"normal","cleared":["coral","desert"],"map":"tundra","level":3}`.
 The longest valid save is 139 characters. It holds no time, count of plays, score, name or anything else.
 
-The Title reads the save for the CONTINUE label, the starting difficulty and CONTINUE itself. Map
+The Title reads the save for the CONTINUE label, the starting difficulty and CONTINUE itself. In the
+dev build only, a level started from the URL reads it for the cleared list. Reset Progress and beating
+King Karrot read it once more before erasing it, for the `save cleared` log entry (see Diagnostics). Map
 select, Game and Game Over take the hero, difficulty and cleared list from the scene that started
 them and write the save from that, never from storage. Hero select before the final fight takes the
 same values and writes nothing. The hero chosen there is saved when the arena starts.

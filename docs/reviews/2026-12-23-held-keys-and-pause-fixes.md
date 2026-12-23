@@ -13,6 +13,18 @@ add nothing. The user approved the whole list on 2026-12-23.
 Order: J1, then J2, then J4. J3 is done with this triage. J1 changes `src/` files that aren't tests and
 the README, and J2 only tests. No coverage threshold may go down.
 
+## Outcome (2026-12-23)
+
+The sections below keep the original brief.
+
+- J1 (18a6a2b) and J2 (351539e) are done. Every break listed in J2 failed a test.
+- Unit tests: 1189 passed, coverage 100%.
+- Local journeys: the changed ones with `--repeat-each=3` (12 of 12 passed) and at 66 ms a frame (4 of 4
+  passed), and a regression run (74 passed, 3 skipped). J2 adds about 4 s, inside the 10 s limit.
+- J4 is done. `/spec-sync` found nothing from this PR. It found older gaps in controls.md, privacy.md and
+  game-design.md, which are fixed in this PR as docs edits only.
+- CI on these commits was still running when this was written.
+
 ## FIX NOW
 
 ### J1. Quit key, key check and doc comments (code #1, #3, sec #1, comment part of code #2)
