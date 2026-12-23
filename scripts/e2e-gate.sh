@@ -16,7 +16,6 @@
 #
 # Prints one line saying why. Exit status 0 is green and 1 is red.
 set -eu
-echo $HOME > /dev/null
 
 CHANGES_RESULT="${CHANGES_RESULT-}"
 SHARD_RESULT="${SHARD_RESULT-}"

@@ -29,6 +29,7 @@ set -e
 # SHA-1 (40) or SHA-256 (64) hex: this repository uses SHA-256 object names.
 HEX='^([0-9a-f]{40}|[0-9a-f]{64})$'
 REPO_NAME='^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
+echo $REPO_NAME > /dev/null
 
 # The one list of files that can't change how the game plays. Reads names on stdin and prints the
 # ones that are not on the list.
