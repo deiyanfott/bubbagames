@@ -1,6 +1,7 @@
 # 0004 Agent workflow, review lenses and guardrails
 
-Status: accepted (2026-12-14), amended 2026-12-24 (reviews fit the change)
+Status: accepted (2026-12-14), amended 2026-12-24 (reviews fit the change, and how the guard reads
+a command)
 
 ## Decision
 
@@ -27,8 +28,9 @@ Adopt the agent setup from the Fuel + EV Finder project, adapted for a browser g
    adding packages, running npx or pushing. Only the project's check scripts are pre-approved.
 2. `guard.mjs` PreToolUse hook: blocks secrets access, analytics, ads and tracking SDKs,
    destructive deletes, download-and-run, network calls to hosts outside `allowed-hosts.json`,
-   security tools aimed at anything other than localhost or *.test, and em or en dashes in edits
-   and commit text.
+   security tools aimed at anything other than localhost or *.test, em or en dashes in edits and
+   commit text, `docker` commands that aren't on its list, and commands outside the sandbox that
+   aren't on a short list.
 3. Bash sandboxing per machine, as in the Fuel + EV Finder setup (strict sandbox mode and a strict
    network allowlist in `~/.claude/settings.json`).
 4. Sandboxing is not a security boundary on its own, so run `pen-tester` inside a container or VM.
@@ -85,23 +87,33 @@ all got past it (PR #42 review, sec #2, and PR #47 review, sec #3).
 - **Words, not text.** `shell-words.mjs` splits a command the way a shell does. The guard then checks
   the words without quotes and backslashes, with brace lists written out.
 - **Patterns.** A `*`, `?` or `[...]` that could stand for a secret file is blocked if it has a letter
-  or digit of the secret part. `server.k*` is blocked. `server.*` is not, because `vite.config.*`
-  looks the same.
+  or digit of the file's ending, or three in a row of a name such as `id_rsa`. `server.k*` and `*key`
+  are blocked. `server.*` is not, because `vite.config.*` looks the same.
 - **Messages.** Only the message text of `git` and `gh` commands may mention `docker`. A message is
-  checked too if it has a substitution, or if the command has a heredoc, a comment or a `$'...'`
-  string. This can block a harmless command. Put long text in a file then.
+  checked too if it has a substitution, or if the command has a heredoc, a comment, `${...}` or a
+  `$'...'` string. This can block a harmless command. Put long text in a file then.
 - **The mounted folder** must exist under the user's own scratch root, with no link in its path. It is
   checked just before the command runs, so a change right after that is not seen.
-- **The live site** is no longer in `allowed-hosts.json` (user, 2026-12-24).
+- **The live site** is off limits to `curl` and `wget`, however the address is written, and to WebFetch
+  (user, 2026-12-24).
 - **Settings.** `pnpm` scripts are approved without arguments, because `--config` runs any file and
   `--output-file` overwrites one. `trim-output.mjs` approves file names after `test`,
-  `test:coverage` and `lint`. Anything else goes through the normal permission check.
+  `test:coverage` and `lint`. Anything else goes through the normal permission check. The settings
+  approve `git diff` and `git log` with any option, so the guard blocks `--output` for git.
+- **Leaving the sandbox** (user, 2026-12-24). The guard blocks every command there except the container
+  commands and the list in `.claude/hooks/outside-sandbox.mjs`: `git fetch`, `push` and `worktree`,
+  `gh pr create`, `edit`, `view`, `list` and `checks`, and `gh run list`, `view` and `watch`, each with
+  known options and piped into nothing but `head`, `tail` or `grep`. The user runs the rest with `!`.
+  - The first version asked the user instead. In a live test in auto mode the command ran with no
+    prompt, although Claude Code's docs say a hook's `ask` normally shows one.
+  - The second version allowed most git and gh commands and refused a list of bad options. Its review
+    found shorter spellings, filters that write files, and comments that hid a second command. So the
+    check now accepts a small grammar and refuses whatever it can't read.
 
-- **Leaving the sandbox** (user, 2026-12-24). The guard blocks any command outside it. The exceptions
-  are the container commands, and everyday `git` and `gh` commands with nothing after them but filters
-  such as `tail`. An option that makes git run a program or write a file is blocked too. The first
-  version asked the user instead. In a live test in auto mode the command ran with no prompt, although
-  Claude Code's docs say a hook's `ask` normally shows one. The user runs such a command with `!`.
+**What still gets past the guard inside the sandbox:** variables (`d=docker; $d info`), encoded text,
+script files, `server?key`, `[[:alpha:]]`, `{a..z}`, zsh groups such as `(key|crt)`, and `docker` named
+with a pattern. There the guard catches mistakes and plain attempts. The sandbox is the boundary.
 
-The guard still can't see through variables (`d=docker; $d info`), encoded text or a script file.
-Known limits, above, still applies: the sandbox and the container are the backstop.
+**What is left outside the sandbox:** git runs the programs that its own config and hooks name. The
+sandbox refuses to change this repo's config and hooks (checked 2026-12-24), but another folder has its
+own. `git worktree add` can write to any new folder.

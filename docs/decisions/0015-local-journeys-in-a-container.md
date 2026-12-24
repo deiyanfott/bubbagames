@@ -111,7 +111,8 @@ beside it. The Playwright config takes no screenshots on failure, so the trace h
 `package.json` script and no test. Agents type the exact commands above, so the guard sees every one.
 A script that hides a `docker` call still fails inside the sandbox, because the socket is blocked.
 The gap that remains is an agent running such a script with the sandbox off. The guard can't see
-inside the script. Since 2026-12-24 it blocks such a command outside the sandbox (ADR 0004, amendment on the guard, from the review of PR #47, sec #4).
+inside the script. Since 2026-12-24 it blocks such a command outside the sandbox (ADR 0004, amendment
+on the guard, from the review of PR #47, sec #4).
 
 ### 4. Isolation: the pen-test flags, unchanged
 
@@ -147,8 +148,9 @@ unrelated runs stay out, because only shards of one run were measured.
 
 ### 7. Host browser runs become the exception
 
-People keep `pnpm test:e2e` on the host, and CI stays as it is. Agents use the container. An agent
-may run a browser on the host only when the user says yes to that run, for one of these reasons:
+People keep `pnpm test:e2e` on the host, and CI stays as it is. Agents use the container. Since
+2026-12-24 the guard blocks a browser that an agent starts on the host (ADR 0004, amendment on the
+guard). An agent may ask the user to run one with `!`, for one of these reasons:
 
 - a failure that appears only in desktop Chrome
 - frame or draw times that need the real GPU, such as performance figures for an ADR
@@ -266,7 +268,7 @@ the scratch script, then stop. Don't loosen journeys or raise time limits to get
 chooses between two outcomes:
 
 - Partial (recommended): use the container for browser scripts, screenshots and single spec files that
-  passed in it. The full suite runs on CI, or on the host with a yes for each run.
+  passed in it. The full suite runs on CI, or on the host, run by the user.
 - Drop it: this ADR becomes rejected, with the figures kept, and host runs stay as they are.
 
 ## Spike results (2026-12-23)

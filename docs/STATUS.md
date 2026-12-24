@@ -22,12 +22,16 @@ guard.
 - [x] Secret files named with a shell pattern, a redirect or odd quoting are blocked
 - [x] Step K8 of PR #47: `docker` is recognised however it is written, and the mounted folder must be
       a real one in the scratchpad
-- [x] Agents can no longer read the live site's headers with `curl` or `wget`
+- [x] Agents can no longer reach the live site with `curl`, `wget` or WebFetch
 - [x] The settings approve `pnpm` scripts without free arguments. `trim-output` approves file names
       after `test`, `test:coverage` and `lint`
-- [x] The guard blocks a command outside the sandbox, except the container commands and everyday `git`
-      and `gh`. Asking was tried first, and auto mode showed no prompt (user, 2026-12-24)
-- [ ] `/review`, green CI on the last commit, and the merge
+- [x] The guard blocks a command outside the sandbox, except the container commands and a short list
+      of `git` and `gh` commands. Asking was tried first, and auto mode showed no prompt (user,
+      2026-12-24)
+- [x] `/review`: three passes, 40 findings. 34 are fixed in steps W1 to W6, 1 is for later and 4 won't
+      be fixed. The user chose the short list (2026-12-24):
+      docs/reviews/2026-12-24-fix-guard-gaps-fixes.md
+- [ ] A second security review of W1 to W3, green CI on the last commit, and the merge
 
 ## Open items
 
@@ -105,7 +109,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Claude setup and hooks
 
-Nothing open besides the phase above.
+- [ ] With the next change to the guard: the blocked cases in `hooks.test.mjs` check only the exit
+      code. Match the reason too, by group: secret, docker, host (guard gaps review, tests #14).
 
 ### CI and build
 
