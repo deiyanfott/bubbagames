@@ -2,8 +2,10 @@
 // PreToolUse guard. Exit 2 blocks the tool call, and stderr is shown to Claude as the reason.
 // Blocks: secrets access, analytics/ads/tracking SDKs, destructive commands, em and en dashes,
 // and security tools or network calls aimed at hosts outside our allowlist.
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isAllowedOutsideSandbox } from './outside-sandbox.mjs';
+import { isScratchFolder } from './scratch-path.mjs';
 import { expandBraces, patternMatches, simpleCommands } from './shell-words.mjs';
 
 const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
@@ -182,42 +184,6 @@ const DOCKER_ALLOWED = [
   /^docker run --rm --cap-drop ALL --security-opt no-new-privileges --memory 3g --pids-limit 512 bubbagames-pentest pnpm audit( --audit-level=(low|moderate|high|critical))?$/,
 ];
 
-// The path text alone proves nothing: `pt` can be a link to the repo or the home folder. Claude Code
-// keeps the scratchpads of all sessions under one folder per user.
-function isScratchFolder(mount) {
-  try {
-    // On a Mac /tmp is itself a link to /private/tmp, so both spellings are fine.
-    const temp = realpathSync('/tmp');
-    const real = realpathSync(mount);
-    const isLinked = real !== temp + mount.replace(/^(\/private)?\/tmp/, '');
-    const isInRoot = real.startsWith(`${temp}/claude-${process.getuid()}/`);
-    return !isLinked && isInRoot && lstatSync(real).isDirectory();
-  } catch {
-    // The folder is missing or can't be read. Docker would create a missing one.
-    return false;
-  }
-}
-
-// Git and gh need the network and the user's sign-in, which the sandbox blocks. The filters only
-// shorten what they print.
-const GIT_COMMANDS =
-  /^(add|blame|branch|cat-file|checkout|commit|diff|fetch|log|ls-files|ls-remote|merge|merge-base|pull|push|rebase|restore|rev-list|rev-parse|show|stash|status|switch|tag|worktree)$/;
-const GH_COMMANDS = /^(api|auth|issue|label|pr|release|repo|ruleset|run|search|status|workflow)$/;
-const OUTPUT_FILTERS = /^(head|tail|grep|wc|sort|uniq|cut)$/;
-// Options that make git run a program or write a file of the caller's choice.
-const GIT_RISKY_OPTION = /^(-x|--exec|--upload-pack|--receive-pack|--output|--ext-diff|--config)/;
-
-function isGitOrGhOnly(cmd) {
-  const withoutHarmlessRedirects = cmd.replace(/\d?>&\d|\d?>\s*\/dev\/null/g, '');
-  if (/[<>`]|\$\(/.test(withoutHarmlessRedirects)) return false;
-  return simpleCommands(withoutHarmlessRedirects).every(([program, ...args]) => {
-    if (program.text === 'git')
-      return GIT_COMMANDS.test(args[0]?.text) && !args.some((a) => GIT_RISKY_OPTION.test(a.text));
-    if (program.text === 'gh') return GH_COMMANDS.test(args[0]?.text);
-    return OUTPUT_FILTERS.test(program.text);
-  });
-}
-
 function writtenText(input) {
   const edits = Array.isArray(input.edits) ? input.edits.map((e) => e?.new_string ?? '') : [];
   return [input.content, input.new_string, ...edits]
@@ -318,10 +284,12 @@ if (tool === 'Bash') {
 
   // A container command that got this far is an allowed one. This blocks and doesn't ask, because auto
   // mode ran such a command without showing the prompt (ADR 0004, how the guard reads a command).
-  if (ti.dangerouslyDisableSandbox && !isContainerCommand && !isGitOrGhOnly(cmd))
+  if (ti.dangerouslyDisableSandbox && !isContainerCommand && !isAllowedOutsideSandbox(cmd))
     block(
-      'only the container commands and plain git and gh commands may run outside the sandbox. ' +
-        'If nothing else works, ask the user to run it themselves by typing ! and the command.',
+      'only the container commands and the git and gh commands in .claude/hooks/outside-sandbox.mjs ' +
+        'may run outside the sandbox. Local git commands, such as commits, run inside it. Put long ' +
+        'PR text in a scratchpad file and use --body-file. If nothing else works, ask the user to ' +
+        'run it themselves by typing ! and the command.',
     );
 }
 

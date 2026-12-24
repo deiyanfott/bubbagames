@@ -64,6 +64,8 @@ symlinkSync(projectDir, join(scratchpad, 'linked', 'pt'));
 symlinkSync(join(scratchpad, 'king'), join(scratchpad, 'linked-parent'));
 mkdirSync(join(scratchpad, 'file'));
 writeFileSync(join(scratchpad, 'file', 'pt'), '');
+writeFileSync(join(scratchpad, 'body.md'), 'Text');
+symlinkSync(join(projectDir, 'README.md'), join(scratchpad, 'linked-body.md'));
 
 const PROBE = `docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v ${scratchpad}/pt:/work bubbagames-pentest bash /work/probe.sh`;
 const probeWithMount = (folder) => bash(PROBE.replace(/-v \S+/, `-v ${folder}:/work`));
@@ -304,8 +306,108 @@ test('guard blocks a command outside the sandbox and says who can run it', () =>
   const { status, stderr } = runOutsideSandbox('node x.mjs');
 
   assert.equal(status, 2);
+  assert.match(stderr, /--body-file/);
   assert.match(stderr, /ask the user to run it themselves/i);
 });
+
+// The commands use `git fetch` where they can, because it is allowed on its own. With a command that is
+// never allowed, a case could pass for the wrong reason.
+const blockedOutsideSandbox = [
+  "git fetch # '\nnode x.mjs #'",
+  "git fetch # it's\nnode x.mjs",
+  "git fetch $'\\''; node x.mjs #'",
+  `git fetch "\${x#'"'}"; node x.mjs #'`,
+  'git fetch {--upload-pack=./x,origin}',
+  "git fetch $'--upload-pack=./x' origin",
+  'git fetch ${X:---upload-pack=./x} origin',
+  'git fetch --upload-pa=./x origin',
+  'git fetch "--upload-pack=./x" origin',
+  'git fetch --prune=x origin',
+  'git fetch ./other-repo',
+  'git fetch "$(node x.mjs)"',
+  'git fetch "`node x.mjs`"',
+  'git fetch\nnode x.mjs',
+  'git fetch & node x.mjs',
+  'git fetch && node x.mjs',
+  'git fetch || node x.mjs',
+  'git fetch; =node x.mjs',
+  'git fetch |& tail',
+  'git fetch >&1/../notes.txt',
+  'git fetch >notes.txt',
+  'git fetch >/dev/null/../notes.txt',
+  'git fetch <notes.txt',
+  'git fetch; tail notes.txt',
+  'git fetch | sort -o x',
+  'git fetch | uniq - x',
+  'git fetch | grep -r x docs',
+  'git fetch | grep x docs',
+  'git fetch | grep -f x',
+  'git fetch | tail x',
+  'git fetch | node x.mjs',
+  'sort -o x y',
+  'head notes.txt',
+  'git push',
+  'git push origin +main',
+  'git push origin main:other',
+  'git push --force origin main',
+  'git push origin main other',
+  'git push https://example.com main',
+  'git rebase --exe ./x main',
+  'git rebase -ix ./x main',
+  'git log --ext-diff',
+  'git diff --no-index a b',
+  'git -C . fetch',
+  'git commit -m x',
+  'gh auth token',
+  'gh api user',
+  'gh repo delete x',
+  'gh pr merge 4',
+  'gh pr view 1 --repo o/r',
+  'gh pr view https://github.com/o/r/pull/1',
+  'gh pr create --title x --body-file -',
+  `gh pr create --title x --body-file ${projectDir}/README.md`,
+  `gh pr create --title x --body-file=${projectDir}/README.md`,
+  `gh pr create --title x --body-file ${scratchpad}/linked-body.md`,
+  `gh pr create --title x --body-file ${scratchpad}/pt`,
+  `gh pr edit 4 --body-file ${scratchpad}/missing.md`,
+  'gh pr create --title',
+];
+
+const allowedOutsideSandbox = [
+  'git fetch',
+  'git fetch origin --prune 2>&1 | tail -5',
+  'git fetch --quiet origin main; git fetch origin && git fetch || git fetch',
+  'git fetch >/dev/null',
+  'git push -u origin fix/guard-gaps',
+  'git worktree add ../x -b fix/x',
+  'git worktree list',
+  'git worktree remove ../x',
+  'gh pr checks 4 2>/dev/null',
+  'gh pr checks 4 --watch',
+  `gh pr create --title "fix: a > b" --body 'uses <x> and \`y\`'`,
+  `gh pr create --title "fix: it's x" --body-file ${scratchpad}/body.md`,
+  `gh pr edit 4 --body-file=${scratchpad}/body.md`,
+  "gh pr list --json number --jq '.[] | select(.number > 1)'",
+  'gh pr view fix/guard-gaps --json state',
+  'gh run list --limit 3 --branch main | head -n 2',
+  'gh run watch 1 --exit-status',
+  'gh run view 1 --log-failed | grep -n Error | head -20',
+  "gh run view 1 --log | grep -iE -A 3 'fail|error'",
+  'docker ps',
+  PROBE,
+];
+
+for (const command of blockedOutsideSandbox) {
+  test(`guard blocks outside the sandbox: ${JSON.stringify(command)}`, () => {
+    assert.equal(runOutsideSandbox(command).status, 2);
+  });
+}
+
+for (const command of allowedOutsideSandbox) {
+  test(`guard allows outside the sandbox: ${JSON.stringify(command)}`, () => {
+    assert.equal(runOutsideSandbox(command).status, 0);
+  });
+}
 
 test('guard blocks ways to run or write something else outside the sandbox', () => {
   for (const command of [
@@ -331,19 +433,6 @@ test('guard blocks ways to run or write something else outside the sandbox', () 
     'gh x',
   ])
     assert.equal(runOutsideSandbox(command).status, 2, command);
-});
-
-test('guard leaves git, gh and the container commands outside the sandbox alone', () => {
-  for (const command of [
-    'git fetch origin --prune 2>&1 | tail -5; git log --oneline -3 origin/main',
-    'git push -u origin fix/guard-gaps',
-    'gh pr checks 4 2>/dev/null',
-    'gh pr create --title "fix: x" --body-file notes.md',
-    'gh run view 1 --log-failed | grep -n Error | head -20',
-    'docker ps',
-    PROBE,
-  ])
-    assert.equal(runOutsideSandbox(command).status, 0, command);
 });
 
 test('guard allows the same command inside the sandbox', () => {
