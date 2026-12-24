@@ -18,6 +18,9 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p8
 
 # Editor / OS files
 .vscode/*
