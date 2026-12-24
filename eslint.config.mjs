@@ -72,6 +72,21 @@ export const config = tseslint.config(
     files: ['*.config.ts'],
     rules: { 'no-restricted-syntax': 'off' },
   },
+  {
+    // Playwright's own `test` ignores E2E_FRAME_MS. The production build has nothing to slow down.
+    files: ['tests/e2e/**/*.spec.ts'],
+    ignores: ['tests/e2e/production.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          name: '@playwright/test',
+          importNames: ['test'],
+          message: 'Import test from ./fixtures, so E2E_FRAME_MS works.',
+        },
+      ],
+    },
+  },
   prettier,
 );
 

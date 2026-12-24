@@ -1,9 +1,8 @@
 // A Sugarplum Peaks level 1 run on a phone (ADR 0012, Sugarplum Peaks build plan step 6): the
 // joystick walks the hero to the totem and its puzzle opens. Runs on the phone held sideways. The
 // upright phone uses the same code with the screen turned, which touch.spec.ts already covers.
-// Set `E2E_CPU_THROTTLE=80` to run the file on a slowed page.
-import { expect, test } from '@playwright/test';
-import { clearStorage, openTouchGame, throttleCpuFromEnv, waitForScene } from './helpers';
+import { expect, test } from './fixtures';
+import { clearStorage, openTouchGame, waitForScene } from './helpers';
 import { Fingers, PAD } from './touch-helpers';
 
 interface Runner {
@@ -20,7 +19,6 @@ interface Runner {
 
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
-  await throttleCpuFromEnv(page);
 });
 
 test('on Sugarplum Peaks the joystick walks a hero from the last obstacle to the totem', async ({

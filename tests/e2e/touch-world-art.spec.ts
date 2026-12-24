@@ -1,7 +1,7 @@
 // Per-world backgrounds on a phone in touch mode (ADR 0013, B1). The same rule as the desktop
 // journeys in world-art.spec.ts: a level holds only its world's backgrounds and no texture is
 // missing.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   backgroundKeys,
   bgKeys,

@@ -1,13 +1,16 @@
 // Map select journeys (ADR 0014): picking a world, the CLEARED marks, replaying a cleared world,
 // the way back, CONTINUE, the Game Over choices and the move from a version 1 save. Every test
 // stands alone because CI shards split by test (ADR 0011).
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { MAP_NAMES, MAP_ORDER, charById, type MapId } from '../../src/constants';
+import { expect, test } from './fixtures';
 import {
   activeScenes,
+  bgKeys,
   blockStorage,
   clearStorage,
   defeatBoss,
+  expectArt,
   gameSnapshot,
   hasSave,
   hasV1Key,
@@ -298,6 +301,7 @@ test('CONTINUE from a map select save opens map select with the cleared worlds m
   expect(view.cleared).toEqual(['desert', 'cloud']);
   expect(view.index).toBe(1); // Tundra is the first world not cleared
   expect(view.subtitle).toContain('FAIRY');
+  await expectArt(page, bgKeys('desert'));
 });
 
 test('Game Over offers TRY AGAIN, MAP SELECT and BACK TO TITLE, and MAP SELECT keeps the cleared list', async ({
@@ -320,6 +324,8 @@ test('Game Over offers TRY AGAIN, MAP SELECT and BACK TO TITLE, and MAP SELECT k
 
   await waitForScene(page, 'MapSelect');
   expect((await mapSelectView(page)).cleared).toEqual(['desert']);
+  // The lost level's art is gone. Map select shows the desert, whichever world comes next.
+  await expectArt(page, bgKeys('desert'));
   // The save moved to map select, so CONTINUE does not come back to the lost level.
   expect(await storedSaveV2(page)).toMatchObject({ map: null, level: null, cleared: ['desert'] });
 });

@@ -639,6 +639,19 @@ export async function waitForMap(page: Page, map: string) {
 }
 
 /**
+ * A slow-down setting from the environment, or undefined when it is unset. A value that isn't a
+ * number of 1 or more throws, because skipping it would give a green run at full speed.
+ */
+function slowDownSetting(name: 'E2E_FRAME_MS' | 'E2E_CPU_THROTTLE'): number | undefined {
+  const raw = process.env[name];
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 1)
+    throw new Error(`${name} must be a number of 1 or more, not "${raw}".`);
+  return value;
+}
+
+/**
  * Slows the page's CPU when `E2E_CPU_THROTTLE` is set (for example 80), to check by hand that a
  * journey does not depend on a fast frame rate. 80 is the example because 4 did not slow the
  * game enough to show a frame-rate dependency. Does nothing when the variable is unset. The
@@ -647,10 +660,13 @@ export async function waitForMap(page: Page, map: string) {
  * `E2E_FRAME_MS` (for example 66, about 15 fps) instead holds up every game frame for that long.
  * CPU throttling barely changes the frame time, so this is the way to check a journey at a low
  * frame rate, where Phaser's timers fall behind its frame timestamps for the first 120 frames.
+ *
+ * Throws when either variable is set to anything but a number of 1 or more.
  */
 export async function throttleCpuFromEnv(page: Page) {
-  const frameMs = Number(process.env.E2E_FRAME_MS ?? 0);
-  if (frameMs > 0) {
+  const frameMs = slowDownSetting('E2E_FRAME_MS');
+  const rate = slowDownSetting('E2E_CPU_THROTTLE') ?? 1;
+  if (frameMs !== undefined) {
     await page.addInitScript((ms) => {
       const wait = setInterval(() => {
         const game = (window as Partial<Window>).__game;
@@ -663,8 +679,7 @@ export async function throttleCpuFromEnv(page: Page) {
       }, 1);
     }, frameMs);
   }
-  const rate = Number(process.env.E2E_CPU_THROTTLE ?? 1);
-  if (!(rate > 1)) return;
+  if (rate === 1) return;
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setCPUThrottlingRate', { rate });
 }

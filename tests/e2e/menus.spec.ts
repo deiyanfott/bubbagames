@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   activeScenes,
   bannerAtResume,
@@ -16,11 +17,9 @@ import {
   selectState,
   waitForScene,
   waitFrames,
-  throttleCpuFromEnv,
 } from './helpers';
 
 test.beforeEach(async ({ page }) => {
-  await throttleCpuFromEnv(page);
   await clearStorage(page);
 });
 

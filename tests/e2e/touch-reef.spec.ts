@@ -2,8 +2,8 @@
 // joystick swims left and right, and each tap on the open screen is one stroke. Runs on the phone
 // held sideways. The upright phone uses the same code with the screen turned, which
 // touch.spec.ts already covers.
-import { expect, test } from '@playwright/test';
 import { SEA_SURFACE_Y } from '../../src/constants';
+import { expect, test } from './fixtures';
 import {
   BOSS_CYCLE_WAIT_MS,
   clearStorage,

@@ -1,7 +1,7 @@
 // A Mossvine Wilds level 1 run on a phone (ADR 0012 F5): the joystick walks the hero to the totem
 // and its puzzle opens. Runs on the phone held sideways. The upright phone uses the same code
 // with the screen turned, which touch.spec.ts already covers.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { clearStorage, openTouchGame, waitForScene } from './helpers';
 import { Fingers, PAD } from './touch-helpers';
 

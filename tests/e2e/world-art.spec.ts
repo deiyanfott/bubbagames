@@ -4,8 +4,9 @@
 // The Boss, Game Over and Victory shortcuts (`takeDamage`, `loseLife`, `onBossDefeated`,
 // `dropPower`) are set-up shortcuts. They put the game in the state under test without playing up
 // to it. Nothing here depends on the frame rate: every check waits for a scene or a game state.
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { MAP_ORDER } from '../../src/constants';
+import { expect, test } from './fixtures';
 import {
   bgKeys,
   clearStorage,
@@ -20,7 +21,6 @@ import {
   press,
   seedSave,
   texturePixels,
-  throttleCpuFromEnv,
   waitForScene,
   waitFrames,
   worldArtLog,
@@ -231,7 +231,6 @@ test('beating King Karrot shows VICTORY with the menu worlds and erases the save
   page,
 }) => {
   await installScene(page);
-  await throttleCpuFromEnv(page);
   await seedKing(page);
   await openGame(page, '?map=king&char=fairy');
   await waitForScene(page, 'Game');

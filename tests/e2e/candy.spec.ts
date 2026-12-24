@@ -5,10 +5,10 @@
 //
 // `hazardSetUp`, the hero placement, the power shortcuts and `invulnUntil` are set-up shortcuts.
 // They stop the level's own spawns from acting mid-test and put the hero where the rule under
-// test applies. The keys pressed are real. Set `E2E_CPU_THROTTLE=80` to run the file on a slowed
-// page.
-import { expect, test, type Page } from '@playwright/test';
+// test applies. The keys pressed are real.
+import type { Page } from '@playwright/test';
 import { GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
+import { expect, test } from './fixtures';
 import {
   activeScenes,
   BOSS_CYCLE_WAIT_MS,
@@ -28,7 +28,6 @@ import {
   setRunState,
   startWorld,
   storedSaveV2,
-  throttleCpuFromEnv,
   waitForScene,
   waitFrames,
   worldArtLog,
@@ -106,7 +105,7 @@ interface CandyScene {
     queue: string[];
     body: { blocked: { down: boolean }; touching: { down: boolean } };
   };
-  powers: { pink: number; blue: number };
+  powers: { pink: number; blue: number; rainbow: number };
   hp: number;
   facing: number;
   def: { pits: { x: number; w: number }[]; statics: { kind: string; x: number }[] };
@@ -131,7 +130,6 @@ test.beforeEach(async ({ page }) => {
       window.__game.scene.getScene('Game');
   });
   await clearStorage(page);
-  await throttleCpuFromEnv(page);
 });
 
 /**
@@ -580,27 +578,31 @@ async function trackCane(page: Page) {
   });
 }
 
-/** Puts the hero 150 px left of the level's candy cane and clears everything else. */
-async function standBeforeCane(page: Page, pink: boolean) {
+/**
+ * Puts the hero 150 px left of the level's candy cane, with one power-up or none, and clears
+ * everything else.
+ */
+async function standBeforeCane(page: Page, power: 'pink' | 'rainbow' | null) {
   await hazardSetUp(page, { keep: 'candycane' });
   await page.evaluate(
-    ([isPink, ground]) => {
+    ([on, ground]) => {
       const g = scene();
       const cane = g.enemies.getChildren().find((e) => e.kind === 'candycane' && e.active);
       if (!cane) throw new Error('Level 1 has no candy cane');
       g.invulnUntil = g.time.now + 99_999;
-      g.powers.pink = isPink ? g.time.now + 99_999 : 0;
+      g.powers.pink = on === 'pink' ? g.time.now + 99_999 : 0;
+      g.powers.rainbow = on === 'rainbow' ? g.time.now + 99_999 : 0;
       g.player.setPosition(cane.x - 150, ground - 60);
       g.player.body.velocity.y = 0;
     },
-    [pink, GROUND_Y] as const,
+    [power, GROUND_Y] as const,
   );
 }
 
 test('a candy cane blocks a walking hero', async ({ page }) => {
   await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
   await waitForScene(page, 'Game');
-  await standBeforeCane(page, false);
+  await standBeforeCane(page, null);
   await trackCane(page);
 
   // Held against the cane: the hero's edge sits on the cane's for several updates in a row.
@@ -617,29 +619,31 @@ test('a candy cane blocks a walking hero', async ({ page }) => {
   expect(cane.maxOverlap).toBeLessThanOrEqual(2);
 });
 
-test('pink lets a hero walk through a candy cane', async ({ page }) => {
-  await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
-  await waitForScene(page, 'Game');
-  await standBeforeCane(page, true);
-  await trackCane(page);
+for (const power of ['pink', 'rainbow'] as const) {
+  test(`${power} lets a hero walk through a candy cane`, async ({ page }) => {
+    await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
+    await waitForScene(page, 'Game');
+    await standBeforeCane(page, power);
+    await trackCane(page);
 
-  await holdUntil(
-    page,
-    'd',
-    () => {
-      const g = scene();
-      const cane = g.enemies.getChildren().find((e) => e.kind === 'candycane' && e.active);
-      return cane !== undefined && g.player.x > cane.x + 60;
-    },
-    GAME_WAIT_MS,
-  );
+    await holdUntil(
+      page,
+      'd',
+      () => {
+        const g = scene();
+        const cane = g.enemies.getChildren().find((e) => e.kind === 'candycane' && e.active);
+        return cane !== undefined && g.player.x > cane.x + 60;
+      },
+      GAME_WAIT_MS,
+    );
 
-  const cane = await page.evaluate(
-    () => (window as unknown as { __cane: { maxOverlap: number } }).__cane,
-  );
-  // The hero was inside the cane's box on the way through.
-  expect(cane.maxOverlap).toBeGreaterThan(10);
-});
+    const cane = await page.evaluate(
+      () => (window as unknown as { __cane: { maxOverlap: number } }).__cane,
+    );
+    // The hero was inside the cane's box on the way through.
+    expect(cane.maxOverlap).toBeGreaterThan(10);
+  });
+}
 
 // Gingerbread Nutcracker (spec, Boss moves). His queue is run, crack, minis, hop, rain, run, crack,
 // elves, hop.

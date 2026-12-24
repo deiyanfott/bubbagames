@@ -1,7 +1,7 @@
 // Map select by touch (ADR 0014): tap a world to pick it, tap it again to start, BACK, the
 // CLEARED marks after a boss win, CONTINUE, Game Over MAP SELECT and the version 1 move.
 // Runs on a phone held upright and held sideways. Every test stands alone (ADR 0011).
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   activeScenes,
   clearStorage,

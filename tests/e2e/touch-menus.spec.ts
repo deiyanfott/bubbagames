@@ -3,7 +3,8 @@
 //
 // `openPuzzle`, `dropPower`, `loseLife` and `onBossDefeated` are set-up shortcuts. They put the
 // game in the state under test without playing up to it. The taps themselves are real.
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   activeScenes,
   clearStorage,
