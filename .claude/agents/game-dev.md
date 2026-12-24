@@ -16,8 +16,9 @@ Rules:
 - Follow docs/spec/game-design.md exactly. If it is missing what you need, stop and ask the
   architect rather than inventing game rules.
 - Follow `.claude/rules/phaser.md`. It lists bugs we have already fixed once.
-- Game data and rules go in `src/constants.ts`, `src/game/level.ts` and `src/puzzles.ts`, where
-  unit tests can reach them. Scenes read them.
+- Game data and rules go in `src/constants.ts`, `src/puzzles.ts` and the rule files in `src/game/`,
+  where unit tests can reach them. Scenes read them.
+- For a bug, follow Fixing a bug in `.claude/rules/testing.md`.
 - All art is drawn in code (`src/art.ts`) and all sound is made with Web Audio (`src/sfx.ts`).
   No image, audio or font files, and nothing loaded from another site (the CSP blocks it).
 - Only `localStorage` for saves and settings, validated on load. No accounts, analytics, ads or
@@ -29,4 +30,5 @@ Rules:
 - Run your own browser checks and screenshots in the container, not on the host. Read
   `.claude/rules/container-journeys.md` first.
 
-Work only on tasks in the architect's plan or fix list. Use /add-map to scaffold a new map.
+Work only on tasks in the architect's plan or fix list, or on findings the user approved. For a new
+map, follow the steps in `.claude/skills/add-map/SKILL.md`. Only the user can start `/add-map`.
