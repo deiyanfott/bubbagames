@@ -46,21 +46,24 @@ paths:
 
 ## Coverage
 
-Thresholds by area, enforced by Vitest in CI and the Stop hook. Below a threshold, the build fails.
+Every threshold in `vitest.config.ts` is 100%, checked in CI and by the Stop hook. Below it, the
+build fails. New files count from the start (ADR 0011, third amendment).
 
-| Area                                               | Lines and functions | Branches  |
-| -------------------------------------------------- | ------------------- | --------- |
-| Overall (logic modules)                            | 85%                 | 80%       |
-| Saves, key bindings, level generation, puzzle data | 95%                 | 90%       |
-| Scenes, sprites, art and page set-up               | not gated           | not gated |
-
-- Scenes, sprites, art and page set-up are covered by Playwright journeys instead of line counts.
-  `vitest.config.ts` lists them under `coverage.exclude`.
-- These are minimums. `autoUpdate` raises the thresholds in `vitest.config.ts` whenever coverage
-  goes up, so the real bar is the current coverage. Commit the raised numbers with your change.
-- New code has no check of its own. The thresholds are at 100% and count new files too, so new code
-  outside `coverage.exclude` needs full coverage already (ADR 0011, third amendment).
+- Scenes, sprites, art and page set-up are covered by Playwright journeys and not by line counts.
+  `vitest.config.ts` lists them under `coverage.exclude`. Adding a file there lowers the bar, so it
+  needs the user's yes.
 - Coverage doesn't count shell scripts, so each one needs its own tests (see `scripts/*.test.mjs`).
 - Coverage counts lines run, not behaviour checked. A test that runs code without asserting
   anything doesn't count, and `test-quality-reviewer` flags it.
 - Never lower a threshold to make CI pass. Add tests, or ask the user.
+
+## Fixing a bug
+
+1. Reproduce it, and write down the steps. If you can't, say so and stop. Add it to docs/STATUS.md
+   under Waiting for it to happen again. Don't fix a guess.
+2. Write a test that the bug makes fail, and see it fail: a unit test for logic, a journey for what
+   only shows in the browser. If no test can catch it, such as a fault on one device, say why in the
+   PR.
+3. Fix the cause. See the test pass, and run the tests around it.
+4. Add a rule only when the same mistake could be made elsewhere. Put it in the rules that load for
+   that code, in one or two lines. For a one-off, the test is enough.
