@@ -114,12 +114,14 @@ character only and never a warning. The lines live in `src/game/speech.ts`.
 
 - A line can show when the speaking move starts, at least 6 s after the last one began. The same line
   never comes twice in a row. The Baboon King's first line waits until 2500 ms into the fight, after
-  the banner.
+  the banner. The Storm King, the Driftlight Empress and King Karrot may speak while their banner is
+  still up, because their lines don't overlap it (user, 2026-12-25).
 - It shows for up to 1600 ms, above the boss and moving with him, in white. It goes early when the
   move ends, the boss is stunned or beaten, King Karrot starts a phase, or the hero loses a life.
   After a lost life the boss stays quiet for 6 s.
-- It is drawn behind the hero, shots and warning marks, and stays clear of the HUD and the touch
-  controls.
+- It is drawn behind the hero and shots, and in front of the boss so that all of it can be read. It
+  can cover an enemy or a pickup that crosses it for a moment. Ground warnings are far below it. It
+  stays clear of the HUD and the touch controls.
 - Mini bosses say no random lines.
 - The Gingerbread Nutcracker has no random lines. His "CAN'T CATCH ME!" is the warning for his run,
   in yellow, and his mini keeps it. A defeat ends it at once.

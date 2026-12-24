@@ -62,10 +62,11 @@ async function onNextLine(page: Page, action: 'lose a life' | 'start a phase') {
     g.events.on('postupdate', () => {
       if (done || !g.boss?.speech.visible) return;
       done = true;
-      const w = window as unknown as { __spoken: unknown[]; __begun: number };
+      const w = window as unknown as { __spoken: unknown[]; __begun: number; __stayed: boolean };
       w.__begun = w.__spoken.length;
       if (what === 'lose a life') g.loseLife('boss');
       else g.boss.takeDamage(999);
+      w.__stayed = g.boss.speech.visible;
     });
   }, action);
 }
@@ -74,6 +75,11 @@ async function onNextLine(page: Page, action: 'lose a life' | 'start a phase') {
 async function linesFromAction(page: Page) {
   const begun = await page.evaluate(() => (window as unknown as { __begun: number }).__begun);
   return (await spokenLines(page)).slice(begun - 1);
+}
+
+/** Whether the line was still showing straight after the action, in the same frame. */
+async function lineStayed(page: Page) {
+  return page.evaluate(() => (window as unknown as { __stayed: boolean }).__stayed);
 }
 
 for (const [map, kind] of [
@@ -95,6 +101,10 @@ for (const [map, kind] of [
     expect(line.left).toBeGreaterThanOrEqual(0);
     expect(line.right).toBeLessThanOrEqual(W);
     expect(line.top).toBeGreaterThan(BOSS_BAR_BOTTOM_Y);
+    // White, in front of the boss (depth 4) and behind the hero (5).
+    expect(line.color).toBe('#ffffff');
+    expect(line.depth).toBeGreaterThan(4);
+    expect(line.depth).toBeLessThan(5);
   });
 }
 
@@ -109,6 +119,7 @@ test('a line goes as the hero loses a life, and the boss stays quiet until after
   await waitGameMs(page, 1500);
 
   const spoken = await linesFromAction(page);
+  expect(await lineStayed(page)).toBe(false);
   expect(spoken).toHaveLength(1);
   expect(spoken[0].over).toBe(true);
 });
@@ -129,6 +140,7 @@ test("King Karrot's line goes when a phase starts, and he says none behind his s
   const whileShielded = await linesFromAction(page);
   await beatMini(page, 1);
 
+  expect(await lineStayed(page)).toBe(false);
   expect(whileShielded).toHaveLength(1);
   expect(whileShielded[0]).toMatchObject({ moves: ['volley'], over: true });
   await page.waitForFunction(

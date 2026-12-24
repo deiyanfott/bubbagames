@@ -340,7 +340,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   private readonly speech?: Phaser.GameObjects.Text;
   private speechEndsAt = 0;
   /** Picks his random lines. A mini boss and the Nutcracker say none. */
-  private readonly lines?: BossSpeech;
+  private readonly linePicker?: BossSpeech;
 
   constructor(scene: GameScene, kind: BossKind, hp: number, miniAt?: number) {
     const mini = miniAt !== undefined;
@@ -367,7 +367,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.stateAt = scene.time.now;
     this.stepMeter = new StepMeter(scene.physicsSteps);
     const plan = mini ? undefined : BOSS_SPEECH[kind];
-    if (plan) this.lines = new BossSpeech(plan, this.stateAt);
+    if (plan) this.linePicker = new BossSpeech(plan, this.stateAt);
     if (plan || kind === 'nutcracker') this.speech = scene.bossSpeech(plan ? 'line' : 'warning');
     // He starts under the soil, where nothing can touch him.
     if (kind === 'karrot') {
@@ -383,10 +383,11 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
 
   /** Shows speech above the boss for `ms` from `t`. Art only. */
   private say(text: string, ms: number, t: number) {
-    this.speech
-      ?.setText(text)
-      .setPosition(this.x, this.y - SPEECH_RISE_PX)
-      .setVisible(true);
+    if (!this.speech) return;
+    // The text goes in first, because its width decides how near a wall it may be.
+    this.speech.setText(text).setVisible(true);
+    if (this.linePicker) this.placeLine(this.speech);
+    else this.speech.setPosition(this.x, this.y - SPEECH_RISE_PX);
     this.speechEndsAt = t + ms;
   }
 
@@ -397,8 +398,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   /** Ends speech that is over. A random line follows him, and a stun cuts it. */
   private updateSpeech(t: number) {
     if (!this.speech?.visible) return;
-    if (t >= this.speechEndsAt || (this.lines && t < this.stunnedUntil)) this.endSpeech();
-    else if (this.lines) this.placeLine(this.speech);
+    if (t >= this.speechEndsAt || (this.linePicker && t < this.stunnedUntil)) this.endSpeech();
+    else if (this.linePicker) this.placeLine(this.speech);
   }
 
   private placeLine(speech: Phaser.GameObjects.Text) {
@@ -408,9 +409,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
 
   /** Stops a random line and keeps him quiet a while, when the hero loses a life. */
   hushLines() {
-    if (!this.lines) return;
+    if (!this.linePicker) return;
     this.endSpeech();
-    this.lines.hold(this.scene.time.now);
+    this.linePicker.hold(this.scene.time.now);
   }
 
   override destroy(fromScene?: boolean) {
@@ -507,10 +508,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       });
     }
     this.endSpeech();
-    const line = this.lines?.onMove(move, t);
-    if (line === undefined || !this.speech) return;
-    this.say(line, LINE_MS, t);
-    this.placeLine(this.speech);
+    const line = this.linePicker?.onMove(move, t);
+    if (line !== undefined) this.say(line, LINE_MS, t);
   }
 
   /**
@@ -1095,7 +1094,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       this.step = 1;
       this.dir = this.x > W / 2 ? -1 : 1;
       b.setVelocityX(0);
-      this.say(SHOUT, RUN_SHOUT_MS, this.stateAt);
+      this.say(SHOUT, RUN_SHOUT_MS, t);
     }
     if (this.step === 1) {
       // The crouch is a shudder, as the Evil Pirate Queen's dash warning is.

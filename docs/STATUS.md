@@ -22,7 +22,10 @@ fourth amendment, #55).
 - [x] Lines, the random pick and the timing in `src/game/speech.ts`, approved by the user
 - [x] Shown above the boss, and gone on a stun, a defeat, a phase start or a lost life
 - [x] Spec, unit tests and journeys
-- [ ] `/review`, green CI on the last commit, and the merge
+- [x] `/review` without `pen-tester`: 5 medium and 10 low. 12 fixed, 1 for later, 2 rejected. Three
+      bosses may speak beside their opening banner, and the CI shards stay as they are (user,
+      2026-12-25)
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
@@ -73,7 +76,11 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### CI and build
 
-Reasons for the timing: ADR 0011, third amendment, The other items.
+- [ ] Watch the shard times after the boss speech merges. Shard 4 took 13m20s on `main` at 109b94d and
+      11m23s on the next full run, and shard 1 took 11m42s there. When the same shard's whole job
+      passes 12 minutes on two full runs in a row, ask the user about a fifth shard. Add the runs to
+      ADR 0011 in that PR (PR #59 review, perf #1).
+      Reasons for the timing: ADR 0011, third amendment, The other items.
 
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
       because a fork PR runs its own copy of them. Only once there is a second maintainer: GitHub

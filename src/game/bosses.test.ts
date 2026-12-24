@@ -699,8 +699,8 @@ describe('random boss lines', () => {
   type Talker = keyof typeof BOSS_QUEUES;
   const TALKERS = Object.keys(BOSS_SPEECH) as Talker[];
 
-  function fightWith(kind: Talker) {
-    const fight = new FakeFight(DIFFICULTIES.hard.enemySpeed);
+  function fightWith(kind: Talker, enemySpeed = DIFFICULTIES.hard.enemySpeed) {
+    const fight = new FakeFight(enemySpeed);
     const boss = new Boss(fight.host, kind, KING_HP);
     const plan = BOSS_SPEECH[kind];
     if (!plan) throw new Error(`${kind} has no lines`);
@@ -708,8 +708,8 @@ describe('random boss lines', () => {
   }
 
   /** The same, on the first frame of a line. */
-  function speaking(kind: Talker) {
-    const all = fightWith(kind);
+  function speaking(kind: Talker, enemySpeed?: number) {
+    const all = fightWith(kind, enemySpeed);
     all.fight.runUntil(() => all.speech.visible);
     return all;
   }
@@ -789,15 +789,34 @@ describe('random boss lines', () => {
     expect(speech.visible).toBe(false);
   });
 
-  it('ends a line when the hero loses a life, and stays quiet for a whole gap', () => {
+  // On easy these two moves outlast a line, so only the time limit can end it.
+  it.each(['queen', 'baboon'] as const)('ends a line of the %s after 1600 ms', (kind) => {
+    const { fight, boss, plan, speech } = speaking(kind, DIFFICULTIES.easy.enemySpeed);
+    const from = fight.now;
+
+    fight.runUntil(() => !speech.visible);
+
+    near(fight.now - from, 1600);
+    expect(boss.state).toBe(plan.move);
+  });
+
+  it('ends a line at once when the hero loses a life', () => {
+    const { boss, speech } = speaking('empress');
+
+    boss.hushLines();
+
+    expect(speech.visible).toBe(false);
+  });
+
+  it('stays quiet for 6 s from a lost life, not from the last line', () => {
     const { fight, boss, speech } = speaking('empress');
+    fight.run(3000);
 
     boss.hushLines();
     const hushedAt = fight.now;
-    expect(speech.visible).toBe(false);
     fight.runUntil(() => speech.visible);
 
-    expect(fight.now - hushedAt).toBeGreaterThanOrEqual(LINE_GAP_MS - 0.01);
+    expect(fight.now - hushedAt).toBeGreaterThanOrEqual(6000 - 0.01);
   });
 
   it('takes the text away with the boss', () => {
@@ -819,23 +838,66 @@ describe('random boss lines', () => {
       expect(fight.speeches).toEqual([]);
     },
   );
+});
 
-  it.each([
-    ['world boss', undefined],
-    ['mini boss', 800],
-  ])('leaves the Nutcracker as a %s only his shout, for 900 ms of each run', (_case, miniAt) => {
+describe.each([
+  ['world boss', undefined],
+  ['mini boss', 800],
+])("the Nutcracker's shout as a %s", (_case, miniAt) => {
+  function nutcracker() {
     const fight = new FakeFight(DIFFICULTIES.hard.enemySpeed);
     const boss = new Boss(fight.host, 'nutcracker', KING_HP, miniAt);
     if (miniAt !== undefined) boss.begin();
-    const [speech] = fight.speeches;
+    return { fight, boss, speech: fight.speeches[0] };
+  }
 
-    fight.runUntil(() => speech.visible);
-    const runAt = boss.stateAt;
+  function shouting() {
+    const all = nutcracker();
+    all.fight.runUntil(() => all.speech.visible);
+    return all;
+  }
+
+  it('is all he says, for 900 ms of each run', () => {
+    const { fight, boss, speech } = shouting();
+    const from = fight.now;
     expect([boss.state, speech.text, speech.use]).toEqual(['run', "CAN'T CATCH ME!", 'warning']);
     boss.hushLines();
     expect(speech.visible).toBe(true);
     fight.runUntil(() => !speech.visible);
 
-    near(fight.now - runAt, 900);
+    near(fight.now - from, 900);
+  });
+
+  it('keeps its 900 ms when a stun lands as the run starts', () => {
+    const { fight, boss, speech } = nutcracker();
+    fight.runUntil(() => boss.state === 'run');
+    expect(speech.visible).toBe(false);
+
+    boss.stunnedUntil = fight.now + 900;
+    fight.run(800);
+    expect(speech.visible).toBe(false);
+    fight.runUntil(() => speech.visible);
+    const from = fight.now;
+    fight.runUntil(() => !speech.visible);
+
+    near(fight.now - from, 900);
+  });
+
+  it('is not cut by a stun', () => {
+    const { fight, boss, speech } = shouting();
+    const from = fight.now;
+
+    boss.stunnedUntil = from + 2000;
+    fight.runUntil(() => !speech.visible);
+
+    near(fight.now - from, 900);
+  });
+
+  it('ends at once when he is beaten', () => {
+    const { boss, speech } = shouting();
+
+    boss.takeDamage(999);
+
+    expect(speech.visible).toBe(false);
   });
 });

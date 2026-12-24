@@ -81,8 +81,8 @@ describe('BossSpeech', () => {
     const speech = new BossSpeech(PLAN, 0, LAST);
     const first = speech.onMove('walk', 1000);
 
-    expect(speech.onMove('walk', 1000 + LINE_GAP_MS - 1)).toBeUndefined();
-    const second = speech.onMove('walk', 1000 + LINE_GAP_MS);
+    expect(speech.onMove('walk', 6999)).toBeUndefined();
+    const second = speech.onMove('walk', 7000);
 
     expect([first, second]).toEqual(['C', 'B']);
   });

@@ -1125,8 +1125,9 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * The hidden text a boss speaks with. A warning, such as the Nutcracker's "CAN'T CATCH ME!", is
-   * yellow and in front. A random line is white and behind the hero (5), shots and warning marks, so
-   * it never covers what the player has to see.
+   * yellow and in front. A random line is white, behind the hero (5) and shots (6). It is in front of
+   * the boss (4), or a floating boss would hide part of it, so it can cover an enemy or a pickup for
+   * a moment.
    */
   bossSpeech(use: 'warning' | 'line') {
     const isWarning = use === 'warning';

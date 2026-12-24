@@ -37,6 +37,7 @@ import {
   type LogEntry,
   recordSpeech,
   spokenLines,
+  waitForLine,
 } from './helpers';
 import { waitFinalSelect } from './king-helpers';
 
@@ -784,11 +785,12 @@ test('the Nutcracker runs at the hero, cracks 3 shells, hops, then rains gumball
   expect(seen.filter((r) => r.tex === 'walnut' && r.move === 'crack')).toHaveLength(3);
 
   // His shout is a warning, so he says nothing else. The second run's may still be showing.
+  await waitForLine(page);
   const spoken = await spokenLines(page);
   expect(spoken.length).toBeGreaterThanOrEqual(1);
-  for (const { text, moves: during } of spoken) {
-    expect([text, during]).toEqual(["CAN'T CATCH ME!", ['run']]);
-  }
+  // Yellow and in front of everything in play, because it warns of the run.
+  const shout = { text: "CAN'T CATCH ME!", moves: ['run'], color: '#fee761', depth: 9 };
+  for (const line of spoken) expect(line).toMatchObject(shout);
 
   // The hop leaves the floor, and he is back on it when the rain starts.
   expect(hop.startY - hop.minY).toBeGreaterThan(40);

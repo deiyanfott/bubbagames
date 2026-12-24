@@ -656,6 +656,8 @@ export interface SpokenLine {
   right: number;
   top: number;
   bottom: number;
+  color: string;
+  depth: number;
   /** True once it has gone from the screen. */
   over: boolean;
 }
@@ -671,6 +673,8 @@ export async function recordSpeech(page: Page) {
           text: string;
           visible: boolean;
           active: boolean;
+          depth: number;
+          style: { color: string };
           getBounds: () => { left: number; right: number; top: number; bottom: number };
         };
       };
@@ -686,7 +690,9 @@ export async function recordSpeech(page: Page) {
       }
       const { left, right, top, bottom } = speech.getBounds();
       if (!line || line.over) {
-        line = { text: speech.text, moves: [], left, right, top, bottom, over: false };
+        const { text, depth, style } = speech;
+        const look = { text, depth, color: style.color };
+        line = { ...look, moves: [], left, right, top, bottom, over: false };
         spoken.push(line);
       }
       if (!line.moves.includes(state)) line.moves.push(state);
