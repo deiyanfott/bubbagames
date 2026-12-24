@@ -10,7 +10,7 @@ beside the game in #49.
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
-Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amendment, #51), and a
+Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amendment, #51), a
 stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53), and
 slow frames in every journey but `production` (#54).
 **This phase:** a nightly CI run on slow frames, on `ci/slow-frames`.
@@ -21,8 +21,11 @@ slow frames in every journey but `production` (#54).
       hand and on a PR that changes it (ADR 0011, fourth amendment)
 - [x] One journey fails when the measured frame time is below `E2E_FRAME_MS`. Seen to fail with the
       slow-down broken
-- [ ] A green slow run on GitHub
-- [ ] `/review`, green CI on the last commit, and the merge
+- [x] A green slow run on GitHub (51564745186, 6m30s, slowest journey 28.1 s)
+- [x] `/review` without `pen-tester`: 10 findings. The user approved steps S1 and S2 (2026-12-24):
+      docs/reviews/2026-12-24-ci-slow-frames-fixes.md
+- [x] The job fails when `E2E_FRAME_MS` is missing or below 66 (S1)
+- [ ] Green `CI` and `Slow frames` on the last commit, and the merge
 
 ## Open items
 

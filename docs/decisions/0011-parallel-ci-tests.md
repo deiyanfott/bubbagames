@@ -1075,5 +1075,6 @@ hand, but nothing ran it regularly.
 - **`E2E_FRAME_MS=66`, not `E2E_CPU_THROTTLE`,** which barely changes the frame time. The 66 ms are
   added to the runner's own frame time, so frames on CI are slower than 15 a second.
 - **No retries.** A journey that passes only sometimes on slow frames is what the job looks for.
-- **One journey measures the frame time** and fails below `E2E_FRAME_MS`, so the job can't pass at full
-  speed. It is skipped in `CI`, where the variable is unset.
+- **One journey measures the frame time** and fails below `E2E_FRAME_MS`. It is skipped in `CI`, where
+  the variable is unset. The job's own command fails first when the variable is missing or below 66,
+  so the job can't pass at full speed.

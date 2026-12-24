@@ -1058,5 +1058,6 @@ test('each frame takes at least as long as E2E_FRAME_MS asks', async ({ page }) 
   await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
   await waitForScene(page, 'Game');
 
+  // The skip above doesn't narrow the type. Infinity is never reached, and would fail the check.
   expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(frameMs ?? Infinity);
 });

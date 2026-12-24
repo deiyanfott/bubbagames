@@ -39,9 +39,15 @@ jobs:
       # The names also match touch-candy and touch-forest. No retries, because a journey that passes
       # only sometimes on slow frames is what this job looks for. The global timeout is shorter than
       # the job's, so Playwright still writes its report when the run is too slow.
-      - run: >-
-          pnpm test:e2e candy.spec.ts forest.spec.ts --retries=0 --reporter=list,html
-          --global-timeout=1320000
+      - run: |
+          # Without this, a lost or misspelt E2E_FRAME_MS gives a green run at full speed, because the
+          # journey that measures the frame time skips itself when the variable is unset.
+          if ! [ "${E2E_FRAME_MS:-0}" -ge 66 ]; then
+            echo '::error::E2E_FRAME_MS must be 66 or more, or this job proves nothing.'
+            exit 1
+          fi
+          pnpm test:e2e candy.spec.ts forest.spec.ts --retries=0 --reporter=list,html \
+            --global-timeout=1320000
         env:
           # Not E2E_CPU_THROTTLE, which barely changes the frame time (tests/e2e/helpers.ts).
           E2E_FRAME_MS: '66'
