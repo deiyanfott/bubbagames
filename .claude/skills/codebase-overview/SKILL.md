@@ -60,14 +60,14 @@ reports drift.
 Boot draws the shared art once (`generateArt`: the heroes and what several worlds or menus show),
 then Title. Each world's own art (enemies, boss, tiles, three background layers) is drawn when the
 world starts and removed when another takes over, through `useWorldArt` in `src/art.ts` (ADR 0013).
-The menus keep Desert and Tundra (map select after a boss and the final hero select: Desert only).
-Game Over keeps the world it was lost in.
+The menus keep Desert and Tundra. Map select after a boss, from CONTINUE or from Game Over, and the
+final hero select, keep only Desert. Game Over keeps the world it was lost in.
 
 Game builds the level from `buildLevel(map, level)`, then each frame reads input through
-`ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates
-enemies and shots and spawns enemies. Timed moves that depend on movement count Arcade physics steps
-from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update` calls,
-so they last the same on 60 Hz and 120 Hz screens. Pause, Puzzle and the gold power-up Select run as
+`ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), updates shots, enemies and
+bosses, moves the hero and spawns enemies. Timed moves that depend on movement count Arcade physics
+steps from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update`
+calls, so they last the same on 60 Hz and 120 Hz screens. Pause, Puzzle and the gold power-up Select run as
 overlays on top of the paused Game and report back through `gameSceneOf`.
 
 Each level start saves progress, and reaching the exit starts the next

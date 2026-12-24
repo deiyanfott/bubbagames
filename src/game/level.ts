@@ -485,7 +485,8 @@ export function buildLevel(map: MapId, level: number): LevelDef {
   if (!def.plats.some((p) => p.y < GROUND_Y - 200))
     def.plats.push({ x: Math.floor(tiles * 0.3) * T, y: GROUND_Y - 230, w: 3 * T });
 
-  // Placed power-ups: a tutorial one on level 1, a rare gold on level 2, a legendary rainbow on level 3.
+  // Placed power-ups: a tutorial one on level 1, a rare gold on levels 2 and 4, a legendary rainbow
+  // on levels 3 and 5.
   const commons = COMMON_POWERS[map];
   const common: PowerId = commons[level % commons.length];
   const highPlat = def.plats.filter((p) => p.y < GROUND_Y - 200);

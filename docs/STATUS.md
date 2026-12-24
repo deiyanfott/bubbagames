@@ -6,38 +6,29 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at e3b2e98): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 621601a): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
-journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
-weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48), and
-Claude hooks that work in zsh (#50).
-**This phase:** lighter reviews and up-to-date agent instructions, on
-`chore/claude-review-and-instructions`. Built and reviewed. The user approved all
-the fixes on 2026-12-24, and they are built on the branch. `/spec-sync` found no drift from this
-branch. What it found in older text is under Performance and clean-up.
+journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
+weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
+Claude hooks that work in zsh (#50), and reviews that fit the change (ADR 0004, amendment, #51).
+**This phase:** docs and comments that match the code, on `docs/match-the-code`. Built and
+reviewed. The merge is still open.
 
-## Lighter reviews and instructions (`chore/claude-review-and-instructions`)
+## Docs and comments that match the code (`docs/match-the-code`)
 
-The user approved the plan on 2026-12-24. The wording, the paper test on past PRs, the risks and the
-answers are in docs/reviews/2026-12-24-claude-instructions-plan.md. The main session makes the
-`.claude/**` and CLAUDE.md edits, because the user approves them.
+The user chose the scope on 2026-12-24. Nothing changes in how the game plays. Players see new text
+in two hero descriptions.
 
-- [x] C0 the user's yes, with the plan's recommendation on all five questions
-- [x] C1 `/review` picks reviewers by the files changed, and small changes need no report file
-- [x] C2 the same in CLAUDE.md, `architect`, `game-dev`, the PR template and ADR 0004
-- [x] C3 correct the stale instructions in agents, skills and rules
-- [x] C4 `testing.md`: coverage as it is now, and a short routine for bugs
-- [x] C5 `codebase-overview`: the missing files (architect)
-- [x] C6 check before a pen test that the image holds the current source
-- [x] C8 `/review` in a new session. Code, security and test ran, and all three had concerns. Of 22
-      findings, 20 are fixed now, 2 are for later (one point, the guard item under Claude setup and
-      hooks) and part of code #3 is rejected
-- [x] P1 to P5 the fixes, approved by the user on 2026-12-24 as proposed. Security also reviews the
-      tests of saves, key bindings, the log and the panel, and the values that saves are checked
-      against. The list of what is never small grew. Fix list:
-      docs/reviews/2026-12-24-chore-claude-review-and-instructions-fixes.md
-- [x] P6 the checks and `/spec-sync`, which found six older mismatches and none from this branch. The
-      PR is next
+- [x] Spec: rainbow passes through blockers, which art map select keeps, and the drop odds of enemies
+- [x] README, `codebase-overview` and the comments in `src/` and `vitest.config.ts`
+- [x] Santa and Mermaid descriptions, in the user's choice of wording
+- [x] Key files and `.dev.vars` in `.gitignore`
+- [x] `/review`: five passes and 12 low findings. 5 are fixed, 5 are for later and 2 are rejected
+      (user, 2026-12-24). The findings and decisions are in the text of PR #52
+- [x] `/spec-sync`: no drift from this branch. Two older mismatches are corrected here: when the
+      Baboon King's toss ends (the timing stays, user, 2026-12-24) and the order of a frame in
+      `codebase-overview`. The third is the 404 item under CI and build
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
@@ -54,6 +45,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       review, tests #3). In the same PR, the comment on `JUMP_UNDER_PANEL` in `diag.spec.ts` says
       the panel covers the point in both orientations, not that it is near the top left (PR #47
       review, code #11).
+- [ ] In the test-only PR above: a journey where rainbow lets a hero through a blocker, beside the
+      pink one in `candy.spec.ts`, and `expectArt(page, bgKeys('desert'))` in the CONTINUE and Game
+      Over journeys of `map-select.spec.ts` (PR #52 review, tests #1, #2).
 - [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one
       journey in a normal world (PR #42 review, tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and
@@ -81,18 +75,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Performance and clean-up
 
-- [ ] A small PR for six mismatches in wording, with no change to how the game plays (spec sync,
-      2026-12-24):
-  - `docs/spec/game-design.md`: rainbow also passes through blockers, as pink does. That is intended
-    (user, 2026-12-24).
-  - `docs/spec/game-design.md`: map select keeps only the Desert art on every return, CONTINUE and
-    Game Over included, not only after a boss win.
-  - `codebase-overview`, How a level runs: the same correction.
-  - Comments in `src/game/king.ts` and `src/scenes/GameScene.ts`: a heal at a full bar doesn't stay
-    for later, because its 10 seconds run on.
-  - README, Saving: the game remembers key bindings too, not only progress.
-  - Comments in `wrangler.jsonc` and `public/_headers`: it isn't known yet that a 404 gets the
-    headers (see CI and build).
 - [ ] A `perf` PR for the HUD's SPECIAL label: set its colour only when it changes, set its
       visibility once and skip `setText` on touch (PR #42 review, perf #1, and PR #8 review).
 - [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (PR #39 review,
@@ -101,7 +83,7 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       `branchLanded` (PR #32 review, perf #2, #3).
 - [ ] A `refactor` PR: heal kinds are checked twice and some casts have no reason beside them
       (PR #42 review, code #5, #6). Move the enemy drop and puzzle reward rolls out of the
-      scene into one pure function, tested for every map (tests #9).
+      scene into one pure function, tested for every map (tests #9, and PR #52 review, tests #3).
 - [ ] A freshly spawned walking reindeer logs `state: 'idle'`, not `'walk'`, on its first
       pit-edge turn, because `idle` also runs the walk branch. The turn itself is right. Set
       `walk` at spawn or log the walk branch as `walk` (found while writing P5 of PR #39,
@@ -114,24 +96,13 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       with `log.on('info')` (PR #18 review).
 - [ ] Add `log.tail(n)` so the `?diag=1` panel stops copying all 400 entries every 500 ms (PR
       #18 review).
+- [ ] `checkPinkEnd` in GameScene logs a hero left inside a blocker only when pink ends. Rainbow
+      passes through blockers too, so log it there as well, and add it to the log points in the spec
+      (PR #52 review, code #2).
 - [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect
       (PR #8 re-review).
-- [ ] Two hero descriptions in `src/constants.ts`, with the user's yes to the wording. Santa is
-      "the slowest", but Penguin and Mermaid are just as slow on land. Mermaid's leaves out the
-      Coral Reef, where she is as fast as in the lakes (spec sync, 2026-12-23).
-- [ ] Code comment: `src/game/level.ts` says the rainbow power-up goes on level 3. The code
-      places it on levels 3 and 5 (spec sync before the PR #8 merge).
-- [ ] Run spec sync on `main` once, after the docs tidy and the code comment above, to confirm
+- [ ] Run spec sync on `main` once, after the PR of this phase, to confirm
       a clean baseline.
-- [ ] Two comments that don't match the specs: "Maps in play order" on `MAP_ORDER` in
-      `src/constants.ts` (it is the card order of map select), and a heal that "stays for later" in
-      `src/game/king.ts` (it goes after its 10 s). Comments only (`/spec-sync` on PR #49).
-- [ ] The comment on placed power-ups in `src/game/level.ts` leaves out gold on level 4 and rainbow
-      on level 5 (`/spec-sync` on #50). Comment only, so do it with the next change to that file
-- [ ] The drop odds of enemies are not in docs/spec/game-design.md. `GameScene.ts` uses 10% for a
-      common power-up, 2% for gold and 0.7% for rainbow (`/spec-sync` on #50)
-- [ ] The comments in `vitest.config.ts` still speak of coverage tiers, but every threshold is 100%.
-      Comments only, with the next PR that has code (instructions plan, 2026-12-24)
 
 ### Claude setup and hooks
 
@@ -147,9 +118,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 - [ ] `settings.json` allows `pnpm lint`, `test`, `test:hooks` and others with any flag. `--config`
       runs a file, and `--output-file` can overwrite one under `.claude/`. Narrow the rules, and the
       pattern in `trim-output.mjs` with them (PR #50 review, sec #2).
-- [ ] Add `*.pem`, `*.key` and `*.p8` to `.gitignore`, so that no key file is committed by accident
-      (PR #50 review, privacy note). In the next PR with code, because it makes CI run the full
-      journeys (user, 2026-12-24). Details: step C7 of the instructions plan.
 
 ### CI and build
 
@@ -158,6 +126,10 @@ Reasons for the timing: ADR 0011, third amendment, The other items.
 - [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy
       and forest journeys on slow frames, with `E2E_FRAME_MS=66` and not `E2E_CPU_THROTTLE`,
       which barely changes the frame time (PR #39 review, tests #9).
+- [ ] Add the two full runs of PR #52 to the table in ADR 0011. Run 51479222815: shard 4 took 12m56s
+      with set-up. Run 51484415881: shard 4 took 8m48s and shard 1 took 12m16s with set-up (11.8
+      minutes of tests). A different shard was slow each time, which points to slow runners and not to
+      the weights. Look again at the next full run (PR #52 review, perf #1).
 - [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
       as passing. Until then, don't merge a commit whose run was force cancelled before a new run
       is green (PR #48 review, sec #3).
@@ -255,8 +227,8 @@ Open questions:
 Ideas that improve the setup or the game, not faults. They come from the outside review of the
 Claude setup (2026-12-23). Each needs a plan and the user's yes before it is built.
 
-- Fewer reviewers, lighter paperwork, instructions up to date and a routine for bugs are planned in
-  this phase (C1 to C5).
+- Fewer reviewers, lighter paperwork, instructions up to date and a routine for bugs are done
+  (#51).
 - [ ] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover
       the game, on small phones too. Art style stays the user's call.
 - [ ] Accessibility, with a plan of its own: screen shake and flashing, contrast, cues that don't
@@ -297,6 +269,14 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Lighter reviews and instructions (`chore/claude-review-and-instructions`)
+
+Merged as #51 (621601a) on 2026-12-24. `/review` picks reviewers by the files changed, a small change
+needs no report file or fix list, agent instructions match the repo, and a pen test checks that its
+image holds the current source. The plan is docs/reviews/2026-12-24-claude-instructions-plan.md. The
+review had 20 findings fixed and 2 left for later (one point, the guard item under Claude setup and
+hooks): docs/reviews/2026-12-24-chore-claude-review-and-instructions-fixes.md.
 
 ### Hooks that work in zsh (`fix/claude-hooks`)
 

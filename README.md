@@ -38,11 +38,11 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
   | Pink     | -           | Pass through seals | Pass through statues | Pass through seaweed     | Pass through boulders | Pass through peppermint canes |
   | Blue     | Resist lava | -                  | Resist lightning     | Resist stings and shocks | Resist falling things | Gain sweets resistance        |
 
-  Gold offers a hero switch (levels 2 and 4 each hide one). Rainbow makes you invincible for 30 s (levels 3 and 5 each hide one). Enemies and puzzles can also drop power-ups.
+  Gold offers a hero switch (levels 2 and 4 each hide one). Rainbow makes you invincible for 30 s and lets you pass through blockers (levels 3 and 5 each hide one). Enemies and puzzles can also drop power-ups.
 
 - **Puzzles:** a puzzle gate in every level cycles through riddle, brain teaser and hangman (levels 1-5: riddle, teaser, hangman, riddle, teaser).
 - **Difficulty:** Easy, Normal or Hard.
-- **Saving:** the game remembers only your map, level, hero, difficulty and which worlds you have cleared. CONTINUE on the title screen resumes the level you were on, or opens map select if you were choosing a world. These are stored in this browser's `localStorage` on your device and never sent anywhere.
+- **Saving:** the game remembers only your map, level, hero, difficulty, which worlds you have cleared and any keys you have changed. CONTINUE on the title screen resumes the level you were on, or opens map select if you were choosing a world. These are stored in this browser's `localStorage` on your device and never sent anywhere.
 
 ## Controls (keyboard)
 

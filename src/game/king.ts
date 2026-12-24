@@ -134,8 +134,8 @@ export function placesRainbow(phase: number): boolean {
 export const SMALL_HEAL_HP = 6;
 
 /**
- * The hero's health after a heal pickup, or null at a full bar, where the pickup stays for
- * later.
+ * The hero's health after a heal pickup, or null at a full bar, where the pickup isn't used up. Its
+ * time in the arena still runs on.
  */
 export function healedHp(kind: 'heal' | 'fullheal', hp: number): number | null {
   if (hp >= HP_MAX) return null;

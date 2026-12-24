@@ -79,7 +79,10 @@ export const BOSS_PULL_PUSH = 260;
 export const HURT_INVULN_MS = 1000;
 
 export type MapId = 'desert' | 'tundra' | 'cloud' | 'coral' | 'forest' | 'candy' | 'king';
-/** Maps in play order. Only maps that have been built are listed. */
+/**
+ * Maps in the order of their cards on map select. The player picks the order of play. Only maps that
+ * have been built are listed.
+ */
 export const MAP_ORDER: MapId[] = ['desert', 'tundra', 'cloud', 'coral', 'forest', 'candy'];
 /**
  * King Karrot's arena (ADR 0014). It is never in `MAP_ORDER`, so it is never on map select or in a
@@ -180,7 +183,7 @@ export const CHARACTERS: CharDef[] = [
     specialName: 'Sleigh dash',
     strong: ['tundra', 'candy'],
     weak: ['cloud', 'forest'],
-    blurb: 'Hits hardest of all, but the slowest.',
+    blurb: 'Hits hardest of all, but slow on foot.',
   },
   {
     id: 'mermaid',
@@ -193,7 +196,7 @@ export const CHARACTERS: CharDef[] = [
     specialName: 'Tidal wave across the screen',
     strong: ['tundra', 'coral'],
     weak: ['desert', 'candy'],
-    blurb: 'Slow on land, very fast in the lakes.',
+    blurb: 'Slow on land, very fast in water.',
     finalBlurb: 'Slow on foot, but her wave crosses the screen.',
   },
 ];

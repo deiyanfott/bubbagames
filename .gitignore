@@ -18,6 +18,15 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+.dev.vars*
+
+# Key files
+*.pem
+*.key
+*.p8
+*.p12
+id_rsa
+id_ed25519
 
 # Editor / OS files
 .vscode/*
