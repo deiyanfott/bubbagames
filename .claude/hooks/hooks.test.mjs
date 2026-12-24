@@ -245,6 +245,8 @@ const blocked = [
   ['the live game with no https', bash('curl -sI bubbagames.deiyanfott.workers.dev')],
   ['the live game with wget', bash('wget -q bubbagames.deiyanfott.workers.dev')],
   ['the live game in capitals', bash('curl -sI BUBBAGAMES.deiyanfott.workers.dev')],
+  ['the live game with quotes in its name', bash("curl bubbagames.deiyanfott''.workers.dev")],
+  ['a command too long to check', bash(`echo ${'a'.repeat(60_000)}`)],
   [
     'the live game behind a local user name',
     bash('curl https://localhost:1@bubbagames.deiyanfott.workers.dev/'),
@@ -286,6 +288,8 @@ const allowed = [
   ],
   ['the probe run', bash(PROBE)],
   ['git diff and git log with other options', bash('git diff --stat; git log --oneline -3')],
+  ['one side of a merge conflict', bash('git checkout --ours docs/STATUS.md')],
+  ['a long heredoc', bash(`cat > notes.md <<'EOF'\n${'A line of text.\n'.repeat(1500)}EOF`)],
   [
     'a merge subject that mentions docker',
     bash('gh pr merge 4 --squash --subject "build: docker"'),
@@ -368,7 +372,13 @@ test('guard says what to do when docker is only a word', () => {
 // A hook that runs into its time limit gives no answer, and the command would then run.
 test('guard answers quickly to a command made to slow it down', () => {
   const maxMs = 2000;
-  for (const word of ['{a,b}'.repeat(30), `{${','.repeat(200_000)}`]) {
+  // The last three are just under the length limit, and the last word needs the most rounds.
+  for (const word of [
+    '{a,b}'.repeat(30),
+    '{'.repeat(49_000),
+    `{${','.repeat(49_000)}`,
+    `${'{}'.repeat(24_000)}${'{a,b}'.repeat(8)}`,
+  ]) {
     const start = performance.now();
     runHook('guard.mjs', bash(`echo ${word}`));
     assert.ok(performance.now() - start < maxMs, word.slice(0, 20));
@@ -414,6 +424,15 @@ const blockedOutsideSandbox = [
   'git fetch >&1/../notes.txt',
   'git fetch >notes.txt',
   'git fetch >/dev/null/../notes.txt',
+  // The shell reads `5>` as one redirect, so the program never gets the 5 and every later word moves up.
+  'gh pr create --title 5>/dev/null --title --body-file=/any/private/file',
+  'gh pr edit 4 --title 5>/dev/null --title --repo=o/r',
+  'git push origin 1>/dev/null',
+  'git push origin 1> /dev/null',
+  'gh pr create --title --repo=o/r',
+  // The file is checked before the line starts, so it could be swapped during the first command.
+  `gh pr checks 4 --watch; gh pr create --title x --body-file ${scratchpad}/body.md`,
+  `git fetch && gh pr edit 4 --body-file=${scratchpad}/body.md`,
   // Read as a redirect and then a word, these two would name a pull request and a title.
   'gh pr view 2>&1x',
   'gh pr create --title =node',
@@ -469,6 +488,7 @@ const allowedOutsideSandbox = [
   `gh pr create --title "fix: a > b" --body 'uses <x> and \`y\`'`,
   `gh pr create --title "fix: it's x" --body-file ${scratchpad}/body.md`,
   `gh pr edit 4 --body-file=${scratchpad}/body.md`,
+  `gh pr create --title x --body-file ${scratchpad}/body.md && gh pr view`,
   "gh pr list --json number --jq '.[] | select(.number > 1)'",
   'gh pr view fix/guard-gaps --json state',
   'gh run list --limit 3 --branch main | head -n 2',

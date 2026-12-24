@@ -23,6 +23,8 @@ function tokenise(command) {
       (t) => t.raw,
     );
     if (!found) return null;
+    // The shell reads `5>` as one redirect. As a word, the 5 would shift the meaning of what follows.
+    if (found.kind === 'redirect' && tokens.at(-1)?.kind === 'word') return null;
     tokens.push(found);
     rest = rest.slice(found.raw.length);
   }
@@ -106,6 +108,8 @@ function plainWords(args, options) {
       continue;
     }
     const value = joined ?? args[++i];
+    // A value that looks like an option must be written as `--name=value`, so that it can't be both.
+    if (joined === undefined && value?.startsWith('-')) return null;
     if (value === undefined || !isValueOk(value)) return null;
   }
   return words;
@@ -137,10 +141,12 @@ function isKnownFilter([program, ...args]) {
 export function isAllowedOutsideSandbox(command) {
   const tokens = tokenise(command);
   if (!tokens) return false;
-  return splitAt(tokens, 'join').every((pipeline) => {
+  return splitAt(tokens, 'join').every((pipeline, i) => {
     const [first, ...filters] = splitAt(pipeline, 'pipe').map((part) =>
       part.filter((token) => token.kind === 'word').map((token) => withoutQuotes(token.raw)),
     );
+    // The file is checked before the line starts. After a slow first command it could be another one.
+    if (i > 0 && first.some((arg) => arg.startsWith('--body-file'))) return false;
     return isKnownCommand(first) && filters.every(isKnownFilter);
   });
 }

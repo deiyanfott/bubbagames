@@ -19,6 +19,13 @@ function block(reason) {
   process.exit(2);
 }
 
+// A hook that runs into its time limit gives no answer, and the command would then run. At this length
+// the slowest command found in review still takes well under a second.
+const MAX_COMMAND_CHARS = 50_000;
+
+/** The text with quotes, backslashes and joined lines removed, so `doc''ker` reads as one name. */
+const withoutQuoting = (text) => text.replace(/\\\n|[\\'"]/g, '');
+
 // --- Secrets ---------------------------------------------------------------
 const SECRET_PATH =
   /(^|[/\s"'=<@:])(\.env(\.(?!example\b)[\w.-]+)?|[\w.-]+\.(pem|key|p8|p12)|id_rsa|id_ed25519)(?=$|[\s"';|&)<>`])/i;
@@ -134,7 +141,7 @@ const DASH_MESSAGE =
 // `pnpm check:docker`. The second look, without quotes and backslashes, catches `doc''ker`. Case
 // doesn't count, because `Docker` runs the same file on a Mac.
 function mentionsContainerTool(text) {
-  return [text, text.replace(/\\\n|[\\'"]/g, '')].some((t) =>
+  return [text, withoutQuoting(text)].some((t) =>
     t
       .split(/[\s;&|()$`'"<>{},=!]+/)
       .some((token) => /^(.*\/)?(docker|podman|nerdctl)$/i.test(token) || /^DOCKER_/.test(token)),
@@ -191,12 +198,12 @@ const DOCKER_ALLOWED = [
 ];
 
 // The settings approve `git diff` and `git log` with any option. Git also takes a shorter spelling of
-// `--output`, and `--ou` is the shortest that means only that.
+// `--output`. `--out` is the shortest that works, because `--ou` could also be `--ours`.
 function writesGitOutput(cmd) {
   return simpleCommands(cmd).some(
     (words) =>
       words.some((w) => w.text === 'git') &&
-      words.some((w) => expandBraces(w.pattern)?.some((option) => option.startsWith('--ou'))),
+      words.some((w) => expandBraces(w.pattern)?.some((option) => option.startsWith('--out'))),
   );
 }
 
@@ -231,6 +238,9 @@ if (tool === 'Read' || tool === 'Edit' || tool === 'Write' || tool === 'MultiEdi
 
 if (tool === 'Bash') {
   const cmd = String(ti.command ?? '');
+
+  if (cmd.length > MAX_COMMAND_CHARS)
+    block('the command is too long to check. Put its text in a file with the Write tool.');
 
   // Phaser's `scene.key` looks like a key file here. It has no exemption, because the shell can turn
   // any allowed name into a real file.
@@ -282,7 +292,7 @@ if (tool === 'Bash') {
   }
 
   // curl needs no `https://`, so the host list below can't see every form.
-  if (FETCH_TOOLS.test(cmd) && LIVE_SITE.test(cmd))
+  if (FETCH_TOOLS.test(withoutQuoting(cmd)) && LIVE_SITE.test(withoutQuoting(cmd)))
     block('agents never contact the live site, not even to read its headers.');
 
   const hosts = hostsIn(cmd);
