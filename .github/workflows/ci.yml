@@ -199,7 +199,8 @@ jobs:
   # docs-only push followed a verified green run), so those PRs still show green. The blob reports
   # are merged only when the shards ended as failed, not cancelled. A shard that hits its 20 minute
   # limit may count as cancelled, and then there is no merged report, which is accepted. A forced
-  # cancel stops this job before it starts, and the missing check blocks the merge.
+  # cancel while the shards run stops this job before it starts, and the missing check blocks the
+  # merge.
   e2e:
     needs: [changes, e2e-shard]
     if: ${{ always() }}

@@ -19,12 +19,16 @@ fourth amendment, #55).
 ## Guard block reasons (`test/guard-block-reasons`)
 
 - [x] Each blocked case in `hooks.test.mjs` checks the reason too (guard gaps review, tests #14).
-      Four cases were stopped by another rule than the one they were listed under
+      Five cases were stopped by another rule than the one they were listed under: four outside the
+      sandbox, and `nikto` aimed at the live game
 - [x] `/spec-sync` on `main` after #56 found no drift in rules or values, and two descriptions to
       correct. Both are corrected here
-- [x] A forced cancel leaves `e2e` with no result, and GitHub blocks the merge (ADR 0011, third
-      amendment, PR #48 review, sec #3)
-- [ ] `/review`, green CI on the last commit, and the merge
+- [x] A forced cancel while the shards run leaves `e2e` with no result, and GitHub blocks the merge
+      (ADR 0011, third amendment, PR #48 review, sec #3)
+- [x] `/review` without `pen-tester`: 23 findings, 19 fixed, 3 for the next guard PR and 1 rejected.
+      The user approved steps G1 to G4 (2026-12-24):
+      docs/reviews/2026-12-24-test-guard-block-reasons-fixes.md
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
@@ -83,6 +87,18 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       (PR #52 review, code #2).
 - [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect
       (PR #8 re-review).
+
+### Claude setup and hooks
+
+- [ ] Next guard PR, first: security tools aimed at a host with no `https://`. Inside the sandbox
+      `nikto -h <host>` gets past the guard, for the live site and for third parties. Only `nmap` and
+      `masscan` have a check for such targets. Apply the live site rule to every security tool, and
+      check their targets without blocking file names such as `words.txt` or a search for a tool's
+      name. Test the forms with no scheme for each tool (PR #57 review, sec #1).
+- [ ] With it: the force push rule misses `git push -uf origin main` and `git push origin +main`
+      inside the sandbox. Block both, with cases that expect the force push reason, and move the two
+      rows for outside the sandbox to the group that an earlier rule stops (PR #57 review, sec #5
+      and tests #6).
 
 ### CI and build
 
@@ -257,8 +273,8 @@ low findings: 5 fixed, 5 for later and 2 rejected. They are in the text of PR #5
 Merged as #51 (621601a) on 2026-12-24. `/review` picks reviewers by the files changed, a small change
 needs no report file or fix list, agent instructions match the repo, and a pen test checks that its
 image holds the current source. The plan is docs/reviews/2026-12-24-claude-instructions-plan.md. The
-review had 20 findings fixed and 2 left for later (one point, the guard item under Claude setup and
-hooks): docs/reviews/2026-12-24-chore-claude-review-and-instructions-fixes.md.
+review had 20 findings fixed and 2 left for later (one point, the guard item, done in #53):
+docs/reviews/2026-12-24-chore-claude-review-and-instructions-fixes.md.
 
 ### Hooks that work in zsh (`fix/claude-hooks`)
 
@@ -266,7 +282,7 @@ Merged as #50 (e3b2e98) on 2026-12-23. `trim-output` keeps a command's exit code
 `session-start` shows the phase and open counts, `reviewer-format` reads the delivered report,
 `stop-checks` reuses a pass and waits for background agents, and every hook has tests. The plan is
 docs/reviews/2026-12-23-claude-hooks-plan.md. The review had 21 findings fixed, 2 left for later
-(Claude setup and hooks) and 5 that won't be fixed:
+(both done in #53) and 5 that won't be fixed:
 docs/reviews/2026-12-23-fix-claude-hooks-fix-list.md.
 
 ### Touches beside the game and polish (`fix/touch-letterbox-and-polish`)
@@ -295,8 +311,8 @@ Merged as #48 (cdc8e14), with a green run on `main` (51320118130). Weighted shar
 always reports from a tested script, actionlint and shellcheck in `check`, `pnpm check:shards`, and
 the weekly TypeScript job renamed to `watch`. The plan, steps L0 to L7 and the results are in ADR
 0011, third amendment. The review steps M1 to M5 are in
-docs/reviews/2026-12-23-ci-rebalance-and-gate-fixes.md. A forced cancel is still untested (CI and
-build).
+docs/reviews/2026-12-23-ci-rebalance-and-gate-fixes.md. A forced cancel was tested on PR #57
+(ADR 0011, third amendment).
 
 ### Local journeys in a container (`test/container-trial`)
 
