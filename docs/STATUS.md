@@ -126,9 +126,10 @@ Reasons for the timing: ADR 0011, third amendment, The other items.
 - [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy
       and forest journeys on slow frames, with `E2E_FRAME_MS=66` and not `E2E_CPU_THROTTLE`,
       which barely changes the frame time (PR #39 review, tests #9).
-- [ ] Shard 4 took 12m56s on PR #52 (run 51479222815), over the 12 minute mark in ADR 0011. If the
-      next full run is over it too, ask the user about a fifth shard. Add both runs to the ADR's table
-      (PR #52 review, perf #1).
+- [ ] Add the two full runs of PR #52 to the table in ADR 0011. Run 51479222815: shard 4 took 12m56s
+      with set-up. Run 51484415881: shard 4 took 8m48s and shard 1 took 12m16s with set-up (11.8
+      minutes of tests). A different shard was slow each time, which points to slow runners and not to
+      the weights. Look again at the next full run (PR #52 review, perf #1).
 - [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
       as passing. Until then, don't merge a commit whose run was force cancelled before a new run
       is green (PR #48 review, sec #3).
