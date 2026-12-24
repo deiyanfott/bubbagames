@@ -9,11 +9,13 @@ export const TAIL_LINES = 120;
 
 // Only plain pnpm test, lint, typecheck and coverage runs are rewritten. Anything with shell
 // operators, quotes or substitutions is left alone, so this hook can't change what a crafted
-// command does. test:e2e is left out on purpose: this hook approves what it rewrites, and a browser
-// run on the host needs the user's yes (.claude/rules/container-journeys.md). Only a plain build
-// counts, as in the settings, because its arguments can empty a folder or run another config file.
+// command does. test:e2e is left out on purpose: this hook approves what it rewrites, and only the
+// user starts a browser on the host (.claude/rules/container-journeys.md). Tests and lint may name
+// files. The only option is `lint --fix`, because others can run a config file from anywhere, empty a
+// folder or overwrite a file under .claude/. The settings allow these scripts without arguments, so
+// this pattern is what approves the file names.
 const TRIMMABLE =
-  /^pnpm (build|(test|test:coverage|test:hooks|lint|typecheck|format:check)( [\w@/.:=,-]+)*)$/;
+  /^pnpm (build|typecheck|format:check|test:hooks|(test|test:coverage|lint|lint --fix)( [\w@/.][\w@/.:-]*)*)$/;
 
 // Prints the last lines, then how many there were. Fixed text: no part of the command goes in here.
 const KEEP_TAIL =
@@ -45,9 +47,10 @@ function main() {
   // The wrapper prints at the end, so a background run would look as if it hangs.
   if (input.tool_input.run_in_background) return;
   // Permission rules are checked against the rewritten command, so the original allow rule no
-  // longer matches. TRIMMABLE holds only commands that .claude/settings.json allows, so approve them
-  // here. A block from guard.mjs still wins, because deny takes precedence over allow. Outside the
-  // sandbox the user decides.
+  // longer matches. TRIMMABLE holds only the scripts that .claude/settings.json allows, with file
+  // names at most, so approve them here. A block from guard.mjs still wins, because deny takes
+  // precedence over allow. It also blocks these scripts outside the sandbox, so the `ask` below is
+  // only a second line of defence.
   const isUnsandboxed = Boolean(input.tool_input.dangerouslyDisableSandbox);
   process.stdout.write(
     JSON.stringify({

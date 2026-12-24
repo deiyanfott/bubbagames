@@ -6,28 +6,33 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 621601a): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 8bb8d77): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
 Claude hooks that work in zsh (#50), and reviews that fit the change (ADR 0004, amendment, #51).
-**This phase:** docs and comments that match the code, on `docs/match-the-code`. Built and
-reviewed. The merge is still open.
+**This phase:** a stricter guard and narrower settings for Claude, on `fix/guard-gaps`. Built. The
+review is still open.
 
-## Docs and comments that match the code (`docs/match-the-code`)
+## Guard gaps and narrower settings (`fix/guard-gaps`)
 
-The user chose the scope on 2026-12-24. Nothing changes in how the game plays. Players see new text
-in two hero descriptions.
+Nothing changes in the game or the build. The reasons are in ADR 0004, amendment of 2026-12-24 on the
+guard.
 
-- [x] Spec: rainbow passes through blockers, which art map select keeps, and the drop odds of enemies
-- [x] README, `codebase-overview` and the comments in `src/` and `vitest.config.ts`
-- [x] Santa and Mermaid descriptions, in the user's choice of wording
-- [x] Key files and `.dev.vars` in `.gitignore`
-- [x] `/review`: five passes and 12 low findings. 5 are fixed, 5 are for later and 2 are rejected
-      (user, 2026-12-24). The findings and decisions are in the text of PR #52
-- [x] `/spec-sync`: no drift from this branch. Two older mismatches are corrected here: when the
-      Baboon King's toss ends (the timing stays, user, 2026-12-24) and the order of a frame in
-      `codebase-overview`. The third is the 404 item under CI and build
+- [x] Secret files named with a shell pattern, a redirect or odd quoting are blocked
+- [x] Step K8 of PR #47: `docker` is recognised however it is written, and the mounted folder must be
+      a real one in the scratchpad
+- [x] Agents can no longer reach the live site with `curl`, `wget` or WebFetch
+- [x] The settings approve `pnpm` scripts without free arguments. `trim-output` approves file names
+      after `test`, `test:coverage` and `lint`
+- [x] The guard blocks a command outside the sandbox, except the container commands and a short list
+      of `git` and `gh` commands. Asking was tried first, and auto mode showed no prompt (user,
+      2026-12-24)
+- [x] `/review`: three passes, 40 findings. 34 are fixed in steps W1 to W6, 1 is for later and 4 won't
+      be fixed. The user chose the short list (2026-12-24):
+      docs/reviews/2026-12-24-fix-guard-gaps-fixes.md
+- [x] Two more security checks: 11 findings, all answered in the same file. A new test compares how the
+      guard, bash and zsh read a line
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -106,18 +111,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Claude setup and hooks
 
-- [ ] A `fix(claude)` PR by the main session: `cat server.k*` and `cat <.env` pass the guard.
-      Add hook tests (PR #42 review, sec #2, older gaps). The stricter `docker` check, step K8,
-      goes here too (user, 2026-12-23, PR #47 review, sec #3, #5). Also try a hook
-      that asks the user before a command runs outside the sandbox, except the container
-      commands, `git` and `gh`. It needs the user's yes and a check that it prompts in auto mode
-      (sec #4). It would also cover what `trim-output` doesn't recognise, such as `pnpm lint "src"`
-      (PR #50 review, sec #3). Take the live site out of `.claude/hooks/allowed-hosts.json`,
-      correct its comment, and make the test `reading the live game headers` in `hooks.test.mjs`
-      expect a block. Agents may no longer read those headers (user, 2026-12-24).
-- [ ] `settings.json` allows `pnpm lint`, `test`, `test:hooks` and others with any flag. `--config`
-      runs a file, and `--output-file` can overwrite one under `.claude/`. Narrow the rules, and the
-      pattern in `trim-output.mjs` with them (PR #50 review, sec #2).
+- [ ] With the next change to the guard: the blocked cases in `hooks.test.mjs` check only the exit
+      code. Match the reason too, by group: secret, docker, host (guard gaps review, tests #14).
 
 ### CI and build
 
@@ -270,6 +265,12 @@ repeat CI, `/review` and `/spec-sync`.
 
 ## Finished phases
 
+### Docs and comments that match the code (`docs/match-the-code`)
+
+Merged as #52 (8bb8d77) on 2026-12-24. The specs, README and comments match the code, Santa and
+Mermaid have new descriptions, and `.gitignore` lists key files and `.dev.vars`. The review had 12
+low findings: 5 fixed, 5 for later and 2 rejected. They are in the text of PR #52.
+
 ### Lighter reviews and instructions (`chore/claude-review-and-instructions`)
 
 Merged as #51 (621601a) on 2026-12-24. `/review` picks reviewers by the files changed, a small change
@@ -322,7 +323,7 @@ Merged as #47 (153d63e). Agents run journeys, browser scripts and screenshots in
 container, and two shards of one run may go side by side. Steps J1 to J9, the spike's figures and
 the user's go are in ADR 0015, the commands are in `.claude/rules/container-journeys.md`, and the
 review steps K1 to K8 are in docs/reviews/2026-12-23-container-trial-fixes.md. K8, the stricter
-`docker` check, is still open under Claude setup and hooks.
+`docker` check, is in `fix/guard-gaps`.
 
 ### Docs tidy (2026-12-23)
 

@@ -1,6 +1,6 @@
 // Tests for the guardrail hooks. Run with `pnpm test:hooks` (node --test).
 // Each hook is run as a child process with JSON on stdin, the same way Claude Code runs it.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -9,13 +9,16 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as prettier from 'prettier';
+import { readPipelines } from './outside-sandbox.mjs';
 import { MAX_CHARS, summarise } from './session-start.mjs';
 import { TAIL_LINES, trimmedCommand } from './trim-output.mjs';
 
@@ -48,8 +51,25 @@ const write = (filePath, content) => ({
 const EM_DASH = '\u2014';
 const EN_DASH = '\u2013';
 
-const PROBE =
-  'docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v /private/tmp/claude-501/s/1/scratchpad/pt:/work bubbagames-pentest bash /work/probe.sh';
+// The guard looks at the mounted folder itself, so these tests need real ones where Claude Code keeps
+// its scratchpads.
+const scratchRoot = `/tmp/claude-${process.getuid()}`;
+mkdirSync(scratchRoot, { recursive: true });
+const scratchTemp = realpathSync(mkdtempSync(join(scratchRoot, 'hooks-test-')));
+after(() => rmSync(scratchTemp, { recursive: true, force: true }));
+const scratchpad = join(scratchTemp, 'scratchpad');
+mkdirSync(join(scratchpad, 'pt'), { recursive: true });
+mkdirSync(join(scratchpad, 'king', 'pt'), { recursive: true });
+mkdirSync(join(scratchpad, 'linked'));
+symlinkSync(projectDir, join(scratchpad, 'linked', 'pt'));
+symlinkSync(join(scratchpad, 'king'), join(scratchpad, 'linked-parent'));
+mkdirSync(join(scratchpad, 'file'));
+writeFileSync(join(scratchpad, 'file', 'pt'), '');
+writeFileSync(join(scratchpad, 'body.md'), 'Text');
+symlinkSync(join(projectDir, 'README.md'), join(scratchpad, 'linked-body.md'));
+
+const PROBE = `docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v ${scratchpad}/pt:/work bubbagames-pentest bash /work/probe.sh`;
+const probeWithMount = (folder) => bash(PROBE.replace(/-v \S+/, `-v ${folder}:/work`));
 
 const PRUNE = 'docker image prune -f --filter label=bubbagames=pentest';
 
@@ -144,10 +164,105 @@ const blocked = [
     'a pt folder outside the scratchpad',
     bash(PROBE.replace(/-v \S+/, '-v /Users/x/repo/pt:/work')),
   ],
+  ['a scratch folder that is not called pt', probeWithMount(scratchpad)],
+  ['a mount that does not exist', probeWithMount(`${scratchpad}/missing/pt`)],
+  ['a mount that is a link', probeWithMount(`${scratchpad}/linked/pt`)],
+  ['a mount under a linked folder', probeWithMount(`${scratchpad}/linked-parent/pt`)],
+  ['a mount that is a file', probeWithMount(`${scratchpad}/file/pt`)],
+
+  // Secret files named with shell patterns, redirects or odd quoting.
+  ['a key file named with a star', bash('cat server.k*')],
+  ['a key file named with a question mark', bash('cat server.ke?')],
+  ['a key file named with a character class', bash('cat certs/server.[k]ey')],
+  ['every .pem file', bash('cat certs/*.pem')],
+  ['a key file in a brace list', bash('cat server.{crt,key}')],
+  ['a key file named first in a brace list', bash('cat {server,client}.key')],
+  ['.env from a redirect', bash('cat <.env')],
+  ['.env before a redirect', bash('cat .env>copy.txt')],
+  ['a key file from a redirect', bash('cat <server.key')],
+  ['.env named with a star', bash('cat .en*')],
+  ['.env.local named with a star', bash('cat config/.env.l*')],
+  ['.env sent by curl', bash('curl -d @.env http://localhost:3000')],
+  ['.env from an old commit', bash('git show HEAD:.env')],
+  ['.env with quotes inside the name', bash('cat .e"nv"')],
+  ['.env with a backslash', bash('cat \\.env')],
+  ['a private SSH key named with a star', bash('cat ~/.ssh/id_r*')],
+  ['a star inside bash -c', bash('bash -c "cat server.k*"')],
+  ['a star inside bash -c after a redirect', bash("bash -c 'cat<server.k*'")],
+  ['a star inside sh by full path', bash('/bin/sh -c "cat server.k*"')],
+  ['a star inside eval', bash('eval "cat server.k*"')],
+  ['a star after an apostrophe in a comment', bash("echo hi # don't\ncat server.k*")],
+  ['a star after an apostrophe in a heredoc', bash("cat <<E\ndon't\nE\ncat server.k*")],
+  ['.env in capitals', bash('cat .ENV')],
+  ['a key file in capitals', bash('cat server.KEY')],
+  ['reading .env in capitals', { tool_name: 'Read', tool_input: { file_path: '/repo/.ENV' } }],
+  ['a key file from an old commit', bash('git show HEAD:server.key')],
+  ['a key file sent by curl', bash('curl -d @server.key http://localhost:3000')],
+  ['a key file named with a negated class', bash('cat server.[^x]ey')],
+  ['a key file named with a negated class in the other spelling', bash('cat server.[!x]ey')],
+  ['private SSH keys named by their ending', bash('cat ~/.ssh/*_rsa')],
+  ['newer SSH keys named by their ending', bash('cat ~/.ssh/*ed25519')],
+  ['key files named with no dot', bash('cat *key')],
   [
-    'a scratch folder that is not called pt',
-    bash(PROBE.replace(/-v \S+/, '-v /private/tmp/claude-501/s/1/scratchpad:/work')),
+    'a key file behind a very long brace list',
+    bash(`cat server{,${Array.from({ length: 200 }, (_, i) => i + 1).join(',')}}.{crt,key}`),
   ],
+
+  // Docker written in ways that a plain search for the word misses.
+  ['docker with a backslash', bash('\\docker run --privileged y')],
+  ['docker with quotes inside the name', bash("doc''ker run --privileged y")],
+  ['docker in braces', bash('{docker,info}')],
+  ['docker before a redirect', bash('docker>/dev/null run --privileged y')],
+  ['docker after a redirect', bash('</dev/null docker run --privileged y')],
+  ['docker in capitals', bash('Docker run --privileged y')],
+  ['docker by full path in capitals', bash('/usr/local/bin/DOCKER run y')],
+  ['docker split over two lines', bash('doc\\\nker run --privileged y')],
+  ['docker with odd quotes inside bash -c', bash(`bash -c "doc'k'er run y"`)],
+  ['quoted docker after a -t that is not a title', bash("echo y | xargs -t 'docker' run")],
+  ['quoted docker after a -m of another git command', bash("git bisect run env -m 'docker' run")],
+  [
+    'docker after a nested substitution in a message',
+    bash('git commit -m "$(echo $(id); docker info)"'),
+  ],
+  ['docker in a git alias', bash("git -c alias.x='!docker run y' x")],
+  [
+    'docker that only looks quoted because of a comment',
+    bash("git commit -m a # -m '\ndocker run y #'"),
+  ],
+  [
+    'docker that only looks quoted because of a heredoc',
+    bash("cat <<E\ngit commit -m '\nE\ndocker run y #'"),
+  ],
+  [
+    'docker that only looks quoted because of a shell variable',
+    bash(`git commit -m "\${x#'"'}"; docker run y #'`),
+  ],
+  [
+    'docker that only looks quoted because of a $ string',
+    bash("git commit -m $'\\''; docker run y #'"),
+  ],
+
+  ['reading the live game headers', bash('curl -sI https://bubbagames.deiyanfott.workers.dev')],
+  ['the live game with no https', bash('curl -sI bubbagames.deiyanfott.workers.dev')],
+  ['the live game with wget', bash('wget -q bubbagames.deiyanfott.workers.dev')],
+  ['the live game in capitals', bash('curl -sI BUBBAGAMES.deiyanfott.workers.dev')],
+  ['the live game with quotes in its name', bash("curl bubbagames.deiyanfott''.workers.dev")],
+  [
+    'the live game where removing a quote hides curl',
+    bash("env -S'curl bubbagames.deiyanfott.workers.dev'"),
+  ],
+  ['a command too long to check', bash(`echo ${'a'.repeat(60_000)}`)],
+  [
+    'the live game behind a local user name',
+    bash('curl https://localhost:1@bubbagames.deiyanfott.workers.dev/'),
+  ],
+
+  // The settings approve `git diff` and `git log`, so nothing else asks before a file is overwritten.
+  ['git diff into a file', bash('git diff --output=x')],
+  ['git log into a file, with quotes and a short form', bash('git log "--outp" x')],
+  ['git log into a file from a brace list', bash('git log {--output=x,--stat}')],
+  // The spelling with a space was always blocked. The message says to use the Grep tool.
+  ['a search of the log for docker', bash('git log --grep=docker')],
 ];
 
 const allowed = [
@@ -163,13 +278,28 @@ const allowed = [
   ['plain hyphens', write('/repo/docs/a.md', 'read-only, 5 to 10 minutes')],
   ['a dash inside a fixture', write('/repo/src/__fixtures__/a.json', `Level ${EN_DASH} 1`)],
   ['a clean commit message', bash('git commit -m "feat(levels): add coral reef map"')],
-  ['reading the live game headers', bash('curl -sI https://bubbagames.deiyanfott.workers.dev')],
+  ['a star that cannot be a secret', bash('ls src/*.ts docs/*.md .github/* .eslintrc*')],
+  ['a star after any file name', bash('ls vite.config.* tests/**/*')],
+  ['short stars and hidden files', bash('ls .* i* *keyboard*')],
+  ['a brace list of source files', bash('wc -l src/{save,controls}.{ts,test.ts}')],
+  ['a quoted search pattern that ends in key', bash('grep -rn "held.*key" src')],
+  ['a quoted search for a key property', bash("grep -rnE '\\.k(ey)?' src")],
+  ['a redirect between ordinary files', bash('sort <a.txt >b.txt 2>/dev/null')],
+  ['an apostrophe in a heredoc', bash("cat > notes.md <<'EOF'\nThe hero doesn't fall.\nEOF")],
   ['docker info', bash('docker info')],
   [
     'building the pen-test image',
     bash('docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .'),
   ],
   ['the probe run', bash(PROBE)],
+  ['git diff and git log with other options', bash('git diff --stat; git log --oneline -3')],
+  ['one side of a merge conflict', bash('git checkout --ours docs/STATUS.md')],
+  ['a long heredoc', bash(`cat > notes.md <<'EOF'\n${'A line of text.\n'.repeat(1500)}EOF`)],
+  [
+    'a merge subject that mentions docker',
+    bash('gh pr merge 4 --squash --subject "build: docker"'),
+  ],
+  // Differs from the case before it on a Mac only, where /tmp is a link to /private/tmp.
   ['the probe run from /tmp', bash(PROBE.replace('/private/tmp/', '/tmp/'))],
   ['a journey run in its own folder', bash(PROBE.replace('/scratchpad/pt', '/scratchpad/king/pt'))],
   ['pruning old pen-test images', bash(PRUNE)],
@@ -193,6 +323,14 @@ const allowed = [
   ],
   ['an escaped quote inside a commit message', bash('git commit -m "a \\" ; docker info"')],
   [
+    'a message that mentions docker, after another command and a folder option',
+    bash('git add -A && git -C . commit --message="build: move docker files"'),
+  ],
+  [
+    'an issue comment that mentions docker',
+    bash("gh issue comment 4 --body 'Docker is not running'"),
+  ],
+  [
     'a combined -qm commit message that mentions docker',
     bash('git commit -qm "build: add a docker check"'),
   ],
@@ -209,6 +347,317 @@ for (const [name, input] of allowed) {
     assert.equal(runHook('guard.mjs', input).status, 0);
   });
 }
+
+test("guard blocks a mount in another user's scratch root", (t) => {
+  // The folder must be real, or the guard blocks it for being missing.
+  const otherRoot = `/tmp/claude-${process.getuid() + 1}`;
+  let made;
+  try {
+    made = mkdirSync(join(otherRoot, 'hooks-test', 'pt'), { recursive: true });
+  } catch (error) {
+    if (process.env.CI) throw error;
+    t.skip('the sandbox refuses the folder');
+    return;
+  }
+
+  try {
+    const { status } = runHook('guard.mjs', probeWithMount(`${otherRoot}/hooks-test/pt`));
+    assert.equal(status, 2);
+  } finally {
+    // `made` is the first folder that didn't exist yet, so nothing else is removed.
+    if (made) rmSync(made, { recursive: true });
+  }
+});
+
+test('guard says what to do when docker is only a word', () => {
+  const { stderr } = runHook('guard.mjs', bash('grep -rn docker docs'));
+  assert.match(stderr, /Grep tool/);
+});
+
+// A hook that runs into its time limit gives no answer, and the command would then run.
+test('guard answers quickly to a command made to slow it down', () => {
+  const maxMs = 2000;
+  // The last three are just under the length limit, and the last word needs the most rounds.
+  for (const word of [
+    '{a,b}'.repeat(30),
+    '{'.repeat(49_000),
+    `{${','.repeat(49_000)}`,
+    `${'{}'.repeat(24_000)}${'{a,b}'.repeat(8)}`,
+  ]) {
+    const start = performance.now();
+    runHook('guard.mjs', bash(`echo ${word}`));
+    assert.ok(performance.now() - start < maxMs, word.slice(0, 20));
+  }
+});
+
+function runOutsideSandbox(command) {
+  const input = bash(command);
+  input.tool_input.dangerouslyDisableSandbox = true;
+  return runHook('guard.mjs', input);
+}
+
+test('guard blocks a command outside the sandbox and says who can run it', () => {
+  const { status, stderr } = runOutsideSandbox('node x.mjs');
+
+  assert.equal(status, 2);
+  assert.match(stderr, /--body-file/);
+  assert.match(stderr, /ask the user to run it themselves/i);
+});
+
+// The commands use `git fetch` where they can, because it is allowed on its own. With a command that is
+// never allowed, a case could pass for the wrong reason.
+const blockedOutsideSandbox = [
+  "git fetch # '\nnode x.mjs #'",
+  "git fetch # it's\nnode x.mjs",
+  "git fetch $'\\''; node x.mjs #'",
+  `git fetch "\${x#'"'}"; node x.mjs #'`,
+  'git fetch {--upload-pack=./x,origin}',
+  "git fetch $'--upload-pack=./x' origin",
+  'git fetch ${X:---upload-pack=./x} origin',
+  'git fetch --upload-pa=./x origin',
+  'git fetch "--upload-pack=./x" origin',
+  'git fetch --prune=x origin',
+  'git fetch ./other-repo',
+  'git fetch "$(node x.mjs)"',
+  'git fetch "`node x.mjs`"',
+  'git fetch\nnode x.mjs',
+  'git fetch & node x.mjs',
+  'git fetch && node x.mjs',
+  'git fetch || node x.mjs',
+  'git fetch; =node x.mjs',
+  'git fetch |& tail',
+  'git fetch >&1/../notes.txt',
+  'git fetch >notes.txt',
+  'git fetch >/dev/null/../notes.txt',
+  // The shell reads `5>` as one redirect, so the program never gets the 5 and every later word moves up.
+  'gh pr create --title 5>/dev/null --title --body-file=/any/private/file',
+  'gh pr edit 4 --title 5>/dev/null --title --repo=o/r',
+  'git push origin 1>/dev/null',
+  'git push origin 1> /dev/null',
+  'gh pr create --title --repo=o/r',
+  // The shell keeps these characters as part of the file's name.
+  ...['\r', '\f', '\v', '\u00a0', '\ufeff'].map(
+    (end) => `gh pr create --title x --body-file ${scratchpad}/body.md${end}`,
+  ),
+  // The file is checked before the line starts, so it could be swapped during the first command.
+  `gh pr checks 4 --watch; gh pr create --title x --body-file ${scratchpad}/body.md`,
+  `git fetch && gh pr edit 4 --body-file=${scratchpad}/body.md`,
+  // Read as a redirect and then a word, these two would name a pull request and a title.
+  'gh pr view 2>&1x',
+  'gh pr create --title =node',
+  "gh pr create --title ''=node",
+  'git fetch <notes.txt',
+  'git fetch; tail notes.txt',
+  'git fetch | sort -o x',
+  'git fetch | uniq - x',
+  'git fetch | grep -r x docs',
+  'git fetch | grep x docs',
+  'git fetch | grep -f x',
+  'git fetch | tail x',
+  'git fetch | node x.mjs',
+  'sort -o x y',
+  'head notes.txt',
+  'git push',
+  'git push origin +main',
+  'git push origin main:other',
+  'git push --force origin main',
+  'git push origin main other',
+  'git push https://example.com main',
+  'git rebase --exe ./x main',
+  'git rebase -ix ./x main',
+  'git log --ext-diff',
+  'git diff --no-index a b',
+  'git -C . fetch',
+  'git commit -m x',
+  'gh auth token',
+  'gh api user',
+  'gh repo delete x',
+  'gh pr merge 4',
+  'gh pr view 1 --repo o/r',
+  'gh pr view https://github.com/o/r/pull/1',
+  'gh pr create --title x --body-file -',
+  `gh pr create --title x --body-file ${projectDir}/README.md`,
+  `gh pr create --title x --body-file=${projectDir}/README.md`,
+  `gh pr create --title x --body-file ${scratchpad}/linked-body.md`,
+  `gh pr create --title x --body-file ${scratchpad}/pt`,
+  `gh pr edit 4 --body-file ${scratchpad}/missing.md`,
+  'gh pr create --title',
+];
+
+const allowedOutsideSandbox = [
+  'git fetch',
+  ' \tgit fetch origin \n',
+  'git fetch origin --prune 2>&1 | tail -5',
+  'git fetch --quiet origin main; git fetch origin && git fetch || git fetch',
+  'git fetch >/dev/null',
+  'git push -u origin fix/guard-gaps',
+  'git worktree add ../x -b fix/x',
+  'git worktree list',
+  'git worktree remove ../x',
+  'gh pr checks 4 2>/dev/null',
+  'gh pr checks 4 --watch',
+  `gh pr create --title "fix: a > b" --body 'uses <x> and \`y\`'`,
+  `gh pr create --title "fix: it's x" --body-file ${scratchpad}/body.md`,
+  `gh pr edit 4 --body-file=${scratchpad}/body.md`,
+  `gh pr create --title x --body-file ${scratchpad}/body.md && gh pr view`,
+  "gh pr list --json number --jq '.[] | select(.number > 1)'",
+  'gh pr view fix/guard-gaps --json state',
+  'gh run list --limit 3 --branch main | head -n 2',
+  'gh run watch 1 --exit-status',
+  'gh run view 1 --log-failed | grep -n Error | head -20',
+  "gh run view 1 --log | grep -iE -A 3 'fail|error'",
+  'docker ps',
+  PROBE,
+];
+
+for (const command of blockedOutsideSandbox) {
+  test(`guard blocks outside the sandbox: ${JSON.stringify(command)}`, () => {
+    assert.equal(runOutsideSandbox(command).status, 2);
+  });
+}
+
+for (const command of allowedOutsideSandbox) {
+  test(`guard allows outside the sandbox: ${JSON.stringify(command)}`, () => {
+    assert.equal(runOutsideSandbox(command).status, 0);
+  });
+}
+
+// Every serious hole found in outside-sandbox.mjs so far came from reading a line in another way than the
+// shell does. So this makes thousands of odd lines, and whenever the hook accepts one, compares its
+// words with what the shell passes on.
+const LINE_PARTS = {
+  plain: ['fetch', 'origin', 'x', '5', '-n', '--title', '--a=b', 'a/b.md', "'a b'", '"c;d"', "''"],
+  tight: ['"e\'f"', `'g"h'`, '"i|j"', "'$k'", "'l`m'", '2', '1', ',', ':', '@', '+', '=', '"!n"'],
+  joins: [' && ', ' || ', ' ; ', ';', '&&', '||', ' | ', '|'],
+  redirects: ['2>&1', '>/dev/null', '2>/dev/null', '> /dev/null', '1>/dev/null', '>&1'],
+  odd: [
+    '\r',
+    '\f',
+    '\v',
+    '\u00a0',
+    '\ufeff',
+    '\u2003',
+    '\t',
+    '\n',
+    '\\',
+    '$x',
+    "$'o'",
+    '#',
+    '{p,q}',
+  ].concat(['*', '?', '~', '=git', '&', '!', '(', ')', '<', '^', '%', '[r]', '"', "'", '`']),
+};
+const PROGRAMS = ['git', 'gh', 'head', 'tail', 'grep'];
+
+/** Random lines that are the same on every run, so that a failure can be repeated. */
+function oddLines(count) {
+  let state = 20261224;
+  const below = (n) => {
+    // The "minimal standard" generator of Park and Miller.
+    state = (state * 48271) % 2147483647;
+    return state % n;
+  };
+  const pick = (list) => list[below(list.length)];
+  const part = () => {
+    const roll = below(100);
+    if (roll < 45) return ` ${pick(LINE_PARTS.plain)}`;
+    if (roll < 65) return pick(LINE_PARTS.tight);
+    if (roll < 75) return pick(LINE_PARTS.joins) + pick(PROGRAMS);
+    if (roll < 90) return pick(['', ' ', ' ']) + pick(LINE_PARTS.redirects) + pick(['', ' ', ' ']);
+    return pick(LINE_PARTS.odd);
+  };
+  return Array.from({ length: count }, () => {
+    const parts = Array.from({ length: 1 + below(6) }, part);
+    return pick(PROGRAMS) + parts.join('') + (below(8) === 0 ? pick(LINE_PARTS.odd) : '');
+  });
+}
+
+/** The commands the hook sees in a line, without those the shell skips after a `||`. */
+function commandsRead(line) {
+  const pipelines = readPipelines(line);
+  // Another program is never allowed, and the shell here has stand-ins for these only.
+  if (!pipelines?.every((p) => p.commands.every(([program]) => PROGRAMS.includes(program))))
+    return null;
+  return pipelines.filter((p) => p.join !== '||').flatMap((p) => p.commands);
+}
+
+/** Runs each line in a real shell, where every program only writes down its arguments. */
+function commandsRun(shell, lines) {
+  const standIns = PROGRAMS.map((p) => `${p}() { note ${p} "$@"; }`).join('\n');
+  const script = `
+    note() { printf '%s\\0' "$n" "$#" "$@" >> "$NOTES"; }
+    ${standIns}
+    n=-1
+    for line in "$@"; do n=$((n+1)); ( eval "$line" ) </dev/null >/dev/null 2>&1; done`;
+  return inTempDir((dir) => {
+    const notes = join(dir, 'notes');
+    mkdirSync(join(dir, 'empty'));
+    writeFileSync(notes, '');
+    // No real program can start, and a stray file would land in the throwaway folder.
+    const options = { cwd: join(dir, 'empty'), env: { PATH: '/nonexistent', NOTES: notes } };
+    const file = spawnSync('which', [shell], { encoding: 'utf8' }).stdout.trim();
+    const args = shell === 'zsh' ? ['-f', '-c'] : ['--norc', '-c'];
+    spawnSync(file, [...args, script, shell, ...lines], options);
+
+    const found = lines.map(() => []);
+    const values = readFileSync(notes, 'utf8').split('\0').slice(0, -1);
+    while (values.length > 0) {
+      const [n, count] = values.splice(0, 2).map(Number);
+      found[n].push(values.splice(0, count));
+    }
+    return found;
+  });
+}
+
+// The parts of a pipeline run at the same time, so their order doesn't count.
+const inOrder = (commands) => commands.map((words) => JSON.stringify(words)).sort();
+
+for (const shell of ['bash', 'zsh']) {
+  const skip = spawnSync(shell, ['-c', 'true']).status === 0 ? false : `${shell} is not installed`;
+
+  test(`outside-sandbox reads a line as ${shell} does`, { skip }, () => {
+    const lines = oddLines(6_000).filter((line) => commandsRead(line));
+    // Fewer would mean that the lines are too odd to test anything.
+    assert.ok(lines.length > 1500, `only ${lines.length} lines were accepted`);
+
+    const run = commandsRun(shell, lines);
+
+    const differences = lines.flatMap((line, i) => {
+      const [read, ran] = [inOrder(commandsRead(line)), inOrder(run[i])];
+      return read.join() === ran.join() ? [] : [{ line, read, ran }];
+    });
+    assert.deepEqual(differences.slice(0, 5), []);
+  });
+}
+
+test('guard blocks ways to run or write something else outside the sandbox', () => {
+  for (const command of [
+    'node x.mjs',
+    'pnpm lint "src"',
+    'git status; node x.mjs',
+    'git status | sh',
+    'PATH=. git status',
+    'git log > notes.txt',
+    'git log --output=notes.txt',
+    'git log $(node x.mjs)',
+    'git log "$(node x.mjs)"',
+    'git -c core.pager=./x log',
+    'git config core.pager ./x',
+    'git rebase --exec ./x main',
+    'git rebase -x ./x main',
+    'git bisect run ./x',
+    'git submodule foreach ./x',
+    'git fetch --upload-pack=./x origin',
+    'git push --receive-pack=./x origin',
+    'gh alias set x y',
+    'gh extension install x/y',
+    'gh x',
+  ])
+    assert.equal(runOutsideSandbox(command).status, 2, command);
+});
+
+test('guard allows the same command inside the sandbox', () => {
+  assert.equal(runHook('guard.mjs', bash('node x.mjs')).status, 0);
+});
 
 /** The hand-over of a report, in the shape Claude Code writes to a subagent's transcript. */
 const handback = (message) => ({
@@ -375,8 +824,37 @@ test('reviewer-format ignores builder agents', () => {
   assert.equal(result.stdout, '');
 });
 
+const { permissions } = JSON.parse(readFileSync(join(projectDir, '.claude/settings.json'), 'utf8'));
+
+// The full list, so that any new rule needs a look here. A star after a pnpm script would approve
+// options that run a config file from anywhere or overwrite a file.
+test('the settings approve only the commands listed here', () => {
+  assert.deepEqual(permissions.allow, [
+    'Bash(pnpm install)',
+    'Bash(pnpm build)',
+    'Bash(pnpm typecheck)',
+    'Bash(pnpm test)',
+    'Bash(pnpm test:coverage)',
+    'Bash(pnpm test:hooks)',
+    'Bash(pnpm lint)',
+    'Bash(pnpm lint --fix)',
+    'Bash(pnpm format)',
+    'Bash(pnpm format:check)',
+    'Bash(git status *)',
+    'Bash(git diff *)',
+    'Bash(git log *)',
+  ]);
+});
+
+test('the settings deny fetching the live site', () => {
+  assert.ok(permissions.deny.includes('WebFetch(domain:bubbagames.deiyanfott.workers.dev)'));
+});
+
 test('trim-output wraps plain test, lint and typecheck commands', () => {
   for (const command of [
+    'pnpm test src/save.test.ts src/controls.test.ts',
+    'pnpm lint src/save.ts',
+    'pnpm lint --fix src/save.ts',
     'pnpm test',
     'pnpm test:coverage',
     'pnpm test:hooks',
@@ -401,12 +879,22 @@ test('trim-output leaves other commands and shell operators alone', () => {
     'pnpm lint > x',
     'pnpm lint | cat',
     'pnpm lint\nrm -rf x',
-    // The hook approves what it trims, and a browser run on the host needs the user's yes.
+    // The hook approves what it trims, and only the user starts a browser on the host.
     'pnpm test:e2e',
     'pnpm test:e2e king.spec.ts',
     // The settings allow a plain build only. These could empty a folder or run another file.
     'pnpm build --outDir x',
     'pnpm build --config x.mjs',
+    // Options can run another file or overwrite one, so they need the user's yes.
+    'pnpm lint --config x.mjs',
+    'pnpm lint -c x.mjs',
+    'pnpm lint --output-file .claude/hooks/guard.mjs',
+    'pnpm lint src/save.ts -o .claude/hooks/guard.mjs',
+    'pnpm test --config x.ts',
+    'pnpm test:coverage --coverage.reportsDirectory=src',
+    'pnpm test:hooks x.mjs',
+    'pnpm typecheck --outDir src',
+    'pnpm format:check --plugin=x.mjs',
   ]) {
     assert.equal(trimmedCommand(command), null, command);
   }
