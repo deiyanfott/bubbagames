@@ -11,13 +11,26 @@ const TOKENS = [
   ['redirect', /^(2>&1|2?> ?\/dev\/null)(?=[ \t;|]|$)/],
   ['join', /^(&&|\|\||;)/],
   ['pipe', /^\|/],
-  // zsh reads a leading `=name` as the path of a program.
-  ['word', /^(?!=)([\w./:@=,+-]|'[^'\n]*'|"[^"$`\\\n]*")+/],
+  // zsh reads a leading `=name` as the path of a program, after empty quotes too.
+  ['word', /^(?!(''|"")*=)([\w./:@=,+-]|'[^'\n]*'|"[^"$`\\\n]*")+/],
 ];
+
+/**
+ * Removes spaces, tabs and line breaks from both ends. `trim()` removes more, such as a carriage
+ * return, which the shell keeps as part of the last word.
+ */
+function trimBlanks(command) {
+  const isBlank = (i) => ' \t\n'.includes(command[i]);
+  let start = 0;
+  let end = command.length;
+  while (start < end && isBlank(start)) start++;
+  while (end > start && isBlank(end - 1)) end--;
+  return command.slice(start, end);
+}
 
 function tokenise(command) {
   const tokens = [];
-  let rest = command.trim();
+  let rest = trimBlanks(command);
   while (rest) {
     const found = TOKENS.map(([kind, re]) => ({ kind, raw: re.exec(rest)?.[0] })).find(
       (t) => t.raw,
@@ -137,14 +150,28 @@ function isKnownFilter([program, ...args]) {
   return words?.length === 1;
 }
 
+/**
+ * Splits a line into pipelines, or returns null when it can't read it. `join` is the `;`, `&&` or `||`
+ * before a pipeline, and `commands` holds the words of each of its commands. The tests compare this
+ * with what bash and zsh make of the same line.
+ */
+export function readPipelines(command) {
+  const tokens = tokenise(command);
+  if (!tokens) return null;
+  const joins = tokens.filter((token) => token.kind === 'join').map((token) => token.raw);
+  return splitAt(tokens, 'join').map((pipeline, i) => ({
+    join: joins[i - 1],
+    commands: splitAt(pipeline, 'pipe').map((part) =>
+      part.filter((token) => token.kind === 'word').map((token) => withoutQuotes(token.raw)),
+    ),
+  }));
+}
+
 /** True for git and gh commands from the short list, piped into nothing but filters. */
 export function isAllowedOutsideSandbox(command) {
-  const tokens = tokenise(command);
-  if (!tokens) return false;
-  return splitAt(tokens, 'join').every((pipeline, i) => {
-    const [first, ...filters] = splitAt(pipeline, 'pipe').map((part) =>
-      part.filter((token) => token.kind === 'word').map((token) => withoutQuotes(token.raw)),
-    );
+  const pipelines = readPipelines(command);
+  if (!pipelines) return false;
+  return pipelines.every(({ commands: [first, ...filters] }, i) => {
     // The file is checked before the line starts. After a slow first command it could be another one.
     if (i > 0 && first.some((arg) => arg.startsWith('--body-file'))) return false;
     return isKnownCommand(first) && filters.every(isKnownFilter);

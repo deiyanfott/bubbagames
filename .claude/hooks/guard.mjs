@@ -198,7 +198,7 @@ const DOCKER_ALLOWED = [
 ];
 
 // The settings approve `git diff` and `git log` with any option. Git also takes a shorter spelling of
-// `--output`. `--out` is the shortest that works, because `--ou` could also be `--ours`.
+// `--output`. For these two `--out` is the shortest, because `--ou` could also be `--ours`.
 function writesGitOutput(cmd) {
   return simpleCommands(cmd).some(
     (words) =>
@@ -292,7 +292,7 @@ if (tool === 'Bash') {
   }
 
   // curl needs no `https://`, so the host list below can't see every form.
-  if (FETCH_TOOLS.test(withoutQuoting(cmd)) && LIVE_SITE.test(withoutQuoting(cmd)))
+  if ([cmd, withoutQuoting(cmd)].some((text) => FETCH_TOOLS.test(text) && LIVE_SITE.test(text)))
     block('agents never contact the live site, not even to read its headers.');
 
   const hosts = hostsIn(cmd);

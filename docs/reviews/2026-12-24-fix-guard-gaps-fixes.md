@@ -283,3 +283,19 @@ user approved these answers on 2026-12-24.
 | 5   | low      | `$'...'` and `${...}` can hide `git --output` or a secret file in the sandbox  | Stated in ADR 0004                                                                       |
 | 6   | low      | Quotes in the live site's address got past the guard                           | Fixed                                                                                    |
 | 7   | low      | A very long command could slow the guard down                                  | Fixed. Over 50,000 characters is blocked                                                 |
+
+## Third security check (at b86ed3f)
+
+Verdict FAIL, with 1 high and 3 low findings. The seven above were closed. The user approved these
+answers on 2026-12-24, and the push without another review round if the new test finds no difference.
+
+| #   | Severity | Finding                                                                                                          | Answer                                                    |
+| --- | -------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 1   | high     | `trim()` removed a carriage return that the shell keeps, so another file than the checked one could be published | Fixed. Only spaces, tabs and line breaks are removed      |
+| 2   | low      | Removing quotes could join `curl` to the letters before it                                                       | Fixed. The text is checked with and without quotes        |
+| 3   | low      | ADR 0004 called the gap for swapping the PR text file short                                                      | Corrected. It lasts until a permission prompt is answered |
+| 4   | low      | The comment on the shortest spelling of the output option was too broad                                          | Corrected                                                 |
+
+A new test compares how the check, bash and zsh read thousands of odd lines. It finds the holes of the
+second and third checks when they are put back. It also found a new one: zsh reads `''=ls` as the path of
+a program. That is fixed too (user, 2026-12-24).

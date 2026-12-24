@@ -119,5 +119,10 @@ with a pattern, and a secret file or `git --output` in or after a `$'...'` or `$
 **What is left outside the sandbox:** git runs the programs that its own config and hooks name. The
 sandbox refuses to change this repo's config and hooks, or to add a `commondir` file that points to
 others (checked 2026-12-24). Another folder has its own. `git worktree add` can write to any new folder.
-The PR text file is checked just before the line runs, so a swap right after that is not seen. It is
-allowed only in the first command of a line, which keeps that gap short.
+The PR text file is checked once, before a permission prompt opens. A swap after that is not seen, so
+the gap lasts until the prompt is answered. The file is allowed only in the first command of a line, so
+a slow command can't make the gap longer.
+
+**How this is tested.** Every serious hole found in the second version of this check, and in the first
+form of the grammar, came from reading a line in another way than the shell. `hooks.test.mjs` makes
+thousands of odd lines and compares the words the check reads with what bash and zsh pass on.

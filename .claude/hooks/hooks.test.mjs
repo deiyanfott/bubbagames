@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as prettier from 'prettier';
+import { readPipelines } from './outside-sandbox.mjs';
 import { MAX_CHARS, summarise } from './session-start.mjs';
 import { TAIL_LINES, trimmedCommand } from './trim-output.mjs';
 
@@ -246,6 +247,10 @@ const blocked = [
   ['the live game with wget', bash('wget -q bubbagames.deiyanfott.workers.dev')],
   ['the live game in capitals', bash('curl -sI BUBBAGAMES.deiyanfott.workers.dev')],
   ['the live game with quotes in its name', bash("curl bubbagames.deiyanfott''.workers.dev")],
+  [
+    'the live game where removing a quote hides curl',
+    bash("env -S'curl bubbagames.deiyanfott.workers.dev'"),
+  ],
   ['a command too long to check', bash(`echo ${'a'.repeat(60_000)}`)],
   [
     'the live game behind a local user name',
@@ -430,12 +435,17 @@ const blockedOutsideSandbox = [
   'git push origin 1>/dev/null',
   'git push origin 1> /dev/null',
   'gh pr create --title --repo=o/r',
+  // The shell keeps these characters as part of the file's name.
+  ...['\r', '\f', '\v', '\u00a0', '\ufeff'].map(
+    (end) => `gh pr create --title x --body-file ${scratchpad}/body.md${end}`,
+  ),
   // The file is checked before the line starts, so it could be swapped during the first command.
   `gh pr checks 4 --watch; gh pr create --title x --body-file ${scratchpad}/body.md`,
   `git fetch && gh pr edit 4 --body-file=${scratchpad}/body.md`,
   // Read as a redirect and then a word, these two would name a pull request and a title.
   'gh pr view 2>&1x',
   'gh pr create --title =node',
+  "gh pr create --title ''=node",
   'git fetch <notes.txt',
   'git fetch; tail notes.txt',
   'git fetch | sort -o x',
@@ -476,6 +486,7 @@ const blockedOutsideSandbox = [
 
 const allowedOutsideSandbox = [
   'git fetch',
+  ' \tgit fetch origin \n',
   'git fetch origin --prune 2>&1 | tail -5',
   'git fetch --quiet origin main; git fetch origin && git fetch || git fetch',
   'git fetch >/dev/null',
@@ -508,6 +519,113 @@ for (const command of blockedOutsideSandbox) {
 for (const command of allowedOutsideSandbox) {
   test(`guard allows outside the sandbox: ${JSON.stringify(command)}`, () => {
     assert.equal(runOutsideSandbox(command).status, 0);
+  });
+}
+
+// Every serious hole found in outside-sandbox.mjs so far came from reading a line in another way than the
+// shell does. So this makes thousands of odd lines, and whenever the hook accepts one, compares its
+// words with what the shell passes on.
+const LINE_PARTS = {
+  plain: ['fetch', 'origin', 'x', '5', '-n', '--title', '--a=b', 'a/b.md', "'a b'", '"c;d"', "''"],
+  tight: ['"e\'f"', `'g"h'`, '"i|j"', "'$k'", "'l`m'", '2', '1', ',', ':', '@', '+', '=', '"!n"'],
+  joins: [' && ', ' || ', ' ; ', ';', '&&', '||', ' | ', '|'],
+  redirects: ['2>&1', '>/dev/null', '2>/dev/null', '> /dev/null', '1>/dev/null', '>&1'],
+  odd: [
+    '\r',
+    '\f',
+    '\v',
+    '\u00a0',
+    '\ufeff',
+    '\u2003',
+    '\t',
+    '\n',
+    '\\',
+    '$x',
+    "$'o'",
+    '#',
+    '{p,q}',
+  ].concat(['*', '?', '~', '=git', '&', '!', '(', ')', '<', '^', '%', '[r]', '"', "'", '`']),
+};
+const PROGRAMS = ['git', 'gh', 'head', 'tail', 'grep'];
+
+/** Random lines that are the same on every run, so that a failure can be repeated. */
+function oddLines(count) {
+  let state = 20261224;
+  const below = (n) => {
+    // The "minimal standard" generator of Park and Miller.
+    state = (state * 48271) % 2147483647;
+    return state % n;
+  };
+  const pick = (list) => list[below(list.length)];
+  const part = () => {
+    const roll = below(100);
+    if (roll < 45) return ` ${pick(LINE_PARTS.plain)}`;
+    if (roll < 65) return pick(LINE_PARTS.tight);
+    if (roll < 75) return pick(LINE_PARTS.joins) + pick(PROGRAMS);
+    if (roll < 90) return pick(['', ' ', ' ']) + pick(LINE_PARTS.redirects) + pick(['', ' ', ' ']);
+    return pick(LINE_PARTS.odd);
+  };
+  return Array.from({ length: count }, () => {
+    const parts = Array.from({ length: 1 + below(6) }, part);
+    return pick(PROGRAMS) + parts.join('') + (below(8) === 0 ? pick(LINE_PARTS.odd) : '');
+  });
+}
+
+/** The commands the hook sees in a line, without those the shell skips after a `||`. */
+function commandsRead(line) {
+  const pipelines = readPipelines(line);
+  // Another program is never allowed, and the shell here has stand-ins for these only.
+  if (!pipelines?.every((p) => p.commands.every(([program]) => PROGRAMS.includes(program))))
+    return null;
+  return pipelines.filter((p) => p.join !== '||').flatMap((p) => p.commands);
+}
+
+/** Runs each line in a real shell, where every program only writes down its arguments. */
+function commandsRun(shell, lines) {
+  const standIns = PROGRAMS.map((p) => `${p}() { note ${p} "$@"; }`).join('\n');
+  const script = `
+    note() { printf '%s\\0' "$n" "$#" "$@" >> "$NOTES"; }
+    ${standIns}
+    n=-1
+    for line in "$@"; do n=$((n+1)); ( eval "$line" ) </dev/null >/dev/null 2>&1; done`;
+  return inTempDir((dir) => {
+    const notes = join(dir, 'notes');
+    mkdirSync(join(dir, 'empty'));
+    writeFileSync(notes, '');
+    // No real program can start, and a stray file would land in the throwaway folder.
+    const options = { cwd: join(dir, 'empty'), env: { PATH: '/nonexistent', NOTES: notes } };
+    const file = spawnSync('which', [shell], { encoding: 'utf8' }).stdout.trim();
+    const args = shell === 'zsh' ? ['-f', '-c'] : ['--norc', '-c'];
+    spawnSync(file, [...args, script, shell, ...lines], options);
+
+    const found = lines.map(() => []);
+    const values = readFileSync(notes, 'utf8').split('\0').slice(0, -1);
+    while (values.length > 0) {
+      const [n, count] = values.splice(0, 2).map(Number);
+      found[n].push(values.splice(0, count));
+    }
+    return found;
+  });
+}
+
+// The parts of a pipeline run at the same time, so their order doesn't count.
+const inOrder = (commands) => commands.map((words) => JSON.stringify(words)).sort();
+
+for (const shell of ['bash', 'zsh']) {
+  const skip = spawnSync(shell, ['-c', 'true']).status === 0 ? false : `${shell} is not installed`;
+
+  test(`outside-sandbox reads a line as ${shell} does`, { skip }, () => {
+    const lines = oddLines(6_000).filter((line) => commandsRead(line));
+    // Fewer would mean that the lines are too odd to test anything.
+    assert.ok(lines.length > 1500, `only ${lines.length} lines were accepted`);
+
+    const run = commandsRun(shell, lines);
+
+    const differences = lines.flatMap((line, i) => {
+      const [read, ran] = [inOrder(commandsRead(line)), inOrder(run[i])];
+      return read.join() === ran.join() ? [] : [{ line, read, ran }];
+    });
+    assert.deepEqual(differences.slice(0, 5), []);
   });
 }
 

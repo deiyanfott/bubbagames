@@ -31,7 +31,9 @@ guard.
 - [x] `/review`: three passes, 40 findings. 34 are fixed in steps W1 to W6, 1 is for later and 4 won't
       be fixed. The user chose the short list (2026-12-24):
       docs/reviews/2026-12-24-fix-guard-gaps-fixes.md
-- [ ] A second security review of W1 to W3, green CI on the last commit, and the merge
+- [x] Two more security checks: 11 findings, all answered in the same file. A new test compares how the
+      guard, bash and zsh read a line
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
