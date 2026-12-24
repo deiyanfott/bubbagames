@@ -777,7 +777,7 @@ export class GameScene extends Phaser.Scene {
       undefined,
       (e) => enemySolid(e) && e instanceof Enemy && (e.body?.velocity.y ?? 0) >= 0,
     );
-    // Seals block the way unless the pink power-up is active.
+    // Blockers such as seals stop the hero, except with pink or rainbow or during the Ant's burrow.
     this.physics.add.collider(
       p,
       this.enemies,

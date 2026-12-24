@@ -8,11 +8,11 @@ in #42, hero select before every attempt at King Karrot in #44, held key fixes i
 beside the game in #49.
 **On `main`** (at 621601a): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
-journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
+journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
 Claude hooks that work in zsh (#50), and reviews that fit the change (ADR 0004, amendment, #51).
-**This phase:** docs and comments that match the code, on `docs/match-the-code`. Built, not reviewed
-yet.
+**This phase:** docs and comments that match the code, on `docs/match-the-code`. Built and
+reviewed. `/spec-sync` and the merge are still open.
 
 ## Docs and comments that match the code (`docs/match-the-code`)
 
@@ -22,8 +22,10 @@ in two hero descriptions.
 - [x] Spec: rainbow passes through blockers, which art map select keeps, and the drop odds of enemies
 - [x] README, `codebase-overview` and the comments in `src/` and `vitest.config.ts`
 - [x] Santa and Mermaid descriptions, in the user's choice of wording
-- [x] `*.pem`, `*.key` and `*.p8` in `.gitignore`
-- [ ] `/review`, the full journeys and the PR
+- [x] Key files and `.dev.vars` in `.gitignore`
+- [x] `/review`: five passes and 12 low findings. 5 are fixed, 5 are for later and 2 are rejected
+      (user, 2026-12-24). The findings and decisions are in the text of PR #52
+- [ ] The full journeys on the last commit, `/spec-sync` and the merge
 
 ## Open items
 
@@ -40,6 +42,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       review, tests #3). In the same PR, the comment on `JUMP_UNDER_PANEL` in `diag.spec.ts` says
       the panel covers the point in both orientations, not that it is near the top left (PR #47
       review, code #11).
+- [ ] In the test-only PR above: a journey where rainbow lets a hero through a blocker, beside the
+      pink one in `candy.spec.ts`, and `expectArt(page, bgKeys('desert'))` in the CONTINUE and Game
+      Over journeys of `map-select.spec.ts` (PR #52 review, tests #1, #2).
 - [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one
       journey in a normal world (PR #42 review, tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and
@@ -75,7 +80,7 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       `branchLanded` (PR #32 review, perf #2, #3).
 - [ ] A `refactor` PR: heal kinds are checked twice and some casts have no reason beside them
       (PR #42 review, code #5, #6). Move the enemy drop and puzzle reward rolls out of the
-      scene into one pure function, tested for every map (tests #9).
+      scene into one pure function, tested for every map (tests #9, and PR #52 review, tests #3).
 - [ ] A freshly spawned walking reindeer logs `state: 'idle'`, not `'walk'`, on its first
       pit-edge turn, because `idle` also runs the walk branch. The turn itself is right. Set
       `walk` at spawn or log the walk branch as `walk` (found while writing P5 of PR #39,
@@ -88,6 +93,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       with `log.on('info')` (PR #18 review).
 - [ ] Add `log.tail(n)` so the `?diag=1` panel stops copying all 400 entries every 500 ms (PR
       #18 review).
+- [ ] `checkPinkEnd` in GameScene logs a hero left inside a blocker only when pink ends. Rainbow
+      passes through blockers too, so log it there as well, and add it to the log points in the spec
+      (PR #52 review, code #2).
 - [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect
       (PR #8 re-review).
 - [ ] Run spec sync on `main` once, after the PR of this phase, to confirm
@@ -115,6 +123,9 @@ Reasons for the timing: ADR 0011, third amendment, The other items.
 - [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy
       and forest journeys on slow frames, with `E2E_FRAME_MS=66` and not `E2E_CPU_THROTTLE`,
       which barely changes the frame time (PR #39 review, tests #9).
+- [ ] Shard 4 took 12m56s on PR #52 (run 51479222815), over the 12 minute mark in ADR 0011. If the
+      next full run is over it too, ask the user about a fifth shard. Add both runs to the ADR's table
+      (PR #52 review, perf #1).
 - [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
       as passing. Until then, don't merge a commit whose run was force cancelled before a new run
       is green (PR #48 review, sec #3).
