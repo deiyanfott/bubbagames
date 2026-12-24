@@ -375,6 +375,25 @@ export async function waitFrames(page: Page, frames = 10) {
   );
 }
 
+/** The average real time between two frames, in milliseconds, measured over `frames` frames. */
+export async function averageFrameMs(page: Page, frames = 30): Promise<number> {
+  return page.evaluate(
+    (count) =>
+      new Promise<number>((resolve) => {
+        const { loop } = window.__game;
+        const startFrame = loop.frame;
+        const startMs = performance.now();
+        const check = () => {
+          const drawn = loop.frame - startFrame;
+          if (drawn >= count) resolve((performance.now() - startMs) / drawn);
+          else requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      }),
+    frames,
+  );
+}
+
 /**
  * Waits until the game has run for `ms` more milliseconds of its own clock and drawn at least
  * `minFrames` frames. Use it when the rule under test works on time (a log written at most every
@@ -642,7 +661,7 @@ export async function waitForMap(page: Page, map: string) {
  * A slow-down setting from the environment, or undefined when it is unset. A value that isn't a
  * number of 1 or more throws, because skipping it would give a green run at full speed.
  */
-function slowDownSetting(name: 'E2E_FRAME_MS' | 'E2E_CPU_THROTTLE'): number | undefined {
+export function slowDownSetting(name: 'E2E_FRAME_MS' | 'E2E_CPU_THROTTLE'): number | undefined {
   const raw = process.env[name];
   if (raw === undefined) return undefined;
   const value = Number(raw);

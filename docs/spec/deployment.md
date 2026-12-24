@@ -39,12 +39,15 @@ They compare the whole CSP, so a change to it needs a change there too.
 
 ## Continuous integration
 
-GitHub Actions runs three workflows. `CI` (`.github/workflows/ci.yml`) runs when a pull request is
+GitHub Actions runs four workflows. `CI` (`.github/workflows/ci.yml`) runs when a pull request is
 opened, pushed to or reopened, and on every push to `main`. `PR title`
 (`.github/workflows/pr-title.yml`) runs on the same pull request events plus `edited`.
 `TypeScript 7 watch` (`.github/workflows/typescript-7-watch.yml`) runs weekly or by hand (ADR 0006).
+`Slow frames` (`.github/workflows/slow-frames.yml`) runs every night, by hand, and on a pull request
+that changes its own file.
 Actions are pinned to commit SHAs and Dependabot keeps them current. A newer push to the same branch
-cancels the older run. `CI` and `PR title` use separate concurrency groups, so one never cancels the
+cancels the older run. `CI`, `PR title` and `Slow frames` use separate concurrency groups, so one
+never cancels another. On `main`, a `Slow frames` run by hand and the nightly one do cancel each
 other.
 
 | Job                  | Runs                                                                                                                                                                                                                                                                                                                          | Limit  |
@@ -54,6 +57,12 @@ other.
 | `e2e-shard` (1 to 4) | A share of the Playwright journeys each (`--shard`, weighted to take about the same time), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                                                     | 20 min |
 | `e2e`                | Gate. Runs even when the run is cancelled (a forced cancel may skip it). Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                                                                    | 5 min  |
 | `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI)                                                                  | 2 min  |
+
+`Slow frames` runs the candy and forest journeys, touch ones included, with `E2E_FRAME_MS=66` (at most
+about 15 frames a second), no retries and a 30 minute limit. It isn't a required check. One journey
+fails when the frames aren't slowed as asked. The job also fails, before any journey, when
+`E2E_FRAME_MS` is missing or below 66. When a journey fails, the report is kept for 7 days as
+`slow-frames-report` (ADR 0011, fourth amendment).
 
 The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
@@ -113,7 +122,7 @@ actionlint and shellcheck are release binaries at exact versions, checked agains
 `ci.yml` before they are unpacked. Dependabot doesn't update them, so a new version is a change by
 hand.
 
-Artifacts: `blob-report-1` to `blob-report-4` for one day on every run that isn't cancelled, and
+`CI` artifacts: `blob-report-1` to `blob-report-4` for one day on every run that isn't cancelled, and
 the merged `playwright-report` for seven days when a shard failed. A cancelled run has no merged
 report, and a shard that hits its time limit may not leave one either.
 
