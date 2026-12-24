@@ -9,7 +9,8 @@ shards and their extra CI minutes on 2026-12-17. Amended the same day to shard b
 since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). Amended again on
 2026-12-21 (second amendment, accepted) by the user's request that a docs-only push to a PR
 doesn't rerun the journeys. A third amendment (2026-12-23) balances the shards by time and
-closes the gap in the gate for a normal cancel. See the amendments and notes at the end.
+closes the gap in the gate for a normal cancel. A fourth (2026-12-24) adds a nightly run on slow
+frames. See the amendments and notes at the end.
 
 ## Context
 
@@ -927,7 +928,7 @@ actionlint also passes the workflows' `run:` blocks to shellcheck.
 | Two old comments in `ci.yml`              | This PR             | The same lines change                                                                                                                                                                                             |
 | Job `check` in `typescript-7-watch.yml`   | This PR             | Renamed to `watch`. No rule needs its name                                                                                                                                                                        |
 | Per-PR coverage check                     | Closed              | `vitest.config.ts` asks for 100% on every file it counts, new ones included, so the 90% and 85% for new code are already met. Scenes and art aren't gated by that table. Reopen it if a threshold is ever lowered |
-| Slow-frame job                            | Own PR              | After `test/journey-gaps`, which makes every spec but `production` honour `E2E_FRAME_MS`. It should use that and not `E2E_CPU_THROTTLE`, which barely changes the frame time (`tests/e2e/helpers.ts`)             |
+| Slow-frame job                            | Own PR              | Done in `ci/slow-frames`, see the fourth amendment                                                                                                                                                                |
 | Headers missing from `production.spec.ts` | `test/journey-gaps` | Done there. A test change with its own review, not CI                                                                                                                                                             |
 | pnpm major                                | Own PR              | Changes the lockfile, the Dockerfile and what Cloudflare builds with                                                                                                                                              |
 | `_headers` on a 404                       | Own docs change     | Cloudflare's headers page for Workers static assets doesn't say (checked 2026-12-23), so it stays open. It has nothing to do with CI                                                                              |
@@ -1058,3 +1059,21 @@ can't rule out the cuts. Neither passed 12 minutes, so the rule doesn't ask for 
 
 A slow runner can still push a shard past 12 minutes. Two in a row with these weights is the point
 to ask the user about a fifth shard.
+
+## Amendment 2026-12-24 (fourth): a nightly run on slow frames
+
+Some journeys passed at 60 frames a second and failed on a slow runner. `E2E_FRAME_MS` shows that by
+hand, but nothing ran it regularly.
+
+- **Own workflow, `slow-frames.yml`.** The shards stay as they are, and a red night never blocks a
+  merge. Running it on every PR was rejected, because it would add a slow job to each one.
+- **Every night and by hand.** Runners are free for a public repo. GitHub turns off a schedule after
+  60 days without activity in the repo, and then it has to be turned on again by hand.
+- **Also on a PR that changes the workflow file.** GitHub starts a workflow by hand only once it is on
+  `main`, so without this a change to it couldn't be tried first.
+- **`candy` and `forest`, with their touch specs.** They have the most timed hazards and boss moves.
+- **`E2E_FRAME_MS=66`, not `E2E_CPU_THROTTLE`,** which barely changes the frame time. The 66 ms are
+  added to the runner's own frame time, so frames on CI are slower than 15 a second.
+- **No retries.** A journey that passes only sometimes on slow frames is what the job looks for.
+- **One journey measures the frame time** and fails below `E2E_FRAME_MS`, so the job can't pass at full
+  speed. It is skipped in `CI`, where the variable is unset.

@@ -1,0 +1,55 @@
+name: Slow frames
+
+# Runs the candy and forest journeys with every game frame held up for 66 ms (at most about 15 frames
+# a second), to find journeys and rules of play that only work at a fast frame rate. It is not a
+# required check, so it never blocks a merge. See docs/decisions/0011-parallel-ci-tests.md, fourth
+# amendment.
+on:
+  schedule:
+    - cron: '43 15 * * *' # 15:43 UTC, the middle of the night in Victoria
+  workflow_dispatch:
+  # Only so that a change to this file is tried before it reaches main.
+  pull_request:
+    paths: ['.github/workflows/slow-frames.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slow-frames-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  slow-frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # No --with-deps, for the reason given in ci.yml.
+      - run: pnpm exec playwright install chromium
+        timeout-minutes: 5
+      # The names also match touch-candy and touch-forest. No retries, because a journey that passes
+      # only sometimes on slow frames is what this job looks for. The global timeout is shorter than
+      # the job's, so Playwright still writes its report when the run is too slow.
+      - run: >-
+          pnpm test:e2e candy.spec.ts forest.spec.ts --retries=0 --reporter=list,html
+          --global-timeout=1320000
+        env:
+          # Not E2E_CPU_THROTTLE, which barely changes the frame time (tests/e2e/helpers.ts).
+          E2E_FRAME_MS: '66'
+      - name: Keep the report when a journey fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slow-frames-report
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore

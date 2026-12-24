@@ -11,6 +11,7 @@ import { GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
+  averageFrameMs,
   BOSS_CYCLE_WAIT_MS,
   bgKeys,
   clearStorage,
@@ -26,6 +27,7 @@ import {
   SCENE_WAIT_MS,
   seedSaveV2,
   setRunState,
+  slowDownSetting,
   startWorld,
   storedSaveV2,
   waitForScene,
@@ -1045,4 +1047,16 @@ test('the Baboon King returns to map select, and Sugarplum Peaks starts with onl
     drawn: await worldTextureCount(page, 'candy'),
     removed: menuTextures,
   });
+});
+
+// Guards the slow-frame job (.github/workflows/slow-frames.yml). If the slow-down stopped working,
+// every other journey would pass there at full speed and the job would prove nothing.
+test('each frame takes at least as long as E2E_FRAME_MS asks', async ({ page }) => {
+  const frameMs = slowDownSetting('E2E_FRAME_MS');
+  test.skip(frameMs === undefined, 'E2E_FRAME_MS is not set');
+
+  await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+
+  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(frameMs ?? Infinity);
 });
