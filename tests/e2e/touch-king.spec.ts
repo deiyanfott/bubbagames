@@ -4,7 +4,7 @@
 // attacks and the jump are real touches.
 import type { Page } from '@playwright/test';
 import { CHARACTERS, GROUND_Y, W } from '../../src/constants';
-import { TAP_MIN } from '../../src/touch';
+import { MENU_BUTTON, MENU_REACH, TAP_MIN } from '../../src/touch';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
@@ -13,11 +13,14 @@ import {
   gameSnapshot,
   heroCard,
   openTouchGame,
+  recordSpeech,
+  spokenLines,
   SCENE_WAIT_MS,
   storedSaveV2,
   tapTargetProblems,
   textAt,
   titleRow,
+  waitForLine,
   waitForScene,
   waitFrames,
 } from './helpers';
@@ -96,6 +99,29 @@ test('a minion phase is played with the pads', async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { __hp: number }).__hp)).toBe(
     start.data?.hp,
   );
+});
+
+test('a line he says stays clear of the HUD and the touch controls', async ({ page }) => {
+  await openArena(page);
+  await recordSpeech(page);
+
+  await waitForLine(page);
+
+  const [line] = await spokenLines(page);
+  const hudBottom = await page.evaluate(() => {
+    const texts = Object.values(scene().hudText) as unknown as {
+      text: string;
+      visible: boolean;
+      getBounds: () => { bottom: number };
+    }[];
+    return Math.max(...texts.filter((t) => t.visible && t.text).map((t) => t.getBounds().bottom));
+  });
+  expect(line.moves).toEqual(['volley']);
+  expect(line.top).toBeGreaterThan(Math.max(hudBottom, MENU_BUTTON.y + MENU_BUTTON.r + MENU_REACH));
+  // The highest control below is the attack pad. The joystick's ring reaches y 352.
+  expect(line.bottom).toBeLessThan(352);
+  expect(line.left).toBeGreaterThanOrEqual(0);
+  expect(line.right).toBeLessThanOrEqual(W);
 });
 
 test.describe('hero select before the fight', () => {

@@ -21,6 +21,7 @@ import {
   shotCount,
   type PastBoss,
 } from './king';
+import { BOSS_SPEECH, BossSpeech, LINE_MS, linePlace } from './speech';
 import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
@@ -332,9 +333,14 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   private cancels = 0;
   private landedAt = 0;
   private shield?: Phaser.GameObjects.Image;
-  /** Made once with the boss and used again for each line, because drawing a new Text is slow. */
-  private readonly speech: Phaser.GameObjects.Text;
-  private speechTimer?: Phaser.Time.TimerEvent;
+  /**
+   * Made once with the boss and used again for each line, because drawing a new Text is slow. A mini
+   * boss has none, except the Nutcracker for his shout.
+   */
+  private readonly speech?: Phaser.GameObjects.Text;
+  private speechEndsAt = 0;
+  /** Picks his random lines. A mini boss and the Nutcracker say none. */
+  private readonly lines?: BossSpeech;
 
   constructor(scene: GameScene, kind: BossKind, hp: number, miniAt?: number) {
     const mini = miniAt !== undefined;
@@ -360,7 +366,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(4);
     this.stateAt = scene.time.now;
     this.stepMeter = new StepMeter(scene.physicsSteps);
-    this.speech = scene.bossSpeech();
+    const plan = mini ? undefined : BOSS_SPEECH[kind];
+    if (plan) this.lines = new BossSpeech(plan, this.stateAt);
+    if (plan || kind === 'nutcracker') this.speech = scene.bossSpeech(plan ? 'line' : 'warning');
     // He starts under the soil, where nothing can touch him.
     if (kind === 'karrot') {
       b.enable = false;
@@ -373,24 +381,41 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.next(this.scene.time.now);
   }
 
-  /** Shows a line of speech above the boss for `ms`. Art only. */
-  private say(text: string, ms: number) {
-    this.speechTimer?.remove();
+  /** Shows speech above the boss for `ms` from `t`. Art only. */
+  private say(text: string, ms: number, t: number) {
     this.speech
-      .setText(text)
+      ?.setText(text)
       .setPosition(this.x, this.y - SPEECH_RISE_PX)
       .setVisible(true);
-    this.speechTimer = this.scene.time.delayedCall(ms, () => {
-      this.speech.setVisible(false);
-    });
+    this.speechEndsAt = t + ms;
+  }
+
+  private endSpeech() {
+    if (this.speech?.visible) this.speech.setVisible(false);
+  }
+
+  /** Ends speech that is over. A random line follows him, and a stun cuts it. */
+  private updateSpeech(t: number) {
+    if (!this.speech?.visible) return;
+    if (t >= this.speechEndsAt || (this.lines && t < this.stunnedUntil)) this.endSpeech();
+    else if (this.lines) this.placeLine(this.speech);
+  }
+
+  private placeLine(speech: Phaser.GameObjects.Text) {
+    const at = linePlace(this.x, this.y - SPEECH_RISE_PX, speech.width, W);
+    speech.setPosition(at.x, at.y);
+  }
+
+  /** Stops a random line and keeps him quiet a while, when the hero loses a life. */
+  hushLines() {
+    if (!this.lines) return;
+    this.endSpeech();
+    this.lines.hold(this.scene.time.now);
   }
 
   override destroy(fromScene?: boolean) {
-    // A scene that shuts down destroys the text and the timer itself.
-    if (!fromScene) {
-      this.speechTimer?.remove();
-      this.speech.destroy();
-    }
+    // A scene that shuts down destroys the text itself.
+    if (!fromScene) this.speech?.destroy();
     super.destroy(fromScene);
   }
 
@@ -417,6 +442,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       () => this.active && this.clearTint().setTintMode(Phaser.TintModes.MULTIPLY),
     );
     if (this.hp <= 0) {
+      // He stays on screen a while after his defeat, but has nothing more to say.
+      this.endSpeech();
       // A bark cut short by the defeat still logs its end.
       closeOpenMove(this.state === 'bark' && this.step === 1, () => {
         this.game2.barkPush('end');
@@ -479,6 +506,11 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         mini: this.mini,
       });
     }
+    this.endSpeech();
+    const line = this.lines?.onMove(move, t);
+    if (line === undefined || !this.speech) return;
+    this.say(line, LINE_MS, t);
+    this.placeLine(this.speech);
   }
 
   /**
@@ -515,6 +547,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       b.setVelocity(0, 0);
       return;
     }
+    this.updateSpeech(t);
     // Before the stun check, so a hero's special can't freeze his rise halfway.
     if (this.bossKind === 'karrot' && this.state === 'intro') {
       this.rise(age / RISE_MS);
@@ -1062,7 +1095,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       this.step = 1;
       this.dir = this.x > W / 2 ? -1 : 1;
       b.setVelocityX(0);
-      this.say(SHOUT, RUN_SHOUT_MS);
+      this.say(SHOUT, RUN_SHOUT_MS, this.stateAt);
     }
     if (this.step === 1) {
       // The crouch is a shudder, as the Evil Pirate Queen's dash warning is.

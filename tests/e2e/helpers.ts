@@ -648,6 +648,70 @@ export async function defeatBoss(page: Page) {
   });
 }
 
+/** One line a boss spoke: every move it showed in, and the box that holds it in every frame. */
+export interface SpokenLine {
+  text: string;
+  moves: string[];
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  /** True once it has gone from the screen. */
+  over: boolean;
+}
+
+/** Records everything the world boss, or King Karrot, says from now on. Checked on every frame. */
+export async function recordSpeech(page: Page) {
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      events: { on: (event: string, fn: () => void) => void };
+      boss: {
+        state: string;
+        speech: {
+          text: string;
+          visible: boolean;
+          active: boolean;
+          getBounds: () => { left: number; right: number; top: number; bottom: number };
+        };
+      };
+    };
+    const spoken: SpokenLine[] = [];
+    (window as unknown as { __spoken: SpokenLine[] }).__spoken = spoken;
+    g.events.on('postupdate', () => {
+      const { state, speech } = g.boss;
+      let line = spoken.at(-1);
+      if (!speech.active || !speech.visible) {
+        if (line) line.over = true;
+        return;
+      }
+      const { left, right, top, bottom } = speech.getBounds();
+      if (!line || line.over) {
+        line = { text: speech.text, moves: [], left, right, top, bottom, over: false };
+        spoken.push(line);
+      }
+      if (!line.moves.includes(state)) line.moves.push(state);
+      line.left = Math.min(line.left, left);
+      line.right = Math.max(line.right, right);
+      line.top = Math.min(line.top, top);
+      line.bottom = Math.max(line.bottom, bottom);
+    });
+  });
+}
+
+/** What `recordSpeech` has recorded so far. */
+export async function spokenLines(page: Page): Promise<SpokenLine[]> {
+  return page.evaluate(() => (window as unknown as { __spoken: SpokenLine[] }).__spoken);
+}
+
+/** Waits until a line has come and gone. */
+export async function waitForLine(page: Page) {
+  await page.waitForFunction(
+    () => (window as unknown as { __spoken: SpokenLine[] }).__spoken.some((l) => l.over),
+    undefined,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+}
+
 /** Waits until the Game scene is on the given map. */
 export async function waitForMap(page: Page, map: string) {
   await page.waitForFunction(

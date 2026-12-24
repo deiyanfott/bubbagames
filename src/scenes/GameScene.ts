@@ -1123,12 +1123,17 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** The hidden text a boss shows its speech with, such as the Nutcracker's "CAN'T CATCH ME!". */
-  bossSpeech() {
+  /**
+   * The hidden text a boss speaks with. A warning, such as the Nutcracker's "CAN'T CATCH ME!", is
+   * yellow and in front. A random line is white and behind the hero (5), shots and warning marks, so
+   * it never covers what the player has to see.
+   */
+  bossSpeech(use: 'warning' | 'line') {
+    const isWarning = use === 'warning';
     return this.add
-      .text(0, 0, '', this.textStyle(18, '#fee761'))
+      .text(0, 0, '', this.textStyle(18, isWarning ? '#fee761' : '#ffffff'))
       .setOrigin(0.5)
-      .setDepth(9)
+      .setDepth(isWarning ? 9 : 4.5)
       .setVisible(false);
   }
 
@@ -1877,6 +1882,7 @@ export class GameScene extends Phaser.Scene {
       });
     }
     sfx.lifeLost();
+    this.boss?.hushLines();
     const p = this.player;
     (p.body as Body).setVelocity(0, -500).setAllowGravity(true);
     (p.body as Body).checkCollision.none = true;

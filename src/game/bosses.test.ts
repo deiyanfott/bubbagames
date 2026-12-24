@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DIFFICULTIES } from '../constants';
+import { DIFFICULTIES, W } from '../constants';
 import { FRAME_MS, FakeFight } from '../test-support/fake-boss-host';
 import { KING_HP, MINI_HP, type PastBoss } from './king';
+import { BOSS_SPEECH, LINE_GAP_MS, LINE_MS } from './speech';
 
 // Phaser needs a browser. The boss tests run the real class against a stand-in.
 vi.mock('phaser', async () => ({
@@ -691,5 +692,150 @@ describe('mini bosses', () => {
     fight.run(1200);
 
     expect(fight.shots).toEqual([]);
+  });
+});
+
+describe('random boss lines', () => {
+  type Talker = keyof typeof BOSS_QUEUES;
+  const TALKERS = Object.keys(BOSS_SPEECH) as Talker[];
+
+  function fightWith(kind: Talker) {
+    const fight = new FakeFight(DIFFICULTIES.hard.enemySpeed);
+    const boss = new Boss(fight.host, kind, KING_HP);
+    const plan = BOSS_SPEECH[kind];
+    if (!plan) throw new Error(`${kind} has no lines`);
+    return { fight, boss, plan, speech: fight.speeches[0] };
+  }
+
+  /** The same, on the first frame of a line. */
+  function speaking(kind: Talker) {
+    const all = fightWith(kind);
+    all.fight.runUntil(() => all.speech.visible);
+    return all;
+  }
+
+  it.each(TALKERS)('%s says his own lines, only on his speaking move', (kind) => {
+    const { fight, boss, plan, speech } = fightWith(kind);
+    const said: { text: string; at: number }[] = [];
+    let wasVisible = false;
+
+    for (let i = 0; i < 40_000 / FRAME_MS; i++) {
+      fight.frame();
+      if (speech.visible) {
+        expect(boss.state).toBe(plan.move);
+        expect(fight.now - boss.stateAt).toBeLessThan(LINE_MS);
+        expect(speech.x - speech.width / 2).toBeGreaterThanOrEqual(8);
+        expect(speech.x + speech.width / 2).toBeLessThanOrEqual(W - 8);
+        expect(speech.y).toBeGreaterThanOrEqual(128);
+        if (!wasVisible) said.push({ text: speech.text, at: fight.now });
+      }
+      wasVisible = speech.visible;
+    }
+
+    expect(fight.speeches).toHaveLength(1);
+    expect(speech.use).toBe('line');
+    expect(said.length).toBeGreaterThanOrEqual(2);
+    said.forEach(({ text, at }, i) => {
+      expect(plan.lines).toContain(text);
+      if (i === 0) return;
+      expect(text).not.toBe(said[i - 1].text);
+      expect(at - said[i - 1].at).toBeGreaterThanOrEqual(LINE_GAP_MS - 0.01);
+    });
+  });
+
+  it('follows the boss while he moves', () => {
+    const { fight, boss, speech } = speaking('lavaboss');
+    const from = speech.x;
+
+    fight.run(500);
+
+    expect(speech.visible).toBe(true);
+    expect(speech.x).toBeLessThan(from);
+    expect(speech.x).toBe(boss.x);
+  });
+
+  it('holds the Baboon King back while the banner is up', () => {
+    const { fight, boss } = speaking('baboon');
+
+    expect(boss.state).toBe('toss');
+    expect(fight.now).toBeGreaterThan(2500);
+  });
+
+  it('ends a line at once when the boss is stunned, and it does not come back', () => {
+    const { fight, boss, speech } = speaking('stormking');
+
+    boss.stunnedUntil = fight.now + 200;
+    fight.frame();
+    expect(speech.visible).toBe(false);
+
+    fight.run(600);
+    expect(speech.visible).toBe(false);
+  });
+
+  it('ends a line at once when the boss is beaten', () => {
+    const { boss, speech } = speaking('queen');
+
+    boss.takeDamage(999);
+
+    expect(speech.visible).toBe(false);
+  });
+
+  it("ends King Karrot's line at once when a phase starts", () => {
+    const { boss, speech } = speaking('karrot');
+
+    boss.takeDamage(999);
+
+    expect(boss.state).toBe('call');
+    expect(speech.visible).toBe(false);
+  });
+
+  it('ends a line when the hero loses a life, and stays quiet for a whole gap', () => {
+    const { fight, boss, speech } = speaking('empress');
+
+    boss.hushLines();
+    const hushedAt = fight.now;
+    expect(speech.visible).toBe(false);
+    fight.runUntil(() => speech.visible);
+
+    expect(fight.now - hushedAt).toBeGreaterThanOrEqual(LINE_GAP_MS - 0.01);
+  });
+
+  it('takes the text away with the boss', () => {
+    const { boss, speech } = fightWith('lavaboss');
+
+    boss.destroy();
+
+    expect(speech.destroyed).toBe(true);
+  });
+
+  it.each(TALKERS.filter((k): k is PastBoss => k !== 'karrot'))(
+    'gives a mini %s nothing to say',
+    (kind) => {
+      const fight = new FakeFight(DIFFICULTIES.hard.enemySpeed);
+
+      new Boss(fight.host, kind, MINI_HP, 800).begin();
+      fight.run(5000);
+
+      expect(fight.speeches).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['world boss', undefined],
+    ['mini boss', 800],
+  ])('leaves the Nutcracker as a %s only his shout, for 900 ms of each run', (_case, miniAt) => {
+    const fight = new FakeFight(DIFFICULTIES.hard.enemySpeed);
+    const boss = new Boss(fight.host, 'nutcracker', KING_HP, miniAt);
+    if (miniAt !== undefined) boss.begin();
+    const [speech] = fight.speeches;
+
+    fight.runUntil(() => speech.visible);
+    const runAt = boss.stateAt;
+    expect([boss.state, speech.text, speech.use]).toEqual(['run', "CAN'T CATCH ME!", 'warning']);
+    boss.hushLines();
+    expect(speech.visible).toBe(true);
+    fight.runUntil(() => !speech.visible);
+
+    near(fight.now - runAt, 900);
   });
 });

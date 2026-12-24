@@ -98,6 +98,33 @@ Level guarantees, tested in `src/game/level.test.ts` for every released world an
 - Mossvine Wilds and Sugarplum Peaks interleave their feature types like the Cloud Palace, so each
   listed type appears at least once on every level.
 
+### Boss speech
+
+Five world bosses and King Karrot say a short random line now and then (user, 2026-12-24). It is for
+character only and never a warning. The lines live in `src/game/speech.ts`.
+
+| Boss               | Speaks on | Lines                                                                                                                                         |
+| ------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lava Monster       | `walk`    | "I RUN HOT TODAY", "MIND THE PUDDLES", "WHO BROUGHT THE ICE?", "MY BELLY IS BUBBLING", "I SNEEZE SPARKS"                                      |
+| Evil Pirate Queen  | `shoot`   | "MY HAT OUTRANKS YOU", "THIS SNOW IS MY LOOT", "YOU OWE ME A SHIP", "MY PARROT AIMS BETTER", "POLISH MY CANNONS"                              |
+| Storm King         | `drift`   | "MY CROWN CRACKLES", "FORECAST: ME", "YOU FORGOT A RAINCOAT", "I KEEP HAIL IN MY SOCKS", "CLOUDS BOW TO ME"                                   |
+| Driftlight Empress | `drift`   | "I GLOW, YOU SINK", "KEEP OFF MY TENTACLES", "THE TIDE WORKS FOR ME", "BOW, LITTLE BUBBLE", "MY GOWN STINGS"                                  |
+| Baboon King        | `toss`    | "THAT IS MY BRANCH", "WHO ATE MY FIGS?", "THE TREES VOTED FOR ME", "BRUSH MY MANE FIRST", "NO SHOES ON MY MOSS"                               |
+| King Karrot        | `volley`  | "I HAVE DEEP ROOTS", "YOU WOKE MY GARDEN", "BOW TO THE TOP LEAF", "NO RABBITS ALLOWED", "MY CAPE IS FRESH LETTUCE", "SOUP IS NOT ON THE MENU" |
+
+- A line can show when the speaking move starts, at least 6 s after the last one began. The same line
+  never comes twice in a row. The Baboon King's first line waits until 2500 ms into the fight, after
+  the banner.
+- It shows for up to 1600 ms, above the boss and moving with him, in white. It goes early when the
+  move ends, the boss is stunned or beaten, King Karrot starts a phase, or the hero loses a life.
+  After a lost life the boss stays quiet for 6 s.
+- It is drawn behind the hero, shots and warning marks, and stays clear of the HUD and the touch
+  controls.
+- Mini bosses say no random lines.
+- The Gingerbread Nutcracker has no random lines. His "CAN'T CATCH ME!" is the warning for his run,
+  in yellow, and his mini keeps it. A defeat ends it at once.
+- Lines are original, and none shortens a boss's name.
+
 ## Heroes
 
 The player keeps one hero from world to world. In the six worlds the gold power-up is the only way to
@@ -1034,6 +1061,9 @@ summons, and keeps two moves, in this order:
 The moves left out change the whole screen (wind, pull, bark, rain, drum, hail, erupt) or summon,
 which would stack too much on top of King Karrot. Its boss bar shows the world boss's full name
 with its own bar colour, under King Karrot's bar.
+
+Mini bosses say no random lines, and King Karrot says none while he calls one or is shielded (see
+Boss speech). The mini Gingerbread Nutcracker keeps his shout.
 
 ### Power-ups
 
