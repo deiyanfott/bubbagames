@@ -25,7 +25,9 @@ guard.
 - [x] Agents can no longer read the live site's headers with `curl` or `wget`
 - [x] The settings approve `pnpm` scripts without free arguments. `trim-output` approves file names
       after `test`, `test:coverage` and `lint`
-- [ ] The user decides on a hook that asks before a command runs outside the sandbox
+- [x] The guard asks the user before a command runs outside the sandbox, except the container
+      commands and everyday `git` and `gh` (user, 2026-12-24)
+- [ ] The user confirms that it prompts in auto mode
 - [ ] `/review`, green CI on the last commit, and the merge
 
 ## Open items
@@ -104,10 +106,7 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Claude setup and hooks
 
-- [ ] Try a hook that asks the user before a command runs outside the sandbox, except the container
-      commands, `git` and `gh`. It needs the user's yes and a check that it prompts in auto mode
-      (PR #47 review, sec #4). It would also cover what `trim-output` doesn't recognise, such as
-      `pnpm lint "src"` (PR #50 review, sec #3).
+Nothing open besides the phase above.
 
 ### CI and build
 

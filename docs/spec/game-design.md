@@ -676,7 +676,8 @@ evil elves, in turns), the enemies and both power-ups (pink confirmed 2026-12-19
 
 The `MapId` stays `'candy'` in code. It is never shown to players and changing it would touch the
 save validation for no gain. `MAP_NAMES.candy` is `'SUGARPLUM PEAKS'` and `MAP_TITLES.candy`
-`'Sugarplum Peaks'`.
+`'Sugarplum Peaks'`. No name that players see may contain "candy", because King (Candy Crush)
+registered CANDY as a trademark for video games.
 
 Sugarplum Peaks was built in its own PR (`feat/sugarplum-peaks`, merged as #39) after Mossvine
 Wilds. It comes after Mossvine Wilds in `MAP_ORDER`. Beating the Gingerbread Nutcracker led to

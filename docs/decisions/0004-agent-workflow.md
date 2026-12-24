@@ -97,5 +97,10 @@ all got past it (PR #42 review, sec #2, and PR #47 review, sec #3).
   `--output-file` overwrites one. `trim-output.mjs` approves file names after `test`,
   `test:coverage` and `lint`. Anything else goes through the normal permission check.
 
+- **Leaving the sandbox** (user, 2026-12-24). The guard asks the user before any command runs outside
+  it. The exceptions are the container commands, and everyday `git` and `gh` commands with nothing
+  after them but filters such as `tail`. An option that makes git run a program or write a file asks
+  too.
+
 The guard still can't see through variables (`d=docker; $d info`), encoded text or a script file.
 Known limits, above, still applies: the sandbox and the container are the backstop.

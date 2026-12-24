@@ -294,6 +294,58 @@ for (const [name, input] of allowed) {
   });
 }
 
+/** What the guard answers to a command that asks to leave the sandbox: 'ask', or nothing. */
+function sandboxAnswer(command) {
+  const input = bash(command);
+  input.tool_input.dangerouslyDisableSandbox = true;
+  const { status, stdout } = runHook('guard.mjs', input);
+  assert.equal(status, 0, command);
+  return stdout ? JSON.parse(stdout).hookSpecificOutput.permissionDecision : undefined;
+}
+
+test('guard asks the user before a command runs outside the sandbox', () => {
+  for (const command of [
+    'node x.mjs',
+    'pnpm lint "src"',
+    'git status; node x.mjs',
+    'git status | sh',
+    'PATH=. git status',
+    'git log > notes.txt',
+    'git log --output=notes.txt',
+    'git log $(node x.mjs)',
+    'git log "$(node x.mjs)"',
+    'git -c core.pager=./x log',
+    'git config core.pager ./x',
+    'git rebase --exec ./x main',
+    'git rebase -x ./x main',
+    'git bisect run ./x',
+    'git submodule foreach ./x',
+    'git fetch --upload-pack=./x origin',
+    'git push --receive-pack=./x origin',
+    'gh alias set x y',
+    'gh extension install x/y',
+    'gh x',
+  ])
+    assert.equal(sandboxAnswer(command), 'ask', command);
+});
+
+test('guard leaves git, gh and the container commands outside the sandbox alone', () => {
+  for (const command of [
+    'git fetch origin --prune 2>&1 | tail -5; git log --oneline -3 origin/main',
+    'git push -u origin fix/guard-gaps',
+    'gh pr checks 4 2>/dev/null',
+    'gh pr create --title "fix: x" --body-file notes.md',
+    'gh run view 1 --log-failed | grep -n Error | head -20',
+    'docker ps',
+    PROBE,
+  ])
+    assert.equal(sandboxAnswer(command), undefined, command);
+});
+
+test('guard asks nothing about a command inside the sandbox', () => {
+  assert.equal(runHook('guard.mjs', bash('node x.mjs')).stdout, '');
+});
+
 /** The hand-over of a report, in the shape Claude Code writes to a subagent's transcript. */
 const handback = (message) => ({
   type: 'assistant',

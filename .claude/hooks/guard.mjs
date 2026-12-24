@@ -198,6 +198,38 @@ function isScratchFolder(mount) {
   }
 }
 
+// Git and gh need the network and the user's sign-in, which the sandbox blocks. The filters only
+// shorten what they print.
+const GIT_COMMANDS =
+  /^(add|blame|branch|cat-file|checkout|commit|diff|fetch|log|ls-files|ls-remote|merge|merge-base|pull|push|rebase|restore|rev-list|rev-parse|show|stash|status|switch|tag|worktree)$/;
+const GH_COMMANDS = /^(api|auth|issue|label|pr|release|repo|ruleset|run|search|status|workflow)$/;
+const OUTPUT_FILTERS = /^(head|tail|grep|wc|sort|uniq|cut)$/;
+// Options that make git run a program or write a file of the caller's choice.
+const GIT_RISKY_OPTION = /^(-x|--exec|--upload-pack|--receive-pack|--output|--ext-diff|--config)/;
+
+function isGitOrGhOnly(cmd) {
+  const withoutHarmlessRedirects = cmd.replace(/\d?>&\d|\d?>\s*\/dev\/null/g, '');
+  if (/[<>`]|\$\(/.test(withoutHarmlessRedirects)) return false;
+  return simpleCommands(withoutHarmlessRedirects).every(([program, ...args]) => {
+    if (program.text === 'git')
+      return GIT_COMMANDS.test(args[0]?.text) && !args.some((a) => GIT_RISKY_OPTION.test(a.text));
+    if (program.text === 'gh') return GH_COMMANDS.test(args[0]?.text);
+    return OUTPUT_FILTERS.test(program.text);
+  });
+}
+
+function askUser(reason) {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'ask',
+        permissionDecisionReason: reason,
+      },
+    }),
+  );
+}
+
 function writtenText(input) {
   const edits = Array.isArray(input.edits) ? input.edits.map((e) => e?.new_string ?? '') : [];
   return [input.content, input.new_string, ...edits]
@@ -238,7 +270,8 @@ if (tool === 'Bash') {
         'A script that reads a Phaser `key` property belongs in a file.',
     );
 
-  if (mentionsContainerTool(withoutMessages(cmd))) {
+  const isContainerCommand = mentionsContainerTool(withoutMessages(cmd));
+  if (isContainerCommand) {
     const flat = cmd.trim().replace(/ +/g, ' ');
     const mount = flat.match(DOCKER_PROBE_RUN)?.[1];
     const ok = DOCKER_ALLOWED.some((re) => re.test(flat)) && (!mount || isScratchFolder(mount));
@@ -294,6 +327,10 @@ if (tool === 'Bash') {
         `network call to a host that is not in .claude/hooks/allowed-hosts.json: ${bad.join(', ')}. Ask the user to add it if we are allowed to use it.`,
       );
   }
+
+  // Last, so that a block always wins. A container command that got this far is an allowed one.
+  if (ti.dangerouslyDisableSandbox && !isContainerCommand && !isGitOrGhOnly(cmd))
+    askUser('This command asks to run outside the sandbox.');
 }
 
 process.exit(0);
