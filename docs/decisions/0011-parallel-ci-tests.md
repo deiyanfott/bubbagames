@@ -1060,20 +1060,39 @@ can't rule out the cuts. Neither passed 12 minutes, so the rule doesn't ask for 
 A slow runner can still push a shard past 12 minutes. Two in a row with these weights is the point
 to ask the user about a fifth shard.
 
-**Later runs (2026-12-24).** Same weights, minutes a shard job with set-up. Not every run since #49 is
-listed. The PR #55 runs have 249 tests, which adds one to shards 1 and 2.
+**Later runs (2026-12-24).** Same weights, minutes a shard job with set-up. With the two runs above,
+these are the first 11 full runs, in date order. A run that a newer push cancelled is left out. PR
+#54 added one test (248) and PR #55 another (249), one each in shards 1 and 2.
 
 | Run                           | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
 | ----------------------------- | ------- | ------- | ------- | ------- |
 | PR #52, 51479222815           | 8.2     | 7.3     | 6.8     | 12.9    |
 | PR #52, 51484415881           | 12.3    | 8.4     | 8.6     | 8.8     |
+| `main` after #52, 51487105875 | 8.4     | 9.9     | 8.7     | 11.1    |
+| PR #54, 51560615328           | 11.9    | 7.0     | 6.8     | 13.0    |
 | `main` after #54, 51563175605 | 12.0    | 11.1    | 6.7     | 8.7     |
 | PR #55, 51564745041           | 8.2     | 11.3    | 8.5     | 10.9    |
 | PR #55, 51573414332           | 11.6    | 11.3    | 11.4    | 8.7     |
+| `main` after #55, 51582886961 | 11.5    | 11.3    | 12.6    | 10.9    |
+| PR #56, 51584688488           | 8.3     | 10.1    | 6.4     | 9.7     |
+| Median of all 11              | 11.6    | 10.0    | 8.6     | 9.7     |
+| Mean of all 11                | 10.5    | 9.6     | 9.0     | 10.2    |
 
-Both PR #52 runs passed 12 minutes, each in a different shard. The same shard takes anything from 8 to
-12 minutes with the same tests, so slow runners explain it better than the weights do. The weights
-stay. No shard has passed 12 minutes twice in a row.
+The slowest shard took 10.1 to 13.0 minutes, with a median of 11.8. It was shard 1 in five runs,
+shard 4 in three, shard 2 in two and shard 3 in one.
+
+**The cause is open.** Runner speed matters: shard 1 took 8.2 to 8.4 minutes in four runs and 11.5 to
+12.3 in the other seven, with nearly the same tests. It may also hold a little too much, as it has the
+highest median and mean. These runs can't separate the two, so the weights stay and shard 1 is the
+one to watch.
+
+**The 12 minute rule.** Four runs had a shard over 12:00: 51479222815 and 51560615328 (shard 4),
+51484415881 (shard 1) and 51582886961 (shard 3). Shard 1 took exactly 12:00 in 51563175605. Only the
+two PR #52 runs came one after the other, in different shards, and the second had 11.8 minutes of
+tests. So with these weights the rule is met only if it counts any shard and the whole job. Counting
+the same shard, or only the tests, it isn't. The Shard count section above counts minutes of tests,
+and Upkeep doesn't say. What counts now is in docs/spec/deployment.md. A fifth shard is the user's
+decision and a PR of its own.
 
 ## Amendment 2026-12-24 (fourth): a nightly run on slow frames
 

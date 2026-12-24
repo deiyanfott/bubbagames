@@ -1,5 +1,5 @@
-// Serves the production build (dist/) on localhost with the rules from dist/_headers, so the
-// e2e production checks see the same headers Cloudflare sends. Test use only.
+// Serves the production build (dist/) on localhost with the rules from dist/_headers, so the e2e
+// production checks see headers set by the same rules Cloudflare reads. Test use only.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';

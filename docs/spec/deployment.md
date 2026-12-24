@@ -71,12 +71,14 @@ test rather than by file, so every journey must stand alone.
 There are four shards. `PWTEST_SHARD_WEIGHTS` in `ci.yml` splits the tests between them in the
 proportion 48:50:75:74, because the slow journeys come first in the list (ADR 0011, third
 amendment). `pnpm check:shards` prints the current counts. Every test still runs in exactly one
-shard, new ones included. The one run with the same cuts, before later tests were added, took 8.3 to 9.0 minutes a shard job, set-up included (51339301151, ADR 0011, New
-weights). Runner speed varies: with the first weights the slowest shard job took between 8.1 and
-13.4 minutes. When a shard passes 12 minutes on two runs in a row (ADR 0014, B5 and B6 results) or
-the whole run passes 15 minutes, work out new weights first. If that happens with these weights, ask
-the user about a fifth shard. Playwright doesn't document the setting, so `pnpm check:shards` lists
-the tests in `check` and fails when one is in no shard or in two.
+shard, new ones included. In the first 11 full runs with these weights the slowest shard job took
+10.1 to 13.0 minutes, set-up included, with a median of 11.8 (ADR 0011, New weights). Runner speed
+varies: shard 1 took from 8.2 to 12.3 minutes with nearly the same tests. When a shard passes 12
+minutes on two full runs in a row (ADR 0014, B5 and B6 results) or the whole run passes 15 minutes,
+work out new weights first. If that happens with these weights, ask the user about a fifth shard.
+The 12 minutes count when the same shard's whole job, set-up included, passes them on both runs.
+Playwright doesn't document the setting, so `pnpm check:shards` lists the tests in `check` and fails
+when one is in no shard or in two.
 
 The shards run only when a change touches code (ADR 0011, amendment 2026-12-19). `changes` sets
 `code=false` when every changed file is under `docs/`, `.claude/` or `docker/`, a `*.md` file,

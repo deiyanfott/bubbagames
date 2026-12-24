@@ -25,7 +25,9 @@ fourth amendment, #55).
 - [x] The latest shard times are in ADR 0011 (PR #52 review, perf #1)
 - [x] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover the
       game, on small phones too
-- [ ] `/review`, green CI on the last commit, and the merge
+- [x] `/review` without `pen-tester`: 15 findings. The user approved steps D1 to D4 (2026-12-24):
+      docs/reviews/2026-12-24-docs-spec-sync-fixes-fixes.md
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
@@ -58,6 +60,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Performance and clean-up
 
+- [ ] Run `/spec-sync` on `main` once this phase is merged, to confirm a clean baseline. The run on
+      PR #55 found five mismatches, which this phase fixes, so no clean run is recorded yet.
 - [ ] A `perf` PR for the HUD's SPECIAL label: set its colour only when it changes, set its
       visibility once and skip `setText` on touch (PR #42 review, perf #1, and PR #8 review).
 - [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (PR #39 review,
