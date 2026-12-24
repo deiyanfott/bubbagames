@@ -150,7 +150,7 @@ export function healedHp(kind: HealKind, hp: number): number | null {
 }
 
 /** A power-up of King Karrot's arena. */
-export type ArenaItem = 'heal' | 'fullheal' | 'rainbow';
+export type ArenaItem = HealKind | 'rainbow';
 
 /** What brought an item: the start of the fight, one of its events or the timer. */
 export type ArenaSource = 'start' | 'mini' | 'half' | 'phase' | 'timed';
@@ -368,10 +368,10 @@ export const kingLog = {
   shield(on: boolean, phase: number, miniAlive: boolean) {
     log.info('king', on ? 'shield on' : 'shield off', { phase, miniAlive });
   },
-  healPicked(kind: 'heal' | 'fullheal', before: number, after: number) {
+  healPicked(kind: HealKind, before: number, after: number) {
     log.info('king', 'heal picked up', { kind, before, after });
   },
-  healPassed(kind: 'heal' | 'fullheal', hp: number) {
+  healPassed(kind: HealKind, hp: number) {
     log.info('king', 'heal passed', { kind, hp, result: 'full' });
   },
   rainbowPlaced(phase: number, ms: number, x: number, y: number) {

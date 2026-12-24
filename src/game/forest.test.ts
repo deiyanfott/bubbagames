@@ -138,6 +138,24 @@ describe('branchLanded', () => {
     expect(branchLanded(def, 150, GROUND_Y - 200, GROUND_Y - 80)).toBe(true);
   });
 
+  it('counts the left edge of the floor and not the right one', () => {
+    const lands = [0, 299, 300].map((x) => branchLanded(def, x, GROUND_Y - 30, GROUND_Y));
+
+    expect(lands).toEqual([true, true, false]);
+  });
+
+  it('counts both edges of a platform', () => {
+    const lands = [99, 100, 196, 197].map((x) =>
+      branchLanded(def, x, GROUND_Y - 200, GROUND_Y - 80),
+    );
+
+    expect(lands).toEqual([false, true, true, false]);
+  });
+
+  it('breaks on a platform over a ravine', () => {
+    expect(branchLanded({ ...def, segs: [] }, 150, GROUND_Y - 200, GROUND_Y - 80)).toBe(true);
+  });
+
   it('ignores a platform it is already below or beside', () => {
     expect(branchLanded(def, 150, GROUND_Y - 100, GROUND_Y - 60)).toBe(false);
     expect(branchLanded(def, 250, GROUND_Y - 200, GROUND_Y - 80)).toBe(false);

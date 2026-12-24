@@ -966,6 +966,17 @@ describe('startDiagnostics', () => {
     expect(panel.textContent).toContain('canvas 693x390');
   });
 
+  it('fills the panel with the newest entries when there are more than it can show', () => {
+    const { panel } = start(true);
+    for (let i = 0; i < 30; i++) log.info('boss', `e${i}`);
+
+    vi.advanceTimersByTime(500);
+
+    const lines = panel.textContent.split('\n');
+    expect(lines).toHaveLength(PANEL_MAX_LINES);
+    expect(lines.at(-1)).toContain('e29');
+  });
+
   it('logs a watchdog once it holds for two ticks, and its clearing', () => {
     const { game } = start(true, { dying: true });
 

@@ -1,4 +1,4 @@
-/** Pure timing rules for the Coral Reef crab and urchin, kept apart from Phaser so tests reach them. */
+/** Pure rules for the Coral Reef crab and urchin, kept apart from Phaser so tests reach them. */
 import { solidAt, type LevelDef } from './level';
 
 /** Urchin cycle (spec, Obstacles): spikes in for 2400 ms, the last 400 ms wobbling, then out for 1400 ms. */

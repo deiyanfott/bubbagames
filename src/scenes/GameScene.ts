@@ -2174,7 +2174,7 @@ export class GameScene extends Phaser.Scene {
     const pauseHit =
       this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey) || menuTap;
     if (!this.dying && !this.levelDone && pauseHit) {
-      this.pauseUnder('Pause', undefined);
+      this.pauseUnder('Pause');
       return;
     }
 

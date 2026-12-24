@@ -16,6 +16,7 @@ import {
   logEntries,
   openGame,
   waitForScene,
+  waitFrames,
 } from './helpers';
 
 /** The private parts of the Game scene these journeys read or set. */
@@ -58,6 +59,17 @@ interface ForestScene {
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
 });
+
+/** Sets when a power-up ends, in game time. 0 ends it now. */
+async function setPower(page: Page, power: 'pink' | 'rainbow', until: number) {
+  await page.evaluate(
+    ([kind, at]) => {
+      const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
+      g.powers[kind] = at;
+    },
+    [power, until] as const,
+  );
+}
 
 /** Stops the level's own spawns and makes the hero safe, so only the thing under test acts. */
 async function quiet(page: Page) {
@@ -284,7 +296,10 @@ test('the Baboon King barks the hero away, pounds with two quakes and drums a wa
   expect(seen.findIndex((r) => r.tex === 'quake')).toBeLessThan(firstWarning);
 });
 
-for (const power of ['pink', 'rainbow'] as const) {
+for (const [power, other] of [
+  ['pink', 'rainbow'],
+  ['rainbow', 'pink'],
+] as const) {
   test(`a hero whose ${power} ends inside a boulder is pushed out and can move on`, async ({
     page,
   }) => {
@@ -319,17 +334,25 @@ for (const power of ['pink', 'rainbow'] as const) {
       },
       GAME_WAIT_MS,
     );
-    // The power-up ends now, with the hero inside the boulder. Set-up shortcut: put the hero at
-    // rest just right of the boulder's middle, because the walk above can run on past it by a frame
-    // rate dependent distance, and a hero already clear of the boulder has nothing to warn about.
-    await page.evaluate((power) => {
+    // Set-up shortcut: put the hero at rest just right of the boulder's middle, because the walk
+    // above can run on past it by a frame rate dependent distance, and a hero already clear of the
+    // boulder has nothing to warn about. The other power-up is on as well now.
+    await page.evaluate((other) => {
       const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
       const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
       if (!b) throw new Error('The boulder is gone');
       g.player.setPosition(b.x + 10, g.player.y);
       g.player.body.velocity.x = 0;
-      g.powers[power] = 0;
-    }, power);
+      g.powers[other] = g.time.now + 99_999;
+    }, other);
+    await waitFrames(page, 3);
+    // The other one ends first. The hero still passes through the boulder, so nothing is wrong.
+    await setPower(page, other, 0);
+    await waitFrames(page, 3);
+    const early = (await logEntries(page)).filter((e) => /blocker/i.test(e.msg));
+    expect(early).toEqual([]);
+    // The last one ends now, with the hero inside the boulder.
+    await setPower(page, power, 0);
     // The game warns once about it (ADR 0010). Wait for that before the hero walks on.
     await page.waitForFunction(
       () => window.__log.entries().some((e) => e.level === 'warn' && /blocker/i.test(e.msg)),

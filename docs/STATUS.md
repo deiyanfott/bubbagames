@@ -25,11 +25,14 @@ King Karrot follows in its own PR (user, 2026-12-24).
 - [x] One check for heal kinds, and one tested function for enemy drops and puzzle rewards
       (`src/game/drops.ts`)
 - [x] A reindeer starts in `walk`, so its first pit-edge log entry is right
-- [x] Log data for deaths, respawns, pauses, level starts and boss moves is built only when the log
-      records it, and the `?diag=1` panel copies only the entries it can show
+- [x] The `loseLife`, `respawn`, `pauseUnder`, `onResume`, level `built` and boss `move` entries build
+      their data only when the log records them, and the `?diag=1` panel copies only the entries it
+      can show
 - [x] A hero left inside a blocker is logged when rainbow ends too
 - [x] The data for each overlay is typed per overlay
-- [ ] `/review`, green CI on the last commit, and the merge
+- [x] `/review` without `pen-tester`: 4 medium and 15 low. 12 fixed, 4 for later (2 of them done by
+      the boss speech PR), 3 rejected (user, 2026-12-24)
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
@@ -38,6 +41,12 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
+- [ ] Journeys for the two drop calls in GameScene: with `Math.random` fixed at 0.5, a solved puzzle
+      leaves a common power-up at the totem and a beaten enemy leaves nothing (PR #58 review,
+      tests #5).
+- [ ] Boulder journey: end the power-up inside the boulder twice in one life and see one warning, then
+      see a second one after a respawn. Today it ends once, so "only once" proves nothing (PR #58
+      review, tests #6).
 - [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one
       journey in a normal world (PR #42 review, tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and

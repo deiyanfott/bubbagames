@@ -16,7 +16,8 @@ export const PUZZLE_REWARDS: DropTable = { common: 0.7, gold: 0.9, rainbow: 1 };
 
 /**
  * Rolls one drop, or null for none. A map with no common power-ups, which is only King Karrot's
- * arena, gives null for a common roll. `random` is replaced in tests.
+ * arena, gives null for a common roll. Its gold and rainbow rolls are never used, because no enemy
+ * spawns there. `random` is replaced in tests.
  */
 export function rollDrop(
   map: MapId,
