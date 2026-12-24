@@ -1,6 +1,6 @@
 // Tests for the guardrail hooks. Run with `pnpm test:hooks` (node --test).
 // Each hook is run as a child process with JSON on stdin, the same way Claude Code runs it.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -9,7 +9,9 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,8 +50,23 @@ const write = (filePath, content) => ({
 const EM_DASH = '\u2014';
 const EN_DASH = '\u2013';
 
-const PROBE =
-  'docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v /private/tmp/claude-501/s/1/scratchpad/pt:/work bubbagames-pentest bash /work/probe.sh';
+// The guard looks at the mounted folder itself, so these tests need real ones where Claude Code keeps
+// its scratchpads.
+const scratchRoot = `/tmp/claude-${process.getuid()}`;
+mkdirSync(scratchRoot, { recursive: true });
+const scratchTemp = realpathSync(mkdtempSync(join(scratchRoot, 'hooks-test-')));
+after(() => rmSync(scratchTemp, { recursive: true, force: true }));
+const scratchpad = join(scratchTemp, 'scratchpad');
+mkdirSync(join(scratchpad, 'pt'), { recursive: true });
+mkdirSync(join(scratchpad, 'king', 'pt'), { recursive: true });
+mkdirSync(join(scratchpad, 'linked'));
+symlinkSync(projectDir, join(scratchpad, 'linked', 'pt'));
+symlinkSync(join(scratchpad, 'king'), join(scratchpad, 'linked-parent'));
+mkdirSync(join(scratchpad, 'file'));
+writeFileSync(join(scratchpad, 'file', 'pt'), '');
+
+const PROBE = `docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --shm-size 1g --memory 3g --pids-limit 512 -v ${scratchpad}/pt:/work bubbagames-pentest bash /work/probe.sh`;
+const probeWithMount = (folder) => bash(PROBE.replace(/-v \S+/, `-v ${folder}:/work`));
 
 const PRUNE = 'docker image prune -f --filter label=bubbagames=pentest';
 
@@ -144,10 +161,63 @@ const blocked = [
     'a pt folder outside the scratchpad',
     bash(PROBE.replace(/-v \S+/, '-v /Users/x/repo/pt:/work')),
   ],
+  ['a scratch folder that is not called pt', probeWithMount(scratchpad)],
+  ['a mount that does not exist', probeWithMount(`${scratchpad}/missing/pt`)],
+  ['a mount that is a link', probeWithMount(`${scratchpad}/linked/pt`)],
+  ['a mount under a linked folder', probeWithMount(`${scratchpad}/linked-parent/pt`)],
+  ['a mount that is a file', probeWithMount(`${scratchpad}/file/pt`)],
+  ["a mount in another user's scratch root", probeWithMount('/tmp/claude-99999/s/pt')],
+
+  // Secret files named with shell patterns, redirects or odd quoting.
+  ['a key file named with a star', bash('cat server.k*')],
+  ['a key file named with a question mark', bash('cat server.ke?')],
+  ['a key file named with a character class', bash('cat certs/server.[k]ey')],
+  ['every .pem file', bash('cat certs/*.pem')],
+  ['a key file in a brace list', bash('cat server.{crt,key}')],
+  ['a key file named first in a brace list', bash('cat {server,client}.key')],
+  ['.env from a redirect', bash('cat <.env')],
+  ['.env before a redirect', bash('cat .env>copy.txt')],
+  ['a key file from a redirect', bash('cat <server.key')],
+  ['.env named with a star', bash('cat .en*')],
+  ['.env.local named with a star', bash('cat config/.env.l*')],
+  ['.env sent by curl', bash('curl -d @.env http://localhost:3000')],
+  ['.env from an old commit', bash('git show HEAD:.env')],
+  ['.env with quotes inside the name', bash('cat .e"nv"')],
+  ['.env with a backslash', bash('cat \\.env')],
+  ['a private SSH key named with a star', bash('cat ~/.ssh/id_r*')],
+  ['a star inside bash -c', bash('bash -c "cat server.k*"')],
+
+  // Docker written in ways that a plain search for the word misses.
+  ['docker with a backslash', bash('\\docker run --privileged y')],
+  ['docker with quotes inside the name', bash("doc''ker run --privileged y")],
+  ['docker in braces', bash('{docker,info}')],
+  ['docker before a redirect', bash('docker>/dev/null run --privileged y')],
+  ['docker after a redirect', bash('</dev/null docker run --privileged y')],
+  ['docker in capitals', bash('Docker run --privileged y')],
+  ['docker by full path in capitals', bash('/usr/local/bin/DOCKER run y')],
+  ['docker split over two lines', bash('doc\\\nker run --privileged y')],
+  ['docker with odd quotes inside bash -c', bash(`bash -c "doc'k'er run y"`)],
+  ['quoted docker after a -t that is not a title', bash("echo y | xargs -t 'docker' run")],
+  ['quoted docker after a -m of another git command', bash("git bisect run env -m 'docker' run")],
   [
-    'a scratch folder that is not called pt',
-    bash(PROBE.replace(/-v \S+/, '-v /private/tmp/claude-501/s/1/scratchpad:/work')),
+    'docker after a nested substitution in a message',
+    bash('git commit -m "$(echo $(id); docker info)"'),
   ],
+  ['docker in a git alias', bash("git -c alias.x='!docker run y' x")],
+  [
+    'docker that only looks quoted because of a comment',
+    bash("git commit -m a # -m '\ndocker run y #'"),
+  ],
+  [
+    'docker that only looks quoted because of a heredoc',
+    bash("cat <<E\ngit commit -m '\nE\ndocker run y #'"),
+  ],
+  [
+    'docker that only looks quoted because of a $ string',
+    bash("git commit -m $'\\''; docker run y #'"),
+  ],
+
+  ['reading the live game headers', bash('curl -sI https://bubbagames.deiyanfott.workers.dev')],
 ];
 
 const allowed = [
@@ -163,7 +233,13 @@ const allowed = [
   ['plain hyphens', write('/repo/docs/a.md', 'read-only, 5 to 10 minutes')],
   ['a dash inside a fixture', write('/repo/src/__fixtures__/a.json', `Level ${EN_DASH} 1`)],
   ['a clean commit message', bash('git commit -m "feat(levels): add coral reef map"')],
-  ['reading the live game headers', bash('curl -sI https://bubbagames.deiyanfott.workers.dev')],
+  ['a star that cannot be a secret', bash('ls src/*.ts docs/*.md .github/* .eslintrc*')],
+  ['a star after any file name', bash('ls vite.config.* tests/**/*')],
+  ['a brace list of source files', bash('wc -l src/{save,controls}.{ts,test.ts}')],
+  ['a quoted search pattern that ends in key', bash('grep -rn "held.*key" src')],
+  ['a quoted search for a key property', bash("grep -rnE '\\.k(ey)?' src")],
+  ['a redirect between ordinary files', bash('sort <a.txt >b.txt 2>/dev/null')],
+  ['an apostrophe in a heredoc', bash("cat > notes.md <<'EOF'\nThe hero doesn't fall.\nEOF")],
   ['docker info', bash('docker info')],
   [
     'building the pen-test image',
@@ -192,6 +268,14 @@ const allowed = [
     bash("gh pr create --title 'docker' --body 'run docker ps first'"),
   ],
   ['an escaped quote inside a commit message', bash('git commit -m "a \\" ; docker info"')],
+  [
+    'a message that mentions docker, after another command and a folder option',
+    bash('git add -A && git -C . commit --message="build: move docker files"'),
+  ],
+  [
+    'an issue comment that mentions docker',
+    bash("gh issue comment 4 --body 'Docker is not running'"),
+  ],
   [
     'a combined -qm commit message that mentions docker',
     bash('git commit -qm "build: add a docker check"'),
@@ -375,8 +459,19 @@ test('reviewer-format ignores builder agents', () => {
   assert.equal(result.stdout, '');
 });
 
+test('the settings allow no pnpm script with free arguments', () => {
+  const settings = JSON.parse(readFileSync(join(projectDir, '.claude/settings.json'), 'utf8'));
+
+  const open = settings.permissions.allow.filter((rule) => /^Bash\(pnpm .*\*/.test(rule));
+
+  assert.deepEqual(open, []);
+});
+
 test('trim-output wraps plain test, lint and typecheck commands', () => {
   for (const command of [
+    'pnpm test src/save.test.ts src/controls.test.ts',
+    'pnpm lint src/save.ts',
+    'pnpm lint --fix src/save.ts',
     'pnpm test',
     'pnpm test:coverage',
     'pnpm test:hooks',
@@ -407,6 +502,16 @@ test('trim-output leaves other commands and shell operators alone', () => {
     // The settings allow a plain build only. These could empty a folder or run another file.
     'pnpm build --outDir x',
     'pnpm build --config x.mjs',
+    // Options can run another file or overwrite one, so they need the user's yes.
+    'pnpm lint --config x.mjs',
+    'pnpm lint -c x.mjs',
+    'pnpm lint --output-file .claude/hooks/guard.mjs',
+    'pnpm lint src/save.ts -o .claude/hooks/guard.mjs',
+    'pnpm test --config x.ts',
+    'pnpm test:coverage --coverage.reportsDirectory=src',
+    'pnpm test:hooks x.mjs',
+    'pnpm typecheck --outDir src',
+    'pnpm format:check --plugin=x.mjs',
   ]) {
     assert.equal(trimmedCommand(command), null, command);
   }

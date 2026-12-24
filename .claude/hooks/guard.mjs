@@ -2,8 +2,9 @@
 // PreToolUse guard. Exit 2 blocks the tool call, and stderr is shown to Claude as the reason.
 // Blocks: secrets access, analytics/ads/tracking SDKs, destructive commands, em and en dashes,
 // and security tools or network calls aimed at hosts outside our allowlist.
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { expandBraces, patternMatches, simpleCommands } from './shell-words.mjs';
 
 const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
 const tool = input.tool_name ?? '';
@@ -17,7 +18,40 @@ function block(reason) {
 
 // --- Secrets ---------------------------------------------------------------
 const SECRET_PATH =
-  /(^|[/\s"'=])(\.env(\.(?!example\b)[\w.-]+)?|[\w.-]+\.(pem|key|p8|p12)|id_rsa|id_ed25519)(?=$|[\s"';|&)])/;
+  /((^|[/\s"'=<@:])\.env(\.(?!example\b)[\w.-]+)?|(^|[/\s"'=<@])([\w.-]+\.(pem|key|p8|p12)|id_rsa|id_ed25519))(?=$|[\s"';|&)<>`])/;
+const SECRET_EXTENSIONS = ['pem', 'key', 'p8', 'p12'];
+const SECRET_NAMES = [
+  '.env',
+  '.env.local',
+  '.env.development',
+  '.env.production',
+  '.env.test',
+  'id_rsa',
+  'id_ed25519',
+];
+
+// True for a pattern such as `server.k*` or `.en*`. A bare star matches every name, so a pattern
+// needs a letter or digit of the secret part before it counts. Otherwise `ls vite.config.*` would
+// be blocked.
+function patternHitsSecret(word) {
+  const name = word.slice(word.lastIndexOf('/') + 1);
+  if (!/[*?[]/.test(name)) return false;
+  const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
+  if (/[a-z0-9]/i.test(extension) && patternMatches(extension, SECRET_EXTENSIONS)) return true;
+  return /^(\.|id).*[a-z]/i.test(name) && patternMatches(name, SECRET_NAMES);
+}
+
+// Looks at the words as the shell will see them, and inside `bash -c "..."` and `eval "..."` too.
+function wordsTouchSecret(cmd) {
+  return simpleCommands(cmd).some((words) => {
+    const runsText = words.some((w) => /^(.*\/)?(ba|z|da|k)?sh$|^eval$/.test(w.text));
+    return words.some(
+      (w) =>
+        expandBraces(w.pattern).some((p) => SECRET_PATH.test(p) || patternHitsSecret(p)) ||
+        (runsText && /\s/.test(w.text) && wordsTouchSecret(w.text)),
+    );
+  });
+}
 
 // --- Tracking / ads / analytics SDKs ------------------------------------------
 const TRACKING = [
@@ -86,29 +120,52 @@ const DASH_MESSAGE =
 // .claude/agents/pen-tester.md and .claude/rules/container-journeys.md may run. A token counts if it is
 // docker, podman or nerdctl, ends in /docker, or starts with DOCKER_. That catches
 // `bash -c "docker ..."` and `DOCKER_HOST=x docker info` but not `cat .dockerignore` or
-// `pnpm check:docker`.
-function mentionsContainerTool(cmd) {
-  return cmd
-    .split(/[\s;&|()$`'"]+/)
-    .some(
-      (t) =>
-        /^(docker|podman|nerdctl)$/.test(t) || t.endsWith('/docker') || t.startsWith('DOCKER_'),
-    );
+// `pnpm check:docker`. The second look, without quotes and backslashes, catches `doc''ker`. Case
+// doesn't count, because `Docker` runs the same file on a Mac.
+function mentionsContainerTool(text) {
+  return [text, text.replace(/\\\n|[\\'"]/g, '')].some((t) =>
+    t
+      .split(/[\s;&|()$`'"<>{},=!]+/)
+      .some((token) => /^(.*\/)?(docker|podman|nerdctl)$/i.test(token) || /^DOCKER_/.test(token)),
+  );
 }
 
 // Commit messages, tag notes and PR or issue text are data, so a container tool named inside
-// them is not a command. Command substitutions inside double quotes still run, so those are kept
-// and checked.
-const MESSAGE_ARG =
-  /(\s(?:-[a-zA-Z]*m|--message|-t|--title|-b|--body|--notes)(?:\s+|=))("(?:[^"\\]|\\.)*"|'[^']*')/g;
+// them is not a command.
+const MESSAGE_FLAG = /^(-[a-zA-Z]*m|--message|-t|--title|-b|--body|--notes)$/;
+const MESSAGE_FLAG_WITH_TEXT = /^(--message|--title|--body|--notes)=/;
+const GIT_MESSAGE_COMMANDS = ['commit', 'tag', 'merge', 'notes', 'stash'];
+
+function takesMessage(words) {
+  const [program, ...rest] = words.map((w) => w.text);
+  if (program === 'gh') return true;
+  if (program !== 'git') return false;
+  // In `git -C folder commit` the option's value is not the git command.
+  while (rest[0]?.startsWith('-')) rest.splice(0, /^-[cC]$/.test(rest[0]) ? 2 : 1);
+  return GIT_MESSAGE_COMMANDS.includes(rest[0]);
+}
 
 function withoutMessages(cmd) {
-  return cmd.replace(MESSAGE_ARG, (_, flag, text) => {
-    const runs = text.startsWith('"')
-      ? [...text.matchAll(/\$\([^)]*\)|`[^`]*`/g)].map((m) => m[0])
-      : [];
-    return `${flag}'' ${runs.join(' ')}`;
-  });
+  const commands = simpleCommands(cmd);
+  // Heredocs, $'...' strings and comments can make a real command look quoted, so nothing is left
+  // out of a command that has one.
+  const isHardToRead = /<<|\$'/.test(cmd) || commands.flat().some((w) => w.raw.startsWith('#'));
+  if (isHardToRead) return cmd;
+  return commands
+    .map((words) => {
+      const hasMessage = takesMessage(words);
+      return words
+        .filter((word, i) => {
+          const isMessage =
+            hasMessage &&
+            (MESSAGE_FLAG.test(words[i - 1]?.text ?? '') || MESSAGE_FLAG_WITH_TEXT.test(word.text));
+          // A substitution inside a message still runs, so that message is checked.
+          return !isMessage || /\$\(|`/.test(word.raw);
+        })
+        .map((word) => word.raw)
+        .join(' ');
+    })
+    .join('\n');
 }
 
 const DOCKER_PROBE_RUN =
@@ -124,6 +181,22 @@ const DOCKER_ALLOWED = [
   DOCKER_PROBE_RUN,
   /^docker run --rm --cap-drop ALL --security-opt no-new-privileges --memory 3g --pids-limit 512 bubbagames-pentest pnpm audit( --audit-level=(low|moderate|high|critical))?$/,
 ];
+
+// The path text alone proves nothing: `pt` can be a link to the repo or the home folder. Claude Code
+// keeps the scratchpads of all sessions under one folder per user.
+function isScratchFolder(mount) {
+  try {
+    // On a Mac /tmp is itself a link to /private/tmp, so both spellings are fine.
+    const temp = realpathSync('/tmp');
+    const real = realpathSync(mount);
+    const isLinked = real !== temp + mount.replace(/^(\/private)?\/tmp/, '');
+    const isInRoot = real.startsWith(`${temp}/claude-${process.getuid()}/`);
+    return !isLinked && isInRoot && lstatSync(real).isDirectory();
+  } catch {
+    // The folder is missing or can't be read. Docker would create a missing one.
+    return false;
+  }
+}
 
 function writtenText(input) {
   const edits = Array.isArray(input.edits) ? input.edits.map((e) => e?.new_string ?? '') : [];
@@ -159,7 +232,7 @@ if (tool === 'Bash') {
 
   // Phaser's `scene.key` looks like a key file here. It has no exemption, because the shell can turn
   // any allowed name into a real file.
-  if (SECRET_PATH.test(cmd))
+  if (SECRET_PATH.test(cmd) || wordsTouchSecret(cmd))
     block(
       'commands that touch .env files, keys or credentials are not allowed. ' +
         'A script that reads a Phaser `key` property belongs in a file.',
@@ -168,11 +241,11 @@ if (tool === 'Bash') {
   if (mentionsContainerTool(withoutMessages(cmd))) {
     const flat = cmd.trim().replace(/ +/g, ' ');
     const mount = flat.match(DOCKER_PROBE_RUN)?.[1];
-    const ok =
-      DOCKER_ALLOWED.some((re) => re.test(flat)) && !(mount && /(^|\/)\.\.(\/|$)|\/\//.test(mount));
+    const ok = DOCKER_ALLOWED.some((re) => re.test(flat)) && (!mount || isScratchFolder(mount));
     if (!ok)
       block(
-        'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/container-journeys.md.',
+        'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/container-journeys.md. ' +
+          'A mounted folder must exist in your scratchpad and not be a link.',
       );
   }
 

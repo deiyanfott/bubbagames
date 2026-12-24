@@ -76,3 +76,26 @@ report file and a fix list every time, for a one-line change too.
   only when a finding touches the spec or an ADR, when a proposal is in doubt, or if the user asks.
 - **The record** of a small change is its PR description. Findings for later go to docs/STATUS.md.
 - **Reviewers still only report,** in the same format, and `reviewer-format.mjs` still checks it.
+
+## Amendment (2026-12-24): how the guard reads a command
+
+Until now `guard.mjs` searched the text of a command. `cat server.k*`, `cat <.env` and `doc''ker run`
+all got past it (PR #42 review, sec #2, and PR #47 review, sec #3).
+
+- **Words, not text.** `shell-words.mjs` splits a command the way a shell does. The guard then checks
+  the words without quotes and backslashes, with brace lists written out.
+- **Patterns.** A `*`, `?` or `[...]` that could stand for a secret file is blocked if it has a letter
+  or digit of the secret part. `server.k*` is blocked. `server.*` is not, because `vite.config.*`
+  looks the same.
+- **Messages.** Only the message text of `git` and `gh` commands may mention `docker`. A message is
+  checked too if it has a substitution, or if the command has a heredoc, a comment or a `$'...'`
+  string. This can block a harmless command. Put long text in a file then.
+- **The mounted folder** must exist under the user's own scratch root, with no link in its path. It is
+  checked just before the command runs, so a change right after that is not seen.
+- **The live site** is no longer in `allowed-hosts.json` (user, 2026-12-24).
+- **Settings.** `pnpm` scripts are approved without arguments, because `--config` runs any file and
+  `--output-file` overwrites one. `trim-output.mjs` approves file names after `test`,
+  `test:coverage` and `lint`. Anything else goes through the normal permission check.
+
+The guard still can't see through variables (`d=docker; $d info`), encoded text or a script file.
+Known limits, above, still applies: the sandbox and the container are the backstop.
