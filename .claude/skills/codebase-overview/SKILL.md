@@ -13,7 +13,7 @@ reports drift.
 
 | Path                           | What it holds                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `src/main.ts`                  | Phaser game config and scene list. Dev-only `window.__game`                                |
+| `src/main.ts`                  | Phaser game config and scene list. Dev-only `window.__game` and `window.__log`             |
 | `src/constants.ts`             | Game data: maps, heroes, difficulties, power-ups, screen size                              |
 | `src/game/level.ts`            | Seeded level generation and spawn tables                                                   |
 | `src/game/enemies.ts`          | Enemy kinds and their behaviour                                                            |
@@ -53,7 +53,7 @@ reports drift.
 | `docs/decisions/`              | ADRs. Read before changing a decided approach                                              |
 | `docs/STATUS.md`               | Current phase, open questions, TODOs                                                       |
 | `.claude/`                     | Agents, skills, rules, hooks (tests in `.claude/hooks/hooks.test.mjs`)                     |
-| `.github/`                     | CI, the PR title check, Dependabot, the TypeScript 7 watch and the PR template             |
+| `.github/`                     | CI, nightly slow frames, PR title check, Dependabot, TypeScript 7 watch, PR template       |
 
 ## How a level runs
 
@@ -76,7 +76,7 @@ six are cleared, hero select in its `'final'` mode. That mode opens before every
 Karrot and starts his arena (map `'king'`, level 6, never on map select). Beating him erases the
 save and shows Victory. The hero, difficulty, score and cleared list travel in
 scene data between Title, hero select, MapSelect, Game and Game Over. Only the Title (and the
-dev URL start) reads the save.
+dev URL start) loads the save. Erasing it reads it once more, for the log entry.
 
 ## Where to add things
 

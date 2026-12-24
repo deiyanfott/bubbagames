@@ -4,7 +4,7 @@
   "name": "bubbagames",
   "compatibility_date": "2026-12-13",
   // Serve the Vite build output. public/_headers is copied into dist and
-  // applied by Cloudflare to every response.
+  // applied by Cloudflare to the files it serves.
   "assets": {
     "directory": "./dist",
   },

@@ -475,6 +475,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const age = t - this.stateAt;
     const toward = Math.sign(p.x - this.x) || 1;
     this.moveSteps += this.stepMeter.take(g.physicsSteps);
+    // A mini's kind is always a PastBoss, as in `next()`.
     const keys = this.mini
       ? MINI_FRAME_KEYS[this.bossKind as PastBoss]
       : BOSS_FRAME_KEYS[this.bossKind];

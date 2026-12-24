@@ -175,7 +175,6 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     sky: '#0b3d6b',
     bossBar: 0x2ce8f5,
   },
-  // No cracks in the forest, so no crack texture (the spec's `crack_top` is unused).
   forest: {
     top: 'forest_top',
     fill: 'forest_fill',
@@ -777,6 +776,10 @@ export class GameScene extends Phaser.Scene {
       undefined,
       (e) => enemySolid(e) && e instanceof Enemy && (e.body?.velocity.y ?? 0) >= 0,
     );
+    // The casts in the callbacks below are safe, because each group only ever holds one kind of
+    // sprite: shots in the shot groups, enemies in `enemies`, bosses in `bosses` and power-ups in
+    // `pickups`.
+
     // Blockers such as seals stop the hero, except with pink or rainbow or during the Ant's burrow.
     this.physics.add.collider(
       p,
@@ -1361,6 +1364,8 @@ export class GameScene extends Phaser.Scene {
     hits = 1,
     resistedByBlue = false,
   ) {
+    // A new sprite has none of a shot's extra fields yet. The ones an enemy shot uses are set below.
+    // `dmg`, `pierce` and `hitSet` stay unset, because only the hero's shots use them.
     const s = this.physics.add.sprite(x, y, tex) as Shot;
     this.enemyShots.add(s);
     (s.body as Body).setAllowGravity(gravity);
@@ -1593,6 +1598,7 @@ export class GameScene extends Phaser.Scene {
 
   private collectPower(s: Phaser.Physics.Arcade.Sprite) {
     if (this.dying || this.levelDone) return;
+    // Only `dropPower` adds to `pickups`, and it sets `kind` to a `PowerId`.
     const kind = s.getData('kind') as PowerId;
     const heals = kind === 'heal' || kind === 'fullheal';
     const healed = heals ? healedHp(kind, this.hp) : null;
@@ -1762,7 +1768,7 @@ export class GameScene extends Phaser.Scene {
     if (this.dying || this.levelDone || !e.active) return;
     if (e.kind === 'whirlwind' || e.kind === 'windsprite') {
       if (t < this.burrowUntil) return;
-      const dir = Math.sign(this.player.x - e.x) || (e as Enemy).dir;
+      const dir = Math.sign(this.player.x - e.x) || e.dir;
       (this.player.body as Body).setVelocity(dir * 520, -220);
       return;
     }
@@ -1953,6 +1959,7 @@ export class GameScene extends Phaser.Scene {
     ttl = 1200,
   ) {
     const p = this.player;
+    // A new sprite has none of a shot's extra fields yet. The required ones are all set below.
     const s = this.physics.add.sprite(p.x + this.facing * 22, p.y - 4, tex) as Shot;
     this.playerShots.add(s);
     (s.body as Body).setAllowGravity(false);

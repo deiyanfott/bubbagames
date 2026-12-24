@@ -21,7 +21,10 @@ const CSP = [
   'upgrade-insecure-requests',
 ];
 
-/** The security headers every response carries, 404s included. Both tests below check them. */
+/**
+ * The security headers our test server puts on every response, 404s included. Both tests below check
+ * them. Whether Cloudflare adds them to a 404 is open (docs/STATUS.md).
+ */
 function expectSecurityHeaders(h: Record<string, string>) {
   expect(h['content-security-policy'], 'the Content-Security-Policy header').toBeDefined();
   expect(h['content-security-policy'].split('; ').sort()).toEqual([...CSP].sort());

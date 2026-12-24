@@ -6,26 +6,28 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 5a5fdc9): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 62ee701): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
 Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amendment, #51), a
-stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53), and
-slow frames in every journey but `production` (#54).
-**This phase:** a nightly CI run on slow frames, on `ci/slow-frames`.
+stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53),
+slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
+fourth amendment, #55).
+**This phase:** docs and comments that fell behind the code, on `docs/spec-sync-fixes`.
 
-## Slow frames in CI (`ci/slow-frames`)
+## Docs and comments (`docs/spec-sync-fixes`)
 
-- [x] `slow-frames.yml` runs the candy and forest journeys with `E2E_FRAME_MS=66`, every night, by
-      hand and on a PR that changes it (ADR 0011, fourth amendment)
-- [x] One journey fails when the measured frame time is below `E2E_FRAME_MS`. Seen to fail with the
-      slow-down broken
-- [x] A green slow run on GitHub (51564745186, 6m30s, slowest journey 28.1 s)
-- [x] `/review` without `pen-tester`: 10 findings. The user approved steps S1 and S2 (2026-12-24):
-      docs/reviews/2026-12-24-ci-slow-frames-fixes.md
-- [x] The job fails when `E2E_FRAME_MS` is missing or below 66 (S1)
-- [ ] Green `CI` and `Slow frames` on the last commit, and the merge
+- [x] Five mismatches that `/spec-sync` found on PR #55, in the game design spec and the
+      `codebase-overview` skill
+- [x] Comments no longer say the security headers reach every response on Cloudflare
+- [x] A reason beside the casts in `GameScene.ts` and `bosses.ts` (PR #42 review, code #6)
+- [x] The latest shard times are in ADR 0011 (PR #52 review, perf #1)
+- [x] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover the
+      game, on small phones too
+- [x] `/review` without `pen-tester`: 15 findings. The user approved steps D1 to D4 (2026-12-24):
+      docs/reviews/2026-12-24-docs-spec-sync-fixes-fixes.md
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
@@ -58,15 +60,17 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Performance and clean-up
 
+- [ ] Run `/spec-sync` on `main` once this phase is merged, to confirm a clean baseline. The run on
+      PR #55 found five mismatches, which this phase fixes, so no clean run is recorded yet.
 - [ ] A `perf` PR for the HUD's SPECIAL label: set its colour only when it changes, set its
       visibility once and skip `setText` on touch (PR #42 review, perf #1, and PR #8 review).
 - [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (PR #39 review,
       perf #3).
 - [ ] Plain loops instead of per-frame closures in `antHeading`, `crabHeading` and
       `branchLanded` (PR #32 review, perf #2, #3).
-- [ ] A `refactor` PR: heal kinds are checked twice and some casts have no reason beside them
-      (PR #42 review, code #5, #6). Move the enemy drop and puzzle reward rolls out of the
-      scene into one pure function, tested for every map (tests #9, and PR #52 review, tests #3).
+- [ ] A `refactor` PR: heal kinds are checked twice (PR #42 review, code #5). Move the
+      enemy drop and puzzle reward rolls out of the scene into one pure function, tested for every
+      map (tests #9, and PR #52 review, tests #3).
 - [ ] A freshly spawned walking reindeer logs `state: 'idle'`, not `'walk'`, on its first
       pit-edge turn, because `idle` also runs the walk branch. The turn itself is right. Set
       `walk` at spawn or log the walk branch as `walk` (found while writing P5 of PR #39,
@@ -84,8 +88,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       (PR #52 review, code #2).
 - [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect
       (PR #8 re-review).
-- [ ] Run spec sync on `main` once, after the PR of this phase, to confirm
-      a clean baseline.
 
 ### Claude setup and hooks
 
@@ -96,10 +98,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 Reasons for the timing: ADR 0011, third amendment, The other items.
 
-- [ ] Add the two full runs of PR #52 to the table in ADR 0011. Run 51479222815: shard 4 took 12m56s
-      with set-up. Run 51484415881: shard 4 took 8m48s and shard 1 took 12m16s with set-up (11.8
-      minutes of tests). A different shard was slow each time, which points to slow runners and not to
-      the weights. Look again at the next full run (PR #52 review, perf #1).
 - [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
       as passing. Until then, don't merge a commit whose run was force cancelled before a new run
       is green (PR #48 review, sec #3).
@@ -118,10 +116,9 @@ Reasons for the timing: ADR 0011, third amendment, The other items.
 - [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked
-      2026-12-23). Docs only, never a probe of the live site. If they don't apply, decide on
-      `not_found_handling` in its own PR (PR #32 review, sec #1). With the answer, correct "every
-      response" in the comments of `public/_headers`, `wrangler.jsonc` and
-      `tests/e2e/production.spec.ts` (PR #48 review, code #3, and `/spec-sync` on PR #49).
+      2026-12-23, and a search on 2026-12-24 found no official answer). Docs only, never a
+      probe of the live site. If they don't apply, decide on `not_found_handling` in its own PR
+      (PR #32 review, sec #1).
 
 ### Needs its own plan
 
@@ -189,18 +186,12 @@ Open questions:
 - The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
   (283,258). It is mostly text and predates map select. No journey checks that screen. Leave
   it, or leave text out of the count (ADR 0014).
-- Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
-  nameservers to Cloudflare (ADR 0002).
 
 ### Enhancements
 
 Ideas that improve the setup or the game, not faults. They come from the outside review of the
 Claude setup (2026-12-23). Each needs a plan and the user's yes before it is built.
 
-- Fewer reviewers, lighter paperwork, instructions up to date and a routine for bugs are done
-  (#51).
-- [ ] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover
-      the game, on small phones too. Art style stays the user's call.
 - [ ] Accessibility, with a plan of its own: screen shake and flashing, contrast, cues that don't
       rely on colour or sound alone, text size, and controls that need two fingers. The specs say
       nothing about most of it. The user decides any change to the game.
@@ -239,6 +230,12 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Slow frames in CI (`ci/slow-frames`)
+
+Merged as #55 (62ee701) on 2026-12-24. `slow-frames.yml` runs the candy and forest journeys with
+`E2E_FRAME_MS=66` every night, and fails if the frames aren't slowed. The review had 10 findings, 5
+fixed and 5 rejected: docs/reviews/2026-12-24-ci-slow-frames-fixes.md.
 
 ### Journey gaps (`test/journey-gaps`)
 
