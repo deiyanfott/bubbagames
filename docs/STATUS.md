@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 62ee701): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at e1c4a1d): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -14,20 +14,16 @@ Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amen
 stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53),
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
 fourth amendment, #55).
-**This phase:** docs and comments that fell behind the code, on `docs/spec-sync-fixes`.
+**This phase:** guard tests that check why a command is blocked, on `test/guard-block-reasons`.
 
-## Docs and comments (`docs/spec-sync-fixes`)
+## Guard block reasons (`test/guard-block-reasons`)
 
-- [x] Five mismatches that `/spec-sync` found on PR #55, in the game design spec and the
-      `codebase-overview` skill
-- [x] Comments no longer say the security headers reach every response on Cloudflare
-- [x] A reason beside the casts in `GameScene.ts` and `bosses.ts` (PR #42 review, code #6)
-- [x] The latest shard times are in ADR 0011 (PR #52 review, perf #1)
-- [x] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover the
-      game, on small phones too
-- [x] `/review` without `pen-tester`: 15 findings. The user approved steps D1 to D4 (2026-12-24):
-      docs/reviews/2026-12-24-docs-spec-sync-fixes-fixes.md
-- [ ] Green CI on the last commit, and the merge
+- [x] Each blocked case in `hooks.test.mjs` checks the reason too (guard gaps review, tests #14).
+      Four cases were stopped by another rule than the one they were listed under
+- [x] `/spec-sync` on `main` after #56 found no drift in rules or values, and two descriptions to
+      correct. Both are corrected here
+- [ ] A forced cancel of one CI run on this PR, with the answer in ADR 0011 (PR #48 review, sec #3)
+- [ ] `/review`, green CI on the last commit, and the merge
 
 ## Open items
 
@@ -60,8 +56,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Performance and clean-up
 
-- [ ] Run `/spec-sync` on `main` once this phase is merged, to confirm a clean baseline. The run on
-      PR #55 found five mismatches, which this phase fixes, so no clean run is recorded yet.
 - [ ] A `perf` PR for the HUD's SPECIAL label: set its colour only when it changes, set its
       visibility once and skip `setText` on touch (PR #42 review, perf #1, and PR #8 review).
 - [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (PR #39 review,
@@ -89,18 +83,10 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 - [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect
       (PR #8 re-review).
 
-### Claude setup and hooks
-
-- [ ] With the next change to the guard: the blocked cases in `hooks.test.mjs` check only the exit
-      code. Match the reason too, by group: secret, docker, host (guard gaps review, tests #14).
-
 ### CI and build
 
 Reasons for the timing: ADR 0011, third amendment, The other items.
 
-- [ ] Try a forced cancel once on a PR and see whether `e2e` ends as skipped, which GitHub counts
-      as passing. Until then, don't merge a commit whose run was force cancelled before a new run
-      is green (PR #48 review, sec #3).
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
       because a fork PR runs its own copy of them. Only once there is a second maintainer: GitHub
       doesn't let an author approve their own PR. Until then, read any change to the files listed
@@ -230,6 +216,13 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Docs and comments (`docs/spec-sync-fixes`)
+
+Merged as #56 (e1c4a1d) on 2026-12-24. The specs, overview and comments match the code again,
+`qa-tester` has a visual checklist, and ADR 0011 has the shard times of 11 full runs. The 12 minute
+rule counts the same shard's whole job, and there is no fifth shard for now (user). The review had 15
+findings, all fixed: docs/reviews/2026-12-24-docs-spec-sync-fixes-fixes.md.
 
 ### Slow frames in CI (`ci/slow-frames`)
 
