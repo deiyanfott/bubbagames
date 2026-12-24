@@ -1596,7 +1596,7 @@ export class GameScene extends Phaser.Scene {
     const kind = s.getData('kind') as PowerId;
     const heals = kind === 'heal' || kind === 'fullheal';
     const healed = heals ? healedHp(kind, this.hp) : null;
-    // At a full bar the hero passes through a heal and it stays for later.
+    // At a full bar the hero passes through a heal. It stays, but its time in the arena runs on.
     if (heals && healed === null) {
       this.logHealPass(s, kind);
       return;

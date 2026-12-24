@@ -133,11 +133,12 @@ lands again. It is not her special, so it has no cooldown. It doesn't apply unde
 | Pink     | 10 s  | Pass through blockers (seals in the Tundra, statues in the Cloud Palace, seaweed in the Coral Reef, boulders in Mossvine Wilds, peppermint canes in Sugarplum Peaks)      |
 | Blue     | 10 s  | Resist the elements (lava in the Desert, lightning in the Cloud Palace, stings and shocks in the Coral Reef, falling things in Mossvine Wilds, sweets in Sugarplum Peaks) |
 | Gold     | Once  | Offers a hero switch. A Yes/No prompt comes first, and NO keeps the hero                                                                                                  |
-| Rainbow  | 30 s  | Invincible                                                                                                                                                                |
+| Rainbow  | 30 s  | Invincible, and passes through the same blockers as pink                                                                                                                  |
 
 Placement: a starter common power-up on level 1, gold on levels 2 and 4, rainbow on levels 3 and
 5, a common power-up just after each checkpoint, a reward for each solved puzzle, and rare drops
-from enemies. The puzzle reward drops beside the totem: one of the world's common power-ups 70%
+from enemies. A beaten enemy drops one of the world's common power-ups 10% of the time, gold 2% and
+rainbow 0.7%. The puzzle reward drops beside the totem: one of the world's common power-ups 70%
 of the time, gold 20% and rainbow 10%. Common power-ups by
 world: Desert blue, Tundra pink, Cloud Palace pink and blue, Coral Reef blue and pink (blue first,
 so the boss arena places blue). The Coral Reef effects are under Coral Reef, Power-ups. Mossvine
@@ -403,8 +404,9 @@ at boot. Each world's own art (enemies, boss, tiles, exit and three 960 by 540 b
 drawn when the world starts and removed when it ends (`useWorldArt` in `src/art.ts`, ADR 0012
 decision 5, ADR 0013). The three layers take about 6.2 MB of GPU texture plus 6.2 MB of source
 canvas. A level holds only its own world's art. The Title, the new-game hero select and map select,
-the Controls screen and Victory hold Desert and Tundra. Map select after a boss win and the hero
-select before King Karrot hold only Desert (ADR 0014). Game Over shows the world the hero was in.
+the Controls screen and Victory hold Desert and Tundra. Map select on every other visit
+(after a boss win, or from CONTINUE or Game Over) and the hero select before King Karrot hold only
+Desert (ADR 0014). Game Over shows the world the hero was in.
 The Controls screen uses the Desert sky (the user's decision on 2026-12-19). Textures are registered
 with `textures.create`, which keeps no extra copy of the pixels, and a removed texture's canvas is
 zeroed so the browser frees it straight away. Before this, every world's backgrounds stayed in

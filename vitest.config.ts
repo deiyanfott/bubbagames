@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-// Coverage tiers come from .claude/rules/testing.md. Scenes, sprites, art and page set-up
+// The coverage rules are in .claude/rules/testing.md. Scenes, sprites, art and page set-up
 // need a real browser and a running game, so the Playwright journeys in tests/e2e cover them
 // instead of line counts.
 export default defineConfig({
@@ -47,7 +47,7 @@ export default defineConfig({
         // Thresholds only ever go up: Vitest raises them when coverage improves.
         autoUpdate: true,
         // Saves, key bindings, level generation and puzzle data decide whether the game can
-        // be played at all, so they get the higher tier.
+        // be played at all, so each file has its own thresholds as well as the shared ones.
         'src/save.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/controls.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
         'src/game/level.ts': { lines: 100, functions: 100, statements: 100, branches: 100 },
