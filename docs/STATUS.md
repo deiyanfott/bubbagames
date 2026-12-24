@@ -22,7 +22,8 @@ fourth amendment, #55).
       Four cases were stopped by another rule than the one they were listed under
 - [x] `/spec-sync` on `main` after #56 found no drift in rules or values, and two descriptions to
       correct. Both are corrected here
-- [ ] A forced cancel of one CI run on this PR, with the answer in ADR 0011 (PR #48 review, sec #3)
+- [x] A forced cancel leaves `e2e` with no result, and GitHub blocks the merge (ADR 0011, third
+      amendment, PR #48 review, sec #3)
 - [ ] `/review`, green CI on the last commit, and the merge
 
 ## Open items
