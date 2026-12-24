@@ -69,8 +69,8 @@ export const FIRE_ANT_SPACING_PX = 30;
  * A fire ant's heading, -1 or 1. It runs toward the hero and turns back if there is no floor
  * ahead on that heading, so it never runs into a ravine.
  */
-export function antHeading(toward: number, floorAhead: (heading: number) => boolean): number {
-  return floorAhead(toward) ? toward : -toward;
+export function antHeading(toward: number, floorAhead: boolean): number {
+  return floorAhead ? toward : -toward;
 }
 
 /** Mosquito (spec): glows for 300 ms, darts for 500 ms, backs off for 400 ms, then hovers. */
@@ -109,9 +109,14 @@ export function branchLanded(
   prevBottom: number,
   bottom: number,
 ): boolean {
-  const onFloor = def.segs.some((s) => x >= s.x && x < s.x + s.w);
-  if (onFloor && bottom >= GROUND_Y) return true;
-  return def.plats.some((p) => x >= p.x && x <= p.x + p.w && prevBottom <= p.y && bottom >= p.y);
+  // Plain loops, because this runs every frame for a falling branch and `some` would build a closure.
+  if (bottom >= GROUND_Y) {
+    for (const s of def.segs) if (x >= s.x && x < s.x + s.w) return true;
+  }
+  for (const p of def.plats) {
+    if (x >= p.x && x <= p.x + p.w && prevBottom <= p.y && bottom >= p.y) return true;
+  }
+  return false;
 }
 
 /** Chimpanzee (spec): crouches for 300 ms, then leaps. 1600 ms between leaps. */

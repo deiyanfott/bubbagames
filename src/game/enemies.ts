@@ -382,6 +382,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.stateAt = scene.time.now;
     this.nextAction = scene.time.now + 800 + Math.random() * 1200;
     if (isWind(kind)) this.setVisible(false);
+    // It walks from the start, and its pit-edge log entry names the state.
+    if (kind === 'reindeer') this.state = 'walk';
     // Each urchin starts at a random point in its spike cycle (spec, Obstacles).
     if (kind === 'urchin') this.data2.phase = Math.random() * (URCHIN_IN_MS + URCHIN_OUT_MS);
   }
@@ -767,10 +769,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const b = this.body as Phaser.Physics.Arcade.Body;
     const ms = this.game2.diff.enemySpeed;
     const toward = Math.sign(dx) || 1;
-    // Look a little ahead of the claws. A trench there means the floor is about to end.
-    const heading = crabHeading(t, this.stateAt, toward, (h) =>
-      solidAt(this.game2.def, this.x + h * CRAB_LOOKAHEAD_PX),
-    );
+    const heading = crabHeading(t, this.stateAt, toward, this.game2.def, this.x);
     b.setVelocityX(heading * CRAB_SPEED * ms);
     this.dir = toward;
     this.anim2(t, 200);
@@ -932,10 +931,9 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   /** Runs at the hero and turns back instead of running into a ravine. */
   private updateFireAnt(t: number, dx: number, ms: number) {
     const b = this.body as Phaser.Physics.Arcade.Body;
-    const def = this.game2.def;
-    this.dir = antHeading(Math.sign(dx) || 1, (h) =>
-      solidAt(def, this.x + h * FIRE_ANT_LOOKAHEAD_PX),
-    );
+    const toward = Math.sign(dx) || 1;
+    const ahead = this.x + toward * FIRE_ANT_LOOKAHEAD_PX;
+    this.dir = antHeading(toward, solidAt(this.game2.def, ahead));
     b.setVelocityX(this.dir * FIRE_ANT_SPEED * ms);
     this.anim2(t, 120);
     this.setFlipX(this.dir < 0);
@@ -1324,7 +1322,6 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
  */
 /** Crab scuttle (spec, Enemies): toward the hero, then back, at one speed. */
 const CRAB_SPEED = 110;
-const CRAB_LOOKAHEAD_PX = 30;
 /** Shark (spec, Enemies). */
 const SHARK_CRUISE_SPEED = 80;
 const SHARK_CHARGE_SPEED = 480;

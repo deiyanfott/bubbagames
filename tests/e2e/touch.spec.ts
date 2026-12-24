@@ -158,6 +158,14 @@ test('the joystick moves, a tap jumps while moving, and the buttons attack and u
     return g.specialReadyAt > g.time.now;
   });
   expect(cooling).toBe(true);
+  // The button's ring shows the cooldown, so the keyboard's label stays hidden.
+  const labelShows = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      hudText: { special: { visible: boolean } };
+    };
+    return g.hudText.special.visible;
+  });
+  expect(labelShows).toBe(false);
 });
 
 test('the menu button pauses, toggles sound and returns to the title', async ({ page }) => {

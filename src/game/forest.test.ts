@@ -89,13 +89,13 @@ describe('fire ant groups', () => {
 
 describe('antHeading', () => {
   it('runs toward the hero when there is floor ahead', () => {
-    expect(antHeading(1, () => true)).toBe(1);
-    expect(antHeading(-1, () => true)).toBe(-1);
+    expect(antHeading(1, true)).toBe(1);
+    expect(antHeading(-1, true)).toBe(-1);
   });
 
   it('turns back when a ravine is ahead', () => {
-    expect(antHeading(1, (h) => h < 0)).toBe(-1);
-    expect(antHeading(-1, (h) => h > 0)).toBe(1);
+    expect(antHeading(1, false)).toBe(-1);
+    expect(antHeading(-1, false)).toBe(1);
   });
 });
 
@@ -136,6 +136,24 @@ describe('branchLanded', () => {
 
   it('breaks on a platform it crosses from above, even in one long step', () => {
     expect(branchLanded(def, 150, GROUND_Y - 200, GROUND_Y - 80)).toBe(true);
+  });
+
+  it('counts the left edge of the floor and not the right one', () => {
+    const lands = [0, 299, 300].map((x) => branchLanded(def, x, GROUND_Y - 30, GROUND_Y));
+
+    expect(lands).toEqual([true, true, false]);
+  });
+
+  it('counts both edges of a platform', () => {
+    const lands = [99, 100, 196, 197].map((x) =>
+      branchLanded(def, x, GROUND_Y - 200, GROUND_Y - 80),
+    );
+
+    expect(lands).toEqual([false, true, true, false]);
+  });
+
+  it('breaks on a platform over a ravine', () => {
+    expect(branchLanded({ ...def, segs: [] }, 150, GROUND_Y - 200, GROUND_Y - 80)).toBe(true);
   });
 
   it('ignores a platform it is already below or beside', () => {

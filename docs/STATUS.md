@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at e1c4a1d): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at c489b55): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -14,20 +14,24 @@ Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amen
 stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53),
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
 fourth amendment, #55).
-**This phase:** guard tests that check why a command is blocked, on `test/guard-block-reasons`.
+**This phase:** performance and clean-up, on `perf/clean-up`. Random speech for the other bosses and
+King Karrot follows in its own PR (user, 2026-12-24).
 
-## Guard block reasons (`test/guard-block-reasons`)
+## Performance and clean-up (`perf/clean-up`)
 
-- [x] Each blocked case in `hooks.test.mjs` checks the reason too (guard gaps review, tests #14).
-      Five cases were stopped by another rule than the one they were listed under: four outside the
-      sandbox, and `nikto` aimed at the live game
-- [x] `/spec-sync` on `main` after #56 found no drift in rules or values, and two descriptions to
-      correct. Both are corrected here
-- [x] A forced cancel while the shards run leaves `e2e` with no result, and GitHub blocks the merge
-      (ADR 0011, third amendment, PR #48 review, sec #3)
-- [x] `/review` without `pen-tester`: 23 findings, 19 fixed, 3 for the next guard PR and 1 rejected.
-      The user approved steps G1 to G4 (2026-12-24):
-      docs/reviews/2026-12-24-test-guard-block-reasons-fixes.md
+- [x] The SPECIAL label sets its colour only when it changes and does nothing on touch
+- [x] Each boss makes one speech `Text` and uses it again
+- [x] No closures per frame in `antHeading`, `crabHeading` and `branchLanded`
+- [x] One check for heal kinds, and one tested function for enemy drops and puzzle rewards
+      (`src/game/drops.ts`)
+- [x] A reindeer starts in `walk`, so its first pit-edge log entry is right
+- [x] The `loseLife`, `respawn`, `pauseUnder`, `onResume`, level `built` and boss `move` entries build
+      their data only when the log records them, and the `?diag=1` panel copies only the entries it
+      can show
+- [x] A hero left inside a blocker is logged when rainbow ends too
+- [x] The data for each overlay is typed per overlay
+- [x] `/review` without `pen-tester`: 4 medium and 15 low. 12 fixed, 4 for later (2 of them done by
+      the boss speech PR), 3 rejected (user, 2026-12-24)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -37,6 +41,12 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
+- [ ] Journeys for the two drop calls in GameScene: with `Math.random` fixed at 0.5, a solved puzzle
+      leaves a common power-up at the totem and a beaten enemy leaves nothing (PR #58 review,
+      tests #5).
+- [ ] Boulder journey: end the power-up inside the boulder twice in one life and see one warning, then
+      see a second one after a respawn. Today it ends once, so "only once" proves nothing (PR #58
+      review, tests #6).
 - [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one
       journey in a normal world (PR #42 review, tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and
@@ -58,35 +68,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       review).
 - [ ] A journey that reaches GAME OVER through real damage, for example a pit level (PR #8
       re-review).
-
-### Performance and clean-up
-
-- [ ] A `perf` PR for the HUD's SPECIAL label: set its colour only when it changes, set its
-      visibility once and skip `setText` on touch (PR #42 review, perf #1, and PR #8 review).
-- [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (PR #39 review,
-      perf #3).
-- [ ] Plain loops instead of per-frame closures in `antHeading`, `crabHeading` and
-      `branchLanded` (PR #32 review, perf #2, #3).
-- [ ] A `refactor` PR: heal kinds are checked twice (PR #42 review, code #5). Move the
-      enemy drop and puzzle reward rolls out of the scene into one pure function, tested for every
-      map (tests #9, and PR #52 review, tests #3).
-- [ ] A freshly spawned walking reindeer logs `state: 'idle'`, not `'walk'`, on its first
-      pit-edge turn, because `idle` also runs the walk branch. The turn itself is right. Set
-      `walk` at spawn or log the walk branch as `walk` (found while writing P5 of PR #39,
-      2026-12-21).
-- [ ] Guard `diagState()` in GameScene pause, resume, death and respawn with `log.on('info')`.
-      Event paths only, a few small objects (PR #18 review).
-- [ ] Guard the level built data (`def.statics` filter) in GameScene `create()` with
-      `log.on('info')`. Once per level (PR #18 review).
-- [ ] Guard the boss move data object in `src/game/bosses.ts` `enter()` (it was in `next()`)
-      with `log.on('info')` (PR #18 review).
-- [ ] Add `log.tail(n)` so the `?diag=1` panel stops copying all 400 entries every 500 ms (PR
-      #18 review).
-- [ ] `checkPinkEnd` in GameScene logs a hero left inside a blocker only when pink ends. Rainbow
-      passes through blockers too, so log it there as well, and add it to the log points in the spec
-      (PR #52 review, code #2).
-- [ ] Type the overlay data in GameScene (`data?: object`) per overlay key. No runtime effect
-      (PR #8 re-review).
 
 ### Claude setup and hooks
 
@@ -233,6 +214,13 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Guard tests that check the reason (`test/guard-block-reasons`)
+
+Merged as #57 (c489b55) on 2026-12-24. Every blocked case expects its own message, and a forced
+cancel while the shards run was shown to block the merge (ADR 0011, third amendment). The review had
+23 findings: 19 fixed, 1 rejected and 3 left for the next guard PR (Claude setup and hooks):
+docs/reviews/2026-12-24-test-guard-block-reasons-fixes.md.
 
 ### Docs and comments (`docs/spec-sync-fixes`)
 

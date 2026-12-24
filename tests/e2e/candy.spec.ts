@@ -407,14 +407,13 @@ test('a reindeer walking at a caramel pit turns back at its edge and stays out',
   await keepSafe(page);
   const logFrom = await logLength(page);
   // Set-up shortcut: a reindeer 150 px before the pit and the hero beyond it, so it walks at the
-  // pit, in the walk state it takes after a rest. Its next paw is put off for good.
+  // pit in the state it spawns in. Its next paw is put off for good.
   await page.evaluate(
     ([ground]) => {
       const g = scene();
       const pit = g.def.pits[0];
       g.player.setPosition(pit.x + pit.w + 100, ground - 60);
       const deer = g.spawnEnemy('reindeer', pit.x - 150, ground - 50);
-      deer.setState2('walk', g.time.now);
       (deer as unknown as { nextAction: number }).nextAction = Number.POSITIVE_INFINITY;
       const w = window as unknown as { __enteredPit: boolean };
       w.__enteredPit = false;

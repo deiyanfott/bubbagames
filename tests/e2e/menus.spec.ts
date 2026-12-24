@@ -85,6 +85,50 @@ test('Shift attacks and M starts the special cooldown', async ({ page }) => {
   expect(before).toBe(true);
 });
 
+test('the SPECIAL label is green when ready, also after a restart, and grey while it cools down', async ({
+  page,
+}) => {
+  /** What comes after the key names, with every number as N, and the colour. */
+  const label = () =>
+    page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        hudText: { special: { text: string; style: { color: string } } };
+      };
+      const { text, style } = g.hudText.special;
+      return [text.replace(/^.*\] /, '').replace(/\d+/, 'N'), style.color];
+    });
+  const ready = ['READY', '#63c74d'];
+  // The Mermaid's special cools down for 8 s, which leaves time to read the label.
+  await openGame(page, '?map=desert&level=1&char=mermaid&diff=easy');
+  await waitForScene(page, 'Game');
+  await expect.poll(label).toEqual(ready);
+
+  // Left while the label is ready, so the next level has to colour its own new label.
+  await press(page, 'p');
+  await waitForScene(page, 'Pause');
+  await press(page, 'x');
+  await waitForScene(page, 'Title');
+  await press(page, 'Enter'); // CONTINUE is first when there is a save
+  await waitForScene(page, 'Game');
+  await expect.poll(label).toEqual(ready);
+
+  await holdUntil(page, 'm', () => {
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      specialReadyAt: number;
+      time: { now: number };
+    };
+    return g.specialReadyAt > g.time.now;
+  });
+  await expect.poll(label).toEqual(['Ns', '#8b9bb4']);
+
+  // Set-up shortcut: the cooldown is over at once.
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as { specialReadyAt: number };
+    g.specialReadyAt = 0;
+  });
+  await expect.poll(label).toEqual(ready);
+});
+
 test('pause, resume and quit to the title', async ({ page }) => {
   await openGame(page, '?map=tundra&level=2&char=santa');
   await waitForScene(page, 'Game');

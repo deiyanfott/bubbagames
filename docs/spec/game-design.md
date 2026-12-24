@@ -606,13 +606,13 @@ leaves".
 
 New log category `forest`. Game coordinates only, never finger positions.
 
-| Point                                                              | Level               | Records                                             | Why                                                                  |
-| ------------------------------------------------------------------ | ------------------- | --------------------------------------------------- | -------------------------------------------------------------------- |
-| Fire ant group spawned                                             | Verbose             | Ants asked for, ants spawned, active, cap           | A group spawn is new and must never go over the level's cap          |
-| Falling branch spawned                                             | Verbose             | x, over solid ground or not                         | Dodging reports, and branches over ravines                           |
-| Flytrap snap                                                       | Verbose             | Hit or not, hero burrowing, dashing or invulnerable | The Ant's burrow and Santa's dash must dodge a snap like any contact |
-| Hero inside a blocker when pink ends (shared with Sugarplum Peaks) | Warn, once per life | Blocker kind, hero x and blocker x                  | Boulders are wider than statues, so a hero can be left inside one    |
-| Baboon King bark push start and end                                | Verbose             | Hero x, hero against a wall or not                  | The push plus a shockwave near a wall is the likeliest unfair hit    |
+| Point                                                                                      | Level               | Records                                             | Why                                                                  |
+| ------------------------------------------------------------------------------------------ | ------------------- | --------------------------------------------------- | -------------------------------------------------------------------- |
+| Fire ant group spawned                                                                     | Verbose             | Ants asked for, ants spawned, active, cap           | A group spawn is new and must never go over the level's cap          |
+| Falling branch spawned                                                                     | Verbose             | x, over solid ground or not                         | Dodging reports, and branches over ravines                           |
+| Flytrap snap                                                                               | Verbose             | Hit or not, hero burrowing, dashing or invulnerable | The Ant's burrow and Santa's dash must dodge a snap like any contact |
+| Hero inside a blocker when the last of pink and rainbow ends (shared with Sugarplum Peaks) | Warn, once per life | Blocker kind, hero x and blocker x                  | Boulders are wider than statues, so a hero can be left inside one    |
+| Baboon King bark push start and end                                                        | Verbose             | Hero x, hero against a wall or not                  | The push plus a shockwave near a wall is the likeliest unfair hit    |
 
 The existing boss rows cover the rest: every move change (`chimps` and `fairies` show which helper
 came) and summons skipped at the enemy cap.
@@ -841,13 +841,13 @@ dessert you eat with a spoon", "A twisty snack with salt on it", "It pulls a sle
 
 New log category `candy`. Game coordinates only, never finger positions.
 
-| Point                                 | Level                  | Records                                                    | Why                                                                 |
-| ------------------------------------- | ---------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
-| Gumball removed                       | Verbose                | Reason (popped, pit, blocker), bounces                     | Bouncing and rolling are new enemy physics                          |
-| Gumball still alive after 5 s         | Warn, once per gumball | x, y, velocity (5 s counted in physics steps)              | A gumball stuck rolling against a wall or wedged on a platform edge |
-| Reindeer charge stopped at a pit edge | Verbose                | Turned back or fell                                        | Charging enemies near caramel pits                                  |
-| Hero inside a blocker when pink ends  | Warn, once per life    | Blocker kind, hero x and blocker x                         | Shared with Mossvine Wilds                                          |
-| Gingerbread Nutcracker run end        | Info                   | End x, reason (wall or time), hero pinned at a wall or not | A hero squeezed between him and a wall is the likeliest unfair hit  |
+| Point                                                        | Level                  | Records                                                    | Why                                                                 |
+| ------------------------------------------------------------ | ---------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| Gumball removed                                              | Verbose                | Reason (popped, pit, blocker), bounces                     | Bouncing and rolling are new enemy physics                          |
+| Gumball still alive after 5 s                                | Warn, once per gumball | x, y, velocity (5 s counted in physics steps)              | A gumball stuck rolling against a wall or wedged on a platform edge |
+| Reindeer charge stopped at a pit edge                        | Verbose                | Turned back or fell                                        | Charging enemies near caramel pits                                  |
+| Hero inside a blocker when the last of pink and rainbow ends | Warn, once per life    | Blocker kind, hero x and blocker x                         | Shared with Mossvine Wilds                                          |
+| Gingerbread Nutcracker run end                               | Info                   | End x, reason (wall or time), hero pinned at a wall or not | A hero squeezed between him and a wall is the likeliest unfair hit  |
 
 The run end logs under the `boss` category as `nutcracker run end`, next to the other boss move
 entries, not under `candy`. A run cut short by the defeat logs the reason `defeat`.

@@ -40,6 +40,21 @@ describe('the ring buffer', () => {
     expect(log.entries().map((e) => e.msg)).toEqual(['a', 'b']);
   });
 
+  it('tail gives the newest entries, oldest first, before and after wrapping', async () => {
+    const { log, LOG_CAPACITY } = await loadLog();
+    log.clear();
+    const tail = (n: number) => log.tail(n).map((e) => e.msg);
+
+    for (let i = 0; i < 3; i++) log.info('scene', `e${i}`);
+    expect(tail(2)).toEqual(['e1', 'e2']);
+    expect(tail(10)).toEqual(['e0', 'e1', 'e2']);
+    expect(tail(0)).toEqual([]);
+
+    for (let i = 3; i < LOG_CAPACITY + 5; i++) log.info('scene', `e${i}`);
+    expect(tail(2)).toEqual([`e${LOG_CAPACITY + 3}`, `e${LOG_CAPACITY + 4}`]);
+    expect(tail(LOG_CAPACITY + 1)[0]).toBe('e5');
+  });
+
   it('returns a copy, so a caller cannot change the log', async () => {
     const { log } = await loadLog();
     log.clear();

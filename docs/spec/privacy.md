@@ -112,7 +112,7 @@ An entry is a time in whole milliseconds since the page loaded, a level, a categ
 fixed message written in code, and at most 8 values (numbers, true or false, or short strings cut
 to 60 characters). The values may only be:
 
-- game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, enemy kind, boss
+- game state: map, level, hero, difficulty, lives, hp, flags such as `dying`, enemy kind and state, boss
   kind, move and hp, puzzle kind and result, power-up, level seed (levels 1 to 5), obstacle
   counts, and the index or tile position of an obstacle or zone (for example an undertow zone)
 - map select and progress state (ADR 0014): the number of cleared worlds, the map select mode
