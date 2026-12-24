@@ -1,8 +1,8 @@
 # Game design
 
 Source of truth for how Biomebound plays. The code follows this file (`src/constants.ts`,
-`src/game/level.ts`, `src/puzzles.ts`). `/spec-sync` reports differences. Changes to rules need
-the user's approval.
+`src/puzzles.ts` and the rule files in `src/game/`). `/spec-sync` reports differences. Changes to
+rules need the user's approval.
 
 ## Overview
 
@@ -386,7 +386,7 @@ All drawn in code in `src/art.ts`, at the same sizes as the Cloud Palace's textu
 | `shock`                                         | The Empress's shock orb                                             |
 
 Theme in `GameScene.ts`: top `reef_top`, fill `reef_fill`, pit `trench`, platform `plat_coral`,
-crack `crack_top` (unused, the reef has no cracked ice), sky `#0b3d6b`, boss `empress`.
+sky `#0b3d6b`, boss `empress`.
 Undertow streaks are drawn with graphics, like wind. The eel minions are the level eel. A
 full-screen water wash (a rectangle at alpha 0.2, depth 7) sits over the backgrounds and the
 level, under the HUD (depth 100) and banners (depth 110).
@@ -575,7 +575,7 @@ All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
 | `rock`, `quake`, `thornbolt`, `branchfall`         | His rock, the shockwave, the evil fairy's bolt, and a falling branch shot for his drum |
 
 Theme in `GameScene.ts`: top `forest_top`, fill `forest_fill`, pit `ravine`, platform
-`plat_forest`, crack `crack_top` (unused), sky `#7fbf9a`, boss `baboon`, boss bar `0x63c74d`.
+`plat_forest`, sky `#7fbf9a`, boss `baboon`, boss bar `0x63c74d`.
 
 Sound reuses the existing effects, plus two new ones (Web Audio, made in code): `buzz` for the
 mosquito's warning and `bark` for the Baboon King's bark.
@@ -799,7 +799,7 @@ All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
 | `creamblob`, `walnut`, `peppermint`             | Shots. The rain reuses `gumball_0`                                                                               |
 
 Theme in `GameScene.ts`: top `candy_top`, fill `candy_fill`, pit `caramel`, platform `plat_candy`,
-crack `crack_top` (unused), sky `#f7d6e4`, boss `nutcracker`, boss bar `0xf6757a`.
+sky `#f7d6e4`, boss `nutcracker`, boss bar `0xf6757a`.
 
 Sound reuses the existing effects, plus one new `boing` (Web Audio, made in code) for gumball
 bounces and the marshmallow monster's hop.

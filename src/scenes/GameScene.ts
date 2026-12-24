@@ -175,7 +175,6 @@ const THEMES: Partial<Record<MapId, Theme>> = {
     sky: '#0b3d6b',
     bossBar: 0x2ce8f5,
   },
-  // No cracks in the forest, so no crack texture (the spec's `crack_top` is unused).
   forest: {
     top: 'forest_top',
     fill: 'forest_fill',
@@ -790,6 +789,8 @@ export class GameScene extends Phaser.Scene {
         !this.has('rainbow') &&
         this.time.now > this.burrowUntil,
     );
+    // The casts in these callbacks are safe because each group only ever holds one kind of sprite:
+    // shots in the shot groups, enemies in `enemies` and bosses in `bosses`.
     this.physics.add.overlap(p, this.enemies, (_p, e) => {
       this.touchEnemy(e as Foe);
     });
