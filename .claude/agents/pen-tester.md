@@ -1,6 +1,6 @@
 ---
 name: pen-tester
-description: Actively tests our own local build for vulnerabilities (headers and CSP, injection through storage and URL, dev code in production, dependency issues). LOCALHOST TARGETS ONLY. Report only, never fixes. Use before a release.
+description: Actively tests our own local build for vulnerabilities (headers and CSP, injection through storage and URL, dev code in production, dependency issues). LOCALHOST TARGETS ONLY. Report only, never fixes. Use only when the user asks for it.
 tools: Read, Grep, Glob, Bash
 model: opus
 color: red
@@ -78,6 +78,9 @@ test "$(find package.json pnpm-lock.yaml pnpm-workspace.yaml index.html tsconfig
 The first check finds a changed or missing file, the second one that was deleted since. If either
 fails, stop and report it. Don't write a new list to make it pass. The `pnpm audit` run has no mount
 and can't be checked, so run it straight after a run that passed.
+
+The check finds a stale image, not hostile code. `/work` is writable, so code that ran in an earlier
+probe could have changed the list or a script.
 
 ## Pre-flight
 

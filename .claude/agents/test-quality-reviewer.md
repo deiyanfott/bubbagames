@@ -31,4 +31,5 @@ When code or tests changed, check that coverage is 100% and that `coverage.exclu
 `vitest.config.ts` didn't grow. Report the numbers in your findings.
 
 FAIL if new behaviour in saves, key bindings, level generation or puzzles has no tests, if
-coverage is below a threshold, or if a threshold was lowered.
+coverage is below a threshold, if a threshold was lowered, or if `coverage.exclude` grew and nothing
+in the change records the user's yes.

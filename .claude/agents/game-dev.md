@@ -17,7 +17,9 @@ Rules:
   architect rather than inventing game rules.
 - Follow `.claude/rules/phaser.md`. It lists bugs we have already fixed once.
 - Game data and rules go in `src/constants.ts`, `src/puzzles.ts` and the rule files in `src/game/`,
-  where unit tests can reach them. Scenes read them.
+  where unit tests can reach them. Scenes read them. Coverage doesn't count
+  `src/game/enemies.ts` and `src/game/bosses.ts`, so put a new rule in another file there, or give it
+  a test of its own.
 - For a bug, follow Fixing a bug in `.claude/rules/testing.md`.
 - All art is drawn in code (`src/art.ts`) and all sound is made with Web Audio (`src/sfx.ts`).
   No image, audio or font files, and nothing loaded from another site (the CSP blocks it).

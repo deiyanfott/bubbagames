@@ -9,8 +9,9 @@ agent: Explore
 Check that the specs, the README and the code agree. Do not edit anything.
 
 1. Game design: compare docs/spec/game-design.md with `src/constants.ts`, `src/game/level.ts`,
-   `src/game/map-select.ts`, `src/game/king.ts` and `src/puzzles.ts`: maps and their order, levels per map, heroes and their stats, strong and
-   weak maps, power-ups and timers, lives and hit points, puzzle types per level.
+   `src/game/map-select.ts`, `src/game/king.ts` and `src/puzzles.ts`: maps and their order,
+   levels per map, heroes and their stats, strong and weak maps, power-ups and timers, lives and hit
+   points, puzzle types per level.
 2. README tables: the maps, heroes and power-ups tables in README.md against the same files.
 3. Controls: docs/spec/controls.md against `DEFAULT_BINDINGS` in `src/controls.ts` and the touch
    controls, if present.
