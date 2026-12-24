@@ -12,7 +12,7 @@ journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment,
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
 Claude hooks that work in zsh (#50), and reviews that fit the change (ADR 0004, amendment, #51).
 **This phase:** docs and comments that match the code, on `docs/match-the-code`. Built and
-reviewed. `/spec-sync` and the merge are still open.
+reviewed. The merge is still open.
 
 ## Docs and comments that match the code (`docs/match-the-code`)
 
@@ -25,7 +25,10 @@ in two hero descriptions.
 - [x] Key files and `.dev.vars` in `.gitignore`
 - [x] `/review`: five passes and 12 low findings. 5 are fixed, 5 are for later and 2 are rejected
       (user, 2026-12-24). The findings and decisions are in the text of PR #52
-- [ ] The full journeys on the last commit, `/spec-sync` and the merge
+- [x] `/spec-sync`: no drift from this branch. Two older mismatches are corrected here: when the
+      Baboon King's toss ends (the timing stays, user, 2026-12-24) and the order of a frame in
+      `codebase-overview`. The third is the 404 item under CI and build
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
