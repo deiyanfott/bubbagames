@@ -414,6 +414,9 @@ const blockedOutsideSandbox = [
   'git fetch >&1/../notes.txt',
   'git fetch >notes.txt',
   'git fetch >/dev/null/../notes.txt',
+  // Read as a redirect and then a word, these two would name a pull request and a title.
+  'gh pr view 2>&1x',
+  'gh pr create --title =node',
   'git fetch <notes.txt',
   'git fetch; tail notes.txt',
   'git fetch | sort -o x',
