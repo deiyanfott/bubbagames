@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // PreToolUse guard. Exit 2 blocks the tool call, and stderr is shown to Claude as the reason.
 // Blocks: secrets access, analytics/ads/tracking SDKs, destructive commands, em and en dashes,
-// and security tools or network calls aimed at hosts outside our allowlist.
+// security tools or network calls aimed at hosts outside our allowlist, docker commands that aren't
+// on its list, and commands outside the sandbox that aren't in outside-sandbox.mjs.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isAllowedOutsideSandbox } from './outside-sandbox.mjs';
@@ -95,6 +96,7 @@ function trackingIn(text) {
 const ATTACK_TOOLS =
   /\b(nmap|nikto|sqlmap|ffuf|gobuster|dirb|wfuzz|hydra|zap-cli|zaproxy|nuclei|masscan|wpscan)\b/;
 const FETCH_TOOLS = /\b(curl|wget|http|https|xh)\b/;
+const LIVE_SITE = /bubbagames\.deiyanfott\.workers\.dev/i;
 const LOCAL_HOST =
   /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0|[\w-]+\.localhost|[\w.-]+\.test)$/i;
 
@@ -141,8 +143,8 @@ function mentionsContainerTool(text) {
 
 // Commit messages, tag notes and PR or issue text are data, so a container tool named inside
 // them is not a command.
-const MESSAGE_FLAG = /^(-[a-zA-Z]*m|--message|-t|--title|-b|--body|--notes)$/;
-const MESSAGE_FLAG_WITH_TEXT = /^(--message|--title|--body|--notes)=/;
+const MESSAGE_FLAG = /^(-[a-zA-Z]*m|--message|-t|--title|--subject|-b|--body|--notes)$/;
+const MESSAGE_FLAG_WITH_TEXT = /^(--message|--title|--subject|--body|--notes)=/;
 const GIT_MESSAGE_COMMANDS = ['commit', 'tag', 'merge', 'notes', 'stash'];
 
 function takesMessage(words) {
@@ -187,6 +189,16 @@ const DOCKER_ALLOWED = [
   DOCKER_PROBE_RUN,
   /^docker run --rm --cap-drop ALL --security-opt no-new-privileges --memory 3g --pids-limit 512 bubbagames-pentest pnpm audit( --audit-level=(low|moderate|high|critical))?$/,
 ];
+
+// The settings approve `git diff` and `git log` with any option. Git also takes a shorter spelling of
+// `--output`, and `--ou` is the shortest that means only that.
+function writesGitOutput(cmd) {
+  return simpleCommands(cmd).some(
+    (words) =>
+      words.some((w) => w.text === 'git') &&
+      words.some((w) => expandBraces(w.pattern)?.some((option) => option.startsWith('--ou'))),
+  );
+}
 
 function writtenText(input) {
   const edits = Array.isArray(input.edits) ? input.edits.map((e) => e?.new_string ?? '') : [];
@@ -236,7 +248,8 @@ if (tool === 'Bash') {
     if (!ok)
       block(
         'docker is limited to the commands in .claude/agents/pen-tester.md and .claude/rules/container-journeys.md. ' +
-          'A mounted folder must exist in your scratchpad and not be a link.',
+          'A mounted folder must exist in your scratchpad and not be a link. To search for the word, ' +
+          'use the Grep tool. Put long text that mentions it in a file.',
       );
   }
 
@@ -253,6 +266,10 @@ if (tool === 'Bash') {
     block('recursive force delete of /, ~, $HOME, .. or * is not allowed.');
   }
   if (/\bgit\s+push\b.*\s(--force|-f)\b/.test(cmd)) block('force push is not allowed.');
+  if (writesGitOutput(cmd))
+    block(
+      'git may not write its output to a file with --output, because it can overwrite any file.',
+    );
   if (/\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(sh|bash|zsh)\b/.test(cmd))
     block('piping a download into a shell is not allowed.');
 
@@ -263,6 +280,10 @@ if (tool === 'Bash') {
         `"${hit}" is an analytics/ads/tracking SDK. The game collects no personal data (CLAUDE.md rule 1).`,
       );
   }
+
+  // curl needs no `https://`, so the host list below can't see every form.
+  if (FETCH_TOOLS.test(cmd) && LIVE_SITE.test(cmd))
+    block('agents never contact the live site, not even to read its headers.');
 
   const hosts = hostsIn(cmd);
   if (ATTACK_TOOLS.test(cmd)) {

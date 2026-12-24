@@ -9,8 +9,8 @@ export const TAIL_LINES = 120;
 
 // Only plain pnpm test, lint, typecheck and coverage runs are rewritten. Anything with shell
 // operators, quotes or substitutions is left alone, so this hook can't change what a crafted
-// command does. test:e2e is left out on purpose: this hook approves what it rewrites, and a browser
-// run on the host needs the user's yes (.claude/rules/container-journeys.md). Tests and lint may name
+// command does. test:e2e is left out on purpose: this hook approves what it rewrites, and only the
+// user starts a browser on the host (.claude/rules/container-journeys.md). Tests and lint may name
 // files. The only option is `lint --fix`, because others can run a config file from anywhere, empty a
 // folder or overwrite a file under .claude/. The settings allow these scripts without arguments, so
 // this pattern is what approves the file names.
@@ -48,8 +48,9 @@ function main() {
   if (input.tool_input.run_in_background) return;
   // Permission rules are checked against the rewritten command, so the original allow rule no
   // longer matches. TRIMMABLE holds only the scripts that .claude/settings.json allows, with file
-  // names at most, so approve them here. A block from guard.mjs still wins, because deny takes precedence over allow. It also
-  // blocks these scripts outside the sandbox, so the `ask` below is only a second line of defence.
+  // names at most, so approve them here. A block from guard.mjs still wins, because deny takes
+  // precedence over allow. It also blocks these scripts outside the sandbox, so the `ask` below is
+  // only a second line of defence.
   const isUnsandboxed = Boolean(input.tool_input.dangerouslyDisableSandbox);
   process.stdout.write(
     JSON.stringify({

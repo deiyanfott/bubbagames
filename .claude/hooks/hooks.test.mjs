@@ -168,7 +168,6 @@ const blocked = [
   ['a mount that is a link', probeWithMount(`${scratchpad}/linked/pt`)],
   ['a mount under a linked folder', probeWithMount(`${scratchpad}/linked-parent/pt`)],
   ['a mount that is a file', probeWithMount(`${scratchpad}/file/pt`)],
-  ["a mount in another user's scratch root", probeWithMount('/tmp/claude-99999/s/pt')],
 
   // Secret files named with shell patterns, redirects or odd quoting.
   ['a key file named with a star', bash('cat server.k*')],
@@ -243,6 +242,20 @@ const blocked = [
   ],
 
   ['reading the live game headers', bash('curl -sI https://bubbagames.deiyanfott.workers.dev')],
+  ['the live game with no https', bash('curl -sI bubbagames.deiyanfott.workers.dev')],
+  ['the live game with wget', bash('wget -q bubbagames.deiyanfott.workers.dev')],
+  ['the live game in capitals', bash('curl -sI BUBBAGAMES.deiyanfott.workers.dev')],
+  [
+    'the live game behind a local user name',
+    bash('curl https://localhost:1@bubbagames.deiyanfott.workers.dev/'),
+  ],
+
+  // The settings approve `git diff` and `git log`, so nothing else asks before a file is overwritten.
+  ['git diff into a file', bash('git diff --output=x')],
+  ['git log into a file, with quotes and a short form', bash('git log "--outp" x')],
+  ['git log into a file from a brace list', bash('git log {--output=x,--stat}')],
+  // The spelling with a space was always blocked. The message says to use the Grep tool.
+  ['a search of the log for docker', bash('git log --grep=docker')],
 ];
 
 const allowed = [
@@ -272,6 +285,12 @@ const allowed = [
     bash('docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .'),
   ],
   ['the probe run', bash(PROBE)],
+  ['git diff and git log with other options', bash('git diff --stat; git log --oneline -3')],
+  [
+    'a merge subject that mentions docker',
+    bash('gh pr merge 4 --squash --subject "build: docker"'),
+  ],
+  // Differs from the case before it on a Mac only, where /tmp is a link to /private/tmp.
   ['the probe run from /tmp', bash(PROBE.replace('/private/tmp/', '/tmp/'))],
   ['a journey run in its own folder', bash(PROBE.replace('/scratchpad/pt', '/scratchpad/king/pt'))],
   ['pruning old pen-test images', bash(PRUNE)],
@@ -319,6 +338,32 @@ for (const [name, input] of allowed) {
     assert.equal(runHook('guard.mjs', input).status, 0);
   });
 }
+
+test("guard blocks a mount in another user's scratch root", (t) => {
+  // The folder must be real, or the guard blocks it for being missing.
+  const otherRoot = `/tmp/claude-${process.getuid() + 1}`;
+  let made;
+  try {
+    made = mkdirSync(join(otherRoot, 'hooks-test', 'pt'), { recursive: true });
+  } catch (error) {
+    if (process.env.CI) throw error;
+    t.skip('the sandbox refuses the folder');
+    return;
+  }
+
+  try {
+    const { status } = runHook('guard.mjs', probeWithMount(`${otherRoot}/hooks-test/pt`));
+    assert.equal(status, 2);
+  } finally {
+    // `made` is the first folder that didn't exist yet, so nothing else is removed.
+    if (made) rmSync(made, { recursive: true });
+  }
+});
+
+test('guard says what to do when docker is only a word', () => {
+  const { stderr } = runHook('guard.mjs', bash('grep -rn docker docs'));
+  assert.match(stderr, /Grep tool/);
+});
 
 // A hook that runs into its time limit gives no answer, and the command would then run.
 test('guard answers quickly to a command made to slow it down', () => {
@@ -638,12 +683,30 @@ test('reviewer-format ignores builder agents', () => {
   assert.equal(result.stdout, '');
 });
 
-test('the settings allow no pnpm script with free arguments', () => {
-  const settings = JSON.parse(readFileSync(join(projectDir, '.claude/settings.json'), 'utf8'));
+const { permissions } = JSON.parse(readFileSync(join(projectDir, '.claude/settings.json'), 'utf8'));
 
-  const open = settings.permissions.allow.filter((rule) => /^Bash\(pnpm .*\*/.test(rule));
+// The full list, so that any new rule needs a look here. A star after a pnpm script would approve
+// options that run a config file from anywhere or overwrite a file.
+test('the settings approve only the commands listed here', () => {
+  assert.deepEqual(permissions.allow, [
+    'Bash(pnpm install)',
+    'Bash(pnpm build)',
+    'Bash(pnpm typecheck)',
+    'Bash(pnpm test)',
+    'Bash(pnpm test:coverage)',
+    'Bash(pnpm test:hooks)',
+    'Bash(pnpm lint)',
+    'Bash(pnpm lint --fix)',
+    'Bash(pnpm format)',
+    'Bash(pnpm format:check)',
+    'Bash(git status *)',
+    'Bash(git diff *)',
+    'Bash(git log *)',
+  ]);
+});
 
-  assert.deepEqual(open, []);
+test('the settings deny fetching the live site', () => {
+  assert.ok(permissions.deny.includes('WebFetch(domain:bubbagames.deiyanfott.workers.dev)'));
 });
 
 test('trim-output wraps plain test, lint and typecheck commands', () => {
@@ -675,7 +738,7 @@ test('trim-output leaves other commands and shell operators alone', () => {
     'pnpm lint > x',
     'pnpm lint | cat',
     'pnpm lint\nrm -rf x',
-    // The hook approves what it trims, and a browser run on the host needs the user's yes.
+    // The hook approves what it trims, and only the user starts a browser on the host.
     'pnpm test:e2e',
     'pnpm test:e2e king.spec.ts',
     // The settings allow a plain build only. These could empty a folder or run another file.
