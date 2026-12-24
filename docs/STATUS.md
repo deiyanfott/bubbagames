@@ -25,9 +25,8 @@ guard.
 - [x] Agents can no longer read the live site's headers with `curl` or `wget`
 - [x] The settings approve `pnpm` scripts without free arguments. `trim-output` approves file names
       after `test`, `test:coverage` and `lint`
-- [x] The guard asks the user before a command runs outside the sandbox, except the container
-      commands and everyday `git` and `gh` (user, 2026-12-24)
-- [ ] The user confirms that it prompts in auto mode
+- [x] The guard blocks a command outside the sandbox, except the container commands and everyday `git`
+      and `gh`. Asking was tried first, and auto mode showed no prompt (user, 2026-12-24)
 - [ ] `/review`, green CI on the last commit, and the merge
 
 ## Open items

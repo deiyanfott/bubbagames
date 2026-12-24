@@ -111,8 +111,7 @@ beside it. The Playwright config takes no screenshots on failure, so the trace h
 `package.json` script and no test. Agents type the exact commands above, so the guard sees every one.
 A script that hides a `docker` call still fails inside the sandbox, because the socket is blocked.
 The gap that remains is an agent running such a script with the sandbox off. The guard can't see
-inside the script. Since 2026-12-24 it asks the user before such a command runs outside the sandbox
-(ADR 0004, amendment on the guard, from the review of PR #47, sec #4).
+inside the script. Since 2026-12-24 it blocks such a command outside the sandbox (ADR 0004, amendment on the guard, from the review of PR #47, sec #4).
 
 ### 4. Isolation: the pen-test flags, unchanged
 

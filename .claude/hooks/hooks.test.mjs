@@ -294,16 +294,20 @@ for (const [name, input] of allowed) {
   });
 }
 
-/** What the guard answers to a command that asks to leave the sandbox: 'ask', or nothing. */
-function sandboxAnswer(command) {
+function runOutsideSandbox(command) {
   const input = bash(command);
   input.tool_input.dangerouslyDisableSandbox = true;
-  const { status, stdout } = runHook('guard.mjs', input);
-  assert.equal(status, 0, command);
-  return stdout ? JSON.parse(stdout).hookSpecificOutput.permissionDecision : undefined;
+  return runHook('guard.mjs', input);
 }
 
-test('guard asks the user before a command runs outside the sandbox', () => {
+test('guard blocks a command outside the sandbox and says who can run it', () => {
+  const { status, stderr } = runOutsideSandbox('node x.mjs');
+
+  assert.equal(status, 2);
+  assert.match(stderr, /ask the user to run it themselves/i);
+});
+
+test('guard blocks ways to run or write something else outside the sandbox', () => {
   for (const command of [
     'node x.mjs',
     'pnpm lint "src"',
@@ -326,7 +330,7 @@ test('guard asks the user before a command runs outside the sandbox', () => {
     'gh extension install x/y',
     'gh x',
   ])
-    assert.equal(sandboxAnswer(command), 'ask', command);
+    assert.equal(runOutsideSandbox(command).status, 2, command);
 });
 
 test('guard leaves git, gh and the container commands outside the sandbox alone', () => {
@@ -339,11 +343,11 @@ test('guard leaves git, gh and the container commands outside the sandbox alone'
     'docker ps',
     PROBE,
   ])
-    assert.equal(sandboxAnswer(command), undefined, command);
+    assert.equal(runOutsideSandbox(command).status, 0, command);
 });
 
-test('guard asks nothing about a command inside the sandbox', () => {
-  assert.equal(runHook('guard.mjs', bash('node x.mjs')).stdout, '');
+test('guard allows the same command inside the sandbox', () => {
+  assert.equal(runHook('guard.mjs', bash('node x.mjs')).status, 0);
 });
 
 /** The hand-over of a report, in the shape Claude Code writes to a subagent's transcript. */

@@ -48,8 +48,8 @@ function main() {
   if (input.tool_input.run_in_background) return;
   // Permission rules are checked against the rewritten command, so the original allow rule no
   // longer matches. TRIMMABLE holds only the scripts that .claude/settings.json allows, with file
-  // names at most, so approve them here. A block from guard.mjs still wins, because deny takes precedence over allow. Outside the
-  // sandbox the user decides.
+  // names at most, so approve them here. A block from guard.mjs still wins, because deny takes precedence over allow. It also
+  // blocks these scripts outside the sandbox, so the `ask` below is only a second line of defence.
   const isUnsandboxed = Boolean(input.tool_input.dangerouslyDisableSandbox);
   process.stdout.write(
     JSON.stringify({

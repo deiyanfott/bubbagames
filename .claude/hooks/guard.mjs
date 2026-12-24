@@ -218,18 +218,6 @@ function isGitOrGhOnly(cmd) {
   });
 }
 
-function askUser(reason) {
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        permissionDecision: 'ask',
-        permissionDecisionReason: reason,
-      },
-    }),
-  );
-}
-
 function writtenText(input) {
   const edits = Array.isArray(input.edits) ? input.edits.map((e) => e?.new_string ?? '') : [];
   return [input.content, input.new_string, ...edits]
@@ -328,9 +316,13 @@ if (tool === 'Bash') {
       );
   }
 
-  // Last, so that a block always wins. A container command that got this far is an allowed one.
+  // A container command that got this far is an allowed one. This blocks and doesn't ask, because auto
+  // mode ran such a command without showing the prompt (ADR 0004, how the guard reads a command).
   if (ti.dangerouslyDisableSandbox && !isContainerCommand && !isGitOrGhOnly(cmd))
-    askUser('This command asks to run outside the sandbox.');
+    block(
+      'only the container commands and plain git and gh commands may run outside the sandbox. ' +
+        'If nothing else works, ask the user to run it themselves by typing ! and the command.',
+    );
 }
 
 process.exit(0);
