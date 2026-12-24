@@ -27,6 +27,8 @@ Look for:
   not pinned to a commit SHA, workflow permissions wider than needed, untrusted input
   (PR titles, branch names) inlined into `run:` steps.
 - Cloudflare config: routes, preview URLs or settings that expose more than the game.
+- Guardrails in `.claude/`: a hook, permission or agent instruction that allows more than it says,
+  and steps that run commands outside the sandbox or the container.
 
 Return exactly this format:
 

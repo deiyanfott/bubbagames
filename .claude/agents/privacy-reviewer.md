@@ -21,6 +21,8 @@ Look for:
   the puzzle)
 - device data read for no game purpose (location, camera, microphone, contacts, fingerprinting
   through canvas or audio)
+- log entries (`src/log.ts`): only what privacy.md, Diagnostics allows. No finger coordinates,
+  stored text or key codes
 - Cloudflare settings that add logging or analytics to the live site
 
 Return exactly this format:
