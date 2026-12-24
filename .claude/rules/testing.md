@@ -46,12 +46,15 @@ paths:
 
 ## Coverage
 
-Every threshold in `vitest.config.ts` is 100%, checked in CI and by the Stop hook. Below it, the
-build fails. New files count from the start (ADR 0011, third amendment).
+Every threshold in `vitest.config.ts` is 100%, checked in CI. Below it, the build fails. New files
+count from the start (ADR 0011, third amendment). The Stop hook checks it too, but only while a
+TypeScript file has uncommitted changes and no background agent is working. After any other
+change, such as one to `scripts/*.mjs` alone, run `pnpm test:coverage` yourself.
 
-- Scenes, sprites, art and page set-up are covered by Playwright journeys and not by line counts.
-  `vitest.config.ts` lists them under `coverage.exclude`. Adding a file there lowers the bar, so it
-  needs the user's yes.
+- Scenes, `src/ui/`, sprites (`src/game/enemies.ts` and `src/game/bosses.ts` too), art and page
+  set-up are covered by Playwright journeys and not by line counts. `vitest.config.ts` lists them
+  under `coverage.exclude`, with two thin script entries. Adding a file there lowers the bar, so it
+  needs the user's yes. A new rule goes in a file that is counted, or gets a test of its own.
 - Coverage doesn't count shell scripts, so each one needs its own tests (see `scripts/*.test.mjs`).
 - Coverage counts lines run, not behaviour checked. A test that runs code without asserting
   anything doesn't count, and `test-quality-reviewer` flags it.
