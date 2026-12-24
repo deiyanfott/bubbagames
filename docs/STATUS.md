@@ -23,6 +23,8 @@ fourth amendment, #55).
 - [x] Comments no longer say the security headers reach every response on Cloudflare
 - [x] A reason beside the casts in `GameScene.ts` and `bosses.ts` (PR #42 review, code #6)
 - [x] The latest shard times are in ADR 0011 (PR #52 review, perf #1)
+- [x] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover the
+      game, on small phones too
 - [ ] `/review`, green CI on the last commit, and the merge
 
 ## Open items
@@ -180,16 +182,12 @@ Open questions:
 - The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
   (283,258). It is mostly text and predates map select. No journey checks that screen. Leave
   it, or leave text out of the count (ADR 0014).
-- Custom domain: none for now. If one is bought later, buy it through Cloudflare or move its
-  nameservers to Cloudflare (ADR 0002).
 
 ### Enhancements
 
 Ideas that improve the setup or the game, not faults. They come from the outside review of the
 Claude setup (2026-12-23). Each needs a plan and the user's yes before it is built.
 
-- [ ] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover
-      the game, on small phones too. Art style stays the user's call.
 - [ ] Accessibility, with a plan of its own: screen shake and flashing, contrast, cues that don't
       rely on colour or sound alone, text size, and controls that need two fingers. The specs say
       nothing about most of it. The user decides any change to the game.
