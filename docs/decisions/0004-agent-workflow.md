@@ -1,6 +1,6 @@
 # 0004 Agent workflow, review lenses and guardrails
 
-Status: accepted (2026-12-14)
+Status: accepted (2026-12-14), amended 2026-12-24 (reviews fit the change)
 
 ## Decision
 
@@ -13,7 +13,8 @@ Adopt the agent setup from the Fuel + EV Finder project, adapted for a browser g
     test-quality-reviewer, privacy-reviewer, pen-tester.
   - Helper on Haiku: output-summariser, for verbose output.
 - Reviewers never fix. `/review` consolidates their reports, the architect triages them into a
-  fix list, and builders fix only what is on the list.
+  proposed fix list, and builders fix only what the user approves. A small change has no report file
+  and no fix list (see the amendment of 2026-12-24).
 - The architect, specs and ADRs are in place now so the same process carries over if the game
   later grows a mobile app. A `mobile-dev` builder is added at that point.
 - Skills: `review`, `spec-sync`, `codebase-overview`, `add-map`, and the `game-rules` and
@@ -40,3 +41,38 @@ Adopt the agent setup from the Fuel + EV Finder project, adapted for a browser g
 - Hooks and permission rules match what they can see. An obfuscated command could slip past
   `guard.mjs`. Sandbox and container are the backstop.
 - Hooks run outside the sandbox with the user's permissions, so changes to `.claude/hooks` need review.
+
+## Amendment (2026-12-24): reviews fit the change
+
+Approved by the user on 2026-12-24. Until now the `/review` skill asked for all five reviewers, a
+report file and a fix list every time, for a one-line change too.
+
+**Which reviewers run:**
+
+| Option                              | For                                            | Against                                                          |
+| ----------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------- |
+| All five, always                    | Nothing to choose, so no wrong choice          | Reviewers read changes that have nothing for them                |
+| By the files changed (chosen)       | The same change always gets the same reviewers | A table to keep up to date. A finding outside it could be missed |
+| By the main session's own judgement | Fits any change                                | It often wrote the change, and nobody can check the choice       |
+
+- The table is in `.claude/skills/review/SKILL.md`, and only that copy counts. A file not in it,
+  a doubt, or a request from the user means all five.
+- The game rule files may go without security and privacy if no added or removed line touches a log
+  call, storage, the URL, the network, the DOM, `import.meta.env`, dynamic code (`eval`,
+  `new Function`) or a value that `src/save.ts` checks against (`MAP_ORDER`, hero ids,
+  `DIFFICULTIES` keys, `LEVELS_PER_MAP`, `FINAL_MAP`, `BOSS_LEVEL`).
+- On six past PRs (#42, #45, #47, #48, #49 and #50) the table would have missed no finding of medium
+  or higher. It would have saved 2 of 30 reviewer runs there. The gain is in small changes, and no
+  past PR tests those. The figures are in docs/reviews/2026-12-24-claude-instructions-plan.md.
+- After ten reviews, or at the first bug a skipped reviewer would likely have found, look at the
+  table again.
+
+**What happens with the findings:**
+
+- **A small change** has no report file and no fix list. The main session shows the user every
+  finding, with a proposal for each. The skill says what is small, and what never is.
+- **The user decides** what gets fixed, for small and larger changes. Builders fix only that.
+- **The architect** triages larger changes into a fix list, as before. For a small one it is asked
+  only when a finding touches the spec or an ADR, when a proposal is in doubt, or if the user asks.
+- **The record** of a small change is its PR description. Findings for later go to docs/STATUS.md.
+- **Reviewers still only report,** in the same format, and `reviewer-format.mjs` still checks it.

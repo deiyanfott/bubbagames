@@ -6,35 +6,43 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at aae140e): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at e3b2e98): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40), and
-weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48).
-**This phase:** hooks that work in zsh and don't raise false alarms, on `fix/claude-hooks`. Built,
-reviewed and fixed. PR #50 waits for the user's merge.
+weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48), and
+Claude hooks that work in zsh (#50).
+**This phase:** lighter reviews and up-to-date agent instructions, on
+`chore/claude-review-and-instructions`. Built and reviewed. The user approved all
+the fixes on 2026-12-24, and they are built on the branch. `/spec-sync` found no drift from this
+branch. What it found in older text is under Performance and clean-up.
 
-## Hooks (`fix/claude-hooks`)
+## Lighter reviews and instructions (`chore/claude-review-and-instructions`)
 
-The user said go for planning this on 2026-12-23. The other open items are on hold until it is done.
-The design, tests, breaks, try-out and way back are in docs/reviews/2026-12-23-claude-hooks-plan.md.
-Owner of every step: the main session, because `.claude/**` edits need the user's approval.
+The user approved the plan on 2026-12-24. The wording, the paper test on past PRs, the risks and the
+answers are in docs/reviews/2026-12-24-claude-instructions-plan.md. The main session makes the
+`.claude/**` and CLAUDE.md edits, because the user approves them.
 
-- [x] U0 the user's yes to build it, and to pausing the checks while a background agent works (U6)
-- [x] U1 look first: the real hook inputs, Prettier's YAML parser, the exit code of `pnpm test`
-- [x] U2 `trim-output.mjs`: no temporary file and no variable, tested in bash and zsh
-- [x] U3 `session-start.mjs`: this phase, its open steps and counts of open items, not a cut file
-- [x] U4 quote four `description` lines, and test the frontmatter of every agent, skill and rule
-- [x] U5 `reviewer-format.mjs`: read the delivered report, and reject an empty one
-- [x] U6 `stop-checks.mjs`: reuse a pass while no relevant file has changed
-- [x] U7 tests for `format.mjs`
-- [x] U8 try each hook, `/review`, `/spec-sync` and the PR (#50). The review
-      (docs/reviews/2026-12-23-fix-claude-hooks.md) was CONCERNS: 21 findings are fixed, 2 are for
-      later and 5 won't be fixed. `/spec-sync` found no drift from this branch
+- [x] C0 the user's yes, with the plan's recommendation on all five questions
+- [x] C1 `/review` picks reviewers by the files changed, and small changes need no report file
+- [x] C2 the same in CLAUDE.md, `architect`, `game-dev`, the PR template and ADR 0004
+- [x] C3 correct the stale instructions in agents, skills and rules
+- [x] C4 `testing.md`: coverage as it is now, and a short routine for bugs
+- [x] C5 `codebase-overview`: the missing files (architect)
+- [x] C6 check before a pen test that the image holds the current source
+- [x] C8 `/review` in a new session. Code, security and test ran, and all three had concerns. Of 22
+      findings, 20 are fixed now, 2 are for later (one point, the guard item under Claude setup and
+      hooks) and part of code #3 is rejected
+- [x] P1 to P5 the fixes, approved by the user on 2026-12-24 as proposed. Security also reviews the
+      tests of saves, key bindings, the log and the panel, and the values that saves are checked
+      against. The list of what is never small grew. Fix list:
+      docs/reviews/2026-12-24-chore-claude-review-and-instructions-fixes.md
+- [x] P6 the checks and `/spec-sync`, which found six older mismatches and none from this branch. The
+      PR is next
 
 ## Open items
 
-Each item names the review or PR it came from. Finished work is under Finished phases. On hold while
-the hooks phase runs (user, 2026-12-23).
+Each item names the review or PR it came from. Finished work is under Finished phases. On hold until
+the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
@@ -73,6 +81,18 @@ the hooks phase runs (user, 2026-12-23).
 
 ### Performance and clean-up
 
+- [ ] A small PR for six mismatches in wording, with no change to how the game plays (spec sync,
+      2026-12-24):
+  - `docs/spec/game-design.md`: rainbow also passes through blockers, as pink does. That is intended
+    (user, 2026-12-24).
+  - `docs/spec/game-design.md`: map select keeps only the Desert art on every return, CONTINUE and
+    Game Over included, not only after a boss win.
+  - `codebase-overview`, How a level runs: the same correction.
+  - Comments in `src/game/king.ts` and `src/scenes/GameScene.ts`: a heal at a full bar doesn't stay
+    for later, because its 10 seconds run on.
+  - README, Saving: the game remembers key bindings too, not only progress.
+  - Comments in `wrangler.jsonc` and `public/_headers`: it isn't known yet that a 404 gets the
+    headers (see CI and build).
 - [ ] A `perf` PR for the HUD's SPECIAL label: set its colour only when it changes, set its
       visibility once and skip `setText` on touch (PR #42 review, perf #1, and PR #8 review).
 - [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (PR #39 review,
@@ -110,6 +130,8 @@ the hooks phase runs (user, 2026-12-23).
       on level 5 (`/spec-sync` on #50). Comment only, so do it with the next change to that file
 - [ ] The drop odds of enemies are not in docs/spec/game-design.md. `GameScene.ts` uses 10% for a
       common power-up, 2% for gold and 0.7% for rainbow (`/spec-sync` on #50)
+- [ ] The comments in `vitest.config.ts` still speak of coverage tiers, but every threshold is 100%.
+      Comments only, with the next PR that has code (instructions plan, 2026-12-24)
 
 ### Claude setup and hooks
 
@@ -119,14 +141,15 @@ the hooks phase runs (user, 2026-12-23).
       that asks the user before a command runs outside the sandbox, except the container
       commands, `git` and `gh`. It needs the user's yes and a check that it prompts in auto mode
       (sec #4). It would also cover what `trim-output` doesn't recognise, such as `pnpm lint "src"`
-      (PR #50 review, sec #3).
+      (PR #50 review, sec #3). Take the live site out of `.claude/hooks/allowed-hosts.json`,
+      correct its comment, and make the test `reading the live game headers` in `hooks.test.mjs`
+      expect a block. Agents may no longer read those headers (user, 2026-12-24).
 - [ ] `settings.json` allows `pnpm lint`, `test`, `test:hooks` and others with any flag. `--config`
       runs a file, and `--output-file` can overwrite one under `.claude/`. Narrow the rules, and the
       pattern in `trim-output.mjs` with them (PR #50 review, sec #2).
 - [ ] Add `*.pem`, `*.key` and `*.p8` to `.gitignore`, so that no key file is committed by accident
-      (PR #50 review, privacy note).
-- [ ] Before the next pen test: a pre-flight check that the image holds the current source,
-      because other agents' builds move the same tag (PR #47 review, sec #7).
+      (PR #50 review, privacy note). In the next PR with code, because it makes CI run the full
+      journeys (user, 2026-12-24). Details: step C7 of the instructions plan.
 
 ### CI and build
 
@@ -232,20 +255,10 @@ Open questions:
 Ideas that improve the setup or the game, not faults. They come from the outside review of the
 Claude setup (2026-12-23). Each needs a plan and the user's yes before it is built.
 
-- [ ] Fewer reviewers for small changes (agreed, user, 2026-12-23). `/review` chooses them by the
-      files changed, and uses all five when unsure or when the user asks. CI changes keep the
-      performance reviewer and art changes keep the privacy reviewer, because both found medium
-      issues there (PR #48 review, and the world backgrounds review of 2026-12-19).
-- [ ] Lighter paperwork for small fixes: findings in the answer, and no report file or fix list.
-- [ ] Bring the agents' instructions up to date. `add-map` leaves out the map select grid, old saves
-      and King Karrot's unlock. `/spec-sync` doesn't check `codebase-overview`. The journey triggers
-      in `/review` leave out bosses, enemies and level generation. `game-dev` is told to use
-      `/add-map`, which only the user can start. `testing.md` describes coverage tiers, but
-      everything is at 100%.
+- Fewer reviewers, lighter paperwork, instructions up to date and a routine for bugs are planned in
+  this phase (C1 to C5).
 - [ ] A visual checklist for `qa-tester`: overlaps, clipping, readability and controls that cover
       the game, on small phones too. Art style stays the user's call.
-- [ ] A short routine for bugs in `testing.md`: reproduce, failing test, fix, and a new rule only
-      when the lesson applies more widely.
 - [ ] Accessibility, with a plan of its own: screen shake and flashing, contrast, cues that don't
       rely on colour or sound alone, text size, and controls that need two fingers. The specs say
       nothing about most of it. The user decides any change to the game.
@@ -284,6 +297,15 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Hooks that work in zsh (`fix/claude-hooks`)
+
+Merged as #50 (e3b2e98) on 2026-12-23. `trim-output` keeps a command's exit code and output in zsh,
+`session-start` shows the phase and open counts, `reviewer-format` reads the delivered report,
+`stop-checks` reuses a pass and waits for background agents, and every hook has tests. The plan is
+docs/reviews/2026-12-23-claude-hooks-plan.md. The review had 21 findings fixed, 2 left for later
+(Claude setup and hooks) and 5 that won't be fixed:
+docs/reviews/2026-12-23-fix-claude-hooks-fix-list.md.
 
 ### Touches beside the game and polish (`fix/touch-letterbox-and-polish`)
 

@@ -45,9 +45,9 @@ Conventional Commits, and no em or en dashes or semicolon-joined sentences in pr
 
 1. `architect` plans and updates `docs/spec` + an ADR before any non-trivial build.
 2. Builders (`game-dev`, `test-writer`, `qa-tester`) implement.
-3. `/review` runs the review lenses (code quality, security, performance, test quality, privacy)
-   and, for a release, `pen-tester`. **Reviewers only report.**
-4. `architect` triages the consolidated report into a fix list. Builders fix only what is on it.
+3. `/review` runs the lenses that fit the changed files (code quality, security, performance, test
+   quality, privacy), and `pen-tester` only if the user wants it. **Reviewers only report.**
+4. `architect` writes a fix list (not for a small change). Builders fix only what the user approves.
 5. `/spec-sync` before merging to catch drift between specs, README and code.
 
 ## Compact instructions

@@ -6,7 +6,8 @@
 
 ## Checklist
 
-- [ ] `/review` run, and the architect's fix list is done
+- [ ] `/review` run, and all approved fixes are done. For a small change, findings and decisions are
+      listed above
 - [ ] `/spec-sync` shows no drift
 - [ ] Works with the keyboard on desktop and with touch on phones and tablets
 - [ ] No personal data stored or sent, no new network requests (see `docs/spec/privacy.md`)

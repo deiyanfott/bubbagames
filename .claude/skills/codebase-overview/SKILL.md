@@ -20,6 +20,9 @@ reports drift.
 | `src/game/bosses.ts`           | Bosses and their move queues                                                               |
 | `src/game/forest.ts`           | Mossvine Wilds rules: flytrap, fire ants, mosquito, branches, chimp, fairy                 |
 | `src/game/candy.ts`            | Sugarplum Peaks rules: gumball landing and pops, reindeer pit lookahead, lobs              |
+| `src/game/reef.ts`             | Coral Reef rules: urchin spike cycle, crab scuttle                                         |
+| `src/game/swim.ts`             | Swimming in the Coral Reef and Desert lakes, jellyfish pulses, the Empress's pull          |
+| `src/game/health.ts`           | What a hit or hazard costs, and the segments of the life bar                               |
 | `src/game/steps.ts`            | Physics step counting: `StepMeter`, `stepsTimedOut`, `PHYSICS_STEP_MS`, `closeOpenMove`    |
 | `src/game/map-select.ts`       | Map select rules: first open card, card moves on the 3 by 2 grid, Game Over choices        |
 | `src/game/king.ts`             | King Karrot rules: phases, damage, mini bosses, arena items and their one slot, log points |
@@ -32,6 +35,8 @@ reports drift.
 | `src/controls.ts`              | Key bindings, saved bindings, `ActionKeys`                                                 |
 | `src/touch.ts`                 | Touch mode detection and on-screen button state (read by `ActionKeys`)                     |
 | `src/ui/TouchControls.ts`      | Joystick, ATTACK, SPECIAL and menu button, drawn over the level                            |
+| `src/ui/tap.ts`                | `tapZone`: tap targets for the menus and overlays in touch mode                            |
+| `src/style.css`                | Page styles: the canvas, CSS rotation and the diagnostics panel                            |
 | `src/orientation.ts`           | Landscape in touch mode: fullscreen and lock, or CSS rotation                              |
 | `src/log.ts`                   | In-memory diagnostics log: levels, categories, counters (ADR 0010)                         |
 | `src/diag.ts`                  | `?diag=1` panel, browser and Phaser input listeners, watchdogs                             |
@@ -42,13 +47,13 @@ reports drift.
 | `wrangler.jsonc`               | Cloudflare Worker settings (serves `dist`)                                                 |
 | `src/test-support/`            | Unit test fakes: storage, canvas, and `fake-boss-host.ts` to run the real `Boss`           |
 | `tests/e2e/`                   | Playwright journeys (King Karrot: `king`, `touch-king`) and production header checks       |
-| `scripts/`                     | CI helpers: bundle size check, `ci-changes.sh` (e2e skip), `e2e-gate.sh` (e2e result)      |
+| `scripts/`                     | CI helpers: bundle size, shard and Docker version checks, e2e skip and e2e gate            |
 | `docker/pen-test/`             | Container for `pen-tester` and agents' journeys (`.dockerignore` is an allow list)         |
 | `docs/spec/`                   | Source of truth: game design, controls, privacy, deployment                                |
 | `docs/decisions/`              | ADRs. Read before changing a decided approach                                              |
 | `docs/STATUS.md`               | Current phase, open questions, TODOs                                                       |
 | `.claude/`                     | Agents, skills, rules, hooks (tests in `.claude/hooks/hooks.test.mjs`)                     |
-| `.github/`                     | CI, Dependabot, the TypeScript 7 watch and the PR template                                 |
+| `.github/`                     | CI, the PR title check, Dependabot, the TypeScript 7 watch and the PR template             |
 
 ## How a level runs
 
@@ -56,20 +61,27 @@ Boot draws the shared art once (`generateArt`: the heroes and what several world
 then Title. Each world's own art (enemies, boss, tiles, three background layers) is drawn when the
 world starts and removed when another takes over, through `useWorldArt` in `src/art.ts` (ADR 0013).
 The menus keep Desert and Tundra (map select after a boss and the final hero select: Desert only).
-Game Over keeps the world it was lost in. Game builds the level from `buildLevel(map, level)`, then each frame reads input
-through `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates enemies and shots and spawns enemies. Timed moves that depend on movement count Arcade physics steps from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update` calls, so they last the same on 60 Hz and 120 Hz screens. Pause,
-Puzzle and the gold power-up Select run as overlays on top of the paused Game and report back
-through `gameSceneOf`. Each level start saves progress, and reaching the exit starts the next
+Game Over keeps the world it was lost in.
+
+Game builds the level from `buildLevel(map, level)`, then each frame reads input through
+`ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), moves the hero, updates
+enemies and shots and spawns enemies. Timed moves that depend on movement count Arcade physics steps
+from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update` calls,
+so they last the same on 60 Hz and 120 Hz screens. Pause, Puzzle and the gold power-up Select run as
+overlays on top of the paused Game and report back through `gameSceneOf`.
+
+Each level start saves progress, and reaching the exit starts the next
 level. Beating a boss adds the world to the cleared list, saves, and opens map select, or once all
 six are cleared, hero select in its `'final'` mode. That mode opens before every attempt at King
-Karrot and starts his arena (map `'king'`, level 6, never on map select). Beating him erases the save
-and shows Victory. The hero, difficulty, score and cleared list travel in
+Karrot and starts his arena (map `'king'`, level 6, never on map select). Beating him erases the
+save and shows Victory. The hero, difficulty, score and cleared list travel in
 scene data between Title, hero select, MapSelect, Game and Game Over. Only the Title (and the
 dev URL start) reads the save.
 
 ## Where to add things
 
-- New map: `/add-map <id>`.
+- New map: `/add-map <id>` (the user starts it, and builders follow the steps in
+  `.claude/skills/add-map/SKILL.md`).
 - New hero, power-up or rule: spec first in `docs/spec/game-design.md`, then `src/constants.ts`.
 - New stored data: add it to the inventory in `docs/spec/privacy.md` first (user approval).
 - New decision with real alternatives: an ADR in `docs/decisions/`.

@@ -21,7 +21,7 @@ Look for:
   touch behaviour leaking onto laptops and desktops.
 - Types: `any`, unsafe casts, `!` assertions without a reason.
 - Design: functions doing too much, unclear names, dead code, copy-paste that should be shared,
-  game data in scenes instead of `src/constants.ts` or `src/game/level.ts`.
+  game data in scenes instead of `src/constants.ts`, `src/puzzles.ts` or a rule file in `src/game/`.
 - Conventions: consistency with the surrounding code, CLAUDE.md and `.claude/rules/` (code-style,
   comments, testing, phaser, git). Check the Phaser rules one by one.
 - Comments: non-obvious choices explained (the why, with a link to the spec or ADR where one
