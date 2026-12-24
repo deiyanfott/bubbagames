@@ -54,8 +54,8 @@ disagree, fix the linter config, not the code, and say so.
   `update` methods may run longer when splitting would hide the frame order, but say why.
 - Early returns over deep nesting.
 - No magic numbers. Name them and say where the value comes from (a spec table, a playtest).
-- Game rules and data live in `src/constants.ts`, `src/game/level.ts` and `src/puzzles.ts`, not
-  in scenes. Scenes read them.
+- Game rules and data live in `src/constants.ts`, `src/puzzles.ts` and the rule files in
+  `src/game/`, not in scenes. Scenes read them.
 - No dead code and no commented-out code. Git keeps history.
 - Dependencies: add one only when it saves real work. Prefer Phaser or the platform. Adding a
   package needs approval (permission rule).

@@ -1,7 +1,7 @@
 ---
 name: add-map
 description: 'Scaffold a new world (five levels and a boss) from the Cloud Palace pattern: spec, art, enemies, boss, level features, theme, hero strengths and weaknesses, tests and README rows.'
-argument-hint: [map-id e.g. coral, forest, candy]
+argument-hint: [map-id]
 disable-model-invocation: true
 ---
 
@@ -12,7 +12,7 @@ Scaffold the map `$ARGUMENTS`.
    the user for anything that is a design choice).
 2. Check each hero stays at two strong and two weak maps after the change. If not, stop and ask.
 3. Add, following how the Cloud Palace does it:
-   - `src/constants.ts`: add the id to `MAP_ORDER` in the agreed position, plus names, titles,
+   - `src/constants.ts`: add the id at the end of `MAP_ORDER` (step 4 says why), plus names, titles,
      boss name, common power-ups and `POWER_DESC` entries, and the heroes' `strong` and `weak` lists.
    - `src/art.ts`: a world draw in `WORLD_ART` with the map's tiles, exit, enemy art as
      `<tex>_0` and `<tex>_1`, the boss and three background layers (`bg_<id>_sky`, `_far`,
@@ -24,11 +24,21 @@ Scaffold the map `$ARGUMENTS`.
    - `src/game/enemies.ts` and `src/game/bosses.ts`: new enemy kinds and the boss move queue.
    - `src/scenes/GameScene.ts`: the theme entry.
    - `src/puzzles.ts`: map-themed hangman words.
-4. Tests: extend `src/game/level.test.ts` and `src/constants.test.ts` for the new map (the
+4. Six worlds are built in, so a seventh needs a plan from the architect first. It must answer:
+   - **Map select:** `CARD_YS` in `src/scenes/MapSelectScene.ts` has two rows of three. Where does a
+     seventh card go, on a phone too? Add its colour to `MAP_SWATCH`.
+   - **Order:** a version 1 save counts every world before its own as cleared (`src/save.ts`), so a
+     world put in the middle of `MAP_ORDER` would be marked as beaten.
+   - **King Karrot:** he opens when every world in `MAP_ORDER` is cleared. A saved game at his arena
+     would go back to map select until the new world is beaten. Is that wanted?
+   - **His fight:** one mini boss for each world, but `KING_PHASE_PERCENTS` has six phases. The new
+     boss needs a `MINI_QUEUES` entry, and his arena must stay in its art budget.
+   - **The text "six"** in the specs, the README, `game-rules` and `privacy-rules`.
+5. Tests: extend `src/game/level.test.ts` and `src/constants.test.ts` for the new map (the
    map-wide checks loop over `MAP_ORDER`, so most run automatically), and add a Playwright journey
    that beats the new boss. In `tests/e2e/levels.spec.ts`, check the new world's backgrounds with
    `expectArt(page, worldKeys('<id>'))` where a journey first reaches it. The shared art budget
    (`SHARED_ART_PIXELS` in `tests/e2e/world-art.spec.ts`) must still pass with the new world's
    enemies and boss.
-5. Update the README tables and docs/spec/game-design.md.
-6. Hand off to `game-dev` to fill in behaviour, then `test-writer`, then run `/review`.
+6. Update the README tables and docs/spec/game-design.md.
+7. Hand off to `game-dev` to fill in behaviour, then `test-writer`, then run `/review`.

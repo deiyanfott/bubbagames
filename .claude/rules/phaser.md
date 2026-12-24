@@ -28,7 +28,6 @@ Lessons from bugs we have already fixed. Check new code against them.
   controls) work everywhere. Esc is the only hard-wired key.
 - After a resume, reset keys (`input.keyboard.resetKeys()`), or a key held when the game paused
   stays down.
-
 - New scene events, overlays and touch or input handlers get a log call through `src/log.ts`, so
   the `?diag=1` panel can show where input went (ADR 0010).
 
@@ -39,8 +38,8 @@ Lessons from bugs we have already fixed. Check new code against them.
   Phaser's black and green placeholder. The dev build checks this after each world's draw
   (`missingWorldTextures`).
 - New maps need a world draw in `WORLD_ART` with tiles, three background layers (`bg_<map>_sky`,
-  `_far`, `_near`), an exit and enemy art, plus a theme in `GameScene.ts`. Use the `add-map`
-  skill.
+  `_far`, `_near`), an exit and enemy art, plus a theme in `GameScene.ts`. Follow the steps
+  in `.claude/skills/add-map/SKILL.md`.
 
 ## Physics
 
