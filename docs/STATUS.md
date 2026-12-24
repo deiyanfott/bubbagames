@@ -13,7 +13,8 @@ weighted CI shards with a gate that survives a cancelled run (ADR 0011, third am
 Claude hooks that work in zsh (#50).
 **This phase:** lighter reviews and up-to-date agent instructions, on
 `chore/claude-review-and-instructions`. Built and reviewed. The user approved all
-the fixes on 2026-12-24, and they are built on the branch. `/spec-sync` and the PR are still open.
+the fixes on 2026-12-24, and they are built on the branch. `/spec-sync` found no drift from this
+branch. What it found in older text is under Performance and clean-up.
 
 ## Lighter reviews and instructions (`chore/claude-review-and-instructions`)
 
@@ -35,7 +36,8 @@ answers are in docs/reviews/2026-12-24-claude-instructions-plan.md. The main ses
       tests of saves, key bindings, the log and the panel, and the values that saves are checked
       against. The list of what is never small grew. Fix list:
       docs/reviews/2026-12-24-chore-claude-review-and-instructions-fixes.md
-- [ ] P6 the checks, `/spec-sync` and the PR
+- [x] P6 the checks and `/spec-sync`, which found six older mismatches and none from this branch. The
+      PR is next
 
 ## Open items
 
@@ -79,6 +81,18 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Performance and clean-up
 
+- [ ] A small PR for six mismatches in wording, with no change to how the game plays (spec sync,
+      2026-12-24):
+  - `docs/spec/game-design.md`: rainbow also passes through blockers, as pink does. That is intended
+    (user, 2026-12-24).
+  - `docs/spec/game-design.md`: map select keeps only the Desert art on every return, CONTINUE and
+    Game Over included, not only after a boss win.
+  - `codebase-overview`, How a level runs: the same correction.
+  - Comments in `src/game/king.ts` and `src/scenes/GameScene.ts`: a heal at a full bar doesn't stay
+    for later, because its 10 seconds run on.
+  - README, Saving: the game remembers key bindings too, not only progress.
+  - Comments in `wrangler.jsonc` and `public/_headers`: it isn't known yet that a 404 gets the
+    headers (see CI and build).
 - [ ] A `perf` PR for the HUD's SPECIAL label: set its colour only when it changes, set its
       visibility once and skip `setText` on touch (PR #42 review, perf #1, and PR #8 review).
 - [ ] `bossSay` reuses one `Text` made at boss spawn instead of one per run (PR #39 review,
