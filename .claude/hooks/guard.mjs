@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isAllowedOutsideSandbox } from './outside-sandbox.mjs';
 import { isScratchFolder } from './scratch-path.mjs';
-import { expandBraces, patternMatches, simpleCommands } from './shell-words.mjs';
+import { expandBraces, isHardToRead, patternMatches, simpleCommands } from './shell-words.mjs';
 
 const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
 const tool = input.tool_name ?? '';
@@ -20,7 +20,7 @@ function block(reason) {
 
 // --- Secrets ---------------------------------------------------------------
 const SECRET_PATH =
-  /((^|[/\s"'=<@:])\.env(\.(?!example\b)[\w.-]+)?|(^|[/\s"'=<@])([\w.-]+\.(pem|key|p8|p12)|id_rsa|id_ed25519))(?=$|[\s"';|&)<>`])/;
+  /(^|[/\s"'=<@:])(\.env(\.(?!example\b)[\w.-]+)?|[\w.-]+\.(pem|key|p8|p12)|id_rsa|id_ed25519)(?=$|[\s"';|&)<>`])/i;
 const SECRET_EXTENSIONS = ['pem', 'key', 'p8', 'p12'];
 const SECRET_NAMES = [
   '.env',
@@ -31,27 +31,34 @@ const SECRET_NAMES = [
   'id_rsa',
   'id_ed25519',
 ];
+// Stand for any key file in a pattern with no dot, such as `*key` or `*_rsa`.
+const SAMPLE_SECRETS = ['x.pem', 'x.key', 'x.p8', 'x.p12', 'id_rsa', 'id_ed25519'];
 
 // True for a pattern such as `server.k*` or `.en*`. A bare star matches every name, so a pattern
-// needs a letter or digit of the secret part before it counts. Otherwise `ls vite.config.*` would
-// be blocked.
+// needs a letter or digit of the secret part before it counts, or three in a row when it is compared
+// with a sample name. Otherwise `ls vite.config.*` and `ls i*` would be blocked.
 function patternHitsSecret(word) {
   const name = word.slice(word.lastIndexOf('/') + 1);
   if (!/[*?[]/.test(name)) return false;
   const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
   if (/[a-z0-9]/i.test(extension) && patternMatches(extension, SECRET_EXTENSIONS)) return true;
-  return /^(\.|id).*[a-z]/i.test(name) && patternMatches(name, SECRET_NAMES);
+  if (/[a-z0-9]{3}/i.test(name) && patternMatches(name, SAMPLE_SECRETS)) return true;
+  return /^\..*[a-z]|^id_/i.test(name) && patternMatches(name, SECRET_NAMES);
 }
 
 // Looks at the words as the shell will see them, and inside `bash -c "..."` and `eval "..."` too.
+// Each line of a command that is hard to read is also looked at on its own, because an apostrophe in
+// a comment can make the lines after it look quoted.
 function wordsTouchSecret(cmd) {
-  return simpleCommands(cmd).some((words) => {
+  const lines = isHardToRead(cmd) && cmd.includes('\n') ? cmd.split('\n') : [];
+  return [cmd, ...lines].flatMap(simpleCommands).some((words) => {
     const runsText = words.some((w) => /^(.*\/)?(ba|z|da|k)?sh$|^eval$/.test(w.text));
-    return words.some(
-      (w) =>
-        expandBraces(w.pattern).some((p) => SECRET_PATH.test(p) || patternHitsSecret(p)) ||
-        (runsText && /\s/.test(w.text) && wordsTouchSecret(w.text)),
-    );
+    return words.some((w) => {
+      const names = expandBraces(w.pattern);
+      // A list too long to check is refused.
+      if (!names || names.some((p) => SECRET_PATH.test(p) || patternHitsSecret(p))) return true;
+      return runsText && /[\s<]/.test(w.text) && wordsTouchSecret(w.text);
+    });
   });
 }
 
@@ -148,12 +155,9 @@ function takesMessage(words) {
 }
 
 function withoutMessages(cmd) {
-  const commands = simpleCommands(cmd);
-  // Heredocs, $'...' strings and comments can make a real command look quoted, so nothing is left
-  // out of a command that has one.
-  const isHardToRead = /<<|\$'/.test(cmd) || commands.flat().some((w) => w.raw.startsWith('#'));
-  if (isHardToRead) return cmd;
-  return commands
+  // A real command can look quoted there, so nothing is left out.
+  if (isHardToRead(cmd)) return cmd;
+  return simpleCommands(cmd)
     .map((words) => {
       const hasMessage = takesMessage(words);
       return words

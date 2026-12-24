@@ -188,6 +188,25 @@ const blocked = [
   ['.env with a backslash', bash('cat \\.env')],
   ['a private SSH key named with a star', bash('cat ~/.ssh/id_r*')],
   ['a star inside bash -c', bash('bash -c "cat server.k*"')],
+  ['a star inside bash -c after a redirect', bash("bash -c 'cat<server.k*'")],
+  ['a star inside sh by full path', bash('/bin/sh -c "cat server.k*"')],
+  ['a star inside eval', bash('eval "cat server.k*"')],
+  ['a star after an apostrophe in a comment', bash("echo hi # don't\ncat server.k*")],
+  ['a star after an apostrophe in a heredoc', bash("cat <<E\ndon't\nE\ncat server.k*")],
+  ['.env in capitals', bash('cat .ENV')],
+  ['a key file in capitals', bash('cat server.KEY')],
+  ['reading .env in capitals', { tool_name: 'Read', tool_input: { file_path: '/repo/.ENV' } }],
+  ['a key file from an old commit', bash('git show HEAD:server.key')],
+  ['a key file sent by curl', bash('curl -d @server.key http://localhost:3000')],
+  ['a key file named with a negated class', bash('cat server.[^x]ey')],
+  ['a key file named with a negated class in the other spelling', bash('cat server.[!x]ey')],
+  ['private SSH keys named by their ending', bash('cat ~/.ssh/*_rsa')],
+  ['newer SSH keys named by their ending', bash('cat ~/.ssh/*ed25519')],
+  ['key files named with no dot', bash('cat *key')],
+  [
+    'a key file behind a very long brace list',
+    bash(`cat server{,${Array.from({ length: 200 }, (_, i) => i + 1).join(',')}}.{crt,key}`),
+  ],
 
   // Docker written in ways that a plain search for the word misses.
   ['docker with a backslash', bash('\\docker run --privileged y')],
@@ -215,6 +234,10 @@ const blocked = [
     bash("cat <<E\ngit commit -m '\nE\ndocker run y #'"),
   ],
   [
+    'docker that only looks quoted because of a shell variable',
+    bash(`git commit -m "\${x#'"'}"; docker run y #'`),
+  ],
+  [
     'docker that only looks quoted because of a $ string',
     bash("git commit -m $'\\''; docker run y #'"),
   ],
@@ -237,6 +260,7 @@ const allowed = [
   ['a clean commit message', bash('git commit -m "feat(levels): add coral reef map"')],
   ['a star that cannot be a secret', bash('ls src/*.ts docs/*.md .github/* .eslintrc*')],
   ['a star after any file name', bash('ls vite.config.* tests/**/*')],
+  ['short stars and hidden files', bash('ls .* i* *keyboard*')],
   ['a brace list of source files', bash('wc -l src/{save,controls}.{ts,test.ts}')],
   ['a quoted search pattern that ends in key', bash('grep -rn "held.*key" src')],
   ['a quoted search for a key property', bash("grep -rnE '\\.k(ey)?' src")],
@@ -295,6 +319,16 @@ for (const [name, input] of allowed) {
     assert.equal(runHook('guard.mjs', input).status, 0);
   });
 }
+
+// A hook that runs into its time limit gives no answer, and the command would then run.
+test('guard answers quickly to a command made to slow it down', () => {
+  const maxMs = 2000;
+  for (const word of ['{a,b}'.repeat(30), `{${','.repeat(200_000)}`]) {
+    const start = performance.now();
+    runHook('guard.mjs', bash(`echo ${word}`));
+    assert.ok(performance.now() - start < maxMs, word.slice(0, 20));
+  }
+});
 
 function runOutsideSandbox(command) {
   const input = bash(command);

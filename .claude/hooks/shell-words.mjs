@@ -56,28 +56,47 @@ export function simpleCommands(cmd) {
   return commands.filter((words) => words.length > 0);
 }
 
-/** Returns the words that a brace list such as `a.{crt,key}` stands for. */
+/**
+ * True for a command with a heredoc, a comment, `${...}`, `$'...'` or `$"..."`. The shell may end a
+ * string in it earlier or later than `simpleCommands` does.
+ */
+export function isHardToRead(cmd) {
+  return (
+    /<<|\$['"{]/.test(cmd) ||
+    simpleCommands(cmd)
+      .flat()
+      .some((word) => word.raw.startsWith('#'))
+  );
+}
+
+/**
+ * Returns the words that a brace list such as `a.{crt,key}` stands for, or null when there are too
+ * many to check.
+ */
 export function expandBraces(pattern) {
   const done = [];
   const queue = [pattern];
-  while (queue.length > 0 && done.length + queue.length < MAX_BRACE_WORDS) {
+  while (queue.length > 0) {
+    if (done.length + queue.length > MAX_BRACE_WORDS) return null;
     const next = queue.shift();
-    const list = /(?<!\$)\{([^{}]*,[^{}]*)\}/.exec(next);
+    // Looks for the comma in a second step. One pattern for both takes minutes on a crafted word.
+    const list = [...next.matchAll(/(?<!\$)\{([^{}]*)\}/g)].find((m) => m[1].includes(','));
     if (!list) {
       done.push(next);
       continue;
     }
     const before = next.slice(0, list.index);
     const after = next.slice(list.index + list[0].length);
-    queue.push(...list[1].split(',').map((part) => before + part + after));
+    for (const part of list[1].split(',')) queue.push(before + part + after);
   }
-  return [...done, ...queue];
+  return done;
 }
 
 /** True when a shell pattern (`*`, `?` or `[...]`) can stand for one of the names. */
 export function patternMatches(pattern, names) {
   const source = pattern
-    .replace(/[.+^$(){}|\\]/g, '\\$&')
+    // `[^x]` and `[!x]` both mean "not x", so that `^` stays as it is.
+    .replace(/[.+$(){}|\\]|(?<!\[)\^/g, '\\$&')
     .replace(/\*+/g, '.*')
     .replace(/\?/g, '.')
     .replace(/\[!/g, '[^');
