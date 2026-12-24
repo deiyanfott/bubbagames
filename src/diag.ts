@@ -507,7 +507,9 @@ export function startDiagnostics(game: Phaser.Game, showPanel: boolean) {
         },
       );
     }
-    if (panel) panel.textContent = formatPanel(withDying, watchdogs, log.entries()).join('\n');
+    // The panel never has room for more lines than this, so the rest isn't copied.
+    if (panel)
+      panel.textContent = formatPanel(withDying, watchdogs, log.tail(PANEL_MAX_LINES)).join('\n');
   };
   window.setInterval(tick, TICK_MS);
 }

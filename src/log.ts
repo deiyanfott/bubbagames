@@ -213,9 +213,13 @@ export const log = {
   },
   /** A copy of the recorded entries, oldest first, for the panel, tests and `window.__log`. */
   entries(): LogEntry[] {
+    return log.tail(size);
+  },
+  /** A copy of the newest `n` entries, oldest first, for callers that show only a few. */
+  tail(n: number): LogEntry[] {
     const out: LogEntry[] = [];
     const start = size < LOG_CAPACITY ? 0 : head;
-    for (let i = 0; i < size; i++) {
+    for (let i = Math.max(0, size - n); i < size; i++) {
       const s = slots[(start + i) % LOG_CAPACITY];
       out.push({ tMs: s.tMs, level: s.level, cat: s.cat, msg: s.msg, data: s.data });
     }

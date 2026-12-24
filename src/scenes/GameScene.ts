@@ -5,7 +5,6 @@ import {
   BOSS_LEVEL,
   BOSS_NAMES,
   BOSS_WIND_PUSH,
-  COMMON_POWERS,
   DIFFICULTIES,
   FINAL_MAP,
   FONT,
@@ -51,15 +50,20 @@ import {
   itemShows,
   bossWorld,
   healedHp,
+  isHeal,
   kingLog,
   miniOrder,
   stopsAtKing,
   type ArenaEntry,
   type ArenaItem,
   type ArenaSource,
+  type HealKind,
 } from '../game/king';
 import { Enemy, isBlocker, isHarmlessBlocker } from '../game/enemies';
+import type { SelectData } from './MenuScenes';
+import type { PuzzleData } from './PuzzleScene';
 import { GUMBALL_DROP_Y } from '../game/candy';
+import { ENEMY_DROPS, PUZZLE_REWARDS, rollDrop } from '../game/drops';
 import {
   isFullyUnderwater,
   pullDir,
@@ -100,6 +104,12 @@ export interface GameData {
   /** Worlds cleared this run. It travels in scene data so a blocked save can't lose it. */
   cleared: readonly MapId[];
 }
+
+/** Each overlay above the paused game, with the data its scene is opened with. */
+type OverlayArgs =
+  | [key: 'Pause', data?: undefined]
+  | [key: 'Puzzle', data: PuzzleData]
+  | [key: 'Select', data: SelectData];
 
 type Body = Phaser.Physics.Arcade.Body;
 type Foe = Enemy | Boss;
@@ -221,8 +231,6 @@ const SPLAT_FADE_MS = 800;
 const GUMBALL_MARK_RISE_PX = 120;
 /** A heal touched again after this long counts as a new pass, for the log, in ms. */
 const HEAL_PASS_GAP_MS = 500;
-/** A boss's speech floats this far above its centre, over the plume of the tallest one. */
-const BOSS_SAY_RISE_PX = 100;
 
 const themeFor = (m: MapId): Theme => THEMES[m] ?? DESERT_THEME;
 /** Falling leaves, the forest's warnings (art only). */
@@ -333,8 +341,8 @@ export class GameScene extends Phaser.Scene {
   private surging = false;
   private wasInUndertow = false;
   private reefWarned = false;
-  private pinkWasOn = false;
-  private pinkWarned = false;
+  private passWasOn = false;
+  private passWarned = false;
   /** A rainbow ran in King Karrot's arena on the last frame, so its end can be logged. */
   private rainbowWasOn = false;
   /** King Karrot's one power-up slot, and the pickup that is in it. */
@@ -355,6 +363,8 @@ export class GameScene extends Phaser.Scene {
   private aura!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Graphics;
   private hudText: Record<string, Phaser.GameObjects.Text> = {};
+  /** What the SPECIAL label's colour says now. Undefined until it is first drawn. */
+  private specialShownReady?: boolean;
   private hudIcon!: Phaser.GameObjects.Image;
   private banner!: Phaser.GameObjects.Text;
 
@@ -406,8 +416,8 @@ export class GameScene extends Phaser.Scene {
     this.hp = HP_MAX; // life bar refills at the start of every level
     this.cracks = [];
     this.powers = { pink: 0, blue: 0, rainbow: 0 };
-    this.pinkWasOn = false;
-    this.pinkWarned = false;
+    this.passWasOn = false;
+    this.passWarned = false;
     this.rainbowWasOn = false;
     this.checkpointReached = false;
     this.gateSolved = false;
@@ -460,16 +470,18 @@ export class GameScene extends Phaser.Scene {
     // First, so the terrain, player, enemies and boss below find their textures (ADR 0013).
     useWorldArt(this, [this.map]);
     this.def = buildLevel(this.map, this.level);
-    log.info('level', 'built', {
-      map: this.map,
-      level: this.level,
-      // The boss arena is fixed, so it has no seed.
-      ...(this.level === BOSS_LEVEL ? {} : { seed: levelSeed(this.map, this.level) }),
-      pits: this.def.pits.length,
-      winds: this.def.winds.length,
-      blockers: this.def.statics.filter((s) => isBlocker(s.kind)).length,
-      hazards: this.def.pits.length + this.def.lakes.length,
-    });
+    if (log.on('info')) {
+      log.info('level', 'built', {
+        map: this.map,
+        level: this.level,
+        // The boss arena is fixed, so it has no seed.
+        ...(this.level === BOSS_LEVEL ? {} : { seed: levelSeed(this.map, this.level) }),
+        pits: this.def.pits.length,
+        winds: this.def.winds.length,
+        blockers: this.def.statics.filter((s) => isBlocker(s.kind)).length,
+        hazards: this.def.pits.length + this.def.lakes.length,
+      });
+    }
     saveProgress({
       map: this.map,
       level: this.level,
@@ -559,13 +571,15 @@ export class GameScene extends Phaser.Scene {
    * a paused scene gets no touch events, so a finger lifted during the overlay would otherwise
    * stay held when the game resumes.
    */
-  private pauseUnder(key: 'Pause' | 'Puzzle' | 'Select', data?: object) {
-    log.info('scene', 'pauseUnder', {
-      key,
-      owners: this.touchUi?.diagState().owners.length ?? 0,
-      dying: this.dying,
-      levelDone: this.levelDone,
-    });
+  private pauseUnder(...[key, data]: OverlayArgs) {
+    if (log.on('info')) {
+      log.info('scene', 'pauseUnder', {
+        key,
+        owners: this.touchUi?.diagState().owners.length ?? 0,
+        dying: this.dying,
+        levelDone: this.levelDone,
+      });
+    }
     this.touchUi?.releaseAll('pause');
     // Nothing of the game's controls or level name shows through the overlay.
     this.touchUi?.setVisible(false);
@@ -580,11 +594,13 @@ export class GameScene extends Phaser.Scene {
     this.clock.resumed();
     this.puzzleOpen = false;
     this.input.keyboard?.resetKeys();
-    log.info('scene', 'onResume', {
-      owners: this.touchUi?.diagState().owners.length ?? 0,
-      dying: this.dying,
-      levelDone: this.levelDone,
-    });
+    if (log.on('info')) {
+      log.info('scene', 'onResume', {
+        owners: this.touchUi?.diagState().owners.length ?? 0,
+        dying: this.dying,
+        levelDone: this.levelDone,
+      });
+    }
     this.touchUi?.releaseAll('resume');
     this.touchUi?.setVisible(true);
     this.banner.setVisible(true);
@@ -788,10 +804,7 @@ export class GameScene extends Phaser.Scene {
         this.touchSeal(e as Enemy);
       },
       (_p, e) =>
-        isBlocker((e as Enemy).kind) &&
-        !this.has('pink') &&
-        !this.has('rainbow') &&
-        this.time.now > this.burrowUntil,
+        isBlocker((e as Enemy).kind) && !this.passesBlockers() && this.time.now > this.burrowUntil,
     );
     this.physics.add.overlap(p, this.enemies, (_p, e) => {
       this.touchEnemy(e as Foe);
@@ -879,7 +892,9 @@ export class GameScene extends Phaser.Scene {
     t('score', right, 8, 16, '#ffffff', 1);
     t('diff', right, 30, 13, '#c0cbdc', 1);
     t('powers', 16, 76, 14, '#ffffff');
-    t('special', 16, 98, 13, '#c0cbdc');
+    // On touch screens the SPECIAL button's ring shows this instead.
+    t('special', 16, 98, 13).setVisible(!touchMode);
+    this.specialShownReady = undefined;
     t('boss', W / 2, 40, 14, '#ffffff', 0.5);
     t('mini', W / 2, 75, 14, '#ffffff', 0.5);
     this.banner = this.add
@@ -929,15 +944,7 @@ export class GameScene extends Phaser.Scene {
       if (left > 0) pw.push(`${POWERS[k].label} ${Math.ceil(left / 1000)}s`);
     });
     this.hudText.powers.setText(pw.join('   '));
-    const cd = this.specialReadyAt - t;
-    // On touch screens the SPECIAL button's ring shows this instead
-    this.hudText.special.setVisible(!touchMode);
-    this.hudText.special.setText(
-      cd > 0
-        ? `SPECIAL [${this.specialLabel}] ${Math.ceil(cd / 1000)}s`
-        : `SPECIAL [${this.specialLabel}] READY`,
-    );
-    this.hudText.special.setColor(cd > 0 ? '#8b9bb4' : '#63c74d');
+    if (!touchMode) this.drawSpecialLabel(this.specialReadyAt - t);
     if (this.boss?.active) {
       const bw = 360,
         x = W / 2 - bw / 2,
@@ -953,6 +960,18 @@ export class GameScene extends Phaser.Scene {
       this.hudText.boss.setText(BOSS_NAMES[this.map]);
     } else this.hudText.boss.setText('');
     this.drawMiniBar(g);
+  }
+
+  private drawSpecialLabel(leftMs: number) {
+    const label = this.hudText.special;
+    const isReady = leftMs <= 0;
+    label.setText(
+      `SPECIAL [${this.specialLabel}] ${isReady ? 'READY' : `${Math.ceil(leftMs / 1000)}s`}`,
+    );
+    // Setting a colour redraws the text even when it is the same one.
+    if (isReady === this.specialShownReady) return;
+    this.specialShownReady = isReady;
+    label.setColor(isReady ? '#63c74d' : '#8b9bb4');
   }
 
   /** The mini boss's name and health under King Karrot's, in its world's colour. */
@@ -1035,21 +1054,26 @@ export class GameScene extends Phaser.Scene {
     this.rainbowWasOn = on;
   }
 
+  /** Pink and rainbow both let the hero walk through blockers. */
+  private passesBlockers() {
+    return this.has('pink') || this.has('rainbow');
+  }
+
   /**
-   * When pink ends, a hero still overlapping a blocker is stuck inside it. Warns once per life
-   * (spec, Log points). Shared with Sugarplum Peaks.
+   * When the last power-up that passes through blockers ends, a hero still overlapping one is stuck
+   * inside it. Warns once per life (spec, Log points). Shared with Sugarplum Peaks.
    * It runs on every map and logs under `forest` on purpose, because the log channel is shared.
    */
-  private checkPinkEnd() {
-    const on = this.has('pink');
-    const ended = this.pinkWasOn && !on;
-    this.pinkWasOn = on;
-    if (!ended || this.pinkWarned) return;
+  private checkPassEnd() {
+    const on = this.passesBlockers();
+    const ended = this.passWasOn && !on;
+    this.passWasOn = on;
+    if (!ended || this.passWarned) return;
     const hero = this.player.body as Body;
     for (const e of this.enemyList()) {
       if (!e.active || !isBlocker(e.kind) || !e.body) continue;
       if (!boxesOverlap(hero, e.body)) continue;
-      this.pinkWarned = true;
+      this.passWarned = true;
       log.warn('forest', 'hero inside blocker', {
         kind: e.kind,
         heroX: Math.round(this.player.x),
@@ -1099,15 +1123,13 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** A short line of speech above a boss, such as the Nutcracker's "CAN'T CATCH ME!". Art only. */
-  bossSay(boss: { x: number; y: number }, text: string, ms: number) {
-    const say = this.add
-      .text(boss.x, boss.y - BOSS_SAY_RISE_PX, text, this.textStyle(18, '#fee761'))
+  /** The hidden text a boss shows its speech with, such as the Nutcracker's "CAN'T CATCH ME!". */
+  bossSpeech() {
+    return this.add
+      .text(0, 0, '', this.textStyle(18, '#fee761'))
       .setOrigin(0.5)
-      .setDepth(9);
-    this.time.delayedCall(ms, () => {
-      say.destroy();
-    });
+      .setDepth(9)
+      .setVisible(false);
   }
 
   /** Does this enemy overlap a blocker? A plain loop, because it runs every frame for a gumball. */
@@ -1411,11 +1433,8 @@ export class GameScene extends Phaser.Scene {
     this.score += e.def.score;
     sfx.kill();
     this.burst('poof', e.x, e.y);
-    const r = Math.random();
-    const common = Phaser.Utils.Array.GetRandom<PowerId>(COMMON_POWERS[this.map]);
-    if (r < 0.1) this.dropPower(common, e.x, e.y - 10);
-    else if (r < 0.12) this.dropPower('gold', e.x, e.y - 10);
-    else if (r < 0.127) this.dropPower('rainbow', e.x, e.y - 10);
+    const drop = rollDrop(this.map, ENEMY_DROPS);
+    if (drop) this.dropPower(drop, e.x, e.y - 10);
     e.destroy();
   }
 
@@ -1600,22 +1619,12 @@ export class GameScene extends Phaser.Scene {
     if (this.dying || this.levelDone) return;
     // Only `dropPower` adds to `pickups`, and it sets `kind` to a `PowerId`.
     const kind = s.getData('kind') as PowerId;
-    const heals = kind === 'heal' || kind === 'fullheal';
-    const healed = heals ? healedHp(kind, this.hp) : null;
-    // At a full bar the hero passes through a heal. It stays, but its time in the arena runs on.
-    if (heals && healed === null) {
-      this.logHealPass(s, kind);
+    if (isHeal(kind)) {
+      this.collectHeal(s, kind);
       return;
     }
-    log.info('level', 'power-up', { kind, hero: this.charDef.id });
-    s.destroy();
-    if (s === this.arenaPickup) {
-      this.arenaPickup = undefined;
-      this.arena?.empty(this.time.now);
-    }
-    if (heals) sfx.heal();
-    else sfx.power();
-    this.score += 50;
+    this.takePickup(s, kind);
+    sfx.power();
     if (kind === 'gold') {
       this.showBanner('GOLD POWER-UP!', 900);
       this.time.delayedCall(600, () => {
@@ -1629,16 +1638,41 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
-    if (kind === 'heal' || kind === 'fullheal') {
-      const before = this.hp;
-      this.hp = healed ?? this.hp;
-      kingLog.healPicked(kind, before, this.hp);
-    } else this.powers[kind] = this.time.now + powerMs(kind, this.map);
+    this.powers[kind] = this.time.now + powerMs(kind, this.map);
+    this.showPowerBanner(kind);
+  }
+
+  private collectHeal(s: Phaser.Physics.Arcade.Sprite, kind: HealKind) {
+    const healed = healedHp(kind, this.hp);
+    // At a full bar the hero passes through a heal. It stays, but its time in the arena runs on.
+    if (healed === null) {
+      this.logHealPass(s, kind);
+      return;
+    }
+    this.takePickup(s, kind);
+    sfx.heal();
+    kingLog.healPicked(kind, this.hp, healed);
+    this.hp = healed;
+    this.showPowerBanner(kind);
+  }
+
+  /** Removes a pickup the hero uses, frees its place in the arena and scores it. */
+  private takePickup(s: Phaser.Physics.Arcade.Sprite, kind: PowerId) {
+    log.info('level', 'power-up', { kind, hero: this.charDef.id });
+    s.destroy();
+    if (s === this.arenaPickup) {
+      this.arenaPickup = undefined;
+      this.arena?.empty(this.time.now);
+    }
+    this.score += 50;
+  }
+
+  private showPowerBanner(kind: PowerId) {
     this.showBanner(`${POWERS[kind].label}: ${powerDesc(kind, this.map).toUpperCase()}`, 1100);
   }
 
   /** Logs a heal passed at a full bar once, not on every frame the hero overlaps it. */
-  private logHealPass(s: Phaser.Physics.Arcade.Sprite, kind: 'heal' | 'fullheal') {
+  private logHealPass(s: Phaser.Physics.Arcade.Sprite, kind: HealKind) {
     const t = this.time.now;
     const last = s.getData('passedAt') as number | undefined;
     s.setData('passedAt', t);
@@ -1695,14 +1729,8 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: this.gate, y: -GROUND_Y, duration: 900, ease: 'Quad.in' });
     this.gateBody?.destroy();
     this.totem?.setTint(0x63c74d);
-    const r = Math.random();
-    const reward: PowerId =
-      r < 0.7
-        ? Phaser.Utils.Array.GetRandom<PowerId>(COMMON_POWERS[this.map])
-        : r < 0.9
-          ? 'gold'
-          : 'rainbow';
-    this.dropPower(reward, this.def.totemX + T * 1.5, GROUND_Y - 60, true);
+    const reward = rollDrop(this.map, PUZZLE_REWARDS);
+    if (reward) this.dropPower(reward, this.def.totemX + T * 1.5, GROUND_Y - 60, true);
     this.showBanner('GATE OPEN!', 1000);
   }
 
@@ -1837,15 +1865,17 @@ export class GameScene extends Phaser.Scene {
     this.lives -= 1;
     this.hp = 0;
     // The state of every input layer at the moment of death is what an input bug report needs.
-    const controls = this.touchUi?.diagState();
-    log.info('life', 'loseLife', {
-      cause,
-      lives: this.lives,
-      dying: true,
-      owners: controls?.owners.length ?? 0,
-      held: controls?.held.join(',') ?? '',
-      slots: this.slotsDown(),
-    });
+    if (log.on('info')) {
+      const controls = this.touchUi?.diagState();
+      log.info('life', 'loseLife', {
+        cause,
+        lives: this.lives,
+        dying: true,
+        owners: controls?.owners.length ?? 0,
+        held: controls?.held.join(',') ?? '',
+        slots: this.slotsDown(),
+      });
+    }
     sfx.lifeLost();
     const p = this.player;
     (p.body as Body).setVelocity(0, -500).setAllowGravity(true);
@@ -1898,14 +1928,16 @@ export class GameScene extends Phaser.Scene {
     this.nextSpawn = this.time.now + 2500;
     this.dying = false;
     this.reefWarned = false;
-    this.pinkWarned = false;
-    log.info('life', 'respawn', {
-      at: this.def.boss || !this.checkpointReached ? 'start' : 'checkpoint',
-      x: Math.round(x),
-      y: Math.round(GROUND_Y - 40),
-      dying: false,
-      owners: this.touchUi?.diagState().owners.length ?? 0,
-    });
+    this.passWarned = false;
+    if (log.on('info')) {
+      log.info('life', 'respawn', {
+        at: this.def.boss || !this.checkpointReached ? 'start' : 'checkpoint',
+        x: Math.round(x),
+        y: Math.round(GROUND_Y - 40),
+        dying: false,
+        owners: this.touchUi?.diagState().owners.length ?? 0,
+      });
+    }
     this.showBanner(`${this.lives} ${this.lives === 1 ? 'LIFE' : 'LIVES'} LEFT`, 1200);
   }
 
@@ -2142,11 +2174,11 @@ export class GameScene extends Phaser.Scene {
     const pauseHit =
       this.ctl.pressed('pause') || Phaser.Input.Keyboard.JustDown(this.escKey) || menuTap;
     if (!this.dying && !this.levelDone && pauseHit) {
-      this.pauseUnder('Pause');
+      this.pauseUnder('Pause', undefined);
       return;
     }
 
-    this.checkPinkEnd();
+    this.checkPassEnd();
     this.checkRainbowEnd();
     this.tickArenaItems(t);
     this.updateShots(t);

@@ -8,6 +8,7 @@ import {
   W,
   type Difficulty,
   type MapId,
+  type PowerId,
 } from '../constants';
 import { log } from '../log';
 import type { BossKind, BossMove } from './bosses';
@@ -133,11 +134,17 @@ export function placesRainbow(phase: number): boolean {
 /** Health a small heal restores: three segments. */
 export const SMALL_HEAL_HP = 6;
 
+/** The two power-ups that give health back. */
+export type HealKind = 'heal' | 'fullheal';
+
+/** Is this power-up a heal? */
+export const isHeal = (kind: PowerId): kind is HealKind => kind === 'heal' || kind === 'fullheal';
+
 /**
  * The hero's health after a heal pickup, or null at a full bar, where the pickup isn't used up. Its
  * time in the arena still runs on.
  */
-export function healedHp(kind: 'heal' | 'fullheal', hp: number): number | null {
+export function healedHp(kind: HealKind, hp: number): number | null {
   if (hp >= HP_MAX) return null;
   return kind === 'fullheal' ? HP_MAX : Math.min(HP_MAX, hp + SMALL_HEAL_HP);
 }

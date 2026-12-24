@@ -89,13 +89,13 @@ describe('fire ant groups', () => {
 
 describe('antHeading', () => {
   it('runs toward the hero when there is floor ahead', () => {
-    expect(antHeading(1, () => true)).toBe(1);
-    expect(antHeading(-1, () => true)).toBe(-1);
+    expect(antHeading(1, true)).toBe(1);
+    expect(antHeading(-1, true)).toBe(-1);
   });
 
   it('turns back when a ravine is ahead', () => {
-    expect(antHeading(1, (h) => h < 0)).toBe(-1);
-    expect(antHeading(-1, (h) => h > 0)).toBe(1);
+    expect(antHeading(1, false)).toBe(-1);
+    expect(antHeading(-1, false)).toBe(1);
   });
 });
 

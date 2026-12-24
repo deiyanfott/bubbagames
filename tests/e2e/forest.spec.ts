@@ -46,7 +46,7 @@ interface ForestScene {
       body: { left: number; right: number; top: number; bottom: number };
     }[];
   };
-  powers: { pink: number; blue: number };
+  powers: { pink: number; blue: number; rainbow: number };
   hp: number;
   def: { spawnTable: [string, number][] };
   spawnEnemy: (kind: string, x: number, y: number) => unknown;
@@ -284,84 +284,88 @@ test('the Baboon King barks the hero away, pounds with two quakes and drums a wa
   expect(seen.findIndex((r) => r.tex === 'quake')).toBeLessThan(firstWarning);
 });
 
-test('a hero whose pink ends inside a boulder is pushed out and can move on', async ({ page }) => {
-  await openGame(page, '?map=forest&level=1&char=ant&diff=easy');
-  await waitForScene(page, 'Game');
-  await quiet(page);
-  const boulderX = await page.evaluate(() => {
-    const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
-    const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
-    if (!b) throw new Error('Level 1 has no boulder');
-    return b.x;
-  });
-  // Set-up shortcut: pink on, the hero standing a little before the boulder.
-  await page.evaluate(
-    ([bx, ground]) => {
-      const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
-      g.powers.pink = g.time.now + 99_999;
-      g.player.setPosition(bx - 120, ground - 60);
-      g.player.body.velocity.y = 0;
-    },
-    [boulderX, GROUND_Y] as const,
-  );
-
-  // Walk into the boulder: with pink the hero passes through it, so stop at its middle.
-  await holdUntil(
+for (const power of ['pink', 'rainbow'] as const) {
+  test(`a hero whose ${power} ends inside a boulder is pushed out and can move on`, async ({
     page,
-    'd',
-    () => {
+  }) => {
+    await openGame(page, '?map=forest&level=1&char=ant&diff=easy');
+    await waitForScene(page, 'Game');
+    await quiet(page);
+    const boulderX = await page.evaluate(() => {
       const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
       const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
-      return b !== undefined && g.player.x >= b.x;
-    },
-    GAME_WAIT_MS,
-  );
-  // Pink ends now, with the hero inside the boulder. Set-up shortcut: put the hero at rest just
-  // right of the boulder's middle, because the walk above can run on past it by a frame rate
-  // dependent distance, and a hero already clear of the boulder has nothing to warn about.
-  await page.evaluate(() => {
-    const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
-    const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
-    if (!b) throw new Error('The boulder is gone');
-    g.player.setPosition(b.x + 10, g.player.y);
-    g.player.body.velocity.x = 0;
-    g.powers.pink = 0;
-  });
-  // The game warns once about it (ADR 0010). Wait for that before the hero walks on.
-  await page.waitForFunction(
-    () => window.__log.entries().some((e) => e.level === 'warn' && /blocker/i.test(e.msg)),
-    undefined,
-    { timeout: GAME_WAIT_MS, polling: 'raf' },
-  );
+      if (!b) throw new Error('Level 1 has no boulder');
+      return b.x;
+    });
+    // Set-up shortcut: the power-up on, the hero standing a little before the boulder.
+    await page.evaluate(
+      ([bx, ground, power]) => {
+        const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
+        g.powers[power] = g.time.now + 99_999;
+        g.player.setPosition(bx - 120, ground - 60);
+        g.player.body.velocity.y = 0;
+      },
+      [boulderX, GROUND_Y, power] as const,
+    );
 
-  // The hero can move on: walking on, it clears the boulder, and nothing holds it inside. How far
-  // the game's own push-out gets before then depends on how fast the hero was moving when pink
-  // ended and on the frame rate (Arcade leaves a shallow overlap alone), so the test doesn't read it.
-  await holdUntil(
-    page,
-    'd',
-    () => {
+    // Walk into the boulder: with the power-up the hero passes through it, so stop at its middle.
+    await holdUntil(
+      page,
+      'd',
+      () => {
+        const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
+        const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
+        return b !== undefined && g.player.x >= b.x;
+      },
+      GAME_WAIT_MS,
+    );
+    // The power-up ends now, with the hero inside the boulder. Set-up shortcut: put the hero at
+    // rest just right of the boulder's middle, because the walk above can run on past it by a frame
+    // rate dependent distance, and a hero already clear of the boulder has nothing to warn about.
+    await page.evaluate((power) => {
       const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
       const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
-      return b !== undefined && g.player.body.left >= b.body.right;
-    },
-    GAME_WAIT_MS,
-  );
-  const overlap = await page.evaluate(() => {
-    const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
-    const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
-    if (!b) throw new Error('The boulder is gone');
-    const h = g.player.body;
-    return Math.min(h.right, b.body.right) - Math.max(h.left, b.body.left);
-  });
-  expect(overlap).toBeLessThanOrEqual(0);
+      if (!b) throw new Error('The boulder is gone');
+      g.player.setPosition(b.x + 10, g.player.y);
+      g.player.body.velocity.x = 0;
+      g.powers[power] = 0;
+    }, power);
+    // The game warns once about it (ADR 0010). Wait for that before the hero walks on.
+    await page.waitForFunction(
+      () => window.__log.entries().some((e) => e.level === 'warn' && /blocker/i.test(e.msg)),
+      undefined,
+      { timeout: GAME_WAIT_MS, polling: 'raf' },
+    );
 
-  // And only once.
-  const warns = (await logEntries(page)).filter(
-    (e) => e.level === 'warn' && /blocker/i.test(e.msg),
-  );
-  expect(warns).toHaveLength(1);
-});
+    // The hero can move on: walking on, it clears the boulder, and nothing holds it inside. How far
+    // the game's own push-out gets before then depends on how fast the hero was moving when it
+    // ended and on the frame rate (Arcade leaves a shallow overlap alone), so the test doesn't read it.
+    await holdUntil(
+      page,
+      'd',
+      () => {
+        const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
+        const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
+        return b !== undefined && g.player.body.left >= b.body.right;
+      },
+      GAME_WAIT_MS,
+    );
+    const overlap = await page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
+      const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
+      if (!b) throw new Error('The boulder is gone');
+      const h = g.player.body;
+      return Math.min(h.right, b.body.right) - Math.max(h.left, b.body.left);
+    });
+    expect(overlap).toBeLessThanOrEqual(0);
+
+    // And only once.
+    const warns = (await logEntries(page)).filter(
+      (e) => e.level === 'warn' && /blocker/i.test(e.msg),
+    );
+    expect(warns).toHaveLength(1);
+  });
+}
 
 // Forest hazards (spec, Enemies and Power-ups). Each journey puts the hero on level 1 with nothing
 // else alive, spawns one hazard beside it and reads the game's own log and state.

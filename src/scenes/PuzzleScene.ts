@@ -13,6 +13,11 @@ import { TAP_MIN, touchMode } from '../touch';
 
 type Kind = 'riddle' | 'teaser' | 'hangman';
 
+/** What the game opens a puzzle with. */
+export interface PuzzleData {
+  kind: Kind;
+}
+
 /** Riddle answer grid: two columns, each cell at least TAP_MIN tall. */
 const OPTION_COL_W = 300;
 const OPTION_ROW_H = 64;
@@ -63,7 +68,7 @@ export class PuzzleScene extends Phaser.Scene {
     super('Puzzle');
   }
 
-  init(data: { kind: Kind }) {
+  init(data: PuzzleData) {
     this.kind = data.kind;
     this.mistakes = 0;
     this.busy = false;

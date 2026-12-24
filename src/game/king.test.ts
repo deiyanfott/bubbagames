@@ -25,6 +25,7 @@ import {
   crossesHalf,
   farWallX,
   healedHp,
+  isHeal,
   hitKing,
   miniOrder,
   phaseThreshold,
@@ -142,6 +143,12 @@ describe('roots', () => {
 });
 
 describe('heals and rainbows', () => {
+  it('counts only the two heals as heals', () => {
+    expect(isHeal('heal')).toBe(true);
+    expect(isHeal('fullheal')).toBe(true);
+    expect(isHeal('gold')).toBe(false);
+  });
+
   it('adds 6 hp with a small heal, capped at a full bar', () => {
     expect(healedHp('heal', 4)).toBe(10);
     expect(healedHp('heal', 11)).toBe(HP_MAX);

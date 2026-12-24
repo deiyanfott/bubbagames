@@ -490,7 +490,7 @@ export class TitleScene extends Phaser.Scene {
  * Why hero select is open: a new game, the gold power-up's switch over a paused level, or the
  * choice before each attempt at the final fight (ADR 0014, amendment 11).
  */
-type SelectData = { difficulty: Difficulty } & (
+export type SelectData = { difficulty: Difficulty } & (
   | { mode: 'new' }
   | { mode: 'switch'; current: CharId }
   | { mode: 'final'; current: CharId; cleared: readonly MapId[]; score?: number }

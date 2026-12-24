@@ -199,6 +199,12 @@ export class FakeFight {
       setAngle: () => image,
       destroy: nothing,
     };
+    const text = {
+      setText: () => text,
+      setPosition: () => text,
+      setVisible: () => text,
+      destroy: nothing,
+    };
     const host = {
       time,
       diff: { enemySpeed },
@@ -227,7 +233,7 @@ export class FakeFight {
       },
       placeRainbow: nothing,
       placeFullHeal: nothing,
-      bossSay: nothing,
+      bossSpeech: () => text,
       sfxZap: nothing,
     };
     Object.defineProperties(host, {

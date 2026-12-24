@@ -80,6 +80,9 @@ export const BOSS_QUEUES: Readonly<Record<BossKind, readonly BossMove[]>> = {
   karrot: ['volley', 'roots', 'charge', 'stomp', 'volley', 'roots', 'stomp'],
 };
 
+/** A boss's speech floats this far above its centre, over the plume of the tallest one. */
+const SPEECH_RISE_PX = 100;
+
 /** Bosses that float with no gravity. */
 const isFloater = (k: BossKind) => k === 'stormking' || k === 'empress';
 
@@ -329,6 +332,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   private cancels = 0;
   private landedAt = 0;
   private shield?: Phaser.GameObjects.Image;
+  /** Made once with the boss and used again for each line, because drawing a new Text is slow. */
+  private readonly speech: Phaser.GameObjects.Text;
+  private speechTimer?: Phaser.Time.TimerEvent;
 
   constructor(scene: GameScene, kind: BossKind, hp: number, miniAt?: number) {
     const mini = miniAt !== undefined;
@@ -354,6 +360,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(4);
     this.stateAt = scene.time.now;
     this.stepMeter = new StepMeter(scene.physicsSteps);
+    this.speech = scene.bossSpeech();
     // He starts under the soil, where nothing can touch him.
     if (kind === 'karrot') {
       b.enable = false;
@@ -364,6 +371,27 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   /** Starts a mini boss's first move. It has no intro, as his call is its warning. */
   begin() {
     this.next(this.scene.time.now);
+  }
+
+  /** Shows a line of speech above the boss for `ms`. Art only. */
+  private say(text: string, ms: number) {
+    this.speechTimer?.remove();
+    this.speech
+      .setText(text)
+      .setPosition(this.x, this.y - SPEECH_RISE_PX)
+      .setVisible(true);
+    this.speechTimer = this.scene.time.delayedCall(ms, () => {
+      this.speech.setVisible(false);
+    });
+  }
+
+  override destroy(fromScene?: boolean) {
+    // A scene that shuts down destroys the text and the timer itself.
+    if (!fromScene) {
+      this.speechTimer?.remove();
+      this.speech.destroy();
+    }
+    super.destroy(fromScene);
   }
 
   /** Drops delayed shots that haven't fired, when his move is cut short or the hero respawns. */
@@ -442,13 +470,15 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.step = 0;
     this.moveSteps = 0;
     this.stepsAtPhase = 0;
-    log.info('boss', 'move', {
-      kind: this.bossKind,
-      move,
-      hp: Math.round(this.hp),
-      enraged: this.rage,
-      mini: this.mini,
-    });
+    if (log.on('info')) {
+      log.info('boss', 'move', {
+        kind: this.bossKind,
+        move,
+        hp: Math.round(this.hp),
+        enraged: this.rage,
+        mini: this.mini,
+      });
+    }
   }
 
   /**
@@ -1032,7 +1062,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       this.step = 1;
       this.dir = this.x > W / 2 ? -1 : 1;
       b.setVelocityX(0);
-      this.game2.bossSay(this, SHOUT, RUN_SHOUT_MS);
+      this.say(SHOUT, RUN_SHOUT_MS);
     }
     if (this.step === 1) {
       // The crouch is a shudder, as the Evil Pirate Queen's dash warning is.
