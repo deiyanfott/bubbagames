@@ -201,7 +201,8 @@ never runs.
   that now means three shards instead of one job. Fixed by the 2026-12-21 amendment.
 - `e2e` is a required check since 2026-12-23. A gate that is skipped because the whole run was
   cancelled counts as passing in GitHub. The third amendment closes that gap for a normal
-  cancel. A forced cancel is still open.
+  cancel. A forced cancel while the shards run blocks the merge too (tested on PR #57, see the
+  third amendment).
 - A failure report is one merged HTML report, as now, plus a blob artifact per shard for a day.
 - Every journey must stand alone, because tests from one file can run on different runners. None
   depends on another today (checked above). A new journey that needs an earlier one's state fails
@@ -898,9 +899,21 @@ run is cancelled. A required check passes with `success`, `skipped` or `neutral`
 blocks the merge and a skipped one doesn't, which was the gap. Only the newest run of a workflow
 counts for a commit. The proof below tests the first and the last.
 
-**What stays open:** a forced cancel, which takes write access, may still skip the gate, and a
-skipped gate counts as passing. It is untested (docs/STATUS.md, CI and build). Don't merge a commit
-whose run was force cancelled until a new run is green.
+**A forced cancel (tested on PR #57, 2026-12-24).** It takes write access. The worry was that it leaves
+the gate skipped, which counts as passing. While the shards run, it doesn't. Run 51596343199 was force
+cancelled twice at that point:
+
+| Attempt                     | `check`   | `pr-title` | `e2e`     | Merge   |
+| --------------------------- | --------- | ---------- | --------- | ------- |
+| 1, before `check` had ended | Cancelled | Passed     | No result | Blocked |
+| 2, after `check` had passed | Passed    | Passed     | No result | Blocked |
+
+The gate never starts, so `e2e` has no result, and GitHub waits for a required check that is missing.
+GitHub says only that the merge is blocked, not why. In the second attempt `check` and `pr-title` had
+passed, and no approval is required, so the missing `e2e` is the only unmet rule of those under Branch
+protection. The next full run was green, and GitHub then allowed the merge, still with no approval
+(run 51600076119). After a forced cancel a new run has to be green first. One while the gate itself is
+running was not tried, so don't merge after it either until a new run is green.
 
 ### Decision: lint the workflows and shell scripts
 

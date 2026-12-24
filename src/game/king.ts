@@ -20,7 +20,7 @@ export const REVEAL_MS = 1400;
 export type PastBoss = Exclude<BossKind, 'karrot'>;
 
 const HARD_BOSS_HP = DIFFICULTIES.hard.bossHp;
-/** His health: 150 on hard. His arena is always hard. */
+/** His health: 150 before the hard multiplier, 195 with it. His arena is always hard. */
 export const KING_HP = Math.round(150 * HARD_BOSS_HP);
 /** A mini boss's health. */
 export const MINI_HP = Math.round(20 * HARD_BOSS_HP);

@@ -55,7 +55,7 @@ other.
 | `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE`                                                                                                                                                                                           | 5 min  |
 | `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), the shard check (`pnpm check:shards`), the pen-test image check (`pnpm check:docker`), `pnpm audit`, the em and en dash check, actionlint on the workflows and shellcheck on `scripts/*.sh` | 15 min |
 | `e2e-shard` (1 to 4) | A share of the Playwright journeys each (`--shard`, weighted to take about the same time), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                                                     | 20 min |
-| `e2e`                | Gate. Runs even when the run is cancelled (a forced cancel may skip it). Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                                                                    | 5 min  |
+| `e2e`                | Gate. Runs even when the run is cancelled (a forced cancel while the shards run leaves no result, which blocks the merge). Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                  | 5 min  |
 | `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI)                                                                  | 2 min  |
 
 `Slow frames` runs the candy and forest journeys, touch ones included, with `E2E_FRAME_MS=66` (at most
@@ -87,9 +87,11 @@ container, so a change to `docker/` can't affect them.
 Anything else, or a file list it can't work out, gives `code=true`. The `e2e` gate runs on
 every change, because GitHub counts a skipped required check as passing. `scripts/e2e-gate.sh` makes
 it green only when `changes` succeeded and the shards passed, or were skipped for `code=false` with
-a known reason. A normal cancel leaves it red. A forced cancel, which takes write access, may still
-skip it, so don't merge that commit until a new run is green. `scripts/e2e-gate.test.mjs` tests the
-script. `check` and `pr-title` run on every change.
+a known reason. A normal cancel leaves it red. A forced cancel while the shards run, which
+takes write access, leaves it with no result. Both block the merge until a new run is green. A forced
+cancel while the gate itself runs was not tried, so don't merge after one until a new run is green
+(ADR 0011, third amendment). `scripts/e2e-gate.test.mjs` tests the script. `check` and `pr-title`
+run on every change.
 
 A push to a PR that already has code is also skipped when the push itself changes only docs, is a
 plain fast-forward with no merge commit, and the earlier head's `CI` run passed `e2e` on the same
