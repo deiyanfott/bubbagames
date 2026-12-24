@@ -13,8 +13,8 @@ Adopt the agent setup from the Fuel + EV Finder project, adapted for a browser g
     test-quality-reviewer, privacy-reviewer, pen-tester.
   - Helper on Haiku: output-summariser, for verbose output.
 - Reviewers never fix. `/review` consolidates their reports, the architect triages them into a
-  fix list, and builders fix only what is on the list. Since 2026-12-24 this is the way for larger
-  changes (see the amendment).
+  proposed fix list, and builders fix only what the user approves. A small change has no report file
+  and no fix list (see the amendment of 2026-12-24).
 - The architect, specs and ADRs are in place now so the same process carries over if the game
   later grows a mobile app. A `mobile-dev` builder is added at that point.
 - Skills: `review`, `spec-sync`, `codebase-overview`, `add-map`, and the `game-rules` and
@@ -57,8 +57,10 @@ report file and a fix list every time, for a one-line change too.
 
 - The table is in `.claude/skills/review/SKILL.md`, and only that copy counts. A file not in it,
   a doubt, or a request from the user means all five.
-- The game rule files may go without security and privacy when no log, storage, URL, network, DOM or
-  `import.meta.env` line changes.
+- The game rule files may go without security and privacy if no added or removed line touches a log
+  call, storage, the URL, the network, the DOM, `import.meta.env`, dynamic code (`eval`,
+  `new Function`) or a value that `src/save.ts` checks against (`MAP_ORDER`, hero ids,
+  `DIFFICULTIES` keys, `LEVELS_PER_MAP`, `FINAL_MAP`, `BOSS_LEVEL`).
 - On six past PRs (#42, #45, #47, #48, #49 and #50) the table would have missed no finding of medium
   or higher. It would have saved 2 of 30 reviewer runs there. The gain is in small changes, and no
   past PR tests those. The figures are in docs/reviews/2026-12-24-claude-instructions-plan.md.

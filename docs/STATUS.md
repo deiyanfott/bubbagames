@@ -12,8 +12,8 @@ journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment,
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48), and
 Claude hooks that work in zsh (#50).
 **This phase:** lighter reviews and up-to-date agent instructions, on
-`chore/claude-review-and-instructions`. The user approved the plan on 2026-12-24. Built, not
-reviewed yet.
+`chore/claude-review-and-instructions`. Built and reviewed. The user approved all
+the fixes on 2026-12-24, and they are built on the branch. `/spec-sync` and the PR are still open.
 
 ## Lighter reviews and instructions (`chore/claude-review-and-instructions`)
 
@@ -28,7 +28,14 @@ answers are in docs/reviews/2026-12-24-claude-instructions-plan.md. The main ses
 - [x] C4 `testing.md`: coverage as it is now, and a short routine for bugs
 - [x] C5 `codebase-overview`: the missing files (architect)
 - [x] C6 check before a pen test that the image holds the current source
-- [ ] C8 try it in a new session, `/review`, `/spec-sync` and the PR
+- [x] C8 `/review` in a new session. Code, security and test ran, and all three had concerns. Of 22
+      findings, 20 are fixed now, 2 are for later (one point, the guard item under Claude setup and
+      hooks) and part of code #3 is rejected
+- [x] P1 to P5 the fixes, approved by the user on 2026-12-24 as proposed. Security also reviews the
+      tests of saves, key bindings, the log and the panel, and the values that saves are checked
+      against. The list of what is never small grew. Fix list:
+      docs/reviews/2026-12-24-chore-claude-review-and-instructions-fixes.md
+- [ ] P6 the checks, `/spec-sync` and the PR
 
 ## Open items
 
@@ -120,7 +127,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       that asks the user before a command runs outside the sandbox, except the container
       commands, `git` and `gh`. It needs the user's yes and a check that it prompts in auto mode
       (sec #4). It would also cover what `trim-output` doesn't recognise, such as `pnpm lint "src"`
-      (PR #50 review, sec #3).
+      (PR #50 review, sec #3). Take the live site out of `.claude/hooks/allowed-hosts.json`,
+      correct its comment, and make the test `reading the live game headers` in `hooks.test.mjs`
+      expect a block. Agents may no longer read those headers (user, 2026-12-24).
 - [ ] `settings.json` allows `pnpm lint`, `test`, `test:hooks` and others with any flag. `--config`
       runs a file, and `--output-file` can overwrite one under `.claude/`. Narrow the rules, and the
       pattern in `trim-output.mjs` with them (PR #50 review, sec #2).

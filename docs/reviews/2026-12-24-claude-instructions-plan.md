@@ -412,7 +412,9 @@ check-ignore a.pem a.key a.p8` is for the user's own terminal, if they want it.
 
 - Everything: revert the PR. No data, build or setting depends on it.
 - Only the choice of reviewers: use `/review all` from then on, or revert C1's commit.
-- Only the short way: remove step 7 from the skill, and the last sentences of CLAUDE.md step 4.
+- Only the short way: in the review skill, remove step 8, the word "Otherwise" in step 9 and the
+  Small changes section. In CLAUDE.md step 4, remove "(not for a small change)". Undo the matching
+  lines in `architect.md`, the PR template and ADR 0004.
 - C6 is a commit of its own.
 
 ## Questions for the user
