@@ -268,3 +268,18 @@ Acceptance for all steps: `pnpm test:hooks`, `pnpm lint` and `pnpm format:check`
 ## Fix later
 
 - tests #14: match the reason for each block, by group (secret, docker, host), in the blocked table.
+
+## Second security review (at 8f732b4)
+
+Verdict FAIL, with 1 high, 2 medium and 4 low findings. The forms from the first review were closed. The
+user approved these answers on 2026-12-24.
+
+| #   | Severity | Finding                                                                        | Answer                                                                                   |
+| --- | -------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| 1   | high     | The shell reads `5>/dev/null` as one redirect, so later options shifted by one | Fixed. A redirect right after a word is refused                                          |
+| 2   | medium   | A `commondir` file could point git at other config and hooks                   | No fix needed. The sandbox refuses the file, and ADR 0004 now says so                    |
+| 3   | medium   | The PR text file could be swapped while an earlier command on the line runs    | Fixed. `--body-file` works only in the first command. ADR 0004 states the short gap left |
+| 4   | low      | `git checkout --ours` was blocked as `--output`                                | Fixed                                                                                    |
+| 5   | low      | `$'...'` and `${...}` can hide `git --output` or a secret file in the sandbox  | Stated in ADR 0004                                                                       |
+| 6   | low      | Quotes in the live site's address got past the guard                           | Fixed                                                                                    |
+| 7   | low      | A very long command could slow the guard down                                  | Fixed. Over 50,000 characters is blocked                                                 |

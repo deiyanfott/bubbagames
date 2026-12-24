@@ -94,8 +94,10 @@ all got past it (PR #42 review, sec #2, and PR #47 review, sec #3).
   `$'...'` string. This can block a harmless command. Put long text in a file then.
 - **The mounted folder** must exist under the user's own scratch root, with no link in its path. It is
   checked just before the command runs, so a change right after that is not seen.
-- **The live site** is off limits to `curl` and `wget`, however the address is written, and to WebFetch
-  (user, 2026-12-24).
+- **The live site** is off limits to `curl` and `wget`, with or without `https://` and quotes, and to
+  WebFetch (user, 2026-12-24). The WebFetch rule also blocks the address in the sandbox.
+- **Length.** A command over 50,000 characters is blocked, because a slow check could run into the
+  hook's time limit, and the command would then run.
 - **Settings.** `pnpm` scripts are approved without arguments, because `--config` runs any file and
   `--output-file` overwrites one. `trim-output.mjs` approves file names after `test`,
   `test:coverage` and `lint`. Anything else goes through the normal permission check. The settings
@@ -111,9 +113,11 @@ all got past it (PR #42 review, sec #2, and PR #47 review, sec #3).
     check now accepts a small grammar and refuses whatever it can't read.
 
 **What still gets past the guard inside the sandbox:** variables (`d=docker; $d info`), encoded text,
-script files, `server?key`, `[[:alpha:]]`, `{a..z}`, zsh groups such as `(key|crt)`, and `docker` named
-with a pattern. There the guard catches mistakes and plain attempts. The sandbox is the boundary.
+script files, `server?key`, `[[:alpha:]]`, `{a..z}`, zsh groups such as `(key|crt)`, `docker` named
+with a pattern, and a secret file or `git --output` in or after a `$'...'` or `${...}`. There the guard catches mistakes and plain attempts. The sandbox is the boundary.
 
 **What is left outside the sandbox:** git runs the programs that its own config and hooks name. The
-sandbox refuses to change this repo's config and hooks (checked 2026-12-24), but another folder has its
-own. `git worktree add` can write to any new folder.
+sandbox refuses to change this repo's config and hooks, or to add a `commondir` file that points to
+others (checked 2026-12-24). Another folder has its own. `git worktree add` can write to any new folder.
+The PR text file is checked just before the line runs, so a swap right after that is not seen. It is
+allowed only in the first command of a line, which keeps that gap short.
