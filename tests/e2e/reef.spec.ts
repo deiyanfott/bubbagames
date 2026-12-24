@@ -4,8 +4,9 @@
 // `quiet`, `placeHero` and the spawn calls are set-up shortcuts. They stop the level's own spawns
 // from hitting the hero mid-test and put the hero where the rule under test applies. The keys
 // pressed are real.
-import { expect, test, type JSHandle, type Page } from '@playwright/test';
+import type { JSHandle, Page } from '@playwright/test';
 import { GROUND_Y, HAZARD_HITS, HIT, JELLY_SPAWN_Y, SEA_SURFACE_Y, T } from '../../src/constants';
+import { expect, test } from './fixtures';
 import {
   BOSS_CYCLE_WAIT_MS,
   clearStorage,

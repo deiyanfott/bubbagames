@@ -5,15 +5,34 @@ import type { Page } from '@playwright/test';
 
 // The production build, served with the public/_headers rules Cloudflare applies.
 
+/** The whole policy in `public/_headers`, so that loosening any part of it fails a journey. */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self'",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+  'upgrade-insecure-requests',
+];
+
 /** The security headers every response carries, 404s included. Both tests below check them. */
 function expectSecurityHeaders(h: Record<string, string>) {
-  expect(h['content-security-policy']).toContain("default-src 'self'");
-  expect(h['content-security-policy']).toContain("script-src 'self'");
-  expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(h['content-security-policy'], 'the Content-Security-Policy header').toBeDefined();
+  expect(h['content-security-policy'].split('; ').sort()).toEqual([...CSP].sort());
+  expect(h['cross-origin-opener-policy']).toBe('same-origin');
+  expect(h['cross-origin-resource-policy']).toBe('same-origin');
   expect(h['x-frame-options']).toBe('DENY');
   expect(h['x-content-type-options']).toBe('nosniff');
   expect(h['referrer-policy']).toBe('no-referrer');
-  expect(h['permissions-policy']).toContain('camera=()');
+  expect(h['permissions-policy']).toBe(
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  );
   expect(h['strict-transport-security']).toContain('max-age=31536000');
 }
 

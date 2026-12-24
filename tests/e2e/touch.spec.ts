@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   actionHeld,
   activeScenes,
@@ -21,14 +22,12 @@ import {
   titleRow,
   waitFrames,
   waitUntilStill,
-  throttleCpuFromEnv,
 } from './helpers';
 import { Fingers, PAD } from './touch-helpers';
 
 // Runs on a phone held upright (the game turns itself sideways) and held sideways.
 
 test.beforeEach(async ({ page }) => {
-  await throttleCpuFromEnv(page);
   await clearStorage(page);
 });
 

@@ -2,9 +2,10 @@
 // journey 12): one minion phase played with the pads, and an item on a side shelf reached with a
 // held tap. Setting his health and holding the hero next to its target are set-up shortcuts. The
 // attacks and the jump are real touches.
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CHARACTERS, GROUND_Y, W } from '../../src/constants';
 import { TAP_MIN } from '../../src/touch';
+import { expect, test } from './fixtures';
 import {
   activeScenes,
   clearStorage,
@@ -16,7 +17,6 @@ import {
   storedSaveV2,
   tapTargetProblems,
   textAt,
-  throttleCpuFromEnv,
   titleRow,
   waitForScene,
   waitFrames,
@@ -48,7 +48,6 @@ const STANDOFF_PX = 120;
 test.beforeEach(async ({ page }) => {
   await installScene(page);
   await clearStorage(page);
-  await throttleCpuFromEnv(page);
 });
 
 async function openArena(page: Page) {

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   BOSS_CYCLE_WAIT_MS,
   bgKeys,
@@ -19,7 +19,6 @@ import {
   waitFrames,
   worldArtLog,
   worldTextureCount,
-  throttleCpuFromEnv,
 } from './helpers';
 
 /** Moves the hero just before a point and makes them safe from enemies for the test. */
@@ -90,7 +89,6 @@ async function waitForGrounded(page: Page, grounded: boolean) {
 const LAVA_DROP_RETRY_MS = 3_000;
 
 test.beforeEach(async ({ page }) => {
-  await throttleCpuFromEnv(page);
   await clearStorage(page);
 });
 

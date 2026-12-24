@@ -93,7 +93,7 @@ pnpm exec playwright test king.spec.ts --project=gameplay -g "mini boss" --repea
 ```
 
 To test slow frames, add `export E2E_FRAME_MS=66` (or `E2E_CPU_THROTTLE`) before the Playwright line.
-It works only in specs that call `throttleCpuFromEnv`.
+It works in every spec that takes `test` from `tests/e2e/fixtures.ts`, which is all but `production`.
 
 The 20 minute limit above leaves only 2 minutes spare for a full suite in one container or a big
 repeat run, so those use `--global-timeout=1560000` (26 minutes, the limit in the go table).

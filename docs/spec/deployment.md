@@ -34,9 +34,8 @@ open in docs/STATUS.md). The rules set:
 - Strict-Transport-Security for a year
 - Hashed files under `/assets/` cached for a year
 
-The production journeys (`tests/e2e/production.spec.ts`) check these whenever CI runs the journeys,
-with gaps: the two Cross-Origin headers aren't checked, and of the CSP only `default-src`,
-`script-src` and `frame-ancestors` are (open in docs/STATUS.md, Tests).
+The production journeys (`tests/e2e/production.spec.ts`) check these whenever CI runs the journeys.
+They compare the whole CSP, so a change to it needs a change there too.
 
 ## Continuous integration
 
@@ -60,10 +59,10 @@ The journeys run in parallel shards, each on its own runner, so each keeps one w
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
 test rather than by file, so every journey must stand alone.
 
-There are four shards. `PWTEST_SHARD_WEIGHTS` in `ci.yml` gives them 48, 50, 75 and 74 of the 247
-tests, because the slow journeys come first in the list (ADR 0011, third amendment). Every test
-still runs in exactly one shard, new ones included. The one run with the same cuts, before the last
-four tests, took 8.3 to 9.0 minutes a shard job, set-up included (51339301151, ADR 0011, New
+There are four shards. `PWTEST_SHARD_WEIGHTS` in `ci.yml` splits the tests between them in the
+proportion 48:50:75:74, because the slow journeys come first in the list (ADR 0011, third
+amendment). `pnpm check:shards` prints the current counts. Every test still runs in exactly one
+shard, new ones included. The one run with the same cuts, before later tests were added, took 8.3 to 9.0 minutes a shard job, set-up included (51339301151, ADR 0011, New
 weights). Runner speed varies: with the first weights the slowest shard job took between 8.1 and
 13.4 minutes. When a shard passes 12 minutes on two runs in a row (ADR 0014, B5 and B6 results) or
 the whole run passes 15 minutes, work out new weights first. If that happens with these weights, ask

@@ -6,33 +6,31 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 8bb8d77): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 0468f62): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
-Claude hooks that work in zsh (#50), and reviews that fit the change (ADR 0004, amendment, #51).
-**This phase:** a stricter guard and narrower settings for Claude, on `fix/guard-gaps`. Built. The
-review is still open.
+Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amendment, #51), and a
+stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53).
+**This phase:** journeys that miss something they should check, on `test/journey-gaps`. Built and
+reviewed.
 
-## Guard gaps and narrower settings (`fix/guard-gaps`)
+## Journey gaps (`test/journey-gaps`)
 
-Nothing changes in the game or the build. The reasons are in ADR 0004, amendment of 2026-12-24 on the
-guard.
+Only tests, one lint rule and docs change. Nothing changes in the game or the build.
 
-- [x] Secret files named with a shell pattern, a redirect or odd quoting are blocked
-- [x] Step K8 of PR #47: `docker` is recognised however it is written, and the mounted folder must be
-      a real one in the scratchpad
-- [x] Agents can no longer reach the live site with `curl`, `wget` or WebFetch
-- [x] The settings approve `pnpm` scripts without free arguments. `trim-output` approves file names
-      after `test`, `test:coverage` and `lint`
-- [x] The guard blocks a command outside the sandbox, except the container commands and a short list
-      of `git` and `gh` commands. Asking was tried first, and auto mode showed no prompt (user,
-      2026-12-24)
-- [x] `/review`: three passes, 40 findings. 34 are fixed in steps W1 to W6, 1 is for later and 4 won't
-      be fixed. The user chose the short list (2026-12-24):
-      docs/reviews/2026-12-24-fix-guard-gaps-fixes.md
-- [x] Two more security checks: 11 findings, all answered in the same file. A new test compares how the
-      guard, bash and zsh read a line
+- [x] Every gameplay and touch spec takes `test` from `tests/e2e/fixtures.ts`, which slows the page as
+      `E2E_FRAME_MS` asks. Nine specs ignored it (PR #45 review, tests #3)
+- [x] Rainbow lets a hero through a candy cane, and map select shows only the desert's backgrounds
+      after CONTINUE and after Game Over (PR #52 review, tests #1, #2)
+- [x] `production.spec.ts` compares the whole CSP and Permissions-Policy and checks both Cross-Origin
+      headers
+- [x] A lint rule refuses Playwright's own `test` in every spec but `production`, and a slow-down
+      setting that isn't a number of 1 or more stops the run
+- [x] The comment on `JUMP_UNDER_PANEL` in `diag.spec.ts` (PR #47 review, code #11)
+- [x] The nine specs pass at 15 frames a second (container, 125 passed, 4 skipped on the upright phone)
+- [x] `/review` without `pen-tester`: 13 findings. The user approved steps G1 to G5 (2026-12-24):
+      docs/reviews/2026-12-24-test-journey-gaps-fixes.md
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -42,17 +40,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
-- [ ] A test-only PR: nine specs ignore `E2E_FRAME_MS`, so a slow-frame run of them proves
-      nothing: `diag`, `map-select`, `reef`, `touch-forest`, `touch-map-select`, `touch-menus`,
-      `touch-reef`, `touch-world-art`, and `world-art` in all but one test. Move
-      `throttleCpuFromEnv` into a shared Playwright fixture that every gameplay and touch spec
-      imports. `production.spec.ts` stays out, because it has no `window.__game` (PR #45
-      review, tests #3). In the same PR, the comment on `JUMP_UNDER_PANEL` in `diag.spec.ts` says
-      the panel covers the point in both orientations, not that it is near the top left (PR #47
-      review, code #11).
-- [ ] In the test-only PR above: a journey where rainbow lets a hero through a blocker, beside the
-      pink one in `candy.spec.ts`, and `expectArt(page, bgKeys('desert'))` in the CONTINUE and Game
-      Over journeys of `map-select.spec.ts` (PR #52 review, tests #1, #2).
 - [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one
       journey in a normal world (PR #42 review, tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and
@@ -74,9 +61,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       review).
 - [ ] A journey that reaches GAME OVER through real damage, for example a pit level (PR #8
       re-review).
-- [ ] `tests/e2e/production.spec.ts` doesn't check the COOP and CORP headers or `connect-src`,
-      which docs/spec/deployment.md lists. Of the CSP it checks only `default-src`, `script-src`
-      and `frame-ancestors` (spec sync before the PR #8 merge). In the test-only PR above.
 
 ### Performance and clean-up
 
@@ -118,9 +102,10 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 Reasons for the timing: ADR 0011, third amendment, The other items.
 
-- [ ] Own PR, after the test-only PR under Tests: a manual or nightly CI job that runs the candy
+- [ ] Own PR, after `test/journey-gaps`: a manual or nightly CI job that runs the candy
       and forest journeys on slow frames, with `E2E_FRAME_MS=66` and not `E2E_CPU_THROTTLE`,
-      which barely changes the frame time (PR #39 review, tests #9).
+      which barely changes the frame time (PR #39 review, tests #9). One journey in it checks that
+      the measured frame time is at least `E2E_FRAME_MS` (`test/journey-gaps` review, tests #3).
 - [ ] Add the two full runs of PR #52 to the table in ADR 0011. Run 51479222815: shard 4 took 12m56s
       with set-up. Run 51484415881: shard 4 took 8m48s and shard 1 took 12m16s with set-up (11.8
       minutes of tests). A different shard was slow each time, which points to slow runners and not to
@@ -265,6 +250,15 @@ repeat CI, `/review` and `/spec-sync`.
 
 ## Finished phases
 
+### Guard gaps and narrower settings (`fix/guard-gaps`)
+
+Merged as #53 (0468f62) on 2026-12-24. The guard reads a command as the shell does, blocks everything
+outside the sandbox but the container commands and a short list of `git` and `gh` commands, and keeps
+agents off the live site. The settings approve `pnpm` scripts without free arguments. The design is ADR
+0004, amendment on the guard. The first review had 40 findings: 34 fixed, 1 for later, 4 that won't be
+fixed and 1 decided by the user. Two security checks after it had 11 more, all answered:
+docs/reviews/2026-12-24-fix-guard-gaps-fixes.md.
+
 ### Docs and comments that match the code (`docs/match-the-code`)
 
 Merged as #52 (8bb8d77) on 2026-12-24. The specs, README and comments match the code, Santa and
@@ -323,7 +317,7 @@ Merged as #47 (153d63e). Agents run journeys, browser scripts and screenshots in
 container, and two shards of one run may go side by side. Steps J1 to J9, the spike's figures and
 the user's go are in ADR 0015, the commands are in `.claude/rules/container-journeys.md`, and the
 review steps K1 to K8 are in docs/reviews/2026-12-23-container-trial-fixes.md. K8, the stricter
-`docker` check, is in `fix/guard-gaps`.
+`docker` check, was done in #53.
 
 ### Docs tidy (2026-12-23)
 

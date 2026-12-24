@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { LogEntry } from '../../src/log';
 import type { GameScene } from '../../src/scenes/GameScene';
+import { expect, test } from './fixtures';
 import {
   clearStorage,
   GAME_WAIT_MS,
@@ -78,8 +78,8 @@ async function dropOverPit(page: Page, livesBefore: number) {
 
 /**
  * A game point the controls always read as a jump: above the joystick's corner (below y 280 on the
- * left) and its circle, and far from the buttons on the right (src/ui/TouchControls.ts). It is near
- * the top left, where the panel sits, whatever font the panel is drawn in.
+ * left) and its circle, and far from the buttons on the right (src/ui/TouchControls.ts). The panel
+ * covers it on an upright phone and on one held sideways, whatever font the panel is drawn in.
  */
 const JUMP_UNDER_PANEL = { x: 100, y: 230 };
 

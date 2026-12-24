@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { GameScene } from '../../src/scenes/GameScene';
+import { expect, test } from './fixtures';
 import {
   actionHeld,
   activeScenes,
@@ -10,7 +11,6 @@ import {
   puzzleOption,
   puzzleState,
   textAt,
-  throttleCpuFromEnv,
   waitForMoveRight,
   waitForScene,
   waitFrames,
@@ -51,7 +51,6 @@ const ON_GAME = { joystick: { x: 120, y: 422 }, joystickRight: { x: 180, y: 422 
 const LEVEL = '?map=desert&level=1&char=ant&diff=easy';
 
 test.beforeEach(async ({ page }) => {
-  await throttleCpuFromEnv(page);
   await clearStorage(page);
 });
 

@@ -2,8 +2,9 @@
 // docs/spec/game-design.md, King Karrot). Item spots, timed kinds and gaps are random, so they are
 // read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
 // Victory is in world-art.spec.ts.
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CHARACTERS, GROUND_Y } from '../../src/constants';
+import { expect, test } from './fixtures';
 import {
   activeScenes,
   bgKeys,
@@ -21,7 +22,6 @@ import {
   selectState,
   storedSaveV2,
   texturePixels,
-  throttleCpuFromEnv,
   titleRowText,
   waitFrames,
   waitForScene,
@@ -86,7 +86,6 @@ interface RainbowSeen {
 test.beforeEach(async ({ page }) => {
   await installScene(page);
   await clearStorage(page);
-  await throttleCpuFromEnv(page);
 });
 
 /** Starts his arena from a save at him, with the hero kept safe. */
