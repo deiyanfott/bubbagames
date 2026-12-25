@@ -19,10 +19,19 @@ import {
   simpleCommands,
   takesText,
 } from './shell-words.mjs';
+import { unknownCall } from './tool-input.mjs';
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
-const tool = input.tool_name ?? '';
-const ti = input.tool_input ?? {};
+const input = JSON.parse(readFileSync(0, 'utf8').trim() || 'null');
+const problem = unknownCall(input);
+if (problem)
+  block(
+    `the guard doesn't know this kind of call (${problem}), so it can't check it. The guard itself works, ` +
+      "and stashing the hooks won't help. Claude Code has probably changed what it sends. Agent: stop, do " +
+      'not work around it, and give the user this message. User: ask the agent to try once more. If it is ' +
+      'blocked again, see "When Claude Code changes a call" in docs/decisions/0004-agent-workflow.md.',
+  );
+const tool = input.tool_name;
+const ti = input.tool_input;
 const projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 
 function block(reason) {
@@ -284,7 +293,7 @@ function writtenText(input) {
 
 // --- Checks ------------------------------------------------------------------
 if (tool === 'Read' || tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit') {
-  const p = String(ti.file_path ?? '');
+  const p = ti.file_path;
   if (SECRET_PATH.test(p))
     block(
       `access to secret file "${p}" is not allowed. Document variables in .env.example instead.`,
@@ -295,8 +304,8 @@ if (tool === 'Read' || tool === 'Edit' || tool === 'Write' || tool === 'MultiEdi
   }
 
   if (tool !== 'Read' && /package\.json$/.test(p)) {
-    const text = String(ti.content ?? ti.new_string ?? '') + JSON.stringify(ti.edits ?? '');
-    const hit = trackingIn(text);
+    // All fields as JSON, so that one field can't hide another. JSON leaves the names in TRACKING as they are.
+    const hit = trackingIn(JSON.stringify([ti.content, ti.new_string, ti.edits]));
     if (hit)
       block(
         `"${hit}" is an analytics/ads/tracking SDK. The game collects no personal data (CLAUDE.md rule 1). Raise it with the architect if you think it is needed.`,
@@ -305,7 +314,7 @@ if (tool === 'Read' || tool === 'Edit' || tool === 'Write' || tool === 'MultiEdi
 }
 
 if (tool === 'Bash') {
-  const cmd = String(ti.command ?? '');
+  const cmd = ti.command;
 
   if (cmd.length > MAX_COMMAND_CHARS)
     block('the command is too long to check. Put its text in a file with the Write tool.');

@@ -23,6 +23,7 @@ import * as prettier from 'prettier';
 import { readPipelines } from './outside-sandbox.mjs';
 import { isScratchFolder } from './scratch-path.mjs';
 import { MAX_CHARS, summarise } from './session-start.mjs';
+import { CHECKED_FIELDS } from './tool-input.mjs';
 import { TAIL_LINES, trimmedCommand } from './trim-output.mjs';
 
 const hooksDir = dirname(fileURLToPath(import.meta.url));
@@ -322,6 +323,33 @@ const blocked = [
     REASON.tracking,
   ],
   ['an analytics SDK in an edit', edit('/repo/package.json', '"posthog-js": "1"'), REASON.tracking],
+  [
+    'an analytics SDK in an edit that also has empty content',
+    {
+      tool_name: 'Edit',
+      tool_input: { file_path: '/repo/package.json', content: '', new_string: '"posthog-js": "1"' },
+    },
+    REASON.tracking,
+  ],
+  [
+    'an analytics SDK in a list for the content of an edit',
+    {
+      tool_name: 'Edit',
+      tool_input: { file_path: '/repo/package.json', content: ['posthog-js'], new_string: 'x' },
+    },
+    REASON.tracking,
+  ],
+  [
+    'an analytics SDK in the old text of a multi edit',
+    {
+      tool_name: 'MultiEdit',
+      tool_input: {
+        file_path: '/repo/package.json',
+        edits: [{ old_string: 'posthog-js', new_string: 'x' }],
+      },
+    },
+    REASON.tracking,
+  ],
   [
     'an analytics SDK in one of several edits',
     multiEdit('/repo/package.json', '"posthog-js": "1"'),
@@ -993,6 +1021,194 @@ test('a working guard answers without the message for a broken one', () => {
   assert.deepEqual(answer(blockedResult), answer(alone));
 });
 
+const call = (tool, input) => ({ tool_name: tool, tool_input: input });
+const path = '/repo/a.md';
+// Calls that don't have what the guard checks, and what the message has to name.
+const unknownCalls = {
+  'nothing at all': ['', 'no tool call'],
+  'only spaces': ['  \n', 'no tool call'],
+  null: ['null', 'no tool call'],
+  'a list': [[], 'no tool call'],
+  'an empty object': [{}, 'no tool name'],
+  'no tool name': [{ tool_input: { command: 'ls' } }, 'no tool name'],
+  'an unknown tool': [call('Shell', { command: 'ls' }), 'unknown tool "Shell"'],
+  'a tool named like a built-in property': [call('constructor', {}), 'unknown tool "constructor"'],
+  'Bash without fields': [{ tool_name: 'Bash' }, 'Bash has no text in "command"'],
+  'Bash with null for its fields': [call('Bash', null), 'Bash has no text in "command"'],
+  'Bash with another name for the command': [
+    call('Bash', { cmd: 'ls', description: 'x' }),
+    'Bash has no text in "command", fields received: cmd, description',
+  ],
+  'Bash with a list for a command': [call('Bash', { command: ['ls'] }), '"command"'],
+  'Bash with an empty command': [call('Bash', { command: '' }), '"command"'],
+  'Bash with only spaces for a command': [call('Bash', { command: ' \n' }), '"command"'],
+  'Read with another name for the path': [
+    call('Read', { path: '/repo/.env' }),
+    'Read has no text in "file_path"',
+  ],
+  'Read with a number for a path': [call('Read', { file_path: 5 }), '"file_path"'],
+  'Read with an empty path': [call('Read', { file_path: '' }), '"file_path"'],
+  'Write without a path': [call('Write', { content: 'x' }), '"file_path"'],
+  'Write without content': [call('Write', { file_path: path }), '"content"'],
+  'Write with a list for its content': [
+    call('Write', { file_path: path, content: ['x'] }),
+    '"content"',
+  ],
+  'Edit without a path': [call('Edit', { new_string: 'x' }), '"file_path"'],
+  'Edit without the new text': [
+    call('Edit', { file_path: path, old_string: 'x' }),
+    'Edit has no text in "new_string"',
+  ],
+  'MultiEdit without a path': [
+    call('MultiEdit', { edits: [{ new_string: 'x' }] }),
+    'MultiEdit has no text in "file_path"',
+  ],
+  'MultiEdit with another name for the edits': [
+    call('MultiEdit', { file_path: path, changes: [{ new_string: 'x' }] }),
+    '"new_string" of every edit',
+  ],
+  'MultiEdit without an edit': [
+    call('MultiEdit', { file_path: path, edits: [] }),
+    '"new_string" of every edit',
+  ],
+  'MultiEdit with one edit that has no new text': [
+    call('MultiEdit', { file_path: path, edits: [{ new_string: 'x' }, { new: 'y' }] }),
+    '"new_string" of every edit',
+  ],
+  'MultiEdit with null for an edit': [
+    call('MultiEdit', { file_path: path, edits: [null] }),
+    '"new_string" of every edit',
+  ],
+  'MultiEdit with a list for the new text': [
+    call('MultiEdit', { file_path: path, edits: [{ new_string: ['x'] }] }),
+    '"new_string" of every edit',
+  ],
+  'Edit with an empty path': [edit('', 'x'), '"file_path"'],
+  'Write with an empty path': [write('', 'x'), '"file_path"'],
+  'MultiEdit with an empty path': [multiEdit('', 'x'), '"file_path"'],
+};
+for (const [name, [input, problem]] of Object.entries(unknownCalls)) {
+  test(`guard blocks a call it doesn't know: ${name}`, () => {
+    const { status, stderr } = runGuardEntry(
+      typeof input === 'string' ? input : JSON.stringify(input),
+    );
+
+    assert.equal(status, 2, stderr);
+    assert.match(stderr, /the guard doesn't know this kind of call/);
+    assert.ok(stderr.includes(problem), stderr);
+    assert.match(stderr, /stashing the hooks won't help/);
+    assert.match(stderr, /Agent: stop, do not work around it/);
+    assert.match(stderr, /User: ask the agent to try once more/);
+    assert.ok(!stderr.includes(BROKEN), stderr);
+  });
+}
+
+test('the message for an unknown call points at a heading that ADR 0004 has', () => {
+  const heading = 'When Claude Code changes a call';
+  const adr = readFileSync(join(projectDir, 'docs/decisions/0004-agent-workflow.md'), 'utf8');
+  const { stderr } = runHook('guard.mjs', {});
+
+  assert.ok(stderr.includes(`"${heading}" in docs/decisions/0004-agent-workflow.md`), stderr);
+  assert.ok(adr.split('\n').includes(`### ${heading}`));
+});
+
+// One harmful call for each field in the guard's table, with the harm in that field only. A field that is
+// in the table but that guard.mjs doesn't check fails here.
+const harmfulFields = {
+  'Bash.command': [bash('git push --force'), REASON.forcePush],
+  'Read.file_path': [call('Read', { file_path: '/repo/.env' }), REASON.secret],
+  'Edit.file_path': [edit('/repo/.env', 'x'), REASON.secret],
+  'Edit.new_string': [edit(path, `a ${EM_DASH} b`), REASON.dash],
+  'Write.file_path': [write('/repo/.env', 'x'), REASON.secret],
+  'Write.content': [write(path, `a ${EM_DASH} b`), REASON.dash],
+  'MultiEdit.file_path': [multiEdit('/repo/.env', 'x'), REASON.secret],
+  'MultiEdit.edits': [multiEdit(path, `a ${EM_DASH} b`), REASON.dash],
+};
+test('every field in the table of the guard has a harmful example', () => {
+  const fields = [...CHECKED_FIELDS].flatMap(([tool, checks]) =>
+    checks.map(({ field }) => `${tool}.${field}`),
+  );
+
+  assert.deepEqual(Object.keys(harmfulFields).sort(), fields.sort());
+});
+for (const [name, [input, reason]] of Object.entries(harmfulFields)) {
+  test(`guard checks what is in ${name}`, () => {
+    assertBlocked(runHook('guard.mjs', input), reason);
+  });
+}
+
+for (const [name, input] of Object.entries({
+  'Bash with every other field': call('Bash', {
+    command: 'ls',
+    description: 'x',
+    timeout: 5,
+    run_in_background: false,
+    allowed_domains: ['example.test'],
+    dangerouslyDisableSandbox: false,
+    something_new: { a: 1 },
+  }),
+  'Read with every other field': call('Read', {
+    file_path: path,
+    offset: 1,
+    limit: 2,
+    allow_large: true,
+  }),
+  'Write with empty content': call('Write', { file_path: path, content: '' }),
+  'Edit that deletes text': call('Edit', {
+    file_path: path,
+    old_string: 'x',
+    new_string: '',
+    replace_all: true,
+  }),
+  'Edit without the old text': call('Edit', { file_path: path, new_string: 'x' }),
+  'MultiEdit that deletes text': call('MultiEdit', {
+    file_path: path,
+    edits: [{ new_string: '' }, { new_string: 'x', something_new: 1 }],
+  }),
+})) {
+  test(`guard allows a call with other fields or empty text: ${name}`, () => {
+    const { status, stderr } = runHook('guard.mjs', input);
+
+    assert.equal(status, 0, stderr);
+  });
+}
+
+test('the settings start the guard for the same tools as its table of fields', () => {
+  assert.deepEqual(guardEntries[0].matcher.split('|').sort(), [...CHECKED_FIELDS.keys()].sort());
+});
+
+// An escape character, a line break and far too much text.
+const oddName = (name) => `\u001b[31m${name}\n${'x'.repeat(5000)}`;
+const thirtyFields = (nameOf) =>
+  Object.fromEntries(Array.from({ length: 30 }, (_, i) => [nameOf(`field${i}`), 'marker-value']));
+
+function assertShortLine(text, maxChars) {
+  assert.equal(text.trim().split('\n').length, 1);
+  assert.ok(!text.includes('\u001b'), 'has an escape character');
+  assert.ok(text.length < maxChars, `${text.length} characters`);
+}
+
+test('the message for an unknown call names at most ten fields and shows no value', () => {
+  const { stderr } = runHook('guard.mjs', call('Bash', thirtyFields(String)));
+
+  assert.match(stderr, /field0, .*field9\)/);
+  assert.doesNotMatch(stderr, /field10|marker-value/);
+});
+
+test('the message for an unknown call stays short and on one line with odd field names', () => {
+  const { stderr } = runHook('guard.mjs', call('Bash', thirtyFields(oddName)));
+
+  assert.match(stderr, /field9/);
+  assertShortLine(stderr, 1500);
+});
+
+test('the message for an unknown call stays short and on one line with an odd tool name', () => {
+  const { stderr } = runHook('guard.mjs', call(oddName('Tool'), {}));
+
+  assert.match(stderr, /unknown tool ".*Tool/);
+  assertShortLine(stderr, 1000);
+});
+
 for (const [name, input, reason] of blocked) {
   test(`guard blocks ${name}`, () => {
     assertBlocked(runHook('guard.mjs', input), reason);
@@ -1057,10 +1273,16 @@ test('guard answers quickly to a command made to slow it down', () => {
   }
 });
 
-function runOutsideSandbox(command) {
+function runOutsideSandbox(command, value = true) {
   const input = bash(command);
-  input.tool_input.dangerouslyDisableSandbox = true;
+  input.tool_input.dangerouslyDisableSandbox = value;
   return runHook('guard.mjs', input);
+}
+
+for (const value of ['false', 1]) {
+  test(`guard counts ${JSON.stringify(value)} as outside the sandbox`, () => {
+    assertBlocked(runOutsideSandbox('node x.mjs', value), REASON.outsideSandbox);
+  });
 }
 
 test('guard blocks a command outside the sandbox and says who can run it', () => {

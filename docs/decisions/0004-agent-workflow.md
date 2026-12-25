@@ -1,7 +1,8 @@
 # 0004 Agent workflow, review lenses and guardrails
 
 Status: accepted (2026-12-14), amended 2026-12-24 (reviews fit the change, and how the guard reads
-a command) and 2026-12-25 (targets with no scheme and harmful pushes, and a broken guard blocks).
+a command) and 2026-12-25 (targets with no scheme and harmful pushes, a broken guard blocks, and calls the
+guard doesn't know).
 
 ## Decision
 
@@ -520,6 +521,167 @@ No test here can show that Claude Code itself obeys `onFailure`. The user tries 
   guard after 30 seconds.
 - The part after `||` needs a shell that reads `sh` syntax. In fish or PowerShell only `onFailure` is left.
   The tests use `/bin/sh`, and which shell Claude Code picks on other systems wasn't checked.
-- Empty input, `{}`, or a call without `tool_name` exits with 0, and a missing `file_path` or `command`
-  counts as empty text. If Claude Code renamed these fields, the guard would check nothing and say
-  nothing. No case is known. Blocking such input is planned for a later PR (docs/STATUS.md).
+- Empty or unknown input passed unchecked here. The next amendment blocks it.
+
+## Amendment (2026-12-25): calls the guard doesn't know
+
+Approved by the user on 2026-12-25. It answers the PR #61 review, sec #6. Until then the guard let a call
+through when its input was empty or had other names than it expected. If a Claude Code update had renamed a
+field, the guard would have checked nothing and said nothing.
+
+### Options for unknown input
+
+| Option                                         | For                                           | Against                                                                      |
+| ---------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------- |
+| Do nothing                                     | No work, and no update can stop our sessions  | After a rename the guard is off, and nobody notices                          |
+| Warn, and let the call run                     | Work goes on                                  | The call has already run unchecked, and a warning is easy to miss            |
+| Block all but the exact documented fields      | Notices every change, also in optional fields | Extra fields are normal (`allow_large`, `allowed_domains`), so it stops work |
+| **Block when a field the guard reads is gone** | Blocks only what the guard can't check        | A rename stops every call of that tool until the user acts                   |
+
+The last one was chosen. In about 16,700 real calls in this project, none would have been blocked.
+
+### The rule
+
+A call is blocked unless its tool is in this table and each field listed is text. "Not empty" means more
+than spaces.
+
+| Tool      | Not empty   | May be empty               |
+| --------- | ----------- | -------------------------- |
+| Bash      | `command`   |                            |
+| Read      | `file_path` |                            |
+| Edit      | `file_path` | `new_string`               |
+| Write     | `file_path` | `content`                  |
+| MultiEdit | `file_path` | `new_string` of every edit |
+
+- **Only fields the guard reads.** It doesn't read `old_string`, so a change there blocks nothing. Extra
+  fields never block.
+- **An empty `command` or `file_path` is blocked.** Such a call does nothing useful, and none was seen. An
+  empty `new_string` deletes text, and an empty `content` makes an empty file, so both are fine.
+- **MultiEdit stays,** with `edits` as a list of at least one edit. The hooks page no longer lists the tool
+  and it wasn't seen here, but taking it out would let through what `main` blocks on a version that still
+  has it.
+- **`dangerouslyDisableSandbox` gets no type check.** It is optional, so a missing one says nothing. Any
+  value but an empty one, `0` or `false` already counts as outside the sandbox, also the text `"false"`.
+- **Input that is empty, only spaces or `null`** gets the message below. Before this, the last two crashed the
+  guard and were blocked with the advice to stash the hooks, which wouldn't have helped. Text that isn't JSON
+  still counts as a broken guard.
+
+### Where it goes
+
+A new file, `.claude/hooks/tool-input.mjs`, holds the table and one function without side effects. It takes
+the parsed input and returns what is wrong, or nothing. The lookup must not accept names every object has,
+such as `constructor`. `guard.mjs` calls it before any other check and blocks with exit code 2, so the
+settings line adds nothing to it. One other check changes: the one for tracking SDKs in `package.json` now
+reads every text field. Before, an extra `content` on an Edit hid its `new_string`. So the change can only
+block more.
+
+### The message
+
+After the usual `Blocked by .claude/hooks/guard.mjs:`
+
+```text
+the guard doesn't know this kind of call (<problem>), so it can't check it. The guard itself works, and
+stashing the hooks won't help. Claude Code has probably changed what it sends. Agent: stop, do not work
+around it, and give the user this message. User: ask the agent to try once more. If it is blocked again, see
+"When Claude Code changes a call" in docs/decisions/0004-agent-workflow.md.
+```
+
+`<problem>` is, for example, `Bash has no text in "command", fields received: cmd, description`, or
+`unknown tool "Shell"`. It names at most ten fields, cut to a safe length, and never shows a value,
+because a value can hold a secret.
+
+### When Claude Code changes a call
+
+A rename blocks every call of that tool, in every session on the new version. The way out:
+
+1. Type `! claude --version`, and note the version and the message.
+2. Go back to the last version that worked (below), but not older than 2.1.295. Before that, a guard that
+   hangs may let the call through (`onFailure`). Start a new session there. The guard then works in full, and
+   the agent can make the fix as a normal PR.
+3. The fix accepts the old and the new name. First `guard.mjs` reads both, the old one first. Then
+   `tool-input.mjs` accepts either one, and a call that has both is blocked, because the guard would check only
+   one of them. The table holds one name per field today, so its check has to change too. Try that file in a
+   scratchpad copy, then replace it in one edit. The other order would let calls pass unchecked again.
+4. After the merge, turn automatic updates on again and update Claude Code.
+
+If the old version can't be installed, the user makes the fix in an editor, or uses the last resort under
+Repairing a broken guard. There is no switch to turn the check off, because an agent could use it too.
+
+For step 2, the user first stops automatic updates, or the new version comes back. Put `DISABLE_AUTOUPDATER`
+into `env` in `~/.claude/settings.json`, and add `env` if it isn't there. Keep everything else in the file. This
+stops updates in every project, security fixes too, so take it out again in step 4:
+
+```json
+{ "env": { "DISABLE_AUTOUPDATER": "1" } }
+```
+
+Then install the version, here 2.1.358, in a normal terminal, and check it with `claude --version`:
+
+```sh
+curl -fsSL https://claude.ai/install.sh | bash -s 2.1.358
+```
+
+Both come from the Claude Code setup page (https://code.claude.com/docs/en/setup, read on 2026-12-25) and are
+for the native installer, which the user has. Neither was tried here.
+
+### The other hooks
+
+Nothing changes. `trim-output.mjs` leaves a command alone when it isn't text, and the guard has blocked
+the call by then. `format.mjs` skips a file without a path, which costs only the formatting. The other
+hooks don't read tool calls.
+
+### Changing the hooks safely
+
+The load check in `.claude/rules/claude-hooks.md` can't use `{}` any more. It is now the following, which must
+exit with 0:
+
+```sh
+echo '{"tool_name":"Bash","tool_input":{"command":"echo hello"}}' | node <copy>/guard.mjs
+```
+
+The rule file also says that an agent stops at the new message, and in which order a renamed field changes in
+both files. `tool-input.mjs` was added first and used from `guard.mjs` in a second edit, after trying both in a
+scratchpad copy. A mistake in the table would block the session that makes it.
+
+### How this check is tested
+
+In `hooks.test.mjs`:
+
+- **Blocked, with the new message and the field or tool named:** empty input, only spaces, `null`, `[]`,
+  `{}`, no `tool_name`, an unknown tool, and a tool called `constructor`. Bash with `tool_input` missing or
+  `null`, and with `command` renamed, a list, empty or only spaces. Read with `file_path` renamed, a number
+  or empty. Write without `content`, Edit without `new_string`, and both without `file_path`. MultiEdit with
+  `edits` renamed, empty, or with one edit that has no `new_string`.
+- **Through the settings line,** empty input, spaces and `null` exit with 2 without "The guard is broken".
+- **Allowed:** Bash with `description`, `timeout`, `run_in_background`, `allowed_domains` and an unknown
+  field, Read with `offset`, `limit` and `allow_large`, Edit with `replace_all`, an empty `new_string`, an
+  Edit without `old_string`, and an empty `content`.
+- **No values in the message:** a renamed `command` holding a marker word doesn't show that word.
+- **The matcher in the settings names the same tools as the table,** so a new tool can't be forgotten.
+- **A harmful example for each tool and field in the table,** blocked by its own rule. A field that is only in
+  the table, and not checked in `guard.mjs`, fails here.
+- **Deliberate breaks,** in a scratchpad copy. Each must fail a test: take out the call in `guard.mjs`, take
+  out each table row and each field, accept any type, accept an empty `command`, refuse an empty
+  `new_string`, and refuse extra fields.
+
+The calls the existing tests pass to the guard all have the fields in the table, so none needed a change.
+The test with `{nope` stays as it is.
+
+Before the merge, the main session makes one real call of each tool, and one shell command through
+Monitor. Then it asks for `node --version` outside the sandbox, which must be blocked.
+
+### Limits of this check
+
+- If `dangerouslyDisableSandbox` were renamed, the guard would take a command outside the sandbox for one
+  inside it. The checks for secrets, pushes and hosts still run, but the short list for outside the sandbox
+  doesn't. `trim-output.mjs` would then approve the project's check scripts there as well. Asking for
+  `node --version` outside the sandbox after an update shows whether this still works.
+- It sees names and types, not meaning. If Claude Code kept `command` and put the real command in a new
+  field, the guard would check the wrong one.
+- If a tool itself were renamed, the matcher wouldn't start the guard at all.
+- A WebSocket watch started with the Monitor tool doesn't start the guard either (hooks page, Match Monitor
+  commands). A shell command started with Monitor does, and arrives as a Bash call (tried on 2.1.358).
+- A call where the agent forgot a field may get the same message. Whether Claude Code refuses it before the
+  hooks run wasn't checked. Trying once more is enough then.
+- The message shows field and tool names, cut to 40 characters. If a broken call had a secret or a sentence
+  where a name belongs, a short piece of it would show.
