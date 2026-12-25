@@ -448,6 +448,9 @@ a word.
 The project folder is the one the session runs in, which matters with more than one worktree. New files
 that were never added to git stay in `.claude/hooks`, and the stash may also list other staged changes.
 
+The user can also type these commands with `!` in the session, because hooks don't run for those (tried on
+2026-12-25 with Claude Code 2.1.358).
+
 Each call starts the guard afresh, so a repaired file works at once. The agent can then read the stashed
 work with `git stash show -p` and redo it in a safe order. Don't use `git stash pop`, because it brings
 the fault back.

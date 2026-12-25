@@ -29,8 +29,9 @@ From the PR #60 review, sec #11. Design: ADR 0004, amendment on a broken guard.
       copy (`pnpm test:hooks` passes)
 - [x] `/review` without performance, privacy and `pen-tester`: 4 medium and 17 low. 20 fixed, 1 for later
       (Guard, below) (user, 2026-12-25)
-- [ ] The user tries it once for real (ADR 0004, How this is tested). Write down the date, the Claude Code
-      version, the result of both steps and whether hooks run for `!`
+- [x] The user tried it once for real (ADR 0004, How this is tested), on 2026-12-25 with Claude Code 2.1.358.
+      Step 1: blocked after the timeout. Step 2: blocked with the message, and working again after the
+      repair. Hooks don't run for `!`
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
