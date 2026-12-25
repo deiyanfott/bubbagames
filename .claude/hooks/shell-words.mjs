@@ -74,31 +74,63 @@ const TEXT_PROGRAMS = ['grep', 'egrep', 'fgrep', 'rg', 'git', 'gh'];
 /** The name of a program without its folder, in lower case, because a Mac ignores case in file names. */
 export const baseName = (text) => text.slice(text.lastIndexOf('/') + 1).toLowerCase();
 
-/** The program that a simple command starts, after any `NAME=value`. */
+const SHELL_KEYWORDS = /^(if|then|elif|else|while|until|do|time|!|\{)$/;
+
+/** The program that a simple command starts, after shell keywords and any `NAME=value`. */
 export function programOf(words) {
-  return baseName(words.find((word) => !/^\w+=/.test(word.text))?.text ?? '');
+  const isBefore = (word) => SHELL_KEYWORDS.test(word.raw) || /^\w+=/.test(word.text);
+  return baseName(words.find((word) => !isBefore(word))?.text ?? '');
 }
 
 /** True when the words after the program are something to search for or a message, not a command. */
 export const takesText = (words) => TEXT_PROGRAMS.includes(programOf(words));
 
+/** How deep substitutions inside each other are followed. It stops a crafted command from taking long. */
+const MAX_NESTING = 5;
+
+/**
+ * The text with each substitution written as `x`, and without redirects that hold `&` or `|`.
+ * `simpleCommands` splits there, and the words after it would lose their program:
+ * `git -C $(pwd) push -f`, `nikto 2>&1 -h example.com`.
+ */
+function withOuterCommandsWhole(text) {
+  let whole = text.replace(/\d?[<>]&(\d+|-)?|&>>?|>\|/g, ' ');
+  for (let i = 0; i < MAX_NESTING; i++) whole = whole.replace(/[$<>]?\([^()]*\)|`[^`]*`/g, 'x');
+  return whole;
+}
+
+/** True when the word holds a substitution that the shell runs: not in single quotes, and not escaped. */
+function runsSubstitution(raw) {
+  // Reads quotes from left to right, because in "it's $(date)" the apostrophe opens nothing.
+  const live = raw.replace(/\\[^]|'[^']*'|"(?:\\[^]|[^"\\])*"/g, (part) =>
+    part.startsWith('"') ? part.replace(/\\[^]/g, '') : '',
+  );
+  return /\$\(|`/.test(live);
+}
+
 /**
  * Returns every simple command in the text, also those inside a quoted word, such as in `bash -c "..."`
  * or `echo "..." | sh`. For a program that takes text, a quoted word counts only when it holds a
- * substitution, which the shell runs.
+ * substitution, which the shell runs. A command can come back twice, read in two ways.
  */
 export function allCommands(cmd) {
+  const isHard = isHardToRead(cmd);
+  // The number of a redirect is no word: without this, `nmap -h 2>&1` reads as `-h` with the value 2.
+  const plain = cmd.replace(/(^|\s)\d{1,2}(?=[<>])/g, '$1');
   // An apostrophe in a comment can make the lines after it look quoted, so each line is also read alone.
-  const lines = isHardToRead(cmd) && cmd.includes('\n') ? cmd.split('\n') : [];
-  const queue = [cmd, ...lines];
+  const lines = isHard && plain.includes('\n') ? plain.split('\n') : [];
+  const texts = [plain, ...lines];
+  const queue = [...new Set([...texts, ...texts.map(withOuterCommandsWhole)])];
   const found = [];
   while (queue.length > 0) {
     for (const words of simpleCommands(queue.pop())) {
       found.push(words);
       const isText = takesText(words);
       for (const { raw, text } of words) {
+        // In a command that is hard to read the quotes can be misread, so any substitution counts.
+        const isRun = !isText || (isHard ? /\$\(|`/.test(raw) : runsSubstitution(raw));
         // The text is always shorter than the quoted word it came from, so this ends.
-        if (/\s/.test(text) && (!isText || /\$\(|`/.test(raw))) queue.push(text);
+        if (/\s/.test(text) && isRun) queue.push(text);
       }
     }
   }

@@ -26,11 +26,11 @@ Adopt the agent setup from the Fuel + EV Finder project, adapted for a browser g
 1. Permission rules in `.claude/settings.json` deny secrets and force-push. They ask before editing
    `.claude/`, CLAUDE.md, the licence, the privacy spec, `_headers`, `wrangler.jsonc` or CI,
    adding packages, running npx or pushing. Only the project's check scripts are pre-approved.
-2. `guard.mjs` PreToolUse hook: blocks secrets access, analytics, ads and tracking SDKs,
-   destructive deletes, download-and-run, network calls to hosts outside `allowed-hosts.json`,
-   security tools aimed at anything other than localhost or *.test, em or en dashes in edits and
-   commit text, `docker` commands that aren't on its list, and commands outside the sandbox that
-   aren't on a short list.
+2. `guard.mjs` PreToolUse hook: blocks secrets access, analytics, ads and tracking SDKs, destructive
+   deletes, pushes that overwrite or delete branches, download-and-run, network calls to hosts outside
+   `allowed-hosts.json`, security tools aimed at anything other than localhost or *.test, em or en
+   dashes in edits and commit text, `docker` commands that aren't on its list, and commands outside the
+   sandbox that aren't on a short list.
 3. Bash sandboxing per machine, as in the Fuel + EV Finder setup (strict sandbox mode and a strict
    network allowlist in `~/.claude/settings.json`).
 4. Sandboxing is not a security boundary on its own, so run `pen-tester` inside a container or VM.
@@ -113,8 +113,9 @@ all got past it (PR #42 review, sec #2, and PR #47 review, sec #3).
     check now accepts a small grammar and refuses whatever it can't read.
 
 **What still gets past the guard inside the sandbox:** variables (`d=docker; $d info`), encoded text,
-script files, `server?key`, `[[:alpha:]]`, `{a..z}`, zsh groups such as `(key|crt)`, `docker` named
-with a pattern, and a secret file or `git --output` in or after a `$'...'` or `${...}`. There the guard catches mistakes and plain attempts. The sandbox is the boundary.
+script files, `server?key`, `[[:alpha:]]`, `{a..z}`, zsh groups such as `(key|crt)`, `docker` named with
+a pattern, and a secret file or `git --output` in or after a `$'...'` or `${...}`. There the guard
+catches mistakes and plain attempts. The sandbox is the boundary.
 
 **What is left outside the sandbox:** git runs the programs that its own config and hooks name. The
 sandbox refuses to change this repo's config and hooks, or to add a `commondir` file that points to
@@ -149,6 +150,21 @@ Two gaps inside the sandbox:
 | One check on words, with short lists (chosen)        | Same rule for all, and it uses the splitter the guard has | Some file names need `./` in front                                              |
 | Allow security tools only in the container, no check | The container has no network                              | Changes how the tools may be used, which neither item asks for                  |
 
+**The old patterns stay as a second look.** The first version of this change took out `main`'s two text
+patterns, one for force pushes and one for `nmap` and `masscan`. The PR #60 review found 21 commands that
+`main` blocks and that version let pass. The word checks lose words that the shell keeps, for example after
+`$(...)`. Teaching `simpleCommands` to keep them would touch the secret file and container checks too,
+and an unknown 22nd case would stay open. So both patterns look at the whole text again, next to the word
+checks, and the false alarms they give are accepted.
+
+**Rule for later changes.** A change to the guard may not let pass what the guard on `main` blocks, unless
+this ADR names it. Before a pattern is replaced, give the same commands to the old and the new guard. The
+rows in `blockedBefore` in `hooks.test.mjs` never go away. This change lets two groups pass on purpose:
+
+- `http://[::1]:4173` for `curl` and the security tools, because `::1` is this computer.
+- A commit message that mentions `docker` after `git --work-tree`, `--git-dir`, `--namespace`,
+  `--config-env` or `--attr-source` with a value.
+
 ### Reading the command, shared by both rules
 
 A new `allCommands(cmd)` in `shell-words.mjs` returns every simple command in the text:
@@ -161,6 +177,11 @@ A new `allCommands(cmd)` in `shell-words.mjs` returns every simple command in th
   or a backtick. `echo` is not on the list, because `echo "..." | sh` runs its text.
 - If `isHardToRead` is true, each line is also read by itself, as the secret file rule does. This is
   done once, for the whole command and not for nested text, so that the work can't double at each level.
+- The command is also read a second time, with each substitution written as `x` and without redirects such as
+  `2>&1`. The words after them then stay with their program. This reading can only add a block.
+- Shell keywords such as `if`, `do` and `!` are skipped before the program's name is read.
+- Backticks and `$(` count only where the shell runs them: not in single quotes, and not after a
+  backslash. In a command that is hard to read they always count.
 
 ### Rule 1: targets of security tools
 
@@ -176,22 +197,25 @@ program starts that command. `sudo nikto`, `xargs nikto` and `python3 -m sqlmap`
 such as `a,b` is checked part by part.
 
 **1. The value of a target option must be local, whatever it looks like.** The options are `-h`,
-`-host`, `--host`, `-u`, `-url`, `--url`, `-target`, `--target` and `-quickurl`, with a space or `=` before the
-value. A missing value, or a next word that starts with `-`, is skipped, so `nmap -h` still shows help.
-`nikto -h hosts.txt` and `nikto -h $HOST` are blocked: the guard can't see the target.
+`-host`, `--host`, `-u`, `-url`, `--url`, `-target`, `--target` and `-quickurl`, with a space or `=`
+before the value. A missing value, or a next word that starts with `-`, is skipped, so `nmap -h` still
+shows help. `nikto -h hosts.txt` and `nikto -h $HOST` are blocked: the guard can't see the target.
 
 **2. Any other word is a target if it is shaped like one.** Also checked are the value in `--name=value`
 and the rest of a joined short option (`-uexample.com`). First the scheme, the part up to the last `@`,
 the port and the path are removed. What is left is a target if it is one of these:
 
-| Shape                              | Examples                                            |
-| ---------------------------------- | --------------------------------------------------- |
-| IPv4, also with ranges or stars    | `192.0.2.1`, `192.0.2.1:80`, `192.0.2.1-50`         |
-| IPv6, with or without brackets     | `2001:db8::1`, `[2001:db8::1]:80`                   |
-| Name with a dot, ending in letters | `example.com`, `admin@example.com`, `example.com/a` |
-| `localhost`, or a name with a port | `localhost`, `intranet:8080` (two letters or more)  |
+| Shape                                                 | Examples                                            |
+| ----------------------------------------------------- | --------------------------------------------------- |
+| IPv4, also with ranges or stars                       | `192.0.2.1`, `192.0.2.1:80`, `192.0.2.1-50`         |
+| IPv6, with or without brackets                        | `2001:db8::1`, `[2001:db8::1]:80`                   |
+| Name with a dot, whose last part starts with a letter | `example.com`, `admin@example.com`, `example.com/a` |
+| `localhost`, or a name with a port                    | `localhost`, `intranet:8080` (two letters or more)  |
+| An address partly written                             | `192.0.2.$i`, `192.0.2.{1..9}`                      |
 
-Any scheme counts here, so `hydra ssh://example.com` is caught.
+Any word with a scheme is a target, so `hydra ssh://intranet` is caught. A port can be anything, such as
+`$PORT`. Only the first tool name in a command is skipped, because a later one can be part of a target:
+`example.com/nikto`.
 
 **3. Options that take targets from elsewhere are always blocked,** because the guard would have to
 read the file, which could change before the tool does. This is a small table, since short options mean
@@ -205,25 +229,29 @@ different things: `-l` is a list for `nuclei` and a login name for `hydra`.
 | `sqlmap`  | `-l`, `-m`, `-r`, `-c`, `-g` (a search engine), `--openapi`              |
 | `hydra`   | `-M`, also after options without a value, as in `-vM`                    |
 | `ffuf`    | `-request`, `-config`                                                    |
+| `wfuzz`   | `--recipe`                                                               |
+| `zaproxy` | `-autorun`                                                               |
+
+The guard also blocks `hydra -R`, `dirb -resume` and `nmap -resume`. The tools' own pages don't confirm
+these three (checked 2026-12-25), and blocking them costs nothing here.
 
 **4. A tool's name may not be put in a variable.** A word such as `n=nmap` before a command, or after
-`export` or `env`, is blocked. Today's pattern blocks `n=nmap; $n example.com`, and without this rule
-that would be lost. It now holds for all 13 tools.
+`export` or `env`, is blocked. It holds for all 13 tools.
 
 **What is local.** `LOCAL_HOST` stays as it is: `localhost`, `127.x.x.x`, `::1`, `0.0.0.0`,
 `*.localhost` and `*.test`. The pen-test container needs no more. Its probes use
 `http://127.0.0.1:4173`, and the guard sees only the `docker run` line, never the script. Two details:
 
 - A bare target with a network size is never local. `localhost/0` means every address there is.
-- `hostsIn` reads `http://[::1]:4173` as the host `[`, so it is blocked today. It should read the whole
-  bracket. This allows `::1` for `curl` as well.
+- `hostsIn` reads the whole bracket of `http://[::1]:4173`, for `curl` as well. It also reads the host after
+  the last `@`, because the part before it is a user name: `http://localhost:1@example.com`.
 
 **A file name or a host.** In order:
 
 1. After a target option it is a target.
 2. A word starting with `/`, `./`, `../` or `~/` is a file. So is `docs/README.md`, because the part
    before the first `/` has no dot.
-3. A word is a file if it ends in one of these, none of which should be a top-level domain: `txt`, `lst`,
+3. A word is a file if it ends in one of these, none of which is a top-level domain: `txt`, `lst`,
    `csv`, `json`, `xml`, `html`, `yaml`, `yml`, `conf`, `cfg`, `log`, `out`, `js`, `mjs`, `ts`, `nse`,
    `nmap`, `gnmap`.
 4. Anything else is a target. `README.md`, `run.sh` and `x.py` can be real hosts, so the host wins.
@@ -233,23 +261,24 @@ machine. The one exception is a bare word such as `intranet` with no option befo
 `dir` or `ssh`, so it passes (see Limits).
 
 **What stays and what goes.** The check for `http(s)://` hosts anywhere in the text stays, because it
-also sees places the words don't, such as a git alias. The `nmap` and `masscan` pattern goes. The
-message keeps its first sentence and gains: "Write a file name as ./name, and give targets on the
-command line, not in a file or variable."
+also sees places the words don't, such as a git alias. The `nmap` and `masscan` pattern stays too. The
+message also says: "Write a file name as ./name, and give targets on the command line, not in a file or
+variable."
 
 ### Rule 2: pushes that overwrite or delete
 
 In each simple command that `grep`, `rg` or `gh` doesn't start, find the first `git` (any folder, any
-case) whose git command is `push`. Global options before it are skipped, with their value for `-C`, `-c`,
-`--git-dir`, `--work-tree`, `--namespace` and `--config-env`. `takesMessage` uses the same helper. The
-push is blocked if any later word, with brace lists written out, is one of these:
+case) whose git command is `push`, so `sudo -u git git push` counts. Global options before it are
+skipped, with their value for `-C`, `-c`, `--git-dir`, `--work-tree`, `--namespace`, `--config-env` and
+`--attr-source`. `takesMessage` uses the same helper. The push is blocked if any later word, with brace
+lists written out, is one of these:
 
-| Spelling                                                              | Test on the word                               |
-| --------------------------------------------------------------------- | ---------------------------------------------- |
-| `-f`, `-uf`, `-fu`, `-qfu`                                            | `/^-[^-o]*f/` (`-ofast` is a push option)      |
-| `--force`, `--force-with-lease[=...]`, `--force-if-includes`          | starts with `--force`                          |
-| `+main`, `+HEAD:main`, in any place                                   | starts with `+`                                |
-| `--mirror` and its short forms such as `--mi`, which git also accepts | `--m` or longer, and `--mirror` starts with it |
+| Spelling                                                              | Test on the word                          |
+| --------------------------------------------------------------------- | ----------------------------------------- |
+| `-f`, `-uf`, `-fu`, `-qfu`                                            | `/^-[^-o]*f/` (`-ofast` is a push option) |
+| `--force`, `--force-with-lease[=...]`, `--force-if-includes`          | starts with `--forc`                      |
+| `+main`, `+HEAD:main`, in any place                                   | starts with `+`                           |
+| `--mirror` and its short forms such as `--mi`, which git also accepts | `--m`, `--mi` and so on up to `--mirror`  |
 
 - `--mirror` counts, because it overwrites and deletes branches on the remote.
 - `--force-with-lease` is blocked today and stays blocked.
@@ -257,19 +286,28 @@ push is blocked if any later word, with brace lists written out, is one of these
   agent has no need for them, the short list already refuses them outside the sandbox, and auto mode may
   not show the push prompt. The user can still delete a branch on GitHub or with `!`.
 
-This replaces the old pattern. It also ends two false alarms: `git push origin x && rm -f y`, and a
-commit message that quotes `git push --force`.
+The old pattern stays as a second look at the whole text.
 
 ### How this is tested
 
-`hooks.test.mjs` has the rows: every tool against a third party and against the live site, the ways to write
-a target, the pushes, and what must stay allowed. The rows only pass text to the hook, so no tool runs
-and no host is contacted. **`example.test` can't stand for a third party**, because the guard counts every
-`*.test` name as local. `pnpm test:coverage` doesn't count the hooks, so 18 deliberate breaks, one or
-more for each rule, were made in copies instead. Each made a test fail.
+`hooks.test.mjs` has the rows: every tool against a third party and against the live site, the ways to
+write a target, the pushes, and what must stay allowed. The rows only pass text to the hook, so no tool
+runs and no host is contacted. **`example.test` can't stand for a third party**, because the guard
+counts every `*.test` name as local. `pnpm test:coverage` doesn't count the hooks, so 77 deliberate
+breaks, one or more for each rule and for most entries of the lists, were made in copies instead. Each
+made a test fail. The tests of `main` were also run on the new guard. It blocked everything that they
+expect to be blocked.
 
 ### False alarms that remain
 
+The first four come from the old patterns, and `main` had them too:
+
+- `nmap` with a file name that has a dot, such as `-oN scan.txt`. Write `./scan.txt`.
+- A commit message with `nmap` and a file name such as `README.md`. Write it to a file and use
+  `git commit -F`.
+- A push followed by `&& rm -f y` on the same line. Use two commands.
+- Any text that quotes `git push --force`, in single quotes too. Write "forced push", or use a file.
+- `xargs grep nikto README.md`, and a local address whose port is a variable (`dirb http://localhost:$PORT`).
 - An unclear file name after a tool: `nikto -h localhost -o report.md`. Write `./report.md`.
 - A heredoc, or a message built with `$(cat <<EOF ...)`, that quotes such a command. The guard can't tell
   whether that text is run. Write it to a file and use `git commit -F`.
@@ -280,9 +318,16 @@ more for each rule, were made in copies instead. Each made a test fail.
 
 The guard still misses, inside the sandbox:
 
-- Other variables, encoded text, script files, `nmap $T`, targets from `xargs` or backticks, and settings files
-  that a tool reads by itself.
-- A bare name with no option (`nmap intranet`), and short number forms (`nmap 134744072`).
+- Other variables, encoded text, script files, `nmap $T`, targets from `xargs` or backticks, and
+  settings files that a tool reads by itself.
+- A bare name with no option (`nmap intranet`) or joined to one (`sqlmap -uintranet`), and short number
+  forms (`nmap 134744072`).
+- For the 11 tools that the old pattern doesn't cover: a tool's name in a `for` list,
+  `>grep nikto -h example.com`, hex or short addresses with no option before them, and
+  `$(which nikto) -h example.com`.
+- Substitutions nested deeper than five, and a target or a harmful option that a substitution prints.
+- `gh pr merge --delete-branch` and `gh repo sync --force`. The short list refuses both outside the sandbox.
+- Everything, if `guard.mjs` itself crashes: the command then runs. That is the next guard PR.
 - A tool that isn't on the list, or has another name. `curl example.com` with no scheme also passes, as it
   does today.
 - What a tool contacts by itself, such as updates, or callback servers for `nuclei`.
@@ -303,10 +348,11 @@ What else is there, and how far it goes:
   guard and the prompt.
 - **CLAUDE.md rule 8** and the scope in `pen-tester.md` are instructions, not controls. Neither changes.
 
-No permission setting has to change for this design.
+No permission setting changes.
 
 ### The user's decisions (2026-12-25)
 
 - Deleting remote branches is blocked as well.
 - Target lists in files are blocked even when every line is local. Our build has one address.
 - The permission settings stay as they are.
+- The four false alarms from the old patterns stay, and a crash of the guard gets its own PR.

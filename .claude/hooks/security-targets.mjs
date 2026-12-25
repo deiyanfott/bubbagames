@@ -9,39 +9,47 @@ const TOOL_NAMES =
 /** Finds a tool's name anywhere in a text. */
 export const ATTACK_TOOLS = new RegExp(`\\b(${TOOL_NAMES})\\b`, 'i');
 
+/** Matches a host name or address, without a port, that is this computer or a test name. */
 export const LOCAL_HOST =
   /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0|[\w-]+\.localhost|[\w.-]+\.test)$/i;
 
-const TOOL_WORD = new RegExp(`^(${TOOL_NAMES})(\\.(pl|py|sh))?$`);
-const TOOL_IN_VARIABLE = new RegExp(`^\\w+=(\\S*/)?(${TOOL_NAMES})(\\.(pl|py|sh))?(\\s|$)`, 'i');
+// A version can follow the name, as in `npx nikto@1`.
+const TOOL_WORD = new RegExp(`^(${TOOL_NAMES})(\\.(pl|py|sh))?(@.*)?$`);
+const TOOL_IN_VARIABLE = new RegExp(`^\\w+=(\\S*/)?(${TOOL_NAMES})(\\.(pl|py|sh))?$`, 'i');
 
 // The value of one of these is a target, whatever it looks like.
 const TARGET_OPTION = /^--?(h|host|u|url|target|quickurl)(=|$)/;
 
 // Options that read targets from a file, a settings file or a search engine, so the guard can't see
-// them. One table for each tool, because `-l` is a list for nuclei and a login name for hydra.
+// them. One entry for each tool, because `-l` is a list for nuclei and a login name for hydra.
 const HIDDEN_TARGETS = {
-  nmap: /^-i[LR]|^--resume/,
+  nmap: /^-i[LR]|^--?resume/,
   masscan: /^-(iL|c)|^--(includefile|conf|resume)/,
   nuclei: /^--?(l|list|uc|uncover|config|resume)(=|$)/,
   sqlmap: /^-[lmrcg]|^--openapi/,
   // Hydra lets options without a value stand before it, as in `-vM hosts.txt`.
-  hydra: /^-[VvdfFuSIO46]*M/,
+  hydra: /^-[VvdfFuSIO46]*[MR]/,
   ffuf: /^--?(request|config)(=|$)/,
+  wfuzz: /^--recipe/,
+  zaproxy: /^-autorun/,
+  dirb: /^-resume/,
 };
 
-// Usual word lists and results. None of these endings is a top-level domain (IANA, 2026-12-24).
+// Usual word lists and results. Add an ending only if it is no top-level domain.
 const FILE_NAME =
   /^[\w.-]+\.(txt|lst|csv|json|xml|html|yaml|yml|conf|cfg|log|out|js|mjs|ts|nse|nmap|gnmap)$/i;
 
+// `(:.*)?` is a port that isn't a plain number, such as `$PORT`.
 const HOST_SHAPES = [
   /^localhost$/i,
   // IPv4, also with ranges, lists and stars.
-  /^[\d*,-]+(\.[\d*,-]+){3}$/,
+  /^[\d*,-]+(\.[\d*,-]+){3}(:.*)?$/,
   // IPv6, which has at least two colons.
   /^[\da-f.]*:[\da-f.]*:[\da-f:.]*(%\w+)?$/i,
   // A name with a dot. The last part starts with a letter.
-  /^[^\s.:=]+(\.[^\s.:=]+)*\.\p{L}[\p{L}\d-]*\.?$/u,
+  /^[^\s.:=]+(\.[^\s.:=]+)*\.\p{L}[\p{L}\d-]*\.?(:.*)?$/u,
+  // An address that is only partly written: `192.0.2.$i`, `192.0.2.{1..9}`.
+  /^[^\s.:=]*\.[^\s:=${]*[${]/,
 ];
 
 /** Splits a word such as `ssh://me@example.com:22/x` into the parts that matter here. */
@@ -55,7 +63,8 @@ function readTarget(text) {
   const host = bracket?.[1] ?? named?.[1] ?? afterUser;
   // `localhost/0` means every address there is.
   const isNetwork = !scheme && /^\/\d{1,3}$/.test(path);
-  return { host, isNetwork, path, hasPort: Boolean(named) };
+  const hasScheme = scheme.length > 2 && host !== '';
+  return { host, isNetwork, path, hasPort: Boolean(named), hasScheme };
 }
 
 function isLocal(text) {
@@ -65,7 +74,8 @@ function isLocal(text) {
 
 function looksLikeTarget(text) {
   if (FILE_NAME.test(text)) return false;
-  const { host, hasPort } = readTarget(text);
+  const { host, hasPort, hasScheme } = readTarget(text);
+  if (hasScheme) return true;
   // One letter and a port is a port list, such as `T:80`.
   return (hasPort && /^[a-z][\w-]+$/i.test(host)) || HOST_SHAPES.some((shape) => shape.test(host));
 }
@@ -103,27 +113,27 @@ function badTargetsOf(words) {
       continue;
     }
     const tool = TOOL_WORD.exec(baseName(text))?.[1];
-    if (tool) {
-      tools.add(tool);
-      continue;
-    }
+    if (tool) tools.add(tool);
+    // Only the first one is surely the program. A later one can be a target: `example.com/nikto`.
+    if (i === start) continue;
     if ([...tools].some((name) => HIDDEN_TARGETS[name]?.test(text))) bad.push(text);
-    const joined = /^-{0,2}[\w-]+=([^]*)$/.exec(text)?.[1];
+    // `[^]` also matches a line break.
+    const valueAfterEquals = /^-{0,2}[\w-]+=([^]*)$/.exec(text)?.[1];
     if (TARGET_OPTION.test(text)) {
-      const value = joined ?? texts[i + 1];
+      const value = valueAfterEquals ?? texts[i + 1];
       // `nmap -h` shows help. A lone `-` reads targets from another command.
       if (value && (value === '-' || !value.startsWith('-')) && isBadTarget(value)) bad.push(value);
-      if (joined === undefined && value && !value.startsWith('-')) i++;
+      if (valueAfterEquals === undefined && value && !value.startsWith('-')) i++;
       continue;
     }
     // The rest of `-uexample.com` can be a target too.
-    const value = joined ?? text.replace(/^-\w/, '');
+    const value = valueAfterEquals ?? text.replace(/^-\w/, '');
     if (isBadWord(value)) bad.push(value);
   }
   return bad;
 }
 
-/** Returns each word that aims a security tool at something else than the local build. */
+/** Returns each word that aims a security tool at anything other than the local build. */
 export function badTargets(cmd) {
   return allCommands(cmd).flatMap(badTargetsOf);
 }

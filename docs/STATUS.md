@@ -20,9 +20,11 @@ fourth amendment, #55). Random speech for the other bosses and King Karrot shipp
 
 - [x] Design, approved by the user (ADR 0004, amendment of 2026-12-25)
 - [x] Security tools may aim only at the local build, with or without `https://` (PR #57 review, sec #1)
-- [x] Every direct spelling of a force push is blocked, and deleting a remote branch too (PR #57
-      review, sec #5 and tests #6)
-- [ ] `/review`, green CI on the last commit, and the merge
+- [x] The usual spellings of a force push are blocked, and deleting a remote branch too. The ADR lists what
+      still gets past (PR #57 review, sec #5 and tests #6)
+- [x] `/review` without performance, privacy and `pen-tester`: 3 high, 16 medium and 27 low. 44 fixed, 1 for
+      later, 1 rejected. `main`'s two old patterns stay, with their four false alarms (user, 2026-12-25)
+- [ ] A second look by `security-reviewer`, green CI on the last commit, and the merge
 
 ## Open items
 
@@ -61,7 +63,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Claude setup and hooks
 
-None. The guard gaps are this phase.
+- [ ] Next guard PR: a crash in `guard.mjs`, or a failed import, ends with exit code 1, and the command
+      then runs. Make it block. Design first how to repair a broken guard, because it also checks Edit
+      and Write (PR #60 review, sec #11).
 
 ### CI and build
 

@@ -129,8 +129,19 @@ function hostsIn(cmd) {
   // An IPv6 address stands in brackets, as in `http://[::1]:4173`.
   for (const m of cmd.matchAll(/\b(?:https?|wss?):\/\/(\[[\da-f:.]*\]|[^/\s:'"?#;&|()<>`]+)/gi))
     hosts.add(m[1].toLowerCase());
+  // The part before `@` is a user name: `http://localhost:1@example.com` goes to example.com.
+  for (const m of cmd.matchAll(
+    /\b(?:https?|wss?):\/\/[^/\s'"?#;&|()<>`]*@(\[[\da-f:.]*\]|[^/\s:'"?#;&|()<>`]+)/gi,
+  ))
+    hosts.add(m[1].toLowerCase());
   return [...hosts];
 }
+
+// The word checks can lose a word that the shell keeps, for example after `$(...)`. So these two also
+// look at the whole text. They block some harmless commands, and ADR 0004 says which and why they stay.
+const FORCE_PUSH_TEXT = /\bgit\s+push\b.*\s(--force|-f)\b/;
+const SCAN_TARGET_TEXT =
+  /\b(?:nmap|masscan)\b.*?\s((?:\d{1,3}\.){3}\d{1,3}(?:\/\d+)?|[a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/i;
 
 // --- Writing style -------------------------------------------------------------
 // En dash (U+2013) and em dash (U+2014) are banned in prose (.claude/rules/writing-style.md).
@@ -162,21 +173,23 @@ const MESSAGE_FLAG = /^(-[a-zA-Z]*m|--message|-t|--title|--subject|-b|--body|--n
 const MESSAGE_FLAG_WITH_TEXT = /^(--message|--title|--subject|--body|--notes)=/;
 const GIT_MESSAGE_COMMANDS = ['commit', 'tag', 'merge', 'notes', 'stash'];
 
-const GIT_OPTION_WITH_VALUE = /^(-[cC]|--(git-dir|work-tree|namespace|config-env))$/;
+const GIT_OPTION_WITH_VALUE = /^(-[cC]|--(git-dir|work-tree|namespace|config-env|attr-source))$/;
 
-/** The words from the git command on. In `git -C folder push` the folder is not the git command. */
-function fromGitCommand(args) {
-  let start = 0;
-  while (args[start]?.text.startsWith('-'))
-    start += GIT_OPTION_WITH_VALUE.test(args[start].text) ? 2 : 1;
-  return args.slice(start);
+/**
+ * Where the git command stands, for a `git` at the given place. In `git -C folder push` the folder is
+ * not the git command.
+ */
+function gitCommandIndex(words, git) {
+  let i = git + 1;
+  while (words[i]?.text.startsWith('-')) i += GIT_OPTION_WITH_VALUE.test(words[i].text) ? 2 : 1;
+  return i;
 }
 
 function takesMessage(words) {
-  const [program, ...rest] = words;
-  if (program?.text === 'gh') return true;
-  if (program?.text !== 'git') return false;
-  return GIT_MESSAGE_COMMANDS.includes(fromGitCommand(rest)[0]?.text);
+  const program = words[0]?.text;
+  if (program === 'gh') return true;
+  if (program !== 'git') return false;
+  return GIT_MESSAGE_COMMANDS.includes(words[gitCommandIndex(words, 0)]?.text);
 }
 
 // `-o` takes a value, so the letters after it are not options: `-ofast`. Git also takes shorter
@@ -184,17 +197,24 @@ function takesMessage(words) {
 const FORCE_PUSH = /^(-[^-o]*f|--forc|\+|--m(i|ir|irr|irro|irror)?$)/;
 const DELETE_PUSH = /^(-[^-o]*d|--de|--pru|:.)/;
 
+/** Returns 'force', 'delete' or undefined for one word after `git push`. */
+function pushKind(arg) {
+  if (FORCE_PUSH.test(arg)) return 'force';
+  return DELETE_PUSH.test(arg) ? 'delete' : undefined;
+}
+
 /** Returns 'force' or 'delete' for a push that overwrites or deletes branches on the remote. */
 function harmfulPush(cmd) {
   const kinds = allCommands(cmd).flatMap((words) => {
     if (takesText(words) && programOf(words) !== 'git') return [];
-    const git = words.findIndex((w) => baseName(w.text) === 'git');
+    // Not the first `git` alone, because it can be a name, as in `sudo -u git git push`.
+    const git = words.findIndex(
+      (w, i) => baseName(w.text) === 'git' && words[gitCommandIndex(words, i)]?.text === 'push',
+    );
     if (git === -1) return [];
-    const [command, ...args] = fromGitCommand(words.slice(git + 1));
-    if (command?.text !== 'push') return [];
-    return args
-      .flatMap((w) => expandBraces(w.pattern) ?? ['--force'])
-      .map((arg) => (FORCE_PUSH.test(arg) ? 'force' : DELETE_PUSH.test(arg) && 'delete'));
+    return words
+      .slice(gitCommandIndex(words, git) + 1)
+      .flatMap((w) => expandBraces(w.pattern)?.map(pushKind) ?? 'force'); // Too long to check.
   });
   return ['force', 'delete'].find((kind) => kinds.includes(kind));
 }
@@ -312,7 +332,7 @@ if (tool === 'Bash') {
     block('recursive force delete of /, ~, $HOME, .. or * is not allowed.');
   }
   const push = harmfulPush(cmd);
-  if (push === 'force') block('force push is not allowed.');
+  if (push === 'force' || FORCE_PUSH_TEXT.test(cmd)) block('force push is not allowed.');
   if (push === 'delete')
     block('agents may not delete a remote branch. Ask the user to do it on GitHub or with !.');
   if (writesGitOutput(cmd))
@@ -339,11 +359,13 @@ if (tool === 'Bash') {
 
   const hosts = hostsIn(cmd);
   if (namesAttackTool) {
-    const bad = [...hosts.filter((h) => !LOCAL_HOST.test(h)), ...badTargets(cmd)];
-    if (bad.length)
+    const scanned = SCAN_TARGET_TEXT.exec(cmd)?.[1] ?? 'localhost';
+    const notLocal = [...hosts, scanned].filter((h) => !LOCAL_HOST.test(h));
+    const bad = new Set([...notLocal, ...badTargets(cmd)]);
+    if (bad.size)
       block(
         'security tools may only target localhost or *.test hosts. Write a file name as ./name, and ' +
-          `give targets on the command line, not in a file or variable. Not allowed: ${bad.join(', ')}`,
+          `give targets on the command line, not in a file or variable. Not allowed: ${[...bad].join(', ')}`,
       );
   } else if (FETCH_TOOLS.test(cmd) && hosts.length) {
     const allowed = loadAllowedHosts();
