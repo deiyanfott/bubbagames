@@ -6,28 +6,29 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 8755f25): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 25a217b): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
 Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amendment, #51), a
 stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53),
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
-fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59.
-**This phase:** two gaps in the guard, on `fix/guard-hosts-and-force-push` (user, 2026-12-25).
+fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59. The guard
+checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60).
+**This phase:** a broken guard must block, on `fix/guard-crash`.
 
-## Guard: hosts and pushes (`fix/guard-hosts-and-force-push`)
+## Guard: block when it breaks (`fix/guard-crash`)
 
-- [x] Design, approved by the user (ADR 0004, amendment of 2026-12-25)
-- [x] Security tools may aim only at the local build, with or without `https://` (PR #57 review, sec #1)
-- [x] The usual spellings of a force push are blocked, and deleting a remote branch too. The ADR lists what
-      still gets past (PR #57 review, sec #5 and tests #6)
-- [x] `/review` without performance, privacy and `pen-tester`: 3 high, 16 medium and 27 low. 44 fixed, 1 for
-      later, 1 rejected. `main`'s two old patterns stay, with their four false alarms (user, 2026-12-25)
-- [x] A second look by the same three reviewers: 6 medium and 17 low. 22 fixed or written down in the ADR,
-      1 left as it is (code #5, tidying) (user, 2026-12-25)
-- [x] A third look by the same three: 2 medium and 11 low, all fixed or written down in the ADR. No fourth
-      look (user, 2026-12-25)
+From the PR #60 review, sec #11. Design: ADR 0004, amendment on a broken guard.
+
+- [x] The user approves the design and the exact lines for `.claude/settings.json`
+- [x] `.claude/rules/claude-hooks.md`, and the comment on the time limit in `guard.mjs`
+      (`pnpm test:hooks`)
+- [x] The tests in `hooks.test.mjs`, seen to fail on the old settings line
+- [x] The guard's entry in `.claude/settings.json`, last, after trying the line on a scratchpad
+      copy (`pnpm test:hooks` passes)
+- [ ] `/review` (ask the user about `pen-tester`), then the approved fixes
+- [ ] The user tries it once for real (ADR 0004, How this is tested)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -64,12 +65,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       review).
 - [ ] A journey that reaches GAME OVER through real damage, for example a pit level (PR #8
       re-review).
-
-### Claude setup and hooks
-
-- [ ] Next guard PR: a crash in `guard.mjs`, or a failed import, ends with exit code 1, and the command
-      then runs. Make it block. Design first how to repair a broken guard, because it also checks Edit
-      and Write (PR #60 review, sec #11).
 
 ### CI and build
 
@@ -210,6 +205,13 @@ repeat CI, `/review` and `/spec-sync`.
 
 ## Finished phases
 
+### Guard: hosts and pushes (`fix/guard-hosts-and-force-push`)
+
+Merged as #60 (25a217b) on 2026-12-25. Security tools may aim only at the local build, with or without
+`https://`, and the usual force pushes and remote branch deletes are blocked. ADR 0004 lists what still
+gets past. The first review had 46 findings: 44 fixed, 1 for later (this phase) and 1 rejected. Two more
+looks had 36: 35 fixed or written down in the ADR, and 1 left as it is.
+
 ### Boss speech (`feat/boss-speech`)
 
 Merged as #59 (8755f25) on 2026-12-25. Five world bosses and King Karrot say short random lines, and the
@@ -227,7 +229,7 @@ docs/reviews/2026-12-24-perf-clean-up-fixes.md.
 
 Merged as #57 (c489b55) on 2026-12-24. Every blocked case expects its own message, and a forced
 cancel while the shards run was shown to block the merge (ADR 0011, third amendment). The review had
-23 findings: 19 fixed, 1 rejected and 3 left for the next guard PR (Claude setup and hooks):
+23 findings: 19 fixed, 1 rejected and 3 left for the next guard PR (done in #60):
 docs/reviews/2026-12-24-test-guard-block-reasons-fixes.md.
 
 ### Docs and comments (`docs/spec-sync-fixes`)

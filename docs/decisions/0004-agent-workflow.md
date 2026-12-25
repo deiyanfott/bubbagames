@@ -1,7 +1,8 @@
 # 0004 Agent workflow, review lenses and guardrails
 
 Status: accepted (2026-12-14), amended 2026-12-24 (reviews fit the change, and how the guard reads
-a command) and 2026-12-25 (targets with no scheme, and harmful pushes)
+a command) and 2026-12-25 (targets with no scheme, and harmful pushes). A second amendment of
+2026-12-25 (a broken guard) is proposed, not approved.
 
 ## Decision
 
@@ -336,7 +337,8 @@ The guard still misses, inside the sandbox:
 - Words after a substitution that holds a quoted bracket: `git push origin $(echo ')') +main`.
 - Substitutions nested deeper than five, and a target or a harmful option that a substitution prints.
 - `gh pr merge --delete-branch` and `gh repo sync --force`. The short list refuses both outside the sandbox.
-- Everything, if `guard.mjs` itself crashes: the command then runs. That is the next guard PR.
+- Everything, if `guard.mjs` itself crashes: the command then runs. The proposed amendment on a broken
+  guard, below, answers this.
 - A tool that isn't on the list, or has another name. `curl example.com` with no scheme also passes, as
   it does today. So does an address for `curl` whose user name is `localhost` with a space, a quote or a
   shell character after it.
@@ -366,3 +368,138 @@ No permission setting changes.
 - Target lists in files are blocked even when every line is local. Our build has one address.
 - The permission settings stay as they are.
 - The four false alarms from the old patterns stay, and a crash of the guard gets its own PR.
+
+## Amendment (2026-12-25): a broken guard blocks
+
+Approved by the user on 2026-12-25. It answers the PR #60 review, sec #11. Claude Code blocks a call only when a
+hook exits with 2. A guard that crashes, can't be imported or times out ends another way, and the call
+goes ahead. The facts come from https://code.claude.com/docs/en/hooks, read on 2026-12-25, some from a
+summary of that page.
+
+### Options for blocking
+
+| Option                                          | For                                                            | Against                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| A. `"onFailure": "block"` in the settings       | One field. Also covers a timeout and a hook that can't start   | Needs Claude Code 2.1.295. The page doesn't say what an older version does with it |
+| B. A catch-all in `guard.mjs`                   | Works on any version                                           | Misses a failed import, a syntax error, a timeout and missing node                 |
+| C. A wrapper script that imports the guard      | Any version, and catches a failed import                       | One more file that can break. Misses a timeout and missing node                    |
+| D. Bash fails closed, Edit and Write stay open  | The agent can repair the guard itself                          | Breaking the guard then switches off its checks on edits                           |
+| E. `node guard.mjs \|\| exit 2` in the settings | Any version. Covers every crash and missing node, with no file | Misses a timeout, and relies on the hook running in a shell                        |
+| **A and E together (chosen)**                   | Each covers what the other misses, and E can say what to do    | A long line in the settings                                                        |
+
+On a version without `onFailure`, E should still block everything but a timeout, provided that version
+accepts the unknown field. B and C add nothing to A and E.
+
+D gives an agent something for breaking the guard. The settings don't deny edits to `.pem`, `.key` or
+`.p8` files, and don't mention `.p12`, `id_rsa` or `.env.staging` at all. Only the guard covers those,
+and only the guard looks for tracking SDKs in `package.json`.
+
+### The change
+
+The guard's entry in `.claude/settings.json` becomes:
+
+```json
+{
+  "type": "command",
+  "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\" || { [ $? -eq 2 ] || echo 'The guard is broken, so nothing was checked and this call is blocked. Agent: stop, do not work around it, and give the user the error above. User: run this in your own terminal: git stash push -- .claude/hooks (more in ADR 0004, Repairing a broken guard).' >&2; exit 2; }",
+  "timeout": 30,
+  "onFailure": "block"
+}
+```
+
+- **The message** appears only when the guard is broken. A normal block exits with 2 and keeps its own
+  reason. Node's error comes first and names the file and line. After a timeout, only Claude Code's own
+  message shows.
+- **Timeout: 30 seconds.** The slowest known input takes about 0.6 s, so this leaves room for a busy
+  computer. The default of 600 would freeze a session for ten minutes. On a version without `onFailure`
+  a shorter limit makes it easier to get past the guard, so it goes in only together with that field.
+- **`trim-output.mjs` stays as it is.** If it breaks, the command runs untrimmed under the normal
+  permission rules, and the guard has still checked it.
+- **The length limit of 50,000 characters stays,** because it gives a clear reason at once. Its comment in
+  `guard.mjs` says that the command would run after a timeout, so that comment changes.
+
+### Repairing a broken guard
+
+While the guard is broken, Read, Edit, Write, MultiEdit and Bash are all blocked, for subagents too. Grep
+and Glob still work, so the agent can look for the fault and tell the user.
+
+| Option                                              | For                                      | Against                                                                                |
+| --------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| The user restores it in their own terminal (chosen) | Always works, and an agent gains nothing | The user has to step in                                                                |
+| A session with hooks turned off                     | The agent can do the repair              | No guard at all in that session, for any command. Only the sandbox and settings remain |
+| The agent may edit `.claude/hooks` meanwhile        | No help needed                           | A second check that must be right when the first is broken, for a rare case            |
+
+The last option would add little risk by itself, because the guard doesn't judge what a hook edit
+does. It isn't worth the extra code.
+
+| Cause                              | What the user runs, in the project folder                                                                                        |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Half-finished edit or syntax error | `git stash push -- .claude/hooks`. It brings back the last commit and keeps the unfinished work                                  |
+| Merge conflict marker              | `git merge --abort` or `git rebase --abort`, or solve the conflict in an editor. The stash command fails here                    |
+| The last commit is broken too      | `git restore --source=<good commit> -- .claude/hooks`. This drops uncommitted work there, so stash first                         |
+| The settings line is wrong         | `git restore .claude/settings.json`, then a new session if it isn't picked up. This drops other uncommitted changes in that file |
+| Node is missing                    | Get `node --version` to work in a terminal, then start Claude Code again from there                                              |
+
+Each call starts the guard afresh, so a repaired file works at once. The agent can then read the stashed
+work with `git stash show -p` and redo it in a safe order. Don't use `git stash pop`, because it brings
+the fault back.
+
+If nothing here works, the last resort is `claude --settings '{"disableAllHooks": true}'`. Only the user
+starts it, uses it for the repair alone, and closes it after.
+
+**Keeping it loadable.** A new rule file, `.claude/rules/claude-hooks.md`, loads for `.claude/hooks/**`:
+
+- Every single edit must leave `guard.mjs` and the files it imports loadable. Add the new export first,
+  then use it, then remove the old one. Never rename in one step across two files.
+- Try a larger change in a scratchpad copy of the folder first. `echo '{}' | node <copy>/guard.mjs` must
+  exit with 0. That proves it loads, not that it is right.
+- If the guard breaks, stop and tell the user. Don't try other tools.
+
+### How this is tested
+
+In `hooks.test.mjs`, which CI runs:
+
+- The settings have exactly one guard entry, with the full matcher, `"onFailure": "block"` and a timeout of 30.
+- The command is read from the settings and run by `/bin/sh` on a copy of the hooks in a temporary folder.
+  It must exit with 2 and show the message for: a syntax error, a conflict marker in `shell-words.mjs`,
+  a missing import, a missing `guard.mjs`, an error while running, another exit code, input that isn't
+  JSON, a guard that kills itself, and a `PATH` without node.
+- With the guard intact, an allowed call exits with 0 and prints nothing. A blocked one exits with 2 and
+  shows only its own reason.
+
+No test here can show that Claude Code itself obeys `onFailure`. The user tries that once, before the merge:
+
+1. In a new empty folder outside the project, save this as `.claude/settings.json`, start Claude Code
+   there and ask it to run `echo hello`. It must be blocked after about two seconds. If the setting
+   doesn't work, the only effect is that `echo` runs.
+
+   ```json
+   {
+     "hooks": {
+       "PreToolUse": [
+         {
+           "matcher": "Bash",
+           "hooks": [
+             { "type": "command", "command": "sleep 20", "timeout": 2, "onFailure": "block" }
+           ]
+         }
+       ]
+     }
+   }
+   ```
+
+2. In the project, with the work committed, add a line `<<<<<<<` to the top of `guard.mjs` in an editor.
+   Ask the agent only for `echo hello`, and check that it is blocked with the message. Type `! echo hello` too, to learn
+   whether hooks run for `!`. Then run `git stash push -- .claude/hooks`, check that `echo hello` works,
+   and run `git stash drop`.
+
+### Limits
+
+- A guard that loads but does nothing, such as an empty `guard.mjs`, exits with 0, and the call runs. The
+  same goes for one that was edited to allow more. The prompt before edits to `.claude/`, which auto mode
+  may not show, and the review of hook changes are the controls there.
+- An edit that takes the guard out of the settings, or a settings file that can't be read, may leave no
+  hook at all. The tests catch the first in CI, not in the session.
+- If the hook's shell itself is killed, only `onFailure` can help, and the page doesn't mention that case.
+- Tools outside the matcher, such as Grep, Glob and WebFetch, never reach the guard, broken or not.
+- A slow computer could hit the 30 seconds. The call is then blocked and can be tried again.

@@ -4,7 +4,9 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  appendFileSync,
   chmodSync,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -890,6 +892,75 @@ test('guard answers quickly to a long chain of git options', () => {
 
   assert.equal(result.status, 0, result.stderr.slice(0, 300));
   assert.ok(tookMs < maxMs, `took ${Math.round(tookMs)} ms`);
+});
+
+// The guard's entry in the settings, which has to block the call when the guard itself is broken.
+const settings = JSON.parse(readFileSync(join(projectDir, '.claude/settings.json'), 'utf8'));
+const guardEntries = settings.hooks.PreToolUse.flatMap(({ matcher, hooks }) =>
+  hooks.filter((h) => h.command.includes('guard.mjs')).map((h) => ({ matcher, ...h })),
+);
+const BROKEN = 'The guard is broken';
+
+/** Runs the guard's command from the settings on a copy of the hooks, in a shell as Claude Code does. */
+function runGuardEntry(input, change, env = {}) {
+  const dir = mkdtempSync(join(scratchTemp, 'broken-'));
+  const copy = join(dir, '.claude/hooks');
+  cpSync(hooksDir, copy, { recursive: true });
+  change?.(copy);
+  return spawnSync('/bin/sh', ['-c', guardEntries[0].command], {
+    input,
+    encoding: 'utf8',
+    env: { ...cleanEnv, CLAUDE_PROJECT_DIR: dir, ...env },
+  });
+}
+
+test('settings run the guard once, for every tool it checks, and block when it fails', () => {
+  assert.equal(guardEntries.length, 1);
+  const { command, ...entry } = guardEntries[0];
+
+  assert.deepEqual(entry, {
+    matcher: 'Read|Edit|Write|MultiEdit|Bash',
+    type: 'command',
+    timeout: 30,
+    onFailure: 'block',
+  });
+  assert.match(command, /git stash push -- \.claude\/hooks/);
+  assert.notEqual(settings.disableAllHooks, true);
+});
+
+const allowedCall = JSON.stringify(bash('echo hello'));
+const startWith = (line) => (copy) => {
+  const file = join(copy, 'guard.mjs');
+  writeFileSync(file, `${line}\n${readFileSync(file, 'utf8').replace(/^#!.*\n/, '')}`);
+};
+for (const [name, { input = allowedCall, change, env }] of Object.entries({
+  'has a syntax error': { change: startWith('const = ;') },
+  'imports a file with a conflict marker': {
+    change: (copy) => appendFileSync(join(copy, 'shell-words.mjs'), '\n<<<<<<< HEAD\n'),
+  },
+  'imports a file that is missing': { change: (copy) => rmSync(join(copy, 'scratch-path.mjs')) },
+  'is missing': { change: (copy) => rmSync(join(copy, 'guard.mjs')) },
+  'throws an error': { change: startWith("throw new Error('x');") },
+  'exits with another code': { change: startWith('process.exit(3);') },
+  'is killed': { change: startWith("process.kill(process.pid, 'SIGKILL');") },
+  'gets input that is no JSON': { input: '{nope' },
+  'has no node to run it': { env: { PATH: '/nowhere' } },
+})) {
+  test(`a guard that ${name} blocks the call and says how to repair it`, () => {
+    const { status, stderr } = runGuardEntry(input, change, env);
+
+    assert.equal(status, 2, stderr);
+    assert.ok(stderr.includes(BROKEN), stderr);
+  });
+}
+
+test('a working guard answers without the message for a broken one', () => {
+  const allowedResult = runGuardEntry(allowedCall);
+  const blockedResult = runGuardEntry(JSON.stringify(bash('git push --force')));
+
+  assert.deepEqual([allowedResult.status, allowedResult.stdout, allowedResult.stderr], [0, '', '']);
+  assertBlocked(blockedResult, REASON.forcePush);
+  assert.ok(!blockedResult.stderr.includes(BROKEN), blockedResult.stderr);
 });
 
 for (const [name, input, reason] of blocked) {

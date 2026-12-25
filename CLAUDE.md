@@ -37,7 +37,7 @@ Cloudflare Worker (static assets) at https://bubbagames.deiyanfott.workers.dev. 
 
 Rules in `.claude/rules/` load automatically: `working-style` (short answers, small context),
 `writing-style` (all prose) and `git` are always loaded. `code-style`, `comments`, `testing`,
-`container-journeys` and `phaser` load when matching files are edited.
+`container-journeys`, `claude-hooks` and `phaser` load when matching files are edited.
 In short: Google TypeScript style, strict ESLint, Prettier, comments that explain why,
 Conventional Commits, and no em or en dashes or semicolon-joined sentences in prose.
 
