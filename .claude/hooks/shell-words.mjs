@@ -69,6 +69,42 @@ export function isHardToRead(cmd) {
   );
 }
 
+const TEXT_PROGRAMS = ['grep', 'egrep', 'fgrep', 'rg', 'git', 'gh'];
+
+/** The name of a program without its folder, in lower case, because a Mac ignores case in file names. */
+export const baseName = (text) => text.slice(text.lastIndexOf('/') + 1).toLowerCase();
+
+/** The program that a simple command starts, after any `NAME=value`. */
+export function programOf(words) {
+  return baseName(words.find((word) => !/^\w+=/.test(word.text))?.text ?? '');
+}
+
+/** True when the words after the program are something to search for or a message, not a command. */
+export const takesText = (words) => TEXT_PROGRAMS.includes(programOf(words));
+
+/**
+ * Returns every simple command in the text, also those inside a quoted word, such as in `bash -c "..."`
+ * or `echo "..." | sh`. For a program that takes text, a quoted word counts only when it holds a
+ * substitution, which the shell runs.
+ */
+export function allCommands(cmd) {
+  // An apostrophe in a comment can make the lines after it look quoted, so each line is also read alone.
+  const lines = isHardToRead(cmd) && cmd.includes('\n') ? cmd.split('\n') : [];
+  const queue = [cmd, ...lines];
+  const found = [];
+  while (queue.length > 0) {
+    for (const words of simpleCommands(queue.pop())) {
+      found.push(words);
+      const isText = takesText(words);
+      for (const { raw, text } of words) {
+        // The text is always shorter than the quoted word it came from, so this ends.
+        if (/\s/.test(text) && (!isText || /\$\(|`/.test(raw))) queue.push(text);
+      }
+    }
+  }
+  return found;
+}
+
 /**
  * Returns the words that a brace list such as `a.{crt,key}` stands for, or null when there are too
  * many to check.

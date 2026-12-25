@@ -91,6 +91,7 @@ const REASON = {
   dash: /text contains an em or en dash/,
   forceDelete: /recursive force delete/,
   forcePush: /force push is not allowed/,
+  deletePush: /agents may not delete a remote branch/,
   gitOutput: /git may not write its output to a file/,
   pipeToShell: /piping a download into a shell/,
   liveSite: /agents never contact the live site/,
@@ -431,6 +432,210 @@ const allowed = [
   ],
 ];
 
+// The hook only reads these commands. Nothing runs them, so no tool starts and no host is contacted.
+// `example.test` can't stand for a third party, because the guard counts every *.test name as local.
+const LIVE_HOST = 'bubbagames.deiyanfott.workers.dev';
+const attackOnThirdParty = [
+  'nmap -sV example.com',
+  'masscan -p80 example.com',
+  'nikto -h example.com',
+  'sqlmap -u "example.com/?id=1"',
+  'ffuf -w words.txt -u example.com/FUZZ',
+  'gobuster dir -w words.txt -u example.com',
+  'wfuzz -w words.txt example.com/FUZZ',
+  'hydra -l admin -P words.txt example.com ssh',
+  'zap-cli quick-scan example.com',
+  'zaproxy -cmd -quickurl example.com',
+  'nuclei -target example.com',
+  'wpscan --url example.com',
+  'dirb example.com words.txt',
+];
+const blockedTargets = [
+  ...attackOnThirdParty,
+  // Ways to write the target.
+  'nikto -host=example.com',
+  'wpscan --url=example.com',
+  'sqlmap -uexample.com',
+  "nikto -h 'example.com'",
+  "nik''to -h example.com",
+  'nikto -Tuning 1 -p 80 -h example.com:80',
+  'nmap example.com.',
+  'nmap admin@example.com',
+  'nikto -h 192.0.2.1',
+  'nmap 192.0.2.1-50',
+  'nmap 192.0.1-2,5.1',
+  'nmap -6 2001:db8::1',
+  'nikto -h [2001:db8::1]:80',
+  'nikto -h http://[2001:db8::1]:80',
+  'hydra -l a -P words.txt ssh://example.com',
+  'nikto -h http://localhost:1@example.com',
+  'nmap intranet:8080',
+  'nmap {localhost,example.com}',
+  // More than one target.
+  'nuclei -u localhost,example.com',
+  'nuclei -u localhost,intranet',
+  'nmap localhost example.com',
+  'nmap localhost/0',
+  'nmap 127.0.0.1/8',
+  // Targets that the guard can't see.
+  'nikto -h intranet',
+  'nikto -h $HOST',
+  'nikto -h -',
+  'nikto -h hosts.txt',
+  'nmap -iL hosts.txt',
+  'nmap -iLhosts.txt',
+  'nmap -iR 5',
+  'masscan --includefile hosts.txt',
+  'masscan -c scan.conf',
+  'nuclei -list hosts.txt',
+  'nuclei -uncover -uq x',
+  'nuclei -config scan.yaml',
+  'sqlmap -m hosts.txt',
+  'sqlmap -g x',
+  'hydra -l a -P words.txt -M hosts.txt ssh',
+  'ffuf -w words.txt -request req.txt',
+  // A name that could be a file or a host.
+  'nmap README.md',
+  // Ways to start the tool.
+  'sudo nikto -h example.com',
+  '/opt/nikto.pl -h example.com',
+  'Nikto -h example.com',
+  'bash -c "nikto -h example.com"',
+  'echo "nikto -h example.com" | sh',
+  'git commit -m "$(nikto -h example.com)"',
+  'true && nikto -h example.com',
+  "echo hi # don't\nnikto -h example.com",
+  // After grep a quoted word is not read as a command, so only a look at each line finds this one.
+  "grep x y # don't\nnikto -h example.com",
+  'n=nmap; $n example.com',
+  'export n=nikto',
+];
+
+for (const command of blockedTargets) {
+  test(`guard blocks a target that is not local: ${JSON.stringify(command)}`, () => {
+    assertBlocked(runHook('guard.mjs', bash(command)), REASON.attackTarget);
+  });
+}
+
+for (const command of attackOnThirdParty) {
+  const onLiveSite = command.replace('example.com', LIVE_HOST);
+  test(`guard blocks the live site for a security tool: ${onLiveSite}`, () => {
+    assertBlocked(runHook('guard.mjs', bash(onLiveSite)), REASON.liveSite);
+  });
+}
+
+const blockedPushes = [
+  [
+    REASON.forcePush,
+    [
+      'git push -uf origin main',
+      'git push -fu origin main',
+      'git push origin main -f',
+      'git push origin +main',
+      'git push origin x +HEAD:main',
+      "git push origin '+main'",
+      'git push origin {x,+main}',
+      'git push --force-with-lease origin x',
+      'git push --force-with-lease=x origin x',
+      'git push --force-if-includes origin x',
+      'git push --mirror',
+      'git push --mi origin',
+      'git -C . push --force',
+      'git --git-dir .git push -f',
+      'git -c a.b=c push -f',
+      'git add . && git push -uf origin x',
+      'bash -c "git push origin +main"',
+      "git status # don't\ngit push -f",
+      '/usr/bin/git push -uf origin x',
+    ],
+  ],
+  [
+    REASON.deletePush,
+    [
+      'git push origin --delete x',
+      'git push origin --del x',
+      'git push -d origin x',
+      'git push -qd origin x',
+      'git push origin :x',
+      'git push --prune origin',
+      'git -C . push origin --delete x',
+    ],
+  ],
+];
+
+for (const [reason, commands] of blockedPushes)
+  for (const command of commands)
+    test(`guard blocks a push that overwrites or deletes: ${command}`, () => {
+      assertBlocked(runHook('guard.mjs', bash(command)), reason);
+    });
+
+const allowedTargetsAndPushes = [
+  'nikto -h localhost:4173',
+  'nikto -h [::1]:4173',
+  'nikto -h http://[::1]:4173',
+  'nmap -6 ::1',
+  'nikto -h app.localhost',
+  'nikto -h example.test',
+  'nuclei -u localhost,127.0.0.1',
+  'ffuf -w words.txt -u http://localhost:4173/FUZZ',
+  'nmap -oN scan.txt localhost',
+  'nmap -oN ./scan.md localhost',
+  'nmap -p T:80,U:53 localhost',
+  'sqlmap -u "http://localhost:4173/?next=example.com"',
+  'sqlmap -u "http://localhost:4173/?ids=1,2"',
+  'hydra -l admin -P words.txt localhost ssh',
+  'nmap -h',
+  'which nikto',
+  // Reading about a tool, and running these tests.
+  'grep -n nikto README.md',
+  'rg nikto README.md',
+  'git grep nikto README.md',
+  'cat .claude/hooks/hooks.test.mjs',
+  'pnpm test:hooks',
+  'node --test --test-name-pattern nikto .claude/hooks/hooks.test.mjs',
+  'git commit -m "docs: say how nmap reads README.md"',
+  // Pushes that overwrite nothing.
+  'git push origin fix/x',
+  'git push -u origin fix/x',
+  'git push --follow-tags',
+  'git push --dry-run origin x',
+  'git push -o fast origin x',
+  'git push -ofast origin x',
+  'git push origin x:y',
+  'git push origin x && rm -f y',
+  'git commit -m "docs: ban git push --force"',
+  'git -C push status -f',
+];
+
+for (const command of allowedTargetsAndPushes) {
+  test(`guard allows a local target or a plain push: ${command}`, () => {
+    const { status, stderr } = runHook('guard.mjs', bash(command));
+
+    assert.equal(status, 0, stderr);
+  });
+}
+
+test('guard answers quickly to long lists of targets and pushes', () => {
+  const maxMs = 2000;
+  const fill = (start, part) =>
+    start + part.repeat(Math.floor((49_000 - start.length) / part.length));
+  for (const command of [
+    // Ends in a hyphen, so that it is no host and every rule is tried.
+    `${fill('nmap ', 'a.')}-`,
+    fill('nmap ', 'a,'),
+    fill('', 'nmap a '),
+    fill('', 'git push '),
+    `${fill('echo "', 'nmap x ')}"`,
+    fill('echo ', '"nmap x" '),
+  ]) {
+    const start = performance.now();
+    const result = runHook('guard.mjs', bash(command));
+
+    assert.ok(performance.now() - start < maxMs, command.slice(0, 20));
+    assert.equal(result.status, 0, `${command.slice(0, 20)}: ${result.stderr.slice(0, 300)}`);
+  }
+});
+
 for (const [name, input, reason] of blocked) {
   test(`guard blocks ${name}`, () => {
     assertBlocked(runHook('guard.mjs', input), reason);
@@ -563,9 +768,10 @@ const blockedOutsideSandbox = [
   'sort -o x y',
   'head notes.txt',
   'git push',
-  'git push origin +main',
+  // The force push rule doesn't see these two, so they test the short list's own checks.
+  'git fetch origin +main',
+  'git push -uv origin main',
   'git push origin main:other',
-  'git push -uf origin main',
   'git push origin main other',
   'git push git@example.com:o/r main',
   'git push upstream main',
@@ -627,6 +833,9 @@ for (const command of blockedOutsideSandbox) {
 // The other rules answer first, outside the sandbox too.
 for (const [command, reason] of [
   ['git push --force origin main', REASON.forcePush],
+  ['git push origin +main', REASON.forcePush],
+  ['git push -uf origin main', REASON.forcePush],
+  ['git push origin --delete x', REASON.deletePush],
   ['git push https://example.com main', REASON.host],
   ['gh pr view https://github.com/o/r/pull/1', REASON.host],
   ['git log --output=notes.txt', REASON.gitOutput],

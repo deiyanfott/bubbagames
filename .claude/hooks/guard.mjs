@@ -1,13 +1,24 @@
 #!/usr/bin/env node
 // PreToolUse guard. Exit 2 blocks the tool call, and stderr is shown to Claude as the reason.
-// Blocks: secrets access, analytics/ads/tracking SDKs, destructive commands, em and en dashes,
-// security tools or network calls aimed at hosts outside our allowlist, docker commands that aren't
-// on its list, and commands outside the sandbox that aren't in outside-sandbox.mjs.
+// Blocks: secrets access, analytics/ads/tracking SDKs, destructive commands, pushes that overwrite or
+// delete branches, em and en dashes, security tools aimed at anything but the local build, network
+// calls to hosts outside our allowlist, docker commands that aren't on its list, and commands outside
+// the sandbox that aren't in outside-sandbox.mjs.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isAllowedOutsideSandbox } from './outside-sandbox.mjs';
 import { isScratchFolder } from './scratch-path.mjs';
-import { expandBraces, isHardToRead, patternMatches, simpleCommands } from './shell-words.mjs';
+import { ATTACK_TOOLS, badTargets, LOCAL_HOST } from './security-targets.mjs';
+import {
+  allCommands,
+  baseName,
+  expandBraces,
+  isHardToRead,
+  patternMatches,
+  programOf,
+  simpleCommands,
+  takesText,
+} from './shell-words.mjs';
 
 const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
 const tool = input.tool_name ?? '';
@@ -100,12 +111,8 @@ function trackingIn(text) {
 }
 
 // --- Network scope -----------------------------------------------------------
-const ATTACK_TOOLS =
-  /\b(nmap|nikto|sqlmap|ffuf|gobuster|dirb|wfuzz|hydra|zap-cli|zaproxy|nuclei|masscan|wpscan)\b/;
 const FETCH_TOOLS = /\b(curl|wget|http|https|xh)\b/;
 const LIVE_SITE = /bubbagames\.deiyanfott\.workers\.dev/i;
-const LOCAL_HOST =
-  /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0|[\w-]+\.localhost|[\w.-]+\.test)$/i;
 
 function loadAllowedHosts() {
   try {
@@ -119,7 +126,8 @@ function loadAllowedHosts() {
 }
 function hostsIn(cmd) {
   const hosts = new Set();
-  for (const m of cmd.matchAll(/\b(?:https?|wss?):\/\/([^/\s:'"?#;&|()<>`]+)/gi))
+  // An IPv6 address stands in brackets, as in `http://[::1]:4173`.
+  for (const m of cmd.matchAll(/\b(?:https?|wss?):\/\/(\[[\da-f:.]*\]|[^/\s:'"?#;&|()<>`]+)/gi))
     hosts.add(m[1].toLowerCase());
   return [...hosts];
 }
@@ -154,13 +162,41 @@ const MESSAGE_FLAG = /^(-[a-zA-Z]*m|--message|-t|--title|--subject|-b|--body|--n
 const MESSAGE_FLAG_WITH_TEXT = /^(--message|--title|--subject|--body|--notes)=/;
 const GIT_MESSAGE_COMMANDS = ['commit', 'tag', 'merge', 'notes', 'stash'];
 
+const GIT_OPTION_WITH_VALUE = /^(-[cC]|--(git-dir|work-tree|namespace|config-env))$/;
+
+/** The words from the git command on. In `git -C folder push` the folder is not the git command. */
+function fromGitCommand(args) {
+  let start = 0;
+  while (args[start]?.text.startsWith('-'))
+    start += GIT_OPTION_WITH_VALUE.test(args[start].text) ? 2 : 1;
+  return args.slice(start);
+}
+
 function takesMessage(words) {
-  const [program, ...rest] = words.map((w) => w.text);
-  if (program === 'gh') return true;
-  if (program !== 'git') return false;
-  // In `git -C folder commit` the option's value is not the git command.
-  while (rest[0]?.startsWith('-')) rest.splice(0, /^-[cC]$/.test(rest[0]) ? 2 : 1);
-  return GIT_MESSAGE_COMMANDS.includes(rest[0]);
+  const [program, ...rest] = words;
+  if (program?.text === 'gh') return true;
+  if (program?.text !== 'git') return false;
+  return GIT_MESSAGE_COMMANDS.includes(fromGitCommand(rest)[0]?.text);
+}
+
+// `-o` takes a value, so the letters after it are not options: `-ofast`. Git also takes shorter
+// spellings of a long option.
+const FORCE_PUSH = /^(-[^-o]*f|--forc|\+|--m(i|ir|irr|irro|irror)?$)/;
+const DELETE_PUSH = /^(-[^-o]*d|--de|--pru|:.)/;
+
+/** Returns 'force' or 'delete' for a push that overwrites or deletes branches on the remote. */
+function harmfulPush(cmd) {
+  const kinds = allCommands(cmd).flatMap((words) => {
+    if (takesText(words) && programOf(words) !== 'git') return [];
+    const git = words.findIndex((w) => baseName(w.text) === 'git');
+    if (git === -1) return [];
+    const [command, ...args] = fromGitCommand(words.slice(git + 1));
+    if (command?.text !== 'push') return [];
+    return args
+      .flatMap((w) => expandBraces(w.pattern) ?? ['--force'])
+      .map((arg) => (FORCE_PUSH.test(arg) ? 'force' : DELETE_PUSH.test(arg) && 'delete'));
+  });
+  return ['force', 'delete'].find((kind) => kinds.includes(kind));
 }
 
 function withoutMessages(cmd) {
@@ -275,7 +311,10 @@ if (tool === 'Bash') {
   ) {
     block('recursive force delete of /, ~, $HOME, .. or * is not allowed.');
   }
-  if (/\bgit\s+push\b.*\s(--force|-f)\b/.test(cmd)) block('force push is not allowed.');
+  const push = harmfulPush(cmd);
+  if (push === 'force') block('force push is not allowed.');
+  if (push === 'delete')
+    block('agents may not delete a remote branch. Ask the user to do it on GitHub or with !.');
   if (writesGitOutput(cmd))
     block(
       'git may not write its output to a file with --output, because it can overwrite any file.',
@@ -291,20 +330,20 @@ if (tool === 'Bash') {
       );
   }
 
+  const spellings = [cmd, withoutQuoting(cmd)];
+  const namesAttackTool = spellings.some((text) => ATTACK_TOOLS.test(text));
   // curl needs no `https://`, so the host list below can't see every form.
-  if ([cmd, withoutQuoting(cmd)].some((text) => FETCH_TOOLS.test(text) && LIVE_SITE.test(text)))
+  const namesNetworkTool = namesAttackTool || spellings.some((text) => FETCH_TOOLS.test(text));
+  if (namesNetworkTool && spellings.some((text) => LIVE_SITE.test(text)))
     block('agents never contact the live site, not even to read its headers.');
 
   const hosts = hostsIn(cmd);
-  if (ATTACK_TOOLS.test(cmd)) {
-    const bad = hosts.filter((h) => !LOCAL_HOST.test(h));
-    const bareTarget = cmd.match(
-      /\b(?:nmap|masscan)\b.*?\s((?:\d{1,3}\.){3}\d{1,3}(?:\/\d+)?|[a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/i,
-    );
-    if (bareTarget && !LOCAL_HOST.test(bareTarget[1])) bad.push(bareTarget[1]);
+  if (namesAttackTool) {
+    const bad = [...hosts.filter((h) => !LOCAL_HOST.test(h)), ...badTargets(cmd)];
     if (bad.length)
       block(
-        `security tools may only target localhost or *.test hosts. Not allowed: ${bad.join(', ')}`,
+        'security tools may only target localhost or *.test hosts. Write a file name as ./name, and ' +
+          `give targets on the command line, not in a file or variable. Not allowed: ${bad.join(', ')}`,
       );
   } else if (FETCH_TOOLS.test(cmd) && hosts.length) {
     const allowed = loadAllowedHosts();
