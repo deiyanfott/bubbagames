@@ -24,8 +24,9 @@ Why 11 and not 12: ADR 0005, amendment.
 
 - [x] The user approves the version and the plan (2026-12-25)
 - [x] `package.json`, the pen-test image and `verifyDepsBeforeRun`, with the lockfile unchanged
-- [ ] The checks and the full journeys in the rebuilt container
-- [ ] `/review`
+- [x] The checks and the full journeys in the rebuilt container (251 passed, 9 skipped, at a62dd99)
+- [x] `/review` without `pen-tester`: 2 medium and 11 low. 7 fixed, 2 for later and 4 rejected (user,
+      2026-12-25): docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md
 - [ ] Green CI on the last commit, and the merge
 - [ ] The user checks in the Cloudflare dashboard that the build after the merge succeeded
 
@@ -36,6 +37,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
+- [ ] The pit journey at `tests/e2e/diag.spec.ts:150` failed once in the container: the hero moved right to the
+      totem, and the test waited on a paused game. Own PR after #63 (approved by the user, 2026-12-25), with the
+      scope in docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md (PR #63 review, tests #1).
 - [ ] Journeys for the two drop calls in GameScene: with `Math.random` fixed at 0.5, a solved puzzle
       leaves a common power-up at the totem and a beaten enemy leaves nothing (PR #58 review,
       tests #5).
@@ -83,8 +87,12 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 - [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag, before the next pen
       test that follows a Playwright bump. `pnpm check:docker` already accepts a digest suffix
       (PR #33 review, security #3).
-- [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12
-      (ADR 0005, amendment).
+- [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
+      install works in the agents' sandbox (ADR 0005, amendment).
+- [ ] Find out where Cloudflare gets wrangler. The deploy command is `npx wrangler deploy`, and the repo pins
+      no version. The user looks in the log of the build after #63 for the wrangler version and whether npx
+      downloaded it. If it did, plan a PR that pins wrangler as a dev dependency. That adds a package, so it
+      needs the user's yes, and maybe an `allowBuilds` entry (PR #63 review, sec #1).
 - [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked

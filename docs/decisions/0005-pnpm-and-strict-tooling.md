@@ -34,17 +34,30 @@ now validates every field with type guards.
 
 ## Amendment (2026-12-25): pnpm 11, not 12
 
-pnpm goes from 10.28.0 to 11.29.1, which has security fixes. Version 12.30.1 was the newest that day.
-Both were tried on a copy of the repo:
+pnpm goes from 10.28.0 to 11.29.1, which has security fixes
+([release notes](https://github.com/pnpm/pnpm/releases/tag/v11.29.1)). Version 12.30.1 was the newest that
+day. Both were tried on a copy of the repo:
 
 | Version | For                                                                                       | Against                                                                                                                                                                                                     |
 | ------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 11.29.1 | Install, build and audit pass, the lockfile stays the same, and it works through Corepack | Not the newest                                                                                                                                                                                              |
 | 12.30.1 | The newest                                                                                | Install fails in the agents' sandbox, the lockfile grows by about 175 lines, and through Corepack, which Cloudflare uses, it downloads a second program first. No official source says Corepack supports it |
 
-Cloudflare's docs name neither version, so the first deploy after the merge is the real test. If the
-build fails, revert the PR.
+Cloudflare runs pnpm through Corepack and takes the version from `packageManager`
+([Workers Builds docs](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/)). Its docs name
+neither version, so the first deploy after the merge is the real test. If the build fails, revert the PR.
+Dependabot supports pnpm 7 to 12
+([GitHub docs](https://docs.github.com/en/code-security/dependabot/ecosystems-supported-by-dependabot/supported-ecosystems-and-repositories)).
 
 pnpm 11 runs an install before a script when `node_modules` is missing or out of date.
 `verifyDepsBeforeRun: false` turns that off: only `pnpm install` changes packages, as before, and the
 pen-test image builds the game without a network.
+
+No check reads that setting. If the line is lost, CI and the image probably still pass, because both install
+just before they run scripts. The comment in `pnpm-workspace.yaml` says why it is there.
+
+pnpm 11 also stops an install when a dependency has a build script that nobody approved. No dependency needs
+approval today: an install without `--ignore-scripts` passes on a clean copy. CI and the image use
+`--ignore-scripts`, which skips this check, so they would miss a new case, and the Cloudflare build could fail.
+When a dependency is added or updated, try an install without that flag on a clean copy. If it stops, decide
+whether the script may run, and record that under `allowBuilds` in `pnpm-workspace.yaml`.

@@ -81,7 +81,7 @@ To try touch mode on the dev server with a desktop browser, add `?touch=1` to th
 
 ## Development
 
-Built with [Phaser 4](https://phaser.io), TypeScript and Vite, with pnpm. All art and sound are generated in code, so there are no asset files. Node 22 (`.nvmrc`) and pnpm 11.29 (`packageManager` in `package.json`, enable it with `corepack enable`).
+Built with [Phaser 4](https://phaser.io), TypeScript and Vite, with pnpm. All art and sound are generated in code, so there are no asset files. Node 22.13 or later (`.nvmrc` picks the newest 22) and pnpm 11.29 (`packageManager` in `package.json`, enable it with `corepack enable`).
 
 ```bash
 pnpm install
