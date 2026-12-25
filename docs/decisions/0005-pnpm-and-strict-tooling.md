@@ -1,11 +1,12 @@
 # 0005 pnpm, strict linting and tests in CI
 
-Status: accepted (2026-12-14)
+Status: accepted (2026-12-14), amended 2026-12-25 (pnpm 11)
 
 ## Decision
 
-- pnpm 10.28 (pinned in `packageManager`), the same as the Fuel + EV Finder project, so both repos
-  use the same commands and agent setup. Cloudflare Workers Builds picks pnpm from the lockfile.
+- pnpm (pinned in `packageManager`), like the Fuel + EV Finder project, so both repos use the same
+  commands and agent setup. Cloudflare Workers Builds picks pnpm from the lockfile and its version
+  from `packageManager`. It was 10.28 at first and is 11.29.1 since the amendment below.
 - ESLint with typescript-eslint `strict-type-checked` and `stylistic-type-checked` (Google
   TypeScript style), Prettier, and EditorConfig.
 - Vitest unit tests for game logic with coverage tiers (85% overall, 95% for saves, key bindings,
@@ -30,3 +31,20 @@ Status: accepted (2026-12-14)
 The first strict lint run changed many files: default exports became named exports, `!` and `as`
 were replaced with checks (`keyboardOf`, `gameSceneOf`, `enemyList`, `isShot`), and save loading
 now validates every field with type guards.
+
+## Amendment (2026-12-25): pnpm 11, not 12
+
+pnpm goes from 10.28.0 to 11.29.1, which has security fixes. Version 12.30.1 was the newest that day.
+Both were tried on a copy of the repo:
+
+| Version | For                                                                                       | Against                                                                                                                                                                                                     |
+| ------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 11.29.1 | Install, build and audit pass, the lockfile stays the same, and it works through Corepack | Not the newest                                                                                                                                                                                              |
+| 12.30.1 | The newest                                                                                | Install fails in the agents' sandbox, the lockfile grows by about 175 lines, and through Corepack, which Cloudflare uses, it downloads a second program first. No official source says Corepack supports it |
+
+Cloudflare's docs name neither version, so the first deploy after the merge is the real test. If the
+build fails, revert the PR.
+
+pnpm 11 runs an install before a script when `node_modules` is missing or out of date.
+`verifyDepsBeforeRun: false` turns that off: only `pnpm install` changes packages, as before, and the
+pen-test image builds the game without a network.

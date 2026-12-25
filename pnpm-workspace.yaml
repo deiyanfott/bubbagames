@@ -4,3 +4,7 @@
 # releases are usually pulled within hours, and Dependabot's pnpm applies the same rule, so the
 # lockfile never holds a version Dependabot refuses.
 minimumReleaseAge: 1440
+
+# pnpm 11 installs missing or outdated packages before it runs a script. Off, so that only
+# `pnpm install` changes node_modules, and scripts work without a network (the pen-test image).
+verifyDepsBeforeRun: false
