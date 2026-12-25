@@ -35,6 +35,9 @@ import {
   worldArtLog,
   worldTextureCount,
   type LogEntry,
+  recordSpeech,
+  spokenLines,
+  waitForLine,
 } from './helpers';
 import { waitFinalSelect } from './king-helpers';
 
@@ -738,6 +741,7 @@ test('the Nutcracker runs at the hero, cracks 3 shells, hops, then rains gumball
   );
   await watchFirstHit(page);
   await watchBoss(page);
+  await recordSpeech(page);
   // A fresh page, so every boss entry in the log belongs to this scene, even a first move logged
   // while a slow page was still answering the set-up above.
   const logFrom = 0;
@@ -779,6 +783,14 @@ test('the Nutcracker runs at the hero, cracks 3 shells, hops, then rains gumball
     .map((e) => String(e.data?.move));
   expect(moves.slice(0, 6)).toEqual(['run', 'crack', 'minis', 'hop', 'rain', 'run']);
   expect(seen.filter((r) => r.tex === 'walnut' && r.move === 'crack')).toHaveLength(3);
+
+  // His shout is a warning, so he says nothing else. The second run's may still be showing.
+  await waitForLine(page);
+  const spoken = await spokenLines(page);
+  expect(spoken.length).toBeGreaterThanOrEqual(1);
+  // Yellow and in front of everything in play, because it warns of the run.
+  const shout = { text: "CAN'T CATCH ME!", moves: ['run'], color: '#fee761', depth: 9 };
+  for (const line of spoken) expect(line).toMatchObject(shout);
 
   // The hop leaves the floor, and he is back on it when the rain starts.
   expect(hop.startY - hop.minY).toBeGreaterThan(40);

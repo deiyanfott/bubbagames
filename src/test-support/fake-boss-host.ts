@@ -115,6 +115,10 @@ class FakeSprite {
   clearTint() {
     return this;
   }
+
+  destroy() {
+    this.active = false;
+  }
 }
 
 /** The default export a test gives `vi.mock('phaser', ...)`. */
@@ -163,6 +167,41 @@ export class FakeShot {
   }
 }
 
+/** The text a boss speaks with. A letter is as wide as in the game's font at 18 px. */
+export class FakeText {
+  text = '';
+  x = 0;
+  y = 0;
+  visible = false;
+  destroyed = false;
+
+  constructor(readonly use: string) {}
+
+  get width() {
+    return this.text.length * 11;
+  }
+
+  setText(text: string) {
+    this.text = text;
+    return this;
+  }
+
+  setPosition(x: number, y: number) {
+    this.x = x;
+    this.y = y;
+    return this;
+  }
+
+  setVisible(visible: boolean) {
+    this.visible = visible;
+    return this;
+  }
+
+  destroy() {
+    this.destroyed = true;
+  }
+}
+
 interface Updatable {
   body?: unknown;
   update(t: number): void;
@@ -173,6 +212,8 @@ export class FakeFight {
   now = 0;
   physicsSteps = 0;
   readonly shots: FakeShot[] = [];
+  /** The speech texts bosses asked for, one each at most. */
+  readonly speeches: FakeText[] = [];
   readonly warnings: { x: number; ms: number; at: number }[] = [];
   /** Stops the boss moving sideways, as something he can't pass would. */
   pinned = false;
@@ -197,12 +238,6 @@ export class FakeFight {
       setDepth: () => image,
       setPosition: () => image,
       setAngle: () => image,
-      destroy: nothing,
-    };
-    const text = {
-      setText: () => text,
-      setPosition: () => text,
-      setVisible: () => text,
       destroy: nothing,
     };
     const host = {
@@ -233,8 +268,24 @@ export class FakeFight {
       },
       placeRainbow: nothing,
       placeFullHeal: nothing,
-      bossSpeech: () => text,
+      bossSpeech: (use: string) => {
+        const text = new FakeText(use);
+        this.speeches.push(text);
+        return text;
+      },
       sfxZap: nothing,
+      sfxBark: nothing,
+      barkPush: nothing,
+      barkRings: nothing,
+      bossPull: nothing,
+      bossWind: nothing,
+      gumballWarning: nothing,
+      lavaColumn: nothing,
+      leafShower: nothing,
+      onBossDefeated: nothing,
+      onMiniDefeated: nothing,
+      // As many as stop a summon, so no fight here needs real enemies.
+      enemies: { countActive: () => 4 },
     };
     Object.defineProperties(host, {
       physicsSteps: { get: () => this.physicsSteps },

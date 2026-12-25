@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at c489b55): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 109b94d): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -14,24 +14,17 @@ Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amen
 stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53),
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
 fourth amendment, #55).
-**This phase:** performance and clean-up, on `perf/clean-up`. Random speech for the other bosses and
-King Karrot follows in its own PR (user, 2026-12-24).
+**This phase:** random speech for the other bosses and King Karrot, on `feat/boss-speech` (user,
+2026-12-24).
 
-## Performance and clean-up (`perf/clean-up`)
+## Boss speech (`feat/boss-speech`)
 
-- [x] The SPECIAL label sets its colour only when it changes and does nothing on touch
-- [x] Each boss makes one speech `Text` and uses it again
-- [x] No closures per frame in `antHeading`, `crabHeading` and `branchLanded`
-- [x] One check for heal kinds, and one tested function for enemy drops and puzzle rewards
-      (`src/game/drops.ts`)
-- [x] A reindeer starts in `walk`, so its first pit-edge log entry is right
-- [x] The `loseLife`, `respawn`, `pauseUnder`, `onResume`, level `built` and boss `move` entries build
-      their data only when the log records them, and the `?diag=1` panel copies only the entries it
-      can show
-- [x] A hero left inside a blocker is logged when rainbow ends too
-- [x] The data for each overlay is typed per overlay
-- [x] `/review` without `pen-tester`: 4 medium and 15 low. 12 fixed, 4 for later (2 of them done by
-      the boss speech PR), 3 rejected (user, 2026-12-24)
+- [x] Lines, the random pick and the timing in `src/game/speech.ts`, approved by the user
+- [x] Shown above the boss, and gone on a stun, a defeat, a phase start or a lost life
+- [x] Spec, unit tests and journeys
+- [x] `/review` without `pen-tester`: 5 medium and 10 low. 12 fixed, 1 for later, 2 rejected. Three
+      bosses may speak beside their opening banner, and the CI shards stay as they are (user,
+      2026-12-25)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -83,7 +76,11 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### CI and build
 
-Reasons for the timing: ADR 0011, third amendment, The other items.
+- [ ] Watch the shard times after the boss speech merges. Shard 4 took 13m20s on `main` at 109b94d and
+      11m23s on the next full run, and shard 1 took 11m42s there. When the same shard's whole job
+      passes 12 minutes on two full runs in a row, ask the user about a fifth shard. Add the runs to
+      ADR 0011 in that PR (PR #59 review, perf #1).
+      Reasons for the timing: ADR 0011, third amendment, The other items.
 
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
       because a fork PR runs its own copy of them. Only once there is a second maintainer: GitHub
@@ -214,6 +211,13 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Performance and clean-up (`perf/clean-up`)
+
+Merged as #58 (109b94d) on 2026-12-24. The SPECIAL label no longer redraws every frame, bosses use
+their speech text again, and drops and heals each have one tested rule (`src/game/drops.ts`). The
+review had 19 findings: 12 fixed, 4 for later (2 of them done by the boss speech) and 3 rejected:
+docs/reviews/2026-12-24-perf-clean-up-fixes.md.
 
 ### Guard tests that check the reason (`test/guard-block-reasons`)
 
