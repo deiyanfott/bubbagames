@@ -6,25 +6,28 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 109b94d): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 8755f25): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
 Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amendment, #51), a
 stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53),
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
-fourth amendment, #55).
-**This phase:** random speech for the other bosses and King Karrot, on `feat/boss-speech` (user,
-2026-12-24).
+fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59.
+**This phase:** two gaps in the guard, on `fix/guard-hosts-and-force-push` (user, 2026-12-25).
 
-## Boss speech (`feat/boss-speech`)
+## Guard: hosts and pushes (`fix/guard-hosts-and-force-push`)
 
-- [x] Lines, the random pick and the timing in `src/game/speech.ts`, approved by the user
-- [x] Shown above the boss, and gone on a stun, a defeat, a phase start or a lost life
-- [x] Spec, unit tests and journeys
-- [x] `/review` without `pen-tester`: 5 medium and 10 low. 12 fixed, 1 for later, 2 rejected. Three
-      bosses may speak beside their opening banner, and the CI shards stay as they are (user,
-      2026-12-25)
+- [x] Design, approved by the user (ADR 0004, amendment of 2026-12-25)
+- [x] Security tools may aim only at the local build, with or without `https://` (PR #57 review, sec #1)
+- [x] The usual spellings of a force push are blocked, and deleting a remote branch too. The ADR lists what
+      still gets past (PR #57 review, sec #5 and tests #6)
+- [x] `/review` without performance, privacy and `pen-tester`: 3 high, 16 medium and 27 low. 44 fixed, 1 for
+      later, 1 rejected. `main`'s two old patterns stay, with their four false alarms (user, 2026-12-25)
+- [x] A second look by the same three reviewers: 6 medium and 17 low. 22 fixed or written down in the ADR,
+      1 left as it is (code #5, tidying) (user, 2026-12-25)
+- [x] A third look by the same three: 2 medium and 11 low, all fixed or written down in the ADR. No fourth
+      look (user, 2026-12-25)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -64,20 +67,15 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Claude setup and hooks
 
-- [ ] Next guard PR, first: security tools aimed at a host with no `https://`. Inside the sandbox
-      `nikto -h <host>` gets past the guard, for the live site and for third parties. Only `nmap` and
-      `masscan` have a check for such targets. Apply the live site rule to every security tool, and
-      check their targets without blocking file names such as `words.txt` or a search for a tool's
-      name. Test the forms with no scheme for each tool (PR #57 review, sec #1).
-- [ ] With it: the force push rule misses `git push -uf origin main` and `git push origin +main`
-      inside the sandbox. Block both, with cases that expect the force push reason, and move the two
-      rows for outside the sandbox to the group that an earlier rule stops (PR #57 review, sec #5
-      and tests #6).
+- [ ] Next guard PR: a crash in `guard.mjs`, or a failed import, ends with exit code 1, and the command
+      then runs. Make it block. Design first how to repair a broken guard, because it also checks Edit
+      and Write (PR #60 review, sec #11).
 
 ### CI and build
 
 - [ ] Watch the shard times after the boss speech merges. Shard 4 took 13m20s on `main` at 109b94d and
-      11m23s on the next full run, and shard 1 took 11m42s there. When the same shard's whole job
+      11m23s on the next full run, and shard 1 took 11m42s there. On `main` at 8755f25 shard 4 took 13m14s
+      and shard 3 took 12m14s, after 7m43s and 7m28s on the last run of PR #59. When the same shard's whole job
       passes 12 minutes on two full runs in a row, ask the user about a fifth shard. Add the runs to
       ADR 0011 in that PR (PR #59 review, perf #1).
       Reasons for the timing: ADR 0011, third amendment, The other items.
@@ -211,6 +209,12 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Boss speech (`feat/boss-speech`)
+
+Merged as #59 (8755f25) on 2026-12-25. Five world bosses and King Karrot say short random lines, and the
+Nutcracker keeps only his shout (`src/game/speech.ts`). The review had 15 findings: 12 fixed, 1 for
+later (the shard times) and 2 rejected: docs/reviews/2026-12-24-feat-boss-speech-fixes.md.
 
 ### Performance and clean-up (`perf/clean-up`)
 
