@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 574f7d3): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 5de0125): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -14,26 +14,21 @@ Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amen
 stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53),
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
 fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59. The guard
-checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and a broken guard blocks
-the call (#61).
-**This phase:** the guard blocks calls it doesn't know, on `fix/guard-unknown-input`.
+checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and it blocks the call when
+it is broken (#61) or doesn't know the call (#62).
+**This phase:** pnpm 11, on `build/pnpm-upgrade`.
 
-## Guard: block unknown input (`fix/guard-unknown-input`)
+## pnpm 11 (`build/pnpm-upgrade`)
 
-From the PR #61 review, sec #6. Design: ADR 0004, amendment on calls the guard doesn't know.
+Why 11 and not 12: ADR 0005, amendment.
 
-- [x] The user approves the design (2026-12-25)
-- [x] The new rows in `.claude/hooks/hooks.test.mjs`, seen to fail on the old guard
-- [x] `.claude/hooks/tool-input.mjs`, then its use in `guard.mjs`, after trying both in a
-      scratchpad copy (`pnpm test:hooks`, and the deliberate breaks each fail a test)
-- [x] The load check and the two new lines in `.claude/rules/claude-hooks.md` (the check exits
-      with 0)
-- [x] The commands to go back to an older Claude Code version, looked up and added to ADR 0004
-- [x] `/review` without performance, privacy and `pen-tester`: 3 medium and 15 low. 17 fixed and 1
-      rejected (user, 2026-12-25): docs/reviews/2026-12-25-fix-guard-unknown-input-fixes.md
-- [x] One real call of each tool (not MultiEdit, which this version doesn't have) and one through
-      Monitor, and `node --version` outside the sandbox is blocked
+- [x] The user approves the version and the plan (2026-12-25)
+- [x] `package.json`, the pen-test image and `verifyDepsBeforeRun`, with the lockfile unchanged
+- [x] The checks and the full journeys in the rebuilt container (251 passed, 9 skipped, at a62dd99)
+- [x] `/review` without `pen-tester`: 2 medium and 11 low. 7 fixed, 2 for later and 4 rejected (user,
+      2026-12-25): docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md
 - [ ] Green CI on the last commit, and the merge
+- [ ] The user checks in the Cloudflare dashboard that the build after the merge succeeded
 
 ## Open items
 
@@ -42,6 +37,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
+- [ ] The pit journey at `tests/e2e/diag.spec.ts:150` failed once in the container: the hero moved right to the
+      totem, and the test waited on a paused game. Own PR after #63 (approved by the user, 2026-12-25), with the
+      scope in docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md (PR #63 review, tests #1).
 - [ ] Journeys for the two drop calls in GameScene: with `Math.random` fixed at 0.5, a solved puzzle
       leaves a common power-up at the totem and a beaten enemy leaves nothing (PR #58 review,
       tests #5).
@@ -89,8 +87,12 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 - [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag, before the next pen
       test that follows a Playwright bump. `pnpm check:docker` already accepts a digest suffix
       (PR #33 review, security #3).
-- [ ] Upgrade pnpm from 10.28 to the current major in its own PR, with CI checking the
-      lockfile.
+- [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
+      install works in the agents' sandbox (ADR 0005, amendment).
+- [ ] Find out where Cloudflare gets wrangler. The deploy command is `npx wrangler deploy`, and the repo pins
+      no version. The user looks in the log of the build after #63 for the wrangler version and whether npx
+      downloaded it. If it did, plan a PR that pins wrangler as a dev dependency. That adds a package, so it
+      needs the user's yes, and maybe an `allowBuilds` entry (PR #63 review, sec #1).
 - [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked
@@ -209,11 +211,17 @@ repeat CI, `/review` and `/spec-sync`.
 
 ## Finished phases
 
+### Guard: block unknown input (`fix/guard-unknown-input`)
+
+Merged as #62 (5de0125) on 2026-12-25. The guard blocks a call whose tool or fields it doesn't know
+(ADR 0004, amendment on calls the guard doesn't know). The review had 18 findings: 17 fixed and 1
+rejected: docs/reviews/2026-12-25-fix-guard-unknown-input-fixes.md.
+
 ### Guard: block when it breaks (`fix/guard-crash`)
 
 Merged as #61 (574f7d3) on 2026-12-25. A guard that crashes, can't start or runs out of time blocks the
 call, and the message says how the user repairs it (ADR 0004, amendment on a broken guard). The user tried
-it for real with Claude Code 2.1.358. The review had 21 findings: 20 fixed and 1 for later (this phase):
+it for real with Claude Code 2.1.358. The review had 21 findings: 20 fixed and 1 for later (done in #62):
 docs/reviews/2026-12-25-fix-guard-crash-fixes.md.
 
 ### Guard: hosts and pushes (`fix/guard-hosts-and-force-push`)
