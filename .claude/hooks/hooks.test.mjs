@@ -23,6 +23,7 @@ import * as prettier from 'prettier';
 import { readPipelines } from './outside-sandbox.mjs';
 import { isScratchFolder } from './scratch-path.mjs';
 import { MAX_CHARS, summarise } from './session-start.mjs';
+import { CHECKED_FIELDS } from './tool-input.mjs';
 import { TAIL_LINES, trimmedCommand } from './trim-output.mjs';
 
 const hooksDir = dirname(fileURLToPath(import.meta.url));
@@ -991,6 +992,135 @@ test('a working guard answers without the message for a broken one', () => {
   assert.deepEqual(answer(allowedResult), { status: 0, stdout: '', stderr: '' });
   assertBlocked(blockedResult, REASON.forcePush);
   assert.deepEqual(answer(blockedResult), answer(alone));
+});
+
+const call = (tool, input) => ({ tool_name: tool, tool_input: input });
+const path = '/repo/a.md';
+// Calls that don't have what the guard checks, and what the message has to name.
+const unknownCalls = {
+  'nothing at all': ['', 'no tool call'],
+  'only spaces': ['  \n', 'no tool call'],
+  null: ['null', 'no tool call'],
+  'a list': [[], 'no tool call'],
+  'an empty object': [{}, 'no tool name'],
+  'no tool name': [{ tool_input: { command: 'ls' } }, 'no tool name'],
+  'an unknown tool': [call('Shell', { command: 'ls' }), 'unknown tool "Shell"'],
+  'a tool named like a built-in property': [call('constructor', {}), 'unknown tool "constructor"'],
+  'Bash without fields': [{ tool_name: 'Bash' }, 'Bash has no text in "command"'],
+  'Bash with null for its fields': [call('Bash', null), 'Bash has no text in "command"'],
+  'Bash with another name for the command': [
+    call('Bash', { cmd: 'ls', description: 'x' }),
+    'Bash has no text in "command", fields received: cmd, description',
+  ],
+  'Bash with a list for a command': [call('Bash', { command: ['ls'] }), '"command"'],
+  'Bash with an empty command': [call('Bash', { command: '' }), '"command"'],
+  'Bash with only spaces for a command': [call('Bash', { command: ' \n' }), '"command"'],
+  'Read with another name for the path': [
+    call('Read', { path: '/repo/.env' }),
+    'Read has no text in "file_path"',
+  ],
+  'Read with a number for a path': [call('Read', { file_path: 5 }), '"file_path"'],
+  'Read with an empty path': [call('Read', { file_path: '' }), '"file_path"'],
+  'Write without a path': [call('Write', { content: 'x' }), '"file_path"'],
+  'Write without content': [call('Write', { file_path: path }), '"content"'],
+  'Write with a list for its content': [
+    call('Write', { file_path: path, content: ['x'] }),
+    '"content"',
+  ],
+  'Edit without a path': [call('Edit', { new_string: 'x' }), '"file_path"'],
+  'Edit without the new text': [
+    call('Edit', { file_path: path, old_string: 'x' }),
+    'Edit has no text in "new_string"',
+  ],
+  'MultiEdit without a path': [
+    call('MultiEdit', { edits: [{ new_string: 'x' }] }),
+    'MultiEdit has no text in "file_path"',
+  ],
+  'MultiEdit with another name for the edits': [
+    call('MultiEdit', { file_path: path, changes: [{ new_string: 'x' }] }),
+    '"new_string" of every edit',
+  ],
+  'MultiEdit without an edit': [
+    call('MultiEdit', { file_path: path, edits: [] }),
+    '"new_string" of every edit',
+  ],
+  'MultiEdit with one edit that has no new text': [
+    call('MultiEdit', { file_path: path, edits: [{ new_string: 'x' }, { new: 'y' }] }),
+    '"new_string" of every edit',
+  ],
+  'MultiEdit with null for an edit': [
+    call('MultiEdit', { file_path: path, edits: [null] }),
+    '"new_string" of every edit',
+  ],
+};
+for (const [name, [input, problem]] of Object.entries(unknownCalls)) {
+  test(`guard blocks a call it doesn't know: ${name}`, () => {
+    const { status, stderr } = runGuardEntry(
+      typeof input === 'string' ? input : JSON.stringify(input),
+    );
+
+    assert.equal(status, 2, stderr);
+    assert.match(stderr, /the guard doesn't know this kind of call/);
+    assert.ok(stderr.includes(problem), stderr);
+    assert.match(stderr, /Agent: stop, do not work around it/);
+    assert.ok(!stderr.includes(BROKEN), stderr);
+  });
+}
+
+for (const [name, input] of Object.entries({
+  'Bash with every other field': call('Bash', {
+    command: 'ls',
+    description: 'x',
+    timeout: 5,
+    run_in_background: false,
+    allowed_domains: ['example.test'],
+    dangerouslyDisableSandbox: false,
+    something_new: { a: 1 },
+  }),
+  'Read with every other field': call('Read', {
+    file_path: path,
+    offset: 1,
+    limit: 2,
+    allow_large: true,
+  }),
+  'Write with empty content': call('Write', { file_path: path, content: '' }),
+  'Edit that deletes text': call('Edit', {
+    file_path: path,
+    old_string: 'x',
+    new_string: '',
+    replace_all: true,
+  }),
+  'Edit without the old text': call('Edit', { file_path: path, new_string: 'x' }),
+  'MultiEdit that deletes text': call('MultiEdit', {
+    file_path: path,
+    edits: [{ new_string: '' }, { new_string: 'x', something_new: 1 }],
+  }),
+})) {
+  test(`guard allows a call with other fields or empty text: ${name}`, () => {
+    const { status, stderr } = runHook('guard.mjs', input);
+
+    assert.equal(status, 0, stderr);
+  });
+}
+
+test('the settings start the guard for the same tools as its table of fields', () => {
+  assert.deepEqual(guardEntries[0].matcher.split('|').sort(), [...CHECKED_FIELDS.keys()].sort());
+});
+
+test('the message for an unknown call names fields but shows no value and stays short', () => {
+  const fields = Object.fromEntries(
+    Array.from({ length: 30 }, (_, i) => [`field${i}\n${'x'.repeat(200)}`, 'marker-value']),
+  );
+  const { stderr } = runHook('guard.mjs', call('Bash', fields));
+  const tool = runHook('guard.mjs', call(`T\n${'y'.repeat(5000)}`, {}));
+
+  assert.match(stderr, /field0/);
+  assert.match(stderr, /field9/);
+  assert.doesNotMatch(stderr, /field10|marker-value/);
+  assert.equal(stderr.trim().split('\n').length, 1);
+  assert.ok(stderr.length < 1500, `${stderr.length} characters`);
+  assert.equal(tool.stderr.trim().split('\n').length, 1);
+  assert.ok(tool.stderr.length < 1000, `${tool.stderr.length} characters`);
 });
 
 for (const [name, input, reason] of blocked) {

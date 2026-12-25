@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 25a217b): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 574f7d3): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -14,24 +14,24 @@ Claude hooks that work in zsh (#50), reviews that fit the change (ADR 0004, amen
 stricter guard with a short list for what leaves the sandbox (ADR 0004, second amendment, #53),
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
 fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59. The guard
-checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60).
-**This phase:** a broken guard must block, on `fix/guard-crash`.
+checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and a broken guard blocks
+the call (#61).
+**This phase:** the guard blocks calls it doesn't know, on `fix/guard-unknown-input`.
 
-## Guard: block when it breaks (`fix/guard-crash`)
+## Guard: block unknown input (`fix/guard-unknown-input`)
 
-From the PR #60 review, sec #11. Design: ADR 0004, amendment on a broken guard.
+From the PR #61 review, sec #6. Design: ADR 0004, amendment on calls the guard doesn't know.
 
-- [x] The user approves the design and the exact lines for `.claude/settings.json`
-- [x] `.claude/rules/claude-hooks.md`, and the comment on the time limit in `guard.mjs`
-      (`pnpm test:hooks`)
-- [x] The tests in `hooks.test.mjs`, seen to fail on the old settings line
-- [x] The guard's entry in `.claude/settings.json`, last, after trying the line on a scratchpad
-      copy (`pnpm test:hooks` passes)
-- [x] `/review` without performance, privacy and `pen-tester`: 4 medium and 17 low. 20 fixed, 1 for later
-      (Guard, below) (user, 2026-12-25)
-- [x] The user tried it once for real (ADR 0004, How this is tested), on 2026-12-25 with Claude Code 2.1.358.
-      Step 1: blocked after the timeout. Step 2: blocked with the message, and working again after the
-      repair. Hooks don't run for `!`
+- [x] The user approves the design (2026-12-25)
+- [x] The new rows in `.claude/hooks/hooks.test.mjs`, seen to fail on the old guard
+- [x] `.claude/hooks/tool-input.mjs`, then its use in `guard.mjs`, after trying both in a
+      scratchpad copy (`pnpm test:hooks`, and the deliberate breaks each fail a test)
+- [x] The load check and the two new lines in `.claude/rules/claude-hooks.md` (the check exits
+      with 0)
+- [x] The commands to go back to an older Claude Code version, looked up and added to ADR 0004
+- [ ] `/review` without performance and privacy. Ask the user about `pen-tester`
+- [x] One real call of each tool (not MultiEdit, which this version doesn't have) and one through
+      Monitor, and `node --version` outside the sandbox is blocked
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -68,11 +68,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       review).
 - [ ] A journey that reaches GAME OVER through real damage, for example a pit level (PR #8
       re-review).
-
-### Guard
-
-- [ ] Block empty or unknown input in `guard.mjs`, which passes today. The load check in
-      `.claude/rules/claude-hooks.md` uses `{}` and has to change with it (PR #61 review, sec #6).
 
 ### CI and build
 
@@ -213,11 +208,18 @@ repeat CI, `/review` and `/spec-sync`.
 
 ## Finished phases
 
+### Guard: block when it breaks (`fix/guard-crash`)
+
+Merged as #61 (574f7d3) on 2026-12-25. A guard that crashes, can't start or runs out of time blocks the
+call, and the message says how the user repairs it (ADR 0004, amendment on a broken guard). The user tried
+it for real with Claude Code 2.1.358. The review had 21 findings: 20 fixed and 1 for later (this phase):
+docs/reviews/2026-12-25-fix-guard-crash-fixes.md.
+
 ### Guard: hosts and pushes (`fix/guard-hosts-and-force-push`)
 
 Merged as #60 (25a217b) on 2026-12-25. Security tools may aim only at the local build, with or without
 `https://`, and the usual force pushes and remote branch deletes are blocked. ADR 0004 lists what still
-gets past. The first review had 46 findings: 44 fixed, 1 for later (this phase) and 1 rejected. Two more
+gets past. The first review had 46 findings: 44 fixed, 1 for later (done in #61) and 1 rejected. Two more
 looks had 36: 35 fixed or written down in the ADR, and 1 left as it is.
 
 ### Boss speech (`feat/boss-speech`)

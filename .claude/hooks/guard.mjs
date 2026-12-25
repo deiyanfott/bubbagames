@@ -19,8 +19,17 @@ import {
   simpleCommands,
   takesText,
 } from './shell-words.mjs';
+import { unknownCall } from './tool-input.mjs';
 
-const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
+const input = JSON.parse(readFileSync(0, 'utf8').trim() || 'null');
+const problem = unknownCall(input);
+if (problem)
+  block(
+    `the guard doesn't know this kind of call (${problem}), so it can't check it. The guard itself works, ` +
+      "and stashing the hooks won't help. Claude Code has probably changed what it sends. Agent: stop, do " +
+      'not work around it, and give the user this message. User: ask the agent to try once more. If it is ' +
+      'blocked again, see "When Claude Code changes a call" in docs/decisions/0004-agent-workflow.md.',
+  );
 const tool = input.tool_name ?? '';
 const ti = input.tool_input ?? {};
 const projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
