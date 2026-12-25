@@ -482,6 +482,8 @@ const blockedTargets = [
   'hydra -l a -P words.txt ssh://intranet',
   'hydra -l a -P words.txt example.com:$PORT ssh',
   'hydra -l a -P words.txt 192.0.2.$i ssh',
+  'hydra -l a -P words.txt intranet:$PORT ssh',
+  'hydra -l a -P words.txt [2001:db8::1]:$PORT ssh',
   'dirb 192.0.2.{1..9}',
   'nmap -6 2001:db8::1',
   'nikto -h [2001:db8::1]:80',
@@ -609,6 +611,8 @@ const blockedBefore = [
   ['nmap 0xC0.0x0.0x2.0x1', REASON.attackTarget],
   ['nmap 192.0.513', REASON.attackTarget],
   ['curl http://[::1]@example.com', REASON.host],
+  ["curl http://[::1]'@example.com'", REASON.host],
+  ['curl "http://[::1]&@example.com"', REASON.host],
 ];
 
 for (const [command, reason] of blockedBefore) {
@@ -728,6 +732,9 @@ const allowedTargetsAndPushes = [
   'nikto -h me@localhost:4173',
   'nikto -h http://localhost/0',
   'curl http://[::1]:4173',
+  'curl "http://[::1]:4173/x" -o ./x',
+  "curl 'http://[::1]'",
+  'git -C',
   // Usual results and word lists.
   ...'txt lst csv json xml html yaml yml conf cfg log out js mjs ts nse nmap gnmap'
     .split(' ')
@@ -800,6 +807,8 @@ test('guard answers quickly to long lists of targets and pushes', () => {
     fill('', 'nmap a '),
     fill('', 'git push '),
     fill('', 'nikto $(a) 2>&1 '),
+    // The comment makes the guard read each line again.
+    `${fill('', 'git -C ')}$(a)\n# x`,
     `${fill('echo "', 'nmap x ')}"`,
     fill('echo ', '"nmap x" '),
     // Each word is a list of 128, just under the limit.

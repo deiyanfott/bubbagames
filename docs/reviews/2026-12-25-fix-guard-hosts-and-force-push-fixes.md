@@ -356,3 +356,14 @@ and the report too). Then give the 29 commands of the report to the old and the 
 
 CI is green on the last commit. Then one short round with `security-reviewer` on the changes since ba5f22e,
 because two of its findings were high.
+
+## After the second look
+
+The user approved all four on 2026-12-25.
+
+| Finding | Severity | Decision | What changed |
+| --- | --- | --- | --- |
+| #1 | low | FIX NOW | A bracket counts as the host only when the address surely ends there. Both commands are in `blockedBefore` |
+| #2 | low | FIX NOW | The place of the git command is worked out once, from right to left. The chain takes 0.1 s and is in the speed test |
+| #3 | low | FIX NOW | A partly written port counts after a name without a dot and after a bracket |
+| #4 | low | FIX NOW | The ADR says what is true now. The older `localhost` form of #1 is in its Limits |

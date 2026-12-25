@@ -180,3 +180,44 @@ Test rows go in `.claude/hooks/hooks.test.mjs`. "Targets" is `security-targets.m
 ### Notes for architect
 
 Do #1 to #9 first. They are almost all single rows in the existing tables, and each covers a spelling that could stop being blocked without anyone noticing. Then time #10, and check `--attr-source` in #6, which may be a real gap in the guard and not only in its tests.
+
+## Second look: security
+
+`security-reviewer` on 063ea7a, after the fixes. The main session confirmed #1 to #3 with text only. The chain
+of #2 took 1.9 s.
+
+### Verdict: CONCERNS
+
+There are no critical, high or medium findings. The four low ones needn't stop the merge, but #1 breaks the ADR's own "nothing `main` blocks may pass" rule and is a small fix. I only read the code and ran nothing, so #1 and #3 need a test row and #2 needs timing. Paths are relative to the repo.
+
+### Findings
+
+| # | Severity (critical/high/medium/low) | File:line | Issue | Why it matters |
+| --- | --- | --- | --- | --- |
+| 1 | low | `.claude/hooks/guard.mjs:130-136` | **New in this PR. Doesn't stop the merge.** `curl http://[::1]'@example.com'` and `curl "http://[::1]&@example.com"` pass. The first loop reads `[::1]`, which is local. The second loop looks for `@`, but its character class stops at quotes, `&`, `;`, `(` and similar, so it never reaches `example.com`. `main` read the host as `[` and blocked both. | This is a 22nd case outside the two groups the ADR names. It is contrived, and `curl example.com` passes anyway (Limits). Security tools are covered, because `readTarget` works on the unquoted word. The same trick with `localhost` in place of `[::1]` is older. Possible fix: accept the bracket only when an optional numeric port and then `/`, `?`, `#`, whitespace, the end, or a closing quote followed by whitespace or the end comes next. Otherwise read `[` as `main` did. Add both commands to `blockedBefore`. |
+| 2 | low | `.claude/hooks/guard.mjs:182-186, 211-213` | **New since the first review. Doesn't stop the merge.** `harmfulPush` calls `gitCommandIndex` for every `git` word, and `-C` skips its value. In `git -C git -C git -C ...` each `git` walks the rest of the chain, so the work grows with the square of the length. | At 50,000 characters that is about 7,000 `git` words and 25 million steps for each reading. `allCommands` can give up to four readings of the same text (whole, by line, and each with substitutions replaced). My estimate, not measured, is one to several seconds, so it may pass the 2 s test limit and contradict the comment at lines 33-34. `.claude/settings.json:73-82` sets no timeout for this hook, so the default applies. I didn't look that up, but a few seconds should not reach it. Possible fix: work out the command index once from right to left. Add this input to the speed test. |
+| 3 | low | `docs/decisions/0004-agent-workflow.md:211-217`, `.claude/hooks/security-targets.mjs:61-62, 80` | **The ADR text is new, the gap is older. Doesn't stop the merge.** The ADR says "A port can be anything, such as `$PORT`". That holds only for IPv4 addresses, names with a dot, and words with a scheme. `hydra -l a -P words.txt intranet:$PORT ssh` and `hydra -l a -P words.txt [2001:db8::1]:$PORT ssh` pass, because `named` and `bracket` accept only digits as a port. | The table lists "a name with a port" and IPv6 in brackets as caught, and Limits doesn't mention these. Narrow the sentence and add both to Limits, or widen the two patterns. |
+| 4 | low | `docs/decisions/0004-agent-workflow.md:160-166, 246-247` | **New. Doesn't stop the merge.** Because of #1, two statements claim too much: that only two groups pass on purpose, and that `hostsIn` "also reads the host after the last `@`". | Fixing #1 makes the first true. The second still needs "unless the user name holds a quote or a shell character", because of the older `localhost` form. |
+
+**Answers to the five questions**
+
+1. **Earlier high and medium findings:** all are fixed or listed in Limits as approved.
+   - Code #1 to #5 and sec #1 to #4 are handled in the code.
+   - What is left of sec #3 (`git bisect run nikto`) is in Limits.
+   - The medium test gaps (tests #1 to #10) have rows.
+2. **Blocked by `main`, allowed here:** I found only #1.
+   - **Restored patterns:** both are identical to `main`'s and run on the same text. The scan pattern's trigger is now wider.
+   - **Live site rule:** it covers everything `main`'s did, and more.
+   - **`takesMessage`:** it newly exempts only message text after the five named options. Substitutions in a message are still checked.
+3. **New holes from the fixes:** I found no new bypass.
+   - **`runsSubstitution`:** it reads quotes and escapes in the same order as `simpleCommands`. Hard-to-read commands keep the stricter test.
+   - **Shell keywords:** skipping them exempts only a real text program that follows.
+   - **Redirect number:** dropping it hides no target or option that I could find.
+   - **`withOuterCommandsWhole`:** it is an extra reading, so it can only add blocks.
+   - **`i === start`:** it skips only the first tool word. Later ones are checked.
+4. **Speed:** #2 is the only new slow loop I found. The new regular expressions look linear. `SCAN_TARGET_TEXT` and `FORCE_PUSH_TEXT` can grow with the square of the length, but they cost the same on `main`.
+5. **ADR claims:** only #3 and #4.
+
+### Notes for architect
+
+Fix #1 first, with two `blockedBefore` rows, because the ADR says such cases may not pass. Then time the chain in #2 and correct the wording in #3 and #4. If the user prefers to merge now, list #1 and #3 in Limits.

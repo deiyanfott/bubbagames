@@ -50,6 +50,8 @@ const HOST_SHAPES = [
   /^[^\s.:=]+(\.[^\s.:=]+)*\.\p{L}[\p{L}\d-]*\.?(:.*)?$/u,
   // An address that is only partly written: `192.0.2.$i`, `192.0.2.{1..9}`.
   /^[^\s.:=]*\.[^\s:=${]*[${]/,
+  // A name without a dot, or an address in brackets, whose port is only partly written: `intranet:$PORT`.
+  /^([a-z][\w-]+|\[[\da-f:.]*(%\w+)?\]):\d*[${]/i,
 ];
 
 /** Splits a word such as `ssh://me@example.com:22/x` into the parts that matter here. */

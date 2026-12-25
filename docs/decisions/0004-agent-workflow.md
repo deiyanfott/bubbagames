@@ -151,11 +151,12 @@ Two gaps inside the sandbox:
 | Allow security tools only in the container, no check | The container has no network                              | Changes how the tools may be used, which neither item asks for                  |
 
 **The old patterns stay as a second look.** The first version of this change took out `main`'s two text
-patterns, one for force pushes and one for `nmap` and `masscan`. The PR #60 review found 21 commands that
-`main` blocks and that version let pass. The word checks lose words that the shell keeps, for example after
-`$(...)`. Teaching `simpleCommands` to keep them would touch the secret file and container checks too,
-and an unknown 22nd case would stay open. So both patterns look at the whole text again, next to the word
-checks, and the false alarms they give are accepted.
+patterns, one for force pushes and one for `nmap` and `masscan`. The PR #60 review found 21 commands
+that `main` blocks and that version let pass, and a second look found two more. The word checks lose
+words that the shell keeps, for example after `$(...)`. Teaching `simpleCommands` to keep them would
+touch the secret file and container checks too, and cases that nobody has found would stay open. So both
+patterns look at the whole text again, next to the word checks, and the false alarms they give are
+accepted.
 
 **Rule for later changes.** A change to the guard may not let pass what the guard on `main` blocks, unless
 this ADR names it. Before a pattern is replaced, give the same commands to the old and the new guard. The
@@ -213,9 +214,9 @@ the port and the path are removed. What is left is a target if it is one of thes
 | `localhost`, or a name with a port                    | `localhost`, `intranet:8080` (two letters or more)  |
 | An address partly written                             | `192.0.2.$i`, `192.0.2.{1..9}`                      |
 
-Any word with a scheme is a target, so `hydra ssh://intranet` is caught. A port can be anything, such as
-`$PORT`. Only the first tool name in a command is skipped, because a later one can be part of a target:
-`example.com/nikto`.
+Any word with a scheme is a target, so `hydra ssh://intranet` is caught. A port that is only partly
+written, such as `$PORT`, counts as well. Only the first tool name in a command is skipped, because a
+later one can be part of a target: `example.com/nikto`.
 
 **3. Options that take targets from elsewhere are always blocked,** because the guard would have to
 read the file, which could change before the tool does. This is a small table, since short options mean
@@ -243,8 +244,9 @@ these three (checked 2026-12-25), and blocking them costs nothing here.
 `http://127.0.0.1:4173`, and the guard sees only the `docker run` line, never the script. Two details:
 
 - A bare target with a network size is never local. `localhost/0` means every address there is.
-- `hostsIn` reads the whole bracket of `http://[::1]:4173`, for `curl` as well. It also reads the host after
-  the last `@`, because the part before it is a user name: `http://localhost:1@example.com`.
+- `hostsIn` reads the whole bracket of `http://[::1]:4173`, for `curl` as well. The bracket counts only
+  when the address surely ends there. It also reads the host after the last `@`, because the part before
+  it is a user name: `http://localhost:1@example.com`.
 
 **A file name or a host.** In order:
 
@@ -307,7 +309,7 @@ The first four come from the old patterns, and `main` had them too:
   `git commit -F`.
 - A push followed by `&& rm -f y` on the same line. Use two commands.
 - Any text that quotes `git push --force`, in single quotes too. Write "forced push", or use a file.
-- `xargs grep nikto README.md`, and a local address whose port is a variable (`dirb http://localhost:$PORT`).
+- `xargs grep nikto README.md`, and a local address whose port is a variable (`dirb localhost:$PORT`).
 - An unclear file name after a tool: `nikto -h localhost -o report.md`. Write `./report.md`.
 - A heredoc, or a message built with `$(cat <<EOF ...)`, that quotes such a command. The guard can't tell
   whether that text is run. Write it to a file and use `git commit -F`.
@@ -328,8 +330,9 @@ The guard still misses, inside the sandbox:
 - Substitutions nested deeper than five, and a target or a harmful option that a substitution prints.
 - `gh pr merge --delete-branch` and `gh repo sync --force`. The short list refuses both outside the sandbox.
 - Everything, if `guard.mjs` itself crashes: the command then runs. That is the next guard PR.
-- A tool that isn't on the list, or has another name. `curl example.com` with no scheme also passes, as it
-  does today.
+- A tool that isn't on the list, or has another name. `curl example.com` with no scheme also passes, as
+  it does today. So does an address for `curl` whose user name is `localhost` with a quote or a shell
+  character after it.
 - What a tool contacts by itself, such as updates, or callback servers for `nuclei`.
 - Programs that git starts: `git bisect run nikto -h example.com`, and aliases.
 - A force push through an alias, git config (`remote.origin.mirror`), a variable, `git send-pack` or

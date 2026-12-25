@@ -126,8 +126,12 @@ function loadAllowedHosts() {
 }
 function hostsIn(cmd) {
   const hosts = new Set();
-  // An IPv6 address stands in brackets, as in `http://[::1]:4173`.
-  for (const m of cmd.matchAll(/\b(?:https?|wss?):\/\/(\[[\da-f:.]*\]|[^/\s:'"?#;&|()<>`]+)/gi))
+  // An IPv6 address stands in brackets, as in `http://[::1]:4173`. It counts only when the address surely
+  // ends there. Otherwise the bracket can be a user name with the real host after it, and the host reads as
+  // `[`, which is never allowed.
+  for (const m of cmd.matchAll(
+    /\b(?:https?|wss?):\/\/(\[[\da-f:.]*\](?=(?::\d+)?(?:[/?#\s]|['"]?(?:\s|$)))|[^/\s:'"?#;&|()<>`]+)/gi,
+  ))
     hosts.add(m[1].toLowerCase());
   // The part before `@` is a user name: `http://localhost:1@example.com` goes to example.com.
   for (const m of cmd.matchAll(
@@ -176,20 +180,25 @@ const GIT_MESSAGE_COMMANDS = ['commit', 'tag', 'merge', 'notes', 'stash'];
 const GIT_OPTION_WITH_VALUE = /^(-[cC]|--(git-dir|work-tree|namespace|config-env|attr-source))$/;
 
 /**
- * Where the git command stands, for a `git` at the given place. In `git -C folder push` the folder is
- * not the git command.
+ * For each place in the words, where the git command stands if git's options start there. In
+ * `git -C folder push` the folder is not the git command. It goes from right to left and uses what it has
+ * already found, so that a long chain of `git -C git -C` takes no longer than other words.
  */
-function gitCommandIndex(words, git) {
-  let i = git + 1;
-  while (words[i]?.text.startsWith('-')) i += GIT_OPTION_WITH_VALUE.test(words[i].text) ? 2 : 1;
-  return i;
+function gitCommandIndexes(words) {
+  const indexes = [];
+  for (let i = words.length - 1; i >= 0; i--) {
+    const { text } = words[i];
+    const next = i + (GIT_OPTION_WITH_VALUE.test(text) ? 2 : 1);
+    indexes[i] = text.startsWith('-') ? (indexes[next] ?? words.length) : i;
+  }
+  return indexes;
 }
 
 function takesMessage(words) {
   const program = words[0]?.text;
   if (program === 'gh') return true;
   if (program !== 'git') return false;
-  return GIT_MESSAGE_COMMANDS.includes(words[gitCommandIndex(words, 0)]?.text);
+  return GIT_MESSAGE_COMMANDS.includes(words[gitCommandIndexes(words)[1]]?.text);
 }
 
 // `-o` takes a value, so the letters after it are not options: `-ofast`. Git also takes shorter
@@ -207,13 +216,14 @@ function pushKind(arg) {
 function harmfulPush(cmd) {
   const kinds = allCommands(cmd).flatMap((words) => {
     if (takesText(words) && programOf(words) !== 'git') return [];
+    const indexes = gitCommandIndexes(words);
     // Not the first `git` alone, because it can be a name, as in `sudo -u git git push`.
     const git = words.findIndex(
-      (w, i) => baseName(w.text) === 'git' && words[gitCommandIndex(words, i)]?.text === 'push',
+      (w, i) => baseName(w.text) === 'git' && words[indexes[i + 1]]?.text === 'push',
     );
     if (git === -1) return [];
     return words
-      .slice(gitCommandIndex(words, git) + 1)
+      .slice(indexes[git + 1] + 1)
       .flatMap((w) => expandBraces(w.pattern)?.map(pushKind) ?? 'force'); // Too long to check.
   });
   return ['force', 'delete'].find((kind) => kinds.includes(kind));
