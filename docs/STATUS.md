@@ -23,11 +23,15 @@ it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, am
 From the PR #63 review, tests #1. Scope: docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md.
 
 - [x] The user approves the scope (2026-12-25)
-- [x] Reproduced in the container: with the blue power-up the hero stands on the lava, and a whirlwind from
-      the left pushes it to the totem, where the puzzle pauses the game
-- [x] Both pit journeys remove spawns, enemies and power-ups first, and stop at once if the game is paused
-- [x] The proof runs in the container: a forced whirlwind with blue, slow frames, and 30 repeats of each pass
-- [ ] `/review`
+- [x] The likely cause, tried in the container on the old drop code: with blue set by hand, and a whirlwind
+      placed to its left, the hero reached the totem in 1 of 4 runs, and the puzzle paused the game. How it got
+      blue in the failed run was not reproduced
+- [x] Both pit journeys remove spawns, enemies, power-ups and an active blue first, and stop at once if the
+      game is paused
+- [x] The proof in the container, with a whirlwind already carrying a hero that has blue: all 16 runs pass, and
+      all 12 on slow frames. The hero gets no further than x 1079. Without the clearing it got as far as x 1971
+      in 20 runs (the totem is at x 2400)
+- [x] `/review` with the code, security and test reviewers: 1 medium and 4 low, all fixed (user, 2026-12-25)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items

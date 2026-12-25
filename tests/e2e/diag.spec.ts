@@ -58,9 +58,9 @@ const warnings = (page: Page, name: string) =>
   );
 
 /**
- * Stops the level's own spawns and removes its enemies and power-ups, so the hero can only fall into
- * the pit. With the blue power-up it stands on the lava, and a whirlwind can then push it on to the
- * totem, where the puzzle pauses the game.
+ * Stops the level's own spawns, removes its enemies and power-ups and ends an active blue, so that
+ * nothing keeps the hero from dying in the pit. With blue it stands on the lava, and a whirlwind can then
+ * push it on to the totem, where the puzzle pauses the game. The spawns start again after a respawn.
  */
 async function clearTheLevel(page: Page) {
   await page.evaluate(() => {
@@ -68,6 +68,7 @@ async function clearTheLevel(page: Page) {
     g.nextSpawn = Number.POSITIVE_INFINITY;
     g.enemies.clear(true, true);
     g.pickups.clear(true, true);
+    g.powers.blue = 0;
   });
 }
 
