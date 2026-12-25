@@ -152,7 +152,7 @@ Two gaps inside the sandbox:
 
 **The old patterns stay as a second look.** The first version of this change took out `main`'s two text
 patterns, one for force pushes and one for `nmap` and `masscan`. The PR #60 review found 21 commands
-that `main` blocks and that version let pass, and a second look found two more. The word checks lose
+that `main` blocks and that version let pass, and two later looks found three more. The word checks lose
 words that the shell keeps, for example after `$(...)`. Teaching `simpleCommands` to keep them would
 touch the secret file and container checks too, and cases that nobody has found would stay open. So both
 patterns look at the whole text again, next to the word checks, and the false alarms they give are
@@ -269,11 +269,11 @@ variable."
 
 ### Rule 2: pushes that overwrite or delete
 
-In each simple command that `grep`, `rg` or `gh` doesn't start, find the first `git` (any folder, any
-case) whose git command is `push`, so `sudo -u git git push` counts. Global options before it are
-skipped, with their value for `-C`, `-c`, `--git-dir`, `--work-tree`, `--namespace`, `--config-env` and
-`--attr-source`. `takesMessage` uses the same helper. The push is blocked if any later word, with brace
-lists written out, is one of these:
+In each simple command that no text program other than `git` starts (`grep`, `egrep`, `fgrep`, `rg` or
+`gh`), find the first `git` (any folder, any case) whose git command is `push`, so
+`sudo -u git git push` counts. Global options before it are skipped, with their value for `-C`, `-c`,
+`--git-dir`, `--work-tree`, `--namespace`, `--config-env` and `--attr-source`. `takesMessage` uses the
+same helper. The push is blocked if any later word, with brace lists written out, is one of these:
 
 | Spelling                                                              | Test on the word                          |
 | --------------------------------------------------------------------- | ----------------------------------------- |
@@ -296,10 +296,10 @@ The old pattern stays as a second look at the whole text.
 write a target, the pushes, and what must stay allowed. The rows only pass text to the hook, so no tool
 runs and no host is contacted. **`example.test` can't stand for a third party**, because the guard
 counts every `*.test` name as local. `pnpm test:coverage` doesn't count the hooks, so over 100
-deliberate breaks were made in copies while this was built. About a dozen went unnoticed at first. One
-was in code that another rule covered, so that code was removed. The others led to new tests. The older
-breaks were not all repeated on the final version. The tests of `main` were also run on the new guard.
-It blocked everything that they expect to be blocked.
+deliberate breaks were made in copies while this was built. At least a dozen went unnoticed when tried,
+and the reviews named more by reading. One was in code that another rule covered, so that code was
+removed. The others led to new tests. The older breaks were not all repeated on the final version. The
+tests of `main` were also run on the new guard. It blocked everything that they expect to be blocked.
 
 ### False alarms that remain
 
@@ -313,6 +313,9 @@ The first four come from the old patterns, and `main` had them too:
 - `xargs grep nikto README.md`, and a local address whose port is a variable (`dirb localhost:$PORT`).
 - Help with its output sent to a file: `nmap -h 2>/dev/null`. The file reads as the value of `-h`. Leave
   the redirect out.
+- Some word lists: `ffuf -w words.txt:FUZZ`, `-w a.txt,b.txt` and `wfuzz -z file,words.txt`. Write `./`
+  before each file name, as in `./words.txt:FUZZ`.
+- A header with a variable and no space: `ffuf -H Authorization:$TOKEN`. Write `-H "Authorization: $TOKEN"`.
 - An unclear file name after a tool: `nikto -h localhost -o report.md`. Write `./report.md`.
 - A heredoc, or a message built with `$(cat <<EOF ...)`, that quotes such a command. The guard can't tell
   whether that text is run. Write it to a file and use `git commit -F`.
@@ -335,8 +338,8 @@ The guard still misses, inside the sandbox:
 - `gh pr merge --delete-branch` and `gh repo sync --force`. The short list refuses both outside the sandbox.
 - Everything, if `guard.mjs` itself crashes: the command then runs. That is the next guard PR.
 - A tool that isn't on the list, or has another name. `curl example.com` with no scheme also passes, as
-  it does today. So does an address for `curl` whose user name is `localhost` with a quote or a shell
-  character after it.
+  it does today. So does an address for `curl` whose user name is `localhost` with a space, a quote or a
+  shell character after it.
 - What a tool contacts by itself, such as updates, or callback servers for `nuclei`.
 - Programs that git starts: `git bisect run nikto -h example.com`, and aliases.
 - A force push through an alias, git config (`remote.origin.mirror`), a variable, `git send-pack` or

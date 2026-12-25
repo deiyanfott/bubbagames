@@ -475,6 +475,11 @@ const blockedTargets = [
   'dirb 192.0.1-2,5.1',
   'dirb 192.0.2.*',
   'dirb fe80::1%en0',
+  'dirb 2001:DB8::1',
+  // These have an ending of a usual file name in the path or in the middle.
+  'dirb example.com/index.html',
+  'dirb www.logs.example.com',
+  "sqlmap -u 'example.com?x=@localhost'",
   'dirb \u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444',
   'dirb example.xn--p1ai',
   'hydra ssh://example.com/nikto',
@@ -549,6 +554,8 @@ const blockedTargets = [
   'ffuf -request=req.txt',
   'sqlmap -rreq.txt',
   'hydra -l a -P words.txt -VM hosts.txt ssh',
+  // Every letter that may stand before `M`, apart from `v` and `V`.
+  'hydra -l a -P words.txt -dfFuSIO46M hosts.txt ssh',
   // Two tool names in one command, and the second one has the option.
   'sudo -u hydra nuclei -l hosts.txt',
   // A name that could be a file or a host.
@@ -559,6 +566,7 @@ const blockedTargets = [
   'nikto 2>&1 -h example.com',
   'nikto &>out.txt -h example.com',
   'nikto >|out.txt -h example.com',
+  'nikto <&3 -h example.com',
   'nikto $(echo -Tuning 1) -h example.com',
   'nikto $(echo $(id)) -h example.com',
   // Five substitutions, one inside the other, are the most that the guard follows.
@@ -573,7 +581,7 @@ const blockedTargets = [
   'git commit -m "`nikto -h example.com`"',
   `git commit -m "it's $(nikto -h example.com) isn't"`,
   // The quotes in the first part are easy to misread, and the substitution still runs.
-  'git commit -m "\\${x#\'"\'}$(nikto -h example.com)" #\'',
+  'git commit -m "${x#\'"\'}$(nikto -h example.com)" #\'',
   'xargs nikto -h example.com',
   "git -c alias.x='!nikto -h https://example.com' x",
   'python3 sqlmap.py -u example.com',
@@ -634,7 +642,9 @@ const blockedBefore = [
   ['nmap 0xC0.0x0.0x2.0x1', REASON.attackTarget],
   ['nmap 192.0.513', REASON.attackTarget],
   ['masscan 192.0.513', REASON.attackTarget],
-  ['curl http://localhost.example.com', REASON.host],
+  ['wget "http://[::1] @example.com"', REASON.host],
+  ['wget "http://[::1]:80 @example.com"', REASON.host],
+  [`wget "http://[::1]' @example.com"`, REASON.host],
   ['curl http://[::1]@example.com', REASON.host],
   ["curl http://[::1]'@example.com'", REASON.host],
   ['curl "http://[::1]&@example.com"', REASON.host],
@@ -659,7 +669,11 @@ for (const [command, reason] of [
   });
 }
 
-for (const command of ['curl http://localhost:1@example.com', 'curl http://[2001:db8::1]/']) {
+for (const command of [
+  'curl http://localhost:1@example.com',
+  'curl http://localhost.example.com',
+  'curl http://[2001:db8::1]/',
+]) {
   test(`guard blocks a host that is not on the list: ${command}`, () => {
     assertBlocked(runHook('guard.mjs', bash(command)), REASON.host);
   });
@@ -705,6 +719,7 @@ const blockedPushes = [
       'git add . && git push -uf origin x',
       'bash -c "git push origin +main"',
       "git status # don't\ngit push origin +x",
+      "git status # don't\ngit -C $(pwd) push origin +x",
       'sudo -u git git -C . push origin +x',
       'git submodule foreach git push origin +x',
       'git --attr-source HEAD push -f',
@@ -764,6 +779,9 @@ const allowedTargetsAndPushes = [
   'curl "http://[::1]:4173/x" -o ./x',
   "curl 'http://[::1]'",
   'git -C',
+  'curl http://[::1]:4173 -o ./x',
+  'sqlmap -u "http://localhost:4173?id=1" --level=5 --risk=3',
+  'nikto -h 0.0.0.0:4173',
   // Usual results and word lists.
   ...'txt lst csv json xml html yaml yml conf cfg log out js mjs ts nse nmap gnmap'
     .split(' ')
@@ -793,6 +811,12 @@ const readingAboutTools = [
   'if grep -q nikto README.md; then echo x; fi',
   '! grep nikto README.md',
   'for f in a; do grep nikto README.md; done',
+  'if true; then grep nikto README.md; elif grep nikto README.md; then true; fi',
+  'if false; then true; else grep nikto README.md; fi',
+  'while grep -q nikto README.md; do sleep 1; done',
+  'until grep -q nikto README.md; do sleep 1; done',
+  'time grep nikto README.md',
+  '{ grep nikto README.md; }',
   'grep -e git push +x',
   'node --test --test-name-pattern nikto .claude/hooks/hooks.test.mjs',
   "git commit -m 'docs: say why `nikto -h example.com` is blocked'",

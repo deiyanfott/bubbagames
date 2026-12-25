@@ -128,9 +128,9 @@ function hostsIn(cmd) {
   const hosts = new Set();
   // An IPv6 address stands in brackets, as in `http://[::1]:4173`. It counts only when the address surely
   // ends there. Otherwise the bracket can be a user name with the real host after it, and the host reads as
-  // `[`, which is never allowed.
+  // `[`, which is never allowed. A space alone doesn't end it, as in `"http://[::1] @example.com"`.
   for (const m of cmd.matchAll(
-    /\b(?:https?|wss?):\/\/(\[[\da-f:.]*\](?=(?::\d+)?(?:[/?#\s]|['"]?(?:\s|$)))|[^/\s:'"?#;&|()<>`]+)/gi,
+    /\b(?:https?|wss?):\/\/(\[[\da-f:.]*\](?=(?::\d+)?(?:[/?#]|['"]?(?:\s|$)(?![^/?#]*@)))|[^/\s:'"?#;&|()<>`]+)/gi,
   ))
     hosts.add(m[1].toLowerCase());
   // The part before `@` is a user name: `http://localhost:1@example.com` goes to example.com.

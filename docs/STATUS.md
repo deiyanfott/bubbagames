@@ -26,6 +26,8 @@ fourth amendment, #55). Random speech for the other bosses and King Karrot shipp
       later, 1 rejected. `main`'s two old patterns stay, with their four false alarms (user, 2026-12-25)
 - [x] A second look by the same three reviewers: 6 medium and 17 low. 22 fixed or written down in the ADR,
       1 left as it is (code #5, tidying) (user, 2026-12-25)
+- [x] A third look by the same three: 2 medium and 11 low, all fixed or written down in the ADR. No fourth
+      look (user, 2026-12-25)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items

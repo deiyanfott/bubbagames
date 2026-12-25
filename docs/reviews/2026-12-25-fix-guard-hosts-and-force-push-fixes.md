@@ -1,7 +1,7 @@
 # Fix list: bare hosts and harmful pushes (2026-12-25)
 
 Triage of docs/reviews/2026-12-25-fix-guard-hosts-and-force-push.md (`fix/guard-hosts-and-force-push`,
-PR #60, at ba5f22e). **Proposal. Nothing is fixed until the user approves.**
+PR #60, at ba5f22e). **The user approved S1 to S5 on 2026-12-25.** The later looks are at the end.
 
 There are 46 findings (3 high, 16 medium, 27 low): 44 FIX NOW, 1 FIX LATER and 1 REJECT. Many are duplicates or single test rows. The fixes are five steps, S1 to S5. The claims were checked by
 reading the code and the measured list in the report. The architect ran nothing.
@@ -89,6 +89,8 @@ guard also checks Edit and Write, so a typing error in it would then block the e
 needs a design and its own tests. Recommended as the next guard PR.
 
 ## Questions for the user
+
+The user said yes to all three on 2026-12-25.
 
 1. **Are steps S1 to S5 approved?** Recommended: yes.
 2. **May the four old false alarms stay?** Recommended: yes. Each has an easy other way to write it, and
@@ -382,3 +384,19 @@ behaviour doesn't change.
 | Tests #7 to #12 | low      | FIX NOW  | New rows. Each was tried with its break in a copy                       |
 | Tests #13       | low      | FIX NOW  | The ADR says what was tried, what was missed and what wasn't repeated   |
 | Tests #14       | low      | FIX NOW  | A slow input is named with its time, and the comment has the right time |
+
+## After the third look
+
+The three reviewers looked at 2d2d3f9. The user approved these on 2026-12-25, without a fourth look.
+
+| Finding           | Severity | Decision | What changed                                                                                              |
+| ----------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| Sec #1            | low      | FIX NOW  | A bracket followed by a space and a later `@` no longer counts as the host. Three rows in `blockedBefore` |
+| Sec #2, code #1   | low      | FIX NOW  | Listed in the ADR as false alarms that remain                                                             |
+| Code #2, #5       | low      | FIX NOW  | The row for `localhost.example.com` stands with the other hosts                                           |
+| Code #3, tests #5 | low      | FIX NOW  | The ADR says "at least a dozen", and that the reviews named more                                          |
+| Code #4           | low      | FIX NOW  | This file says what the user approved                                                                     |
+| Code #6           | low      | FIX NOW  | The ADR names every text program                                                                          |
+| Tests #1, #2      | medium   | FIX NOW  | Three new rows, each tried with its break in a copy                                                       |
+| Tests #3          | low      | FIX NOW  | The row has no backslash before `${x`                                                                     |
+| Tests #4          | low      | FIX NOW  | New rows, each tried with its break in a copy                                                             |
