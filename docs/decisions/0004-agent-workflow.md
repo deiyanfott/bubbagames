@@ -295,7 +295,7 @@ The old pattern stays as a second look at the whole text.
 `hooks.test.mjs` has the rows: every tool against a third party and against the live site, the ways to
 write a target, the pushes, and what must stay allowed. The rows only pass text to the hook, so no tool
 runs and no host is contacted. **`example.test` can't stand for a third party**, because the guard
-counts every `*.test` name as local. `pnpm test:coverage` doesn't count the hooks, so 77 deliberate
+counts every `*.test` name as local. `pnpm test:coverage` doesn't count the hooks, so 83 deliberate
 breaks, one or more for each rule and for most entries of the lists, were made in copies instead. Each
 made a test fail. The tests of `main` were also run on the new guard. It blocked everything that they
 expect to be blocked.

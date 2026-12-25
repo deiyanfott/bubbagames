@@ -807,8 +807,6 @@ test('guard answers quickly to long lists of targets and pushes', () => {
     fill('', 'nmap a '),
     fill('', 'git push '),
     fill('', 'nikto $(a) 2>&1 '),
-    // The comment makes the guard read each line again.
-    `${fill('', 'git -C ')}$(a)\n# x`,
     `${fill('echo "', 'nmap x ')}"`,
     fill('echo ', '"nmap x" '),
     // Each word is a list of 128, just under the limit.
@@ -821,6 +819,20 @@ test('guard answers quickly to long lists of targets and pushes', () => {
     assert.ok(performance.now() - start < maxMs, command.slice(0, 20));
     assert.equal(result.status, 0, `${command.slice(0, 20)}: ${result.stderr.slice(0, 300)}`);
   }
+});
+
+test('guard answers quickly to a long chain of git options', () => {
+  // Reading the rest of the chain again for each `git` takes almost two seconds, so the limit is lower here.
+  const maxMs = 1000;
+  // The substitution and the comment make the guard read the text in more than one way.
+  const command = `${'git -C '.repeat(7000)}$(a)\n# x`;
+
+  const start = performance.now();
+  const result = runHook('guard.mjs', bash(command));
+  const tookMs = performance.now() - start;
+
+  assert.equal(result.status, 0, result.stderr.slice(0, 300));
+  assert.ok(tookMs < maxMs, `took ${Math.round(tookMs)} ms`);
 });
 
 for (const [name, input, reason] of blocked) {
