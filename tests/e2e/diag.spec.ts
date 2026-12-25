@@ -58,13 +58,33 @@ const warnings = (page: Page, name: string) =>
   );
 
 /**
+ * Stops the level's own spawns, removes its enemies and power-ups and ends an active blue, so that
+ * nothing keeps the hero from dying in the pit. With blue it stands on the lava, and a whirlwind can then
+ * push it on to the totem, where the puzzle pauses the game. The spawns start again after a respawn.
+ */
+async function clearTheLevel(page: Page) {
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    g.nextSpawn = Number.POSITIVE_INFINITY;
+    g.enemies.clear(true, true);
+    g.pickups.clear(true, true);
+    g.powers.blue = 0;
+  });
+}
+
+/**
  * Moves a hero that is standing on the ground to the air over the first pit, so it falls in the
- * way a missed jump does. Returns true once the hero is dying or has lost a life.
+ * way a missed jump does. Returns true once the hero is dying or has lost a life. Throws when the game
+ * is paused, because the hero can't fall then.
  */
 async function dropOverPit(page: Page, livesBefore: number) {
   return page.evaluate((lives) => {
     const g = window.__game.scene.getScene('Game') as unknown as GameScene;
     if (g.dying || g.lives < lives) return true;
+    if (g.puzzleOpen || window.__game.scene.isPaused('Game')) {
+      const at = `x ${Math.round(g.player.x)}, y ${Math.round(g.player.y)}`;
+      throw new Error(`The game is paused (puzzle open: ${g.puzzleOpen}) with the hero at ${at}`);
+    }
     // Only the pit may cost a life, not an enemy on the way.
     g.invulnUntil = g.time.now + 60_000;
     const body = g.player.body as Phaser.Physics.Arcade.Body;
@@ -160,6 +180,7 @@ test('a pit death with the joystick and SPECIAL held is logged and the controls 
     window.__log.entries().some((e) => e.msg === 'down' && e.data?.control === 'special'),
   );
 
+  await clearTheLevel(page);
   // The hero falls until its hit points run out (hazardHit), which costs a life.
   await expect
     .poll(() => dropOverPit(page, livesBefore), { timeout: 30_000, intervals: [300] })
@@ -221,6 +242,7 @@ test('a pit death on the last life reaches GameOver and the controls are destroy
     window.__log.entries().some((e) => e.msg === 'down' && e.data?.control === 'special'),
   );
 
+  await clearTheLevel(page);
   await expect.poll(() => dropOverPit(page, 1), { timeout: 30_000, intervals: [300] }).toBe(true);
   await waitForScene(page, 'GameOver');
 
