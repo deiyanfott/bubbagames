@@ -24,7 +24,9 @@ fourth amendment, #55). Random speech for the other bosses and King Karrot shipp
       still gets past (PR #57 review, sec #5 and tests #6)
 - [x] `/review` without performance, privacy and `pen-tester`: 3 high, 16 medium and 27 low. 44 fixed, 1 for
       later, 1 rejected. `main`'s two old patterns stay, with their four false alarms (user, 2026-12-25)
-- [ ] A second look by `security-reviewer`, green CI on the last commit, and the merge
+- [x] A second look by the same three reviewers: 6 medium and 17 low. 22 fixed or written down in the ADR,
+      1 left as it is (code #5, tidying) (user, 2026-12-25)
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 

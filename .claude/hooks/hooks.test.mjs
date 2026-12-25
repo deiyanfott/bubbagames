@@ -484,6 +484,13 @@ const blockedTargets = [
   'hydra -l a -P words.txt 192.0.2.$i ssh',
   'hydra -l a -P words.txt intranet:$PORT ssh',
   'hydra -l a -P words.txt [2001:db8::1]:$PORT ssh',
+  'hydra -l a -P words.txt 192.0.2.1:$PORT ssh',
+  'hydra -l a -P words.txt intranet:8{0..9} ssh',
+  // The variable could hold `1@example.com`, so a local name doesn't make these local.
+  'dirb localhost:$PORT',
+  'nikto -h [::1]:$PORT',
+  'nikto -h localhost.example.com',
+  "dirb '192.0.2.*'",
   'dirb 192.0.2.{1..9}',
   'nmap -6 2001:db8::1',
   'nikto -h [2001:db8::1]:80',
@@ -493,6 +500,7 @@ const blockedTargets = [
   'nmap intranet:8080',
   'nmap {localhost,example.com}',
   // More than one target.
+  'masscan 127.0.0.1,192.0.2.1',
   'nuclei -u localhost,example.com',
   'nuclei -u localhost,intranet',
   'nuclei -u http://localhost:4173/,example.com',
@@ -535,6 +543,14 @@ const blockedTargets = [
   'wfuzz --recipe recipe.txt',
   'zaproxy -cmd -autorun plan.yaml',
   'dirb -resume',
+  // The same options with one or two hyphens, with `=`, or joined to a value or another letter.
+  'nuclei --list hosts.txt',
+  'ffuf --request req.txt',
+  'ffuf -request=req.txt',
+  'sqlmap -rreq.txt',
+  'hydra -l a -P words.txt -VM hosts.txt ssh',
+  // Two tool names in one command, and the second one has the option.
+  'sudo -u hydra nuclei -l hosts.txt',
   // A name that could be a file or a host.
   'dirb README.md',
   'dirb run.sh',
@@ -542,8 +558,11 @@ const blockedTargets = [
   // Words after a substitution or a redirect still belong to the tool.
   'nikto 2>&1 -h example.com',
   'nikto &>out.txt -h example.com',
+  'nikto >|out.txt -h example.com',
   'nikto $(echo -Tuning 1) -h example.com',
   'nikto $(echo $(id)) -h example.com',
+  // Five substitutions, one inside the other, are the most that the guard follows.
+  'nikto $(echo $(echo $(echo $(echo $(id))))) -h example.com',
   // Ways to start the tool.
   'sudo nikto -h example.com',
   '/opt/nikto.pl -h example.com',
@@ -553,6 +572,9 @@ const blockedTargets = [
   'git commit -m "$(nikto -h example.com)"',
   'git commit -m "`nikto -h example.com`"',
   `git commit -m "it's $(nikto -h example.com) isn't"`,
+  // The quotes in the first part are easy to misread, and the substitution still runs.
+  'git commit -m "\\${x#\'"\'}$(nikto -h example.com)" #\'',
+  'xargs nikto -h example.com',
   "git -c alias.x='!nikto -h https://example.com' x",
   'python3 sqlmap.py -u example.com',
   './nikto.sh -h example.com',
@@ -566,6 +588,7 @@ const blockedTargets = [
   'n=/usr/bin/nikto; $n -h example.com',
   'n="nikto -Tuning 1"; $n -h example.com',
   'n=Nikto; $n -h example.com',
+  'n=sqlmap.py; python3 $n -u example.com',
   'export n=nikto',
 ];
 
@@ -610,6 +633,8 @@ const blockedBefore = [
   ['npx nmap@1 example.com', REASON.attackTarget],
   ['nmap 0xC0.0x0.0x2.0x1', REASON.attackTarget],
   ['nmap 192.0.513', REASON.attackTarget],
+  ['masscan 192.0.513', REASON.attackTarget],
+  ['curl http://localhost.example.com', REASON.host],
   ['curl http://[::1]@example.com', REASON.host],
   ["curl http://[::1]'@example.com'", REASON.host],
   ['curl "http://[::1]&@example.com"', REASON.host],
@@ -667,15 +692,19 @@ const blockedPushes = [
       'git push --force-with-lease origin x',
       'git push --force-with-lease=x origin x',
       'git push --force-if-includes origin x',
-      'git push --mirror',
-      'git push --mi origin',
+      // Git also takes the shorter spellings.
+      ...['--m', '--mi', '--mir', '--mirr', '--mirro', '--mirror'].map(
+        (o) => `git push ${o} origin`,
+      ),
+      'git --no-pager push -f',
+      'git -C . -c a.b=c push -f',
+      'git --git-dir=x push -f',
       'git -C . push --force',
       'git --git-dir x push -f',
       'git -c a.b=c push -f',
       'git add . && git push -uf origin x',
       'bash -c "git push origin +main"',
       "git status # don't\ngit push origin +x",
-      'git push --m origin',
       'sudo -u git git -C . push origin +x',
       'git submodule foreach git push origin +x',
       'git --attr-source HEAD push -f',
@@ -800,7 +829,7 @@ test('guard answers quickly to long lists of targets and pushes', () => {
   const maxMs = 2000;
   const fill = (start, part) =>
     start + part.repeat(Math.floor((49_000 - start.length) / part.length));
-  for (const command of [
+  const commands = [
     // Ends in a hyphen, so that it is no host and every rule is tried.
     `${fill('nikto ', 'a.')}-`,
     fill('nmap ', 'a,'),
@@ -812,17 +841,21 @@ test('guard answers quickly to long lists of targets and pushes', () => {
     // Each word is a list of 128, just under the limit.
     fill('nmap ', `${'{a,b}'.repeat(7)} `),
     fill('git push ', `${'{a,b}'.repeat(7)} `),
-  ]) {
+  ];
+  for (const [i, command] of commands.entries()) {
+    const name = `input ${i} (${command.slice(0, 20)})`;
+
     const start = performance.now();
     const result = runHook('guard.mjs', bash(command));
+    const tookMs = performance.now() - start;
 
-    assert.ok(performance.now() - start < maxMs, command.slice(0, 20));
-    assert.equal(result.status, 0, `${command.slice(0, 20)}: ${result.stderr.slice(0, 300)}`);
+    assert.equal(result.status, 0, `${name}: ${result.stderr.slice(0, 300)}`);
+    assert.ok(tookMs < maxMs, `${name} took ${Math.round(tookMs)} ms`);
   }
 });
 
 test('guard answers quickly to a long chain of git options', () => {
-  // Reading the rest of the chain again for each `git` takes almost two seconds, so the limit is lower here.
+  // Reading the rest of the chain again for each `git` takes about two seconds, so the limit is lower here.
   const maxMs = 1000;
   // The substitution and the comment make the guard read the text in more than one way.
   const command = `${'git -C '.repeat(7000)}$(a)\n# x`;

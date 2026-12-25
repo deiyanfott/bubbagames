@@ -367,3 +367,18 @@ The user approved all four on 2026-12-25.
 | #2      | low      | FIX NOW  | The place of the git command is worked out once, from right to left. The chain takes 0.1 s and has its own speed test |
 | #3      | low      | FIX NOW  | A partly written port counts after a name without a dot and after a bracket                                           |
 | #4      | low      | FIX NOW  | The ADR says what is true now. The older `localhost` form of #1 is in its Limits                                      |
+
+The code and test reviewers then looked at 7191ffb. The user approved these on 2026-12-25. The guard's
+behaviour doesn't change.
+
+| Finding         | Severity | Decision | What changed                                                            |
+| --------------- | -------- | -------- | ----------------------------------------------------------------------- |
+| Code #1         | low      | FIX NOW  | Listed in the ADR as a false alarm that remains                         |
+| Code #2         | low      | FIX NOW  | Listed in the ADR's Limits                                              |
+| Code #3         | low      | FIX NOW  | STATUS shows the second look as done                                    |
+| Code #4         | low      | FIX NOW  | The comment says what comes back when there is no git command           |
+| Code #5         | low      | REJECT   | Only tidying, and it would change the guard again after its reviews     |
+| Tests #1 to #6  | medium   | FIX NOW  | New rows. Each was tried with its break in a copy                       |
+| Tests #7 to #12 | low      | FIX NOW  | New rows. Each was tried with its break in a copy                       |
+| Tests #13       | low      | FIX NOW  | The ADR says what was tried, what was missed and what wasn't repeated   |
+| Tests #14       | low      | FIX NOW  | A slow input is named with its time, and the comment has the right time |

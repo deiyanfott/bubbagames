@@ -182,7 +182,8 @@ const GIT_OPTION_WITH_VALUE = /^(-[cC]|--(git-dir|work-tree|namespace|config-env
 /**
  * For each place in the words, where the git command stands if git's options start there. In
  * `git -C folder push` the folder is not the git command. It goes from right to left and uses what it has
- * already found, so that a long chain of `git -C git -C` takes no longer than other words.
+ * already found, so that a long chain of `git -C git -C` takes no longer than other words. Where no git
+ * command follows, the index is past the last word.
  */
 function gitCommandIndexes(words) {
   const indexes = [];

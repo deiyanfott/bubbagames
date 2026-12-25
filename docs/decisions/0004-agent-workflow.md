@@ -295,10 +295,11 @@ The old pattern stays as a second look at the whole text.
 `hooks.test.mjs` has the rows: every tool against a third party and against the live site, the ways to
 write a target, the pushes, and what must stay allowed. The rows only pass text to the hook, so no tool
 runs and no host is contacted. **`example.test` can't stand for a third party**, because the guard
-counts every `*.test` name as local. `pnpm test:coverage` doesn't count the hooks, so 83 deliberate
-breaks, one or more for each rule and for most entries of the lists, were made in copies instead. Each
-made a test fail. The tests of `main` were also run on the new guard. It blocked everything that they
-expect to be blocked.
+counts every `*.test` name as local. `pnpm test:coverage` doesn't count the hooks, so over 100
+deliberate breaks were made in copies while this was built. About a dozen went unnoticed at first. One
+was in code that another rule covered, so that code was removed. The others led to new tests. The older
+breaks were not all repeated on the final version. The tests of `main` were also run on the new guard.
+It blocked everything that they expect to be blocked.
 
 ### False alarms that remain
 
@@ -310,6 +311,8 @@ The first four come from the old patterns, and `main` had them too:
 - A push followed by `&& rm -f y` on the same line. Use two commands.
 - Any text that quotes `git push --force`, in single quotes too. Write "forced push", or use a file.
 - `xargs grep nikto README.md`, and a local address whose port is a variable (`dirb localhost:$PORT`).
+- Help with its output sent to a file: `nmap -h 2>/dev/null`. The file reads as the value of `-h`. Leave
+  the redirect out.
 - An unclear file name after a tool: `nikto -h localhost -o report.md`. Write `./report.md`.
 - A heredoc, or a message built with `$(cat <<EOF ...)`, that quotes such a command. The guard can't tell
   whether that text is run. Write it to a file and use `git commit -F`.
@@ -327,6 +330,7 @@ The guard still misses, inside the sandbox:
 - For the 11 tools that the old pattern doesn't cover: a tool's name in a `for` list,
   `>grep nikto -h example.com`, hex or short addresses with no option before them, and
   `$(which nikto) -h example.com`.
+- Words after a substitution that holds a quoted bracket: `git push origin $(echo ')') +main`.
 - Substitutions nested deeper than five, and a target or a harmful option that a substitution prints.
 - `gh pr merge --delete-branch` and `gh repo sync --force`. The short list refuses both outside the sandbox.
 - Everything, if `guard.mjs` itself crashes: the command then runs. That is the next guard PR.
