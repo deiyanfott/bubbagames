@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 5de0125): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at c8a0049): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -15,20 +15,20 @@ stricter guard with a short list for what leaves the sandbox (ADR 0004, second a
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
 fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59. The guard
 checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and it blocks the call when
-it is broken (#61) or doesn't know the call (#62).
-**This phase:** pnpm 11, on `build/pnpm-upgrade`.
+it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, amendment, #63).
+**This phase:** the pit journeys, on `test/pit-journey`.
 
-## pnpm 11 (`build/pnpm-upgrade`)
+## Pit journeys (`test/pit-journey`)
 
-Why 11 and not 12: ADR 0005, amendment.
+From the PR #63 review, tests #1. Scope: docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md.
 
-- [x] The user approves the version and the plan (2026-12-25)
-- [x] `package.json`, the pen-test image and `verifyDepsBeforeRun`, with the lockfile unchanged
-- [x] The checks and the full journeys in the rebuilt container (251 passed, 9 skipped, at a62dd99)
-- [x] `/review` without `pen-tester`: 2 medium and 11 low. 7 fixed, 2 for later and 4 rejected (user,
-      2026-12-25): docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md
+- [x] The user approves the scope (2026-12-25)
+- [x] Reproduced in the container: with the blue power-up the hero stands on the lava, and a whirlwind from
+      the left pushes it to the totem, where the puzzle pauses the game
+- [x] Both pit journeys remove spawns, enemies and power-ups first, and stop at once if the game is paused
+- [x] The proof runs in the container: a forced whirlwind with blue, slow frames, and 30 repeats of each pass
+- [ ] `/review`
 - [ ] Green CI on the last commit, and the merge
-- [ ] The user checks in the Cloudflare dashboard that the build after the merge succeeded
 
 ## Open items
 
@@ -37,9 +37,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
-- [ ] The pit journey at `tests/e2e/diag.spec.ts:150` failed once in the container: the hero moved right to the
-      totem, and the test waited on a paused game. Own PR after #63 (approved by the user, 2026-12-25), with the
-      scope in docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md (PR #63 review, tests #1).
 - [ ] Journeys for the two drop calls in GameScene: with `Math.random` fixed at 0.5, a solved puzzle
       leaves a common power-up at the totem and a beaten enemy leaves nothing (PR #58 review,
       tests #5).
@@ -89,10 +86,10 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       (PR #33 review, security #3).
 - [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
       install works in the agents' sandbox (ADR 0005, amendment).
-- [ ] Find out where Cloudflare gets wrangler. The deploy command is `npx wrangler deploy`, and the repo pins
-      no version. The user looks in the log of the build after #63 for the wrangler version and whether npx
-      downloaded it. If it did, plan a PR that pins wrangler as a dev dependency. That adds a package, so it
-      needs the user's yes, and maybe an `allowBuilds` entry (PR #63 review, sec #1).
+- [ ] Pin wrangler. The deploy command is `npx wrangler deploy`, and the repo pins no version. The log of the
+      build after #63 shows only that command, not the version or where it came from (user, 2026-12-25). As a
+      dev dependency, `npx` would use the version in the lockfile. That adds a package, so it needs the user's
+      yes, and maybe an `allowBuilds` entry (PR #63 review, sec #1).
 - [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked
@@ -210,6 +207,12 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### pnpm 11 (`build/pnpm-upgrade`)
+
+Merged as #63 (c8a0049) on 2026-12-25. pnpm goes from 10.28.0 to 11.29.1, with the lockfile unchanged. The
+Cloudflare build after the merge succeeded with 11.29.1 (user). The review had 13 findings: 7 fixed, 2 for
+later (wrangler and the pit journeys) and 4 rejected: docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md.
 
 ### Guard: block unknown input (`fix/guard-unknown-input`)
 
