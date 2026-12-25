@@ -30,8 +30,9 @@ function block(reason) {
   process.exit(2);
 }
 
-// A hook that runs into its time limit gives no answer, and the command would then run. At this length
-// the slowest command found in review still takes well under a second.
+// A guard that runs into its time limit blocks the call without a reason (`onFailure` in settings.json).
+// This limit gives the reason at once. At this length the slowest command found in review still takes
+// well under a second.
 const MAX_COMMAND_CHARS = 50_000;
 
 /** The text with quotes, backslashes and joined lines removed, so `doc''ker` reads as one name. */

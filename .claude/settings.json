@@ -76,7 +76,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\" || { [ $? -eq 2 ] || echo 'The guard is broken, so nothing was checked and this call is blocked. Agent: stop, do not work around it, and give the user the error above. User: run this in your own terminal, in the project folder: git stash push -- .claude/hooks. If that does not fix it, see Repairing a broken guard in docs/decisions/0004-agent-workflow.md.' >&2; exit 2; }",
+            "timeout": 30,
+            "onFailure": "block"
           }
         ]
       },
