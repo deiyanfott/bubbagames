@@ -1,8 +1,7 @@
 # 0004 Agent workflow, review lenses and guardrails
 
 Status: accepted (2026-12-14), amended 2026-12-24 (reviews fit the change, and how the guard reads
-a command) and 2026-12-25 (targets with no scheme, and harmful pushes). A second amendment of
-2026-12-25 (a broken guard) is proposed, not approved.
+a command) and 2026-12-25 (targets with no scheme and harmful pushes, and a broken guard blocks).
 
 ## Decision
 
@@ -98,7 +97,8 @@ all got past it (PR #42 review, sec #2, and PR #47 review, sec #3).
 - **The live site** is off limits to `curl` and `wget`, with or without `https://` and quotes, and to
   WebFetch (user, 2026-12-24). The WebFetch rule also blocks the address in the sandbox.
 - **Length.** A command over 50,000 characters is blocked, because a slow check could run into the
-  hook's time limit, and the command would then run.
+  hook's time limit. Until the amendment on a broken guard, the command would then run. Now it is
+  blocked without a reason, and this limit gives the reason at once.
 - **Settings.** `pnpm` scripts are approved without arguments, because `--config` runs any file and
   `--output-file` overwrites one. `trim-output.mjs` approves file names after `test`,
   `test:coverage` and `lint`. Anything else goes through the normal permission check. The settings
@@ -337,8 +337,8 @@ The guard still misses, inside the sandbox:
 - Words after a substitution that holds a quoted bracket: `git push origin $(echo ')') +main`.
 - Substitutions nested deeper than five, and a target or a harmful option that a substitution prints.
 - `gh pr merge --delete-branch` and `gh repo sync --force`. The short list refuses both outside the sandbox.
-- Everything, if `guard.mjs` itself crashes: the command then runs. The proposed amendment on a broken
-  guard, below, answers this.
+- Until the amendment on a broken guard, below: everything, if `guard.mjs` itself crashed. A crash now
+  blocks the call.
 - A tool that isn't on the list, or has another name. `curl example.com` with no scheme also passes, as
   it does today. So does an address for `curl` whose user name is `localhost` with a space, a quote or a
   shell character after it.
@@ -401,7 +401,7 @@ The guard's entry in `.claude/settings.json` becomes:
 ```json
 {
   "type": "command",
-  "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\" || { [ $? -eq 2 ] || echo 'The guard is broken, so nothing was checked and this call is blocked. Agent: stop, do not work around it, and give the user the error above. User: run this in your own terminal: git stash push -- .claude/hooks (more in ADR 0004, Repairing a broken guard).' >&2; exit 2; }",
+  "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\" || { [ $? -eq 2 ] || echo 'The guard is broken, so nothing was checked and this call is blocked. Agent: stop, do not work around it, and give the user the error above. User: run this in your own terminal, in the project folder: git stash push -- .claude/hooks. If that does not fix it, see Repairing a broken guard in docs/decisions/0004-agent-workflow.md.' >&2; exit 2; }",
   "timeout": 30,
   "onFailure": "block"
 }
@@ -432,13 +432,21 @@ and Glob still work, so the agent can look for the fault and tell the user.
 The last option would add little risk by itself, because the guard doesn't judge what a hook edit
 does. It isn't worth the extra code.
 
-| Cause                              | What the user runs, in the project folder                                                                                        |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Half-finished edit or syntax error | `git stash push -- .claude/hooks`. It brings back the last commit and keeps the unfinished work                                  |
-| Merge conflict marker              | `git merge --abort` or `git rebase --abort`, or solve the conflict in an editor. The stash command fails here                    |
-| The last commit is broken too      | `git restore --source=<good commit> -- .claude/hooks`. This drops uncommitted work there, so stash first                         |
-| The settings line is wrong         | `git restore .claude/settings.json`, then a new session if it isn't picked up. This drops other uncommitted changes in that file |
-| Node is missing                    | Get `node --version` to work in a terminal, then start Claude Code again from there                                              |
+| Cause                                              | What the user runs, in the project folder                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Half-finished edit or syntax error                 | `git stash push -- .claude/hooks`. It brings back the last commit and keeps the unfinished work                                                                                                                                                                                                                                                 |
+| Conflict in a merge, rebase, cherry-pick or revert | Solve it in an editor, or end it with the command for what is running (`git status` names it): `git merge --abort`, `git rebase --abort`, `git cherry-pick --abort` or `git revert --abort`. The stash command fails here. **An abort drops the conflicts you already solved, and may not bring back work that was uncommitted before a merge** |
+| Conflict after `git stash pop`                     | `git restore --source=HEAD --staged --worktree -- .claude/hooks`. There is nothing to abort, and the stash is kept. This drops other uncommitted changes in that folder                                                                                                                                                                         |
+| The last commit is broken too                      | `git restore --source=<good commit> -- .claude/hooks`. This drops uncommitted work there, so stash first                                                                                                                                                                                                                                        |
+| The settings line is wrong                         | `git restore --source=HEAD --staged --worktree -- .claude/settings.json`, then a new session if it isn't picked up. If the last commit is wrong too, name a good commit instead of `HEAD`. This drops other uncommitted changes in that file                                                                                                    |
+| Node is missing                                    | Get `node --version` to work in a terminal, then start Claude Code again from there                                                                                                                                                                                                                                                             |
+
+The stash, abort and `--source=HEAD` commands were tried in throwaway repositories on 2026-12-25. Don't
+use the `git restore` line in a merge: the merge would then lose the other branch's hook changes without
+a word.
+
+The project folder is the one the session runs in, which matters with more than one worktree. New files
+that were never added to git stay in `.claude/hooks`, and the stash may also list other staged changes.
 
 Each call starts the guard afresh, so a repaired file works at once. The agent can then read the stashed
 work with `git stash show -p` and redo it in a safe order. Don't use `git stash pop`, because it brings
@@ -447,13 +455,9 @@ the fault back.
 If nothing here works, the last resort is `claude --settings '{"disableAllHooks": true}'`. Only the user
 starts it, uses it for the repair alone, and closes it after.
 
-**Keeping it loadable.** A new rule file, `.claude/rules/claude-hooks.md`, loads for `.claude/hooks/**`:
-
-- Every single edit must leave `guard.mjs` and the files it imports loadable. Add the new export first,
-  then use it, then remove the old one. Never rename in one step across two files.
-- Try a larger change in a scratchpad copy of the folder first. `echo '{}' | node <copy>/guard.mjs` must
-  exit with 0. That proves it loads, not that it is right.
-- If the guard breaks, stop and tell the user. Don't try other tools.
+**Keeping it loadable.** `.claude/rules/claude-hooks.md` loads for `.claude/hooks/**`. It says how to
+change the hooks so that the guard loads after every edit, and what an agent does if it breaks. Only
+that copy counts.
 
 ### How this is tested
 
@@ -461,8 +465,8 @@ In `hooks.test.mjs`, which CI runs:
 
 - The settings have exactly one guard entry, with the full matcher, `"onFailure": "block"` and a timeout of 30.
 - The command is read from the settings and run by `/bin/sh` on a copy of the hooks in a temporary folder.
-  It must exit with 2 and show the message for: a syntax error, a conflict marker in `shell-words.mjs`,
-  a missing import, a missing `guard.mjs`, an error while running, another exit code, input that isn't
+  It must exit with 2 and show the message, and the cause if there is one, for: a syntax error, a
+  conflict marker in `shell-words.mjs`, a missing import, a missing `guard.mjs`, an error while running, another exit code, input that isn't
   JSON, a guard that kills itself, and a `PATH` without node.
 - With the guard intact, an allowed call exits with 0 and prints nothing. A blocked one exits with 2 and
   shows only its own reason.
@@ -488,10 +492,16 @@ No test here can show that Claude Code itself obeys `onFailure`. The user tries 
    }
    ```
 
-2. In the project, with the work committed, add a line `<<<<<<<` to the top of `guard.mjs` in an editor.
-   Ask the agent only for `echo hello`, and check that it is blocked with the message. Type `! echo hello` too, to learn
-   whether hooks run for `!`. Then run `git stash push -- .claude/hooks`, check that `echo hello` works,
-   and run `git stash drop`.
+   If `echo hello` runs, check that `/hooks` lists the hook and that `claude --version` is 2.1.295 or
+   later, then try again. If it still runs, don't merge with `"timeout": 30`: a guard that hangs would let
+   the call through after 30 seconds. The user then decides what replaces it.
+
+2. In the project, check that `git status --short .claude` prints nothing. Add a line `<<<<<<<` to the top
+   of `guard.mjs` in an editor. Ask the agent only for `echo hello`, and check that it is blocked with the
+   message. Type `! echo hello` too, to learn whether hooks run for `!`. Then run
+   `git restore .claude/hooks/guard.mjs` in your own terminal and check that `echo hello` works. The trial
+   makes no stash, so it can't delete an older one.
+3. Write the date, the output of `claude --version` and the result of both steps in `docs/STATUS.md`.
 
 ### Limits
 
@@ -503,3 +513,10 @@ No test here can show that Claude Code itself obeys `onFailure`. The user tries 
 - If the hook's shell itself is killed, only `onFailure` can help, and the page doesn't mention that case.
 - Tools outside the matcher, such as Grep, Glob and WebFetch, never reach the guard, broken or not.
 - A slow computer could hit the 30 seconds. The call is then blocked and can be tried again.
+- A timeout depends on `onFailure` alone. If Claude Code ignores that field, a call gets past a hanging
+  guard after 30 seconds.
+- The part after `||` needs a shell that reads `sh` syntax. In fish or PowerShell only `onFailure` is left.
+  The tests use `/bin/sh`, and which shell Claude Code picks on other systems wasn't checked.
+- Empty input, `{}`, or a call without `tool_name` exits with 0, and a missing `file_path` or `command`
+  counts as empty text. If Claude Code renamed these fields, the guard would check nothing and say
+  nothing. No case is known. Blocking such input is planned for a later PR (docs/STATUS.md).

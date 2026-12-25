@@ -901,13 +901,20 @@ const guardEntries = settings.hooks.PreToolUse.flatMap(({ matcher, hooks }) =>
 );
 const BROKEN = 'The guard is broken';
 
-/** Runs the guard's command from the settings on a copy of the hooks, in a shell as Claude Code does. */
-function runGuardEntry(input, change, env = {}) {
-  const dir = mkdtempSync(join(scratchTemp, 'broken-'));
+/**
+ * Runs the guard's command from the settings on a copy of the hooks, in a shell as Claude Code does.
+ * With `isDirect` it runs the copied guard alone, to see how that ends.
+ */
+function runGuardEntry(input, { change, env = {}, isDirect = false } = {}) {
+  // The space checks that the command quotes the path.
+  const dir = mkdtempSync(join(scratchTemp, 'broken guard-'));
   const copy = join(dir, '.claude/hooks');
   cpSync(hooksDir, copy, { recursive: true });
   change?.(copy);
-  return spawnSync('/bin/sh', ['-c', guardEntries[0].command], {
+  const [program, args] = isDirect
+    ? ['node', [join(copy, 'guard.mjs')]]
+    : ['/bin/sh', ['-c', guardEntries[0].command]];
+  return spawnSync(program, args, {
     input,
     encoding: 'utf8',
     env: { ...cleanEnv, CLAUDE_PROJECT_DIR: dir, ...env },
@@ -933,34 +940,57 @@ const startWith = (line) => (copy) => {
   const file = join(copy, 'guard.mjs');
   writeFileSync(file, `${line}\n${readFileSync(file, 'utf8').replace(/^#!.*\n/, '')}`);
 };
-for (const [name, { input = allowedCall, change, env }] of Object.entries({
-  'has a syntax error': { change: startWith('const = ;') },
+const exitWith3 = startWith('process.exit(3);');
+const killItself = startWith("process.kill(process.pid, 'SIGKILL');");
+// The cause shows that the guard broke in the way the name says.
+for (const [name, { input = allowedCall, cause = '', ...options }] of Object.entries({
+  'has a syntax error': { change: startWith('const = ;'), cause: 'SyntaxError' },
   'imports a file with a conflict marker': {
     change: (copy) => appendFileSync(join(copy, 'shell-words.mjs'), '\n<<<<<<< HEAD\n'),
+    cause: 'SyntaxError',
   },
-  'imports a file that is missing': { change: (copy) => rmSync(join(copy, 'scratch-path.mjs')) },
-  'is missing': { change: (copy) => rmSync(join(copy, 'guard.mjs')) },
-  'throws an error': { change: startWith("throw new Error('x');") },
-  'exits with another code': { change: startWith('process.exit(3);') },
-  'is killed': { change: startWith("process.kill(process.pid, 'SIGKILL');") },
-  'gets input that is no JSON': { input: '{nope' },
-  'has no node to run it': { env: { PATH: '/nowhere' } },
+  'imports a file that is missing': {
+    change: (copy) => rmSync(join(copy, 'scratch-path.mjs')),
+    cause: 'ERR_MODULE_NOT_FOUND',
+  },
+  'is missing': {
+    change: (copy) => rmSync(join(copy, 'guard.mjs')),
+    cause: 'Cannot find module',
+  },
+  'throws an error': { change: startWith("throw new Error('x');"), cause: 'Error: x' },
+  // These two print nothing. The test after this one shows how they end.
+  'exits with another code': { change: exitWith3 },
+  'is killed': { change: killItself },
+  'gets input that is no JSON': { input: '{nope', cause: 'JSON' },
+  'has no node to run it': { env: { PATH: '/nowhere' }, cause: 'not found' },
 })) {
   test(`a guard that ${name} blocks the call and says how to repair it`, () => {
-    const { status, stderr } = runGuardEntry(input, change, env);
+    const { status, stderr } = runGuardEntry(input, options);
 
     assert.equal(status, 2, stderr);
     assert.ok(stderr.includes(BROKEN), stderr);
+    assert.match(stderr, /Agent: stop, do not work around it/);
+    assert.ok(stderr.split(BROKEN)[0].includes(cause), stderr);
   });
 }
+
+test('the guards that print nothing end in the way their names say', () => {
+  const exited = runGuardEntry(allowedCall, { change: exitWith3, isDirect: true });
+  const killed = runGuardEntry(allowedCall, { change: killItself, isDirect: true });
+
+  assert.equal(exited.status, 3, exited.stderr);
+  assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+});
 
 test('a working guard answers without the message for a broken one', () => {
   const allowedResult = runGuardEntry(allowedCall);
   const blockedResult = runGuardEntry(JSON.stringify(bash('git push --force')));
+  const alone = runHook('guard.mjs', bash('git push --force'));
 
-  assert.deepEqual([allowedResult.status, allowedResult.stdout, allowedResult.stderr], [0, '', '']);
+  const answer = ({ status, stdout, stderr }) => ({ status, stdout, stderr });
+  assert.deepEqual(answer(allowedResult), { status: 0, stdout: '', stderr: '' });
   assertBlocked(blockedResult, REASON.forcePush);
-  assert.ok(!blockedResult.stderr.includes(BROKEN), blockedResult.stderr);
+  assert.deepEqual(answer(blockedResult), answer(alone));
 });
 
 for (const [name, input, reason] of blocked) {
@@ -1008,7 +1038,7 @@ test('guard says what to do when docker is only a word', () => {
   assertBlocked(runHook('guard.mjs', bash('grep -rn docker docs')), /Grep tool/);
 });
 
-// A hook that runs into its time limit gives no answer, and the command would then run.
+// A guard that runs into its time limit blocks the call without a reason, so it has to answer in time.
 test('guard answers quickly to a command made to slow it down', () => {
   const maxMs = 2000;
   // The last three are just under the length limit, and the last word needs the most rounds.

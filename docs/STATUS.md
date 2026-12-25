@@ -27,8 +27,10 @@ From the PR #60 review, sec #11. Design: ADR 0004, amendment on a broken guard.
 - [x] The tests in `hooks.test.mjs`, seen to fail on the old settings line
 - [x] The guard's entry in `.claude/settings.json`, last, after trying the line on a scratchpad
       copy (`pnpm test:hooks` passes)
-- [ ] `/review` (ask the user about `pen-tester`), then the approved fixes
-- [ ] The user tries it once for real (ADR 0004, How this is tested)
+- [x] `/review` without performance, privacy and `pen-tester`: 4 medium and 17 low. 20 fixed, 1 for later
+      (Guard, below) (user, 2026-12-25)
+- [ ] The user tries it once for real (ADR 0004, How this is tested). Write down the date, the Claude Code
+      version, the result of both steps and whether hooks run for `!`
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -65,6 +67,11 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       review).
 - [ ] A journey that reaches GAME OVER through real damage, for example a pit level (PR #8
       re-review).
+
+### Guard
+
+- [ ] Block empty or unknown input in `guard.mjs`, which passes today. The load check in
+      `.claude/rules/claude-hooks.md` uses `{}` and has to change with it (PR #61 review, sec #6).
 
 ### CI and build
 
