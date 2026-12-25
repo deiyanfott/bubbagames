@@ -562,16 +562,18 @@ than spaces.
   has it.
 - **`dangerouslyDisableSandbox` gets no type check.** It is optional, so a missing one says nothing. Any
   value but an empty one, `0` or `false` already counts as outside the sandbox, also the text `"false"`.
-- **Input that is empty, only spaces or `null`** gets the message below. The last two crash the guard today
-  and are blocked with the advice to stash the hooks, which wouldn't help. Text that isn't JSON still
-  counts as a broken guard.
+- **Input that is empty, only spaces or `null`** gets the message below. Before this, the last two crashed the
+  guard and were blocked with the advice to stash the hooks, which wouldn't have helped. Text that isn't JSON
+  still counts as a broken guard.
 
 ### Where it goes
 
 A new file, `.claude/hooks/tool-input.mjs`, holds the table and one function without side effects. It takes
 the parsed input and returns what is wrong, or nothing. The lookup must not accept names every object has,
 such as `constructor`. `guard.mjs` calls it before any other check and blocks with exit code 2, so the
-settings line adds nothing to it. The other checks stay as they are, so the change can only block more.
+settings line adds nothing to it. One other check changes: the one for tracking SDKs in `package.json` now
+reads every text field. Before, an extra `content` on an Edit hid its `new_string`. So the change can only
+block more.
 
 ### The message
 
@@ -593,17 +595,21 @@ because a value can hold a secret.
 A rename blocks every call of that tool, in every session on the new version. The way out:
 
 1. Type `! claude --version`, and note the version and the message.
-2. Go back to the last version that worked (below), and start a new session there. The guard then works in full,
-   and the agent can make the fix as a normal PR.
-3. The fix accepts the old and the new name, in `tool-input.mjs` **and** where `guard.mjs` reads the field.
-   Changing only the first would let calls pass unchecked again.
+2. Go back to the last version that worked (below), but not older than 2.1.295. Before that, a guard that
+   hangs may let the call through (`onFailure`). Start a new session there. The guard then works in full, and
+   the agent can make the fix as a normal PR.
+3. The fix accepts the old and the new name. First `guard.mjs` reads both, the old one first. Then
+   `tool-input.mjs` accepts either one, and a call that has both is blocked, because the guard would check only
+   one of them. The table holds one name per field today, so its check has to change too. Try that file in a
+   scratchpad copy, then replace it in one edit. The other order would let calls pass unchecked again.
 4. After the merge, turn automatic updates on again and update Claude Code.
 
 If the old version can't be installed, the user makes the fix in an editor, or uses the last resort under
 Repairing a broken guard. There is no switch to turn the check off, because an agent could use it too.
 
-For step 2, the user first stops automatic updates, or the new version comes back. Add this to
-`~/.claude/settings.json`, and take it out again in step 4:
+For step 2, the user first stops automatic updates, or the new version comes back. Put `DISABLE_AUTOUPDATER`
+into `env` in `~/.claude/settings.json`, and add `env` if it isn't there. Keep everything else in the file. This
+stops updates in every project, security fixes too, so take it out again in step 4:
 
 ```json
 { "env": { "DISABLE_AUTOUPDATER": "1" } }
@@ -626,18 +632,18 @@ hooks don't read tool calls.
 
 ### Changing the hooks safely
 
-The load check in `.claude/rules/claude-hooks.md` can't use `{}` any more. It becomes the following, which
-must exit with 0 and works on `main` too:
+The load check in `.claude/rules/claude-hooks.md` can't use `{}` any more. It is now the following, which must
+exit with 0:
 
 ```sh
 echo '{"tool_name":"Bash","tool_input":{"command":"echo hello"}}' | node <copy>/guard.mjs
 ```
 
-The rule file also says that an agent stops at the new message, and that a renamed field changes in both
-files. The builder adds `tool-input.mjs` first and uses it from `guard.mjs` in a second edit, after trying
-both in a scratchpad copy. A mistake in the table would block the session that makes it.
+The rule file also says that an agent stops at the new message, and in which order a renamed field changes in
+both files. `tool-input.mjs` was added first and used from `guard.mjs` in a second edit, after trying both in a
+scratchpad copy. A mistake in the table would block the session that makes it.
 
-### How this will be tested
+### How this check is tested
 
 In `hooks.test.mjs`:
 
@@ -652,12 +658,14 @@ In `hooks.test.mjs`:
   Edit without `old_string`, and an empty `content`.
 - **No values in the message:** a renamed `command` holding a marker word doesn't show that word.
 - **The matcher in the settings names the same tools as the table,** so a new tool can't be forgotten.
+- **A harmful example for each tool and field in the table,** blocked by its own rule. A field that is only in
+  the table, and not checked in `guard.mjs`, fails here.
 - **Deliberate breaks,** in a scratchpad copy. Each must fail a test: take out the call in `guard.mjs`, take
   out each table row and each field, accept any type, accept an empty `command`, refuse an empty
   `new_string`, and refuse extra fields.
 
-The calls the existing tests pass to the guard all have the fields in the table (read, not run), so none
-should need a change. The test with `{nope` stays as it is.
+The calls the existing tests pass to the guard all have the fields in the table, so none needed a change.
+The test with `{nope` stays as it is.
 
 Before the merge, the main session makes one real call of each tool, and one shell command through
 Monitor. Then it asks for `node --version` outside the sandbox, which must be blocked.
@@ -675,3 +683,5 @@ Monitor. Then it asks for `node --version` outside the sandbox, which must be bl
   commands). A shell command started with Monitor does, and arrives as a Bash call (tried on 2.1.358).
 - A call where the agent forgot a field may get the same message. Whether Claude Code refuses it before the
   hooks run wasn't checked. Trying once more is enough then.
+- The message shows field and tool names, cut to 40 characters. If a broken call had a secret or a sentence
+  where a name belongs, a short piece of it would show.

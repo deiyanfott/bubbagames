@@ -11,8 +11,8 @@ const filled = (field) => ({ field, isValid: isFilledText, label: `"${field}"` }
 const mayBeEmpty = (field) => ({ field, isValid: isText, label: `"${field}"` });
 
 /**
- * The fields that guard.mjs reads, by tool. A new name for a field goes here and where guard.mjs reads
- * it. Changing only this file would let calls pass unchecked.
+ * The fields that guard.mjs reads, by tool. When Claude Code renames one, follow the order in
+ * .claude/rules/claude-hooks.md. Changing only this file would let calls pass unchecked.
  */
 export const CHECKED_FIELDS = new Map([
   ['Bash', [filled('command')]],

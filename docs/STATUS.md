@@ -29,7 +29,8 @@ From the PR #61 review, sec #6. Design: ADR 0004, amendment on calls the guard d
 - [x] The load check and the two new lines in `.claude/rules/claude-hooks.md` (the check exits
       with 0)
 - [x] The commands to go back to an older Claude Code version, looked up and added to ADR 0004
-- [ ] `/review` without performance and privacy. Ask the user about `pen-tester`
+- [x] `/review` without performance, privacy and `pen-tester`: 3 medium and 15 low. 17 fixed and 1
+      rejected (user, 2026-12-25): docs/reviews/2026-12-25-fix-guard-unknown-input-fixes.md
 - [x] One real call of each tool (not MultiEdit, which this version doesn't have) and one through
       Monitor, and `node --version` outside the sandbox is blocked
 - [ ] Green CI on the last commit, and the merge
