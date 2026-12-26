@@ -26,7 +26,7 @@ Adopt the agent setup from the Fuel + EV Finder project, adapted for a browser g
 
 1. Permission rules in `.claude/settings.json` deny secrets and force-push. They ask before editing
    `.claude/`, CLAUDE.md, the licence, the privacy spec, `_headers`, `wrangler.jsonc` or CI,
-   adding packages, running npx or pushing. Only the project's check scripts are pre-approved.
+   adding packages, running npx or wrangler, or pushing. Only the project's check scripts are pre-approved.
 2. `guard.mjs` PreToolUse hook: blocks secrets access, analytics, ads and tracking SDKs, destructive
    deletes, pushes that overwrite or delete branches, download-and-run, network calls to hosts outside
    `allowed-hosts.json`, security tools aimed at anything other than localhost or *.test, em or en

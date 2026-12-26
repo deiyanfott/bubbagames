@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 091b0d1): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 418ddfd): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -16,14 +16,23 @@ slow frames in every journey but `production` (#54), and a nightly CI run on slo
 fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59. The guard
 checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and it blocks the call when
 it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, amendment, #63).
-**This phase:** a fifth shard for the journeys in CI, on `ci/fifth-shard`.
+The journeys run in five shards (ADR 0011, fifth amendment, #65).
+**This phase:** an exact version for wrangler, on `build/pin-wrangler`.
 
-## A fifth shard (`ci/fifth-shard`)
+## Pin wrangler (`build/pin-wrangler`)
 
-- [x] The user approves the plan (2026-12-26)
-- [x] Five shards with new weights from the test times of seven full runs (ADR 0011, fifth amendment)
-- [x] `/review`: 13 findings, 12 fixed and 1 rejected (docs/reviews/2026-12-26-ci-fifth-shard-fixes.md)
+From the PR #63 review, sec #1.
+
+- [x] The user approves the plan: wrangler 4.177.0 as a dev dependency, both install scripts refused
+      (2026-12-26)
+- [x] Tried on a clean copy: install, audit, build and `wrangler deploy --dry-run` pass, and the game files
+      are the same as before
+- [x] `/review`: 16 findings, 12 fixed, 1 for later and 3 rejected
+      (docs/reviews/2026-12-26-build-pin-wrangler-fixes.md)
 - [ ] Green CI on the last commit, and the merge
+- [ ] The Cloudflare build after the merge succeeds (user). Also look in its log for a wrangler version or a
+      download of wrangler, and note here what it shows. If it shows neither, write "build succeeded,
+      version not shown"
 
 ## Open items
 
@@ -76,10 +85,10 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       (PR #33 review, security #3).
 - [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
       install works in the agents' sandbox (ADR 0005, amendment).
-- [ ] Pin wrangler. The deploy command is `npx wrangler deploy`, and the repo pins no version. The log of the
-      build after #63 shows only that command, not the version or where it came from (user, 2026-12-25). As a
-      dev dependency, `npx` would use the version in the lockfile. That adds a package, so it needs the user's
-      yes, and maybe an `allowBuilds` entry (PR #63 review, sec #1).
+- [ ] After the first good deploy with the pinned wrangler: the user changes the deploy command in
+      Cloudflare's dashboard to `pnpm exec wrangler deploy`, which fails when the package is missing instead
+      of downloading another version. Change docs/spec/deployment.md and the README with it (PR #66 review,
+      security #2).
 - [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked
@@ -197,6 +206,12 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### A fifth shard (`ci/fifth-shard`)
+
+Merged as #65 (418ddfd) on 2026-12-26. The journeys run in five shards with new weights (ADR 0011, fifth
+amendment). In the PR's two full runs the slowest job took 11m10s and 11m23s, shard 5 both times. The review
+had 13 findings: 12 fixed and 1 rejected: docs/reviews/2026-12-26-ci-fifth-shard-fixes.md.
 
 ### Pit journeys (`test/pit-journey`)
 

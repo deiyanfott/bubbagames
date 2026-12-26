@@ -39,13 +39,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # Without --ignore-scripts, unlike the other jobs: pnpm then stops when a dependency has an
+      # install script that nobody decided on (allowBuilds in pnpm-workspace.yaml). The Cloudflare
+      # build would stop there too. Only approved scripts run.
+      - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test:coverage
       - run: pnpm test:hooks
       - run: pnpm build
+      # Reads wrangler.jsonc and dist as a deploy does, but needs no login and uploads nothing.
+      - run: pnpm exec wrangler deploy --dry-run
       - run: pnpm check:bundle
       - run: pnpm check:docker
       - run: pnpm check:shards

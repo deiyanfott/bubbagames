@@ -38,6 +38,9 @@
       "Bash(npm i *)",
       "Bash(npx *)",
       "Bash(pnpm dlx *)",
+      "Bash(pnpm exec wrangler *)",
+      "Bash(pnpm wrangler *)",
+      "Bash(node_modules/.bin/wrangler *)",
       "Bash(git push *)"
     ],
     "deny": [

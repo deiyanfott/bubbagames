@@ -16,6 +16,13 @@ No custom domain yet. See ADR 0002 for why a Worker and not Pages.
 | Node            | 22, from `.nvmrc`                                                      |
 | Package manager | pnpm, detected from `pnpm-lock.yaml`, version from `packageManager`    |
 
+The deploy uses the `wrangler` version in `package.json`, an exact one (ADR 0005, amendment of
+2026-12-26). Dependabot proposes new versions in its weekly PR. `check` tries the deploy without a login or
+an upload (`pnpm exec wrangler deploy --dry-run`). A misspelt setting in `wrangler.jsonc` gives only a
+warning there. No check tries a real deploy, so look at the Cloudflare build after a merge that changes
+`wrangler`. When a new version needs a newer Node, raise `engines` in `package.json` and the version in the
+README too.
+
 Every merge to `main` builds and deploys. Roll back from the Worker's Deployments tab.
 
 ## Security headers
@@ -50,13 +57,13 @@ cancels the older run. `CI`, `PR title` and `Slow frames` use separate concurren
 never cancels another. On `main`, a `Slow frames` run by hand and the nightly one do cancel each
 other.
 
-| Job                  | Runs                                                                                                                                                                                                                                                                                                                          | Limit  |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE`                                                                                                                                                                                           | 5 min  |
-| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), the shard check (`pnpm check:shards`), the pen-test image check (`pnpm check:docker`), `pnpm audit`, the em and en dash check, actionlint on the workflows and shellcheck on `scripts/*.sh` | 15 min |
-| `e2e-shard` (1 to 5) | A share of the Playwright journeys each (`--shard`, weighted to take about the same time), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                                                     | 20 min |
-| `e2e`                | Gate. Runs even when the run is cancelled (a forced cancel while the shards run leaves no result, which blocks the merge). Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                  | 5 min  |
-| `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI)                                                                  | 2 min  |
+| Job                  | Runs                                                                                                                                                                                                                                                                                                                                                   | Limit  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE`                                                                                                                                                                                                                    | 5 min  |
+| `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, a dry run of the deploy, the bundle size check (`pnpm check:bundle`), the shard check (`pnpm check:shards`), the pen-test image check (`pnpm check:docker`), `pnpm audit`, the em and en dash check, actionlint on the workflows and shellcheck on `scripts/*.sh` | 15 min |
+| `e2e-shard` (1 to 5) | A share of the Playwright journeys each (`--shard`, weighted to take about the same time), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                                                                              | 20 min |
+| `e2e`                | Gate. Runs even when the run is cancelled (a forced cancel while the shards run leaves no result, which blocks the merge). Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                                           | 5 min  |
+| `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI)                                                                                           | 2 min  |
 
 `Slow frames` runs the candy and forest journeys, touch ones included, with `E2E_FRAME_MS=66` (at most
 about 15 frames a second), no retries and a 30 minute limit. It isn't a required check. One journey

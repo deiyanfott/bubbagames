@@ -81,7 +81,7 @@ To try touch mode on the dev server with a desktop browser, add `?touch=1` to th
 
 ## Development
 
-Built with [Phaser 4](https://phaser.io), TypeScript and Vite, with pnpm. All art and sound are generated in code, so there are no asset files. Node 22.13 or later (`.nvmrc` picks the newest 22) and pnpm 11.29 (`packageManager` in `package.json`, enable it with `corepack enable`).
+Built with [Phaser 4](https://phaser.io), TypeScript and Vite, with pnpm. All art and sound are generated in code, so there are no asset files. Node 22.19 or later (`.nvmrc` picks the newest 22) and pnpm 11.29 (`packageManager` in `package.json`, enable it with `corepack enable`).
 
 ```bash
 pnpm install
@@ -113,7 +113,7 @@ The game is hosted free on **Cloudflare Workers** (static assets) at **https://b
 - every merge to `main` goes live;
 - preview builds for other branches are off, and per-version preview URLs are disabled in `wrangler.jsonc` (`"preview_urls": false`).
 
-Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file.
+Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file. The deploy tool, `wrangler`, is a dev dependency at an exact version, and `npx wrangler deploy` uses that one (ADR 0005).
 
 One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git repository -> Continue with GitHub**):
 
@@ -134,7 +134,7 @@ To roll back a bad release: Worker -> **Deployments** -> three-dot menu on the l
 
 Security headers (Content Security Policy and others) are set in `public/_headers`. Vite copies it into `dist`, and Cloudflare applies it to the files it serves.
 
-`.github/workflows/ci.yml` runs format, lint, type-check, unit tests with coverage, hook tests, the Playwright journeys, the build, the bundle size check, a check that every journey is in exactly one shard, the pen-test image check, `pnpm audit`, a dash check and a lint of the workflows and shell scripts (actionlint and shellcheck) on every pull request (opened, pushed to or reopened) and every push to `main`. The Playwright journeys are skipped when a change touches only docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE` (ADR 0011). `.github/workflows/pr-title.yml` (`PR title`) runs on pull requests only (opened, edited, pushed to or reopened). It checks that the PR title follows Conventional Commits and, after a description or base edit, that CI has run against the current base branch. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions. `slow-frames.yml` runs the candy and forest journeys at a low frame rate every night. `typescript-7-watch.yml` opens an issue when TypeScript 7 can be adopted (ADR 0006).
+`.github/workflows/ci.yml` runs format, lint, type-check, unit tests with coverage, hook tests, the Playwright journeys, the build, a dry run of the deploy, the bundle size check, a check that every journey is in exactly one shard, the pen-test image check, `pnpm audit`, a dash check and a lint of the workflows and shell scripts (actionlint and shellcheck) on every pull request (opened, pushed to or reopened) and every push to `main`. The Playwright journeys are skipped when a change touches only docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE` (ADR 0011). `.github/workflows/pr-title.yml` (`PR title`) runs on pull requests only (opened, edited, pushed to or reopened). It checks that the PR title follows Conventional Commits and, after a description or base edit, that CI has run against the current base branch. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages and GitHub Actions. `slow-frames.yml` runs the candy and forest journeys at a low frame rate every night. `typescript-7-watch.yml` opens an issue when TypeScript 7 can be adopted (ADR 0006).
 
 ## License
 

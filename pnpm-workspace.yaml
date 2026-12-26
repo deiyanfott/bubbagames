@@ -8,3 +8,11 @@ minimumReleaseAge: 1440
 # pnpm 11 installs missing or outdated packages before it runs a script. Off, so that only
 # `pnpm install` changes node_modules, and scripts work without a network (the pen-test image).
 verifyDepsBeforeRun: false
+
+# Both come with wrangler. Their install scripts check the program for this computer, which comes
+# as a package of its own, and download it when it is missing. A dry run of the deploy passes
+# without them, so they don't run (ADR 0005). Without a decision here pnpm 11 stops the install, and
+# the Cloudflare build could stop with it.
+allowBuilds:
+  esbuild: false
+  workerd: false

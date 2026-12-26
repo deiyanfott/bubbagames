@@ -13,4 +13,7 @@
   // No public per-version links (<version>-bubbagames.deiyanfott.workers.dev).
   // Without this, version URLs follow workers_dev and are on.
   "preview_urls": false,
+  // Wrangler sends usage data to Cloudflare unless this is off. It is about the computer that runs
+  // wrangler, never about players.
+  "send_metrics": false,
 }
