@@ -54,14 +54,13 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
       install works in the agents' sandbox (ADR 0005, amendment).
-- [ ] The first deploy with the pinned wrangler was good (#66), so the user can now change the deploy command
-      in Cloudflare's dashboard to `pnpm exec wrangler deploy`, which fails when the package is missing instead
-      of downloading another version. Change docs/spec/deployment.md and the README with it (PR #66 review,
-      security #2).
-- [ ] A missing file under `/assets/` is sent as a 404 that browsers may keep for a year, because the cache rule
-      for `/assets/*` covers it too (seen with wrangler on a local build, 2026-12-26). It could matter only if a
-      browser asks for a new file before Cloudflare has it. The user decides whether to change it, in a PR of
-      its own.
+- [ ] The first deploy with `pnpm exec wrangler deploy` succeeds, after the merge of #67 (user). The command was
+      changed in the dashboard on 2026-12-26 (PR #66 review, security #2).
+
+- [ ] Keep files under `/assets/` in the browser for one day and not one year, in a PR of its own after #67 (user,
+      2026-12-26). A missing file there is a 404 with the same cache rule (seen with wrangler on a local build),
+      so a browser that asks for a new file before Cloudflare has it could keep the 404 for a year. The line is
+      in `public/_headers`.
 
 ### Needs its own plan
 

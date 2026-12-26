@@ -10,15 +10,16 @@ No custom domain yet. See ADR 0002 for why a Worker and not Pages.
 | Worker name     | `bubbagames` (must match `name` in `wrangler.jsonc`)                   |
 | Git connection  | Workers Builds, repo `deiyanfott/bubbagames`, production branch `main` |
 | Build command   | `pnpm build`                                                           |
-| Deploy command  | `npx wrangler deploy`                                                  |
+| Deploy command  | `pnpm exec wrangler deploy`                                            |
 | Preview builds  | Off                                                                    |
 | Version URLs    | Off (`"preview_urls": false` in `wrangler.jsonc`)                      |
 | Node            | 22, from `.nvmrc`                                                      |
 | Package manager | pnpm, detected from `pnpm-lock.yaml`, version from `packageManager`    |
 
 The deploy uses the `wrangler` version in `package.json`, an exact one (ADR 0005, amendment of
-2026-12-26). Dependabot proposes new versions in its weekly PR. `check` tries the deploy without a login or
-an upload (`pnpm exec wrangler deploy --dry-run`). A misspelt setting in `wrangler.jsonc` gives only a
+2026-12-26). `pnpm exec` fails when the package is missing, where `npx` would download another version.
+Dependabot proposes new versions in its weekly PR. `check` tries the deploy without a login or an upload
+(`pnpm exec wrangler deploy --dry-run`). A misspelt setting in `wrangler.jsonc` gives only a
 warning there. No check tries a real deploy, so look at the Cloudflare build after a merge that changes
 `wrangler`. When a new version needs a newer Node, raise `engines` in `package.json` and the version in the
 README too.

@@ -113,7 +113,7 @@ The game is hosted free on **Cloudflare Workers** (static assets) at **https://b
 - every merge to `main` goes live;
 - preview builds for other branches are off, and per-version preview URLs are disabled in `wrangler.jsonc` (`"preview_urls": false`).
 
-Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file. The deploy tool, `wrangler`, is a dev dependency at an exact version, and `npx wrangler deploy` uses that one (ADR 0005).
+Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file. The deploy tool, `wrangler`, is a dev dependency at an exact version, and `pnpm exec wrangler deploy` uses that one (ADR 0005).
 
 One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git repository -> Continue with GitHub**):
 
@@ -122,7 +122,7 @@ One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git r
 | Repository            | `deiyanfott/bubbagames` (grant access to this repo only)                 |
 | Project name          | `bubbagames`                                                             |
 | Build command         | `pnpm build`                                                             |
-| Deploy command        | `npx wrangler deploy`                                                    |
+| Deploy command        | `pnpm exec wrangler deploy`                                              |
 | Preview command       | `npx wrangler preview` (default)                                         |
 | Enable Preview builds | Off (avoids public preview links and builds for every Dependabot branch) |
 | Path (advanced)       | `/`                                                                      |
