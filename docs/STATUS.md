@@ -27,8 +27,8 @@ From the PR #71 review, test #2. Only tests change, not the game.
 
 - [x] Santa throws a gift with the attack key. It goes off on the mini boss it hits and beats him
 - [x] It passes three times in the container, also on slow frames. It fails when the gift hits without a blast,
-      when it does a plain hit and when it flies through
-- [ ] `/review`
+      does a plain hit, flies through him, doesn't fall or has no forward speed
+- [x] `/review`: 8 findings, 2 medium and 6 low. 5 fixed, 1 for later (Open items, Tests) and 2 rejected (PR #72)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -38,6 +38,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
+- [ ] The damage of Santa's gift: one gift costs a mini boss on full health 4.8 hp. The journey for the throw
+      uses a mini boss on 1 hp, so wrong damage goes unnoticed (PR #72 review, test #3).
 - [ ] With the next change to `bossList` or `explode`: correct the comment on `bossList`. King Karrot is spared
       because his shield stays up until his next update, not because of the order (PR #71 review, code #2).
 

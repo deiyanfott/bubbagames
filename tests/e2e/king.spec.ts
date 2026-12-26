@@ -3,7 +3,7 @@
 // read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
 // Victory is in world-art.spec.ts.
 import type { Page } from '@playwright/test';
-import { CHARACTERS, GROUND_Y } from '../../src/constants';
+import { CHARACTERS, GROUND_Y, W } from '../../src/constants';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
@@ -55,6 +55,11 @@ const KING_HP = 195;
 /** The heights an item's centre can appear at: the floor and the two low side shelves. */
 const FLOOR_ITEM_Y = GROUND_Y - 19;
 const SHELF_ITEM_Y = GROUND_Y - 135 - 19;
+
+/** Where King Karrot starts, well beyond the reach of a gift thrown from `HOME`. */
+const KING_START_X = W - 170;
+/** How far in front of Santa a gift comes down on a mini boss, after it has risen and fallen (px). */
+const GIFT_RANGE_PX = 180;
 
 /** Where each hero's card is on hero select, left to right. */
 const HERO_IDS = CHARACTERS.map((c) => c.id);
@@ -513,30 +518,31 @@ test('a gift Santa throws goes off on the mini boss it hits and beats him', asyn
   await openArena(page, ['forest', 'coral', 'desert', 'candy', 'cloud', 'tundra'], 'santa');
   await waitIntro(page);
   await startPhase(page, 1);
-  // Set-up shortcuts: the mini boss stands still on 1 hp, 60 px in front of Santa. King Karrot
+  // Set-up shortcuts: the mini boss stands still on 1 hp, where the gift comes down. King Karrot
   // stands still far away, because his shield would break the gift.
   await page.evaluate(
-    ({ home, kingX }) => {
+    ({ home, kingX, range }) => {
       const g = scene();
       const { boss: king, mini } = g;
       if (!king || !mini) throw new Error('A boss is missing');
       king.stunnedUntil = mini.stunnedUntil = g.time.now + 999_999;
       king.setPosition(kingX, king.y);
       mini.hp = 1;
-      mini.setPosition(home.x + 60, home.y);
+      mini.setPosition(home.x + range, home.y);
       g.player.setPosition(home.x, home.y);
       g.player.body.setVelocity(0, 0);
       g.facing = 1;
-      // A direct hit without a blast would beat him too, so each blast is recorded.
-      const blasts: { fromMini: number }[] = [];
+      // A direct hit without a blast would beat him too, so each blast is recorded. A gift
+      // that lands beside him can beat him as well, so the record says if it touched him.
+      const blasts: { hitMini: boolean }[] = [];
       (window as unknown as { __blasts: typeof blasts }).__blasts = blasts;
       const explode = g.explode.bind(g);
       g.explode = (gift) => {
-        blasts.push({ fromMini: Math.hypot(gift.x - mini.x, gift.y - mini.y) });
+        blasts.push({ hitMini: gift.hitSet.has(mini) });
         explode(gift);
       };
     },
-    { home: HOME, kingX: 790 },
+    { home: HOME, kingX: KING_START_X, range: GIFT_RANGE_PX },
   );
   await page.waitForFunction(() => scene().player.body.blocked.down, undefined, {
     timeout: GAME_WAIT_MS,
@@ -548,11 +554,10 @@ test('a gift Santa throws goes off on the mini boss it hits and beats him', asyn
 
   await waitForLog(page, 'king', 'mini defeated');
   const blasts = await page.evaluate(
-    () => (window as unknown as { __blasts: { fromMini: number }[] }).__blasts,
+    () => (window as unknown as { __blasts: { hitMini: boolean }[] }).__blasts,
   );
   expect(blasts.length, 'the gift went off').toBeGreaterThan(0);
-  // Under the blast's reach of 90 px, so it went off on him and not on the floor beyond.
-  expect(blasts[0].fromMini, 'the gift went off where it hit him').toBeLessThan(60);
+  expect(blasts[0].hitMini, 'the gift went off because it hit him').toBe(true);
 });
 
 test('a mini boss shot breaks on King Karrot, shielded or not, and costs him nothing', async ({

@@ -60,8 +60,8 @@ export interface KingScene {
 
 /** One of the hero's shots. */
 export interface KingShot {
-  x: number;
-  y: number;
+  /** Everything the shot has touched so far. */
+  hitSet: ReadonlySet<unknown>;
   setPosition: (x: number, y: number) => void;
 }
 
@@ -225,7 +225,7 @@ export async function defeatKing(page: Page) {
   });
 }
 
-/** Where the hero waits between pickups: the floor by the left wall, clear of every item spot. */
+/** A safe place for the hero: the floor by the left wall, clear of every item spot. */
 export const HOME = { x: 96, y: GROUND_Y - 40 };
 
 /**
