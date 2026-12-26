@@ -23,6 +23,9 @@ import {
 /** The game logs a saved respawn point at most this often, so this long without one means none. */
 const SAVE_LOG_WINDOW_MS = 2500;
 
+/** How far from the seaweed's edge the hero may come to rest (px). */
+const SEAWEED_EDGE_SLACK_PX = 4;
+
 /** The private parts of the Game scene these journeys read or set. */
 interface ReefScene {
   def: {
@@ -36,6 +39,7 @@ interface ReefScene {
     y: number;
     setPosition: (x: number, y: number) => void;
     body: {
+      right: number;
       top: number;
       velocity: { x: number; y: number };
       blocked: { down: boolean; right: boolean };
@@ -49,7 +53,7 @@ interface ReefScene {
     maxHp: number;
     takeDamage: (n: number) => void;
   };
-  enemies: { getChildren: () => { kind: string; y: number }[] };
+  enemies: { getChildren: () => { kind: string; x: number; y: number; body: { left: number } }[] };
   enemyShots: { getChildren: () => { texture: { key: string } }[] };
   powers: { pink: number; blue: number };
   invulnUntil: number;
@@ -483,6 +487,14 @@ test('seaweed stops a hero without pink and does no damage', async ({ page }) =>
 
   const g = await gameSnapshot(page);
   expect(g.playerX).toBeLessThan(seaweedX);
+  // It stops at the seaweed's edge, not somewhere before it or partly inside.
+  const gap = await page.evaluate((x) => {
+    const s = window.__game.scene.getScene('Game') as unknown as ReefScene;
+    const weed = s.enemies.getChildren().find((e) => e.kind === 'seaweed' && e.x === x);
+    if (!weed) throw new Error('The seaweed is gone');
+    return weed.body.left - s.player.body.right;
+  }, seaweedX);
+  expect(Math.abs(gap)).toBeLessThanOrEqual(SEAWEED_EDGE_SLACK_PX);
   expect(g.hp).toBe(hpBefore);
 });
 
