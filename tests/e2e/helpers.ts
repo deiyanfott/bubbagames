@@ -748,7 +748,7 @@ export function slowDownSetting(name: 'E2E_FRAME_MS' | 'E2E_CPU_THROTTLE'): numb
  *
  * `E2E_FRAME_MS` (for example 66, about 15 fps) instead holds up every game frame for that long.
  * CPU throttling barely changes the frame time, so this is the way to check a journey at a low
- * frame rate, where Phaser's timers fall behind its frame timestamps for the first 120 frames.
+ * frame rate, where Phaser's timers can fall a little behind its frame timestamps (ADR 0017).
  *
  * Throws when either variable is set to anything but a number of 1 or more.
  */

@@ -358,6 +358,52 @@ test('time in a hidden tab takes nothing off a power-up', async ({ page }) => {
   expect(hidden.blueLeftMs - blueLeftMs).toBeLessThan(HIDDEN_SLACK_MS);
 });
 
+/** How long each frame is held up to play a slow device, about 25 fps (ms). */
+const SLOW_FRAME_MS = 33;
+/** Fewer than the 120 frames for which Phaser would cap the time after a return. */
+const RETURN_FRAMES = 60;
+/**
+ * The least of the game time that physics has to keep up with. About 0.92 is expected, because
+ * Phaser averages 10 frames and starts from short ones. With the cap it is 0.5 at most.
+ */
+const KEEPS_UP = 0.8;
+
+test('on slow frames, movement keeps up with the clock right after a return to the game', async ({
+  page,
+}) => {
+  await openGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+
+  const { gameMs, physicsMs } = await page.evaluate(
+    ([frameMs, frames]) =>
+      new Promise<{ gameMs: number; physicsMs: number }>((resolve) => {
+        const game = window.__game;
+        const g = game.scene.getScene('Game') as unknown as GameScene;
+        g.nextSpawn = Number.POSITIVE_INFINITY;
+        game.events.on('prestep', () => {
+          const until = performance.now() + frameMs;
+          while (performance.now() < until);
+        });
+        window.dispatchEvent(new Event('focus'));
+        let start: { ms: number; steps: number } | undefined;
+        let count = 0;
+        const onUpdate = () => {
+          start ??= { ms: g.time.now, steps: g.physicsSteps };
+          if (count++ < frames) return;
+          g.events.off('update', onUpdate);
+          // Arcade physics runs 60 steps for each second it is given.
+          const physicsMs = ((g.physicsSteps - start.steps) * 1000) / 60;
+          resolve({ gameMs: g.time.now - start.ms, physicsMs });
+        };
+        g.events.on('update', onUpdate);
+      }),
+    [SLOW_FRAME_MS, RETURN_FRAMES] as const,
+  );
+
+  expect(gameMs, 'set-up: the frames were slow').toBeGreaterThan(SLOW_FRAME_MS * RETURN_FRAMES);
+  expect(physicsMs / gameMs).toBeGreaterThan(KEEPS_UP);
+});
+
 test('solving the riddle opens the gate, a wrong answer costs one hit and held keys answer nothing', async ({
   page,
 }) => {
