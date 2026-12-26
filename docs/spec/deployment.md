@@ -47,7 +47,12 @@ The rules set:
 - Permissions-Policy turning off camera, microphone, geolocation, payment and USB
 - Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy `same-origin`
 - Strict-Transport-Security for a year
-- Hashed files under `/assets/` cached for a year
+- Hashed files under `/assets/` cached for a day (`public, max-age=86400`)
+
+The cache time is a day and not a year because a missing file under `/assets/` is a 404 with the same rule. A
+browser that asks for a new file before Cloudflare has it can keep that 404, and the game may not start until
+it expires. `immutable` is left out because it tells browsers not to check again even on a reload. The cost is
+small: after a day the browser asks whether the file changed, and downloads it again only if it did.
 
 The production journeys (`tests/e2e/production.spec.ts`) check these whenever CI runs the journeys.
 They compare the whole CSP, so a change to it needs a change there too.

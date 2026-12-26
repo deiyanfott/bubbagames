@@ -53,13 +53,13 @@ test('sends the security headers on a missing path too', async ({ request }) => 
   expectSecurityHeaders(res.headers());
 });
 
-test('caches hashed assets for a year', async ({ page, request }) => {
+test('caches hashed assets for a day', async ({ page, request }) => {
   await page.goto('/');
   const script = await page.locator('script[type="module"]').getAttribute('src');
 
   const res = await request.get(new URL(script ?? '', page.url()).pathname);
 
-  expect(res.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+  expect(res.headers()['cache-control']).toBe('public, max-age=86400');
 });
 
 test('loads the game with no errors or policy violations', async ({ page }) => {

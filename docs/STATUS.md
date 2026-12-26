@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 585c926): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at adce18b): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -17,21 +17,16 @@ fourth amendment, #55). Random speech for the other bosses and King Karrot shipp
 checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and it blocks the call when
 it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, amendment, #63).
 The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
-4.177.0 (ADR 0005, #66).
-**This phase:** the missing browser tests, on `test/missing-journeys`.
+4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67).
+**This phase:** a one-day cache for `/assets/`, on `fix/one-day-asset-cache`.
 
-## Missing browser tests (`test/missing-journeys`)
+## One-day cache for `/assets/` (`fix/one-day-asset-cache`)
 
-The user asked for the open test items on 2026-12-26, and for the image digest and the question about headers
-on a 404 in the same PR. The game doesn't change.
+The user asked for this on 2026-12-26, in a PR of its own. A missing file under `/assets/` is a 404 with the
+same cache rule (seen with wrangler on a local build), so a browser could keep it for a year.
 
-- [x] Journeys for ten of the eleven open test items, each seen to fail when its rule is broken
-- [x] The pen-test base image pinned by digest
-- [x] The question about `_headers` on a 404 answered from Cloudflare's public code and a local run, not from
-      the live site (docs/spec/deployment.md, Security headers)
-- [x] New shard weights (ADR 0011, note of 2026-12-26)
-- [x] `/review`: 26 findings, 21 fixed and 5 rejected
-      (docs/reviews/2026-12-26-test-missing-journeys-fixes.md)
+- [x] `public/_headers` says one day, without `immutable`, and the production journey checks it
+- [ ] `/review`
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -59,11 +54,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       install works in the agents' sandbox (ADR 0005, amendment).
 - [ ] The first deploy with `pnpm exec wrangler deploy` succeeds, after the merge of #67 (user). The command was
       changed in the dashboard on 2026-12-26 (PR #66 review, security #2).
-
-- [ ] Keep files under `/assets/` in the browser for one day and not one year, in a PR of its own after #67 (user,
-      2026-12-26). A missing file there is a 404 with the same cache rule (seen with wrangler on a local build),
-      so a browser that asks for a new file before Cloudflare has it could keep the 404 for a year. The line is
-      in `public/_headers`.
 
 ### Needs its own plan
 
@@ -171,6 +161,12 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Missing browser tests (`test/missing-journeys`)
+
+Merged as #67 (adce18b) on 2026-12-26. Journeys for ten of the eleven open test items, new shard weights, the
+pen-test base image pinned by digest, and an answer on `_headers` and 404s. The review had 26 findings: 21
+fixed and 5 rejected: docs/reviews/2026-12-26-test-missing-journeys-fixes.md.
 
 ### Pin wrangler (`build/pin-wrangler`)
 
