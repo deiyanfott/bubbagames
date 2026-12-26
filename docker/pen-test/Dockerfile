@@ -13,7 +13,7 @@ FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b56
 # pnpm is installed globally at the packageManager version in package.json (checked by pnpm
 # check:docker). One pinned install at build time works on whatever Node the base image ships,
 # with or without Corepack, and the run needs no network.
-RUN npm install --global pnpm@11.29.1
+RUN npm install --global pnpm@12.31.0
 
 # The image's non-root user. Nothing runs as root after this line.
 USER pwuser

@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at adce18b): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 159d536): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -17,19 +17,26 @@ fourth amendment, #55). Random speech for the other bosses and King Karrot shipp
 checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and it blocks the call when
 it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, amendment, #63).
 The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
-4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67).
-**This phase:** a one-day cache for `/assets/`, on `fix/one-day-asset-cache`.
+4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
+files under `/assets/` for one day (#68).
+**This phase:** pnpm 12, on `build/pnpm-12`.
 
-## One-day cache for `/assets/` (`fix/one-day-asset-cache`)
+## pnpm 12 (`build/pnpm-12`)
 
-The user asked for this on 2026-12-26, in a PR of its own. A missing file under `/assets/` is a 404 with the
-same cache rule (seen with wrangler on a local build), so under the old rule a browser could keep it for
-a year.
+The user asked for it on 2026-12-26, without waiting for official word from Corepack or Cloudflare (ADR 0005,
+amendment on pnpm 12).
 
-- [x] `public/_headers` says one day, without `immutable`, and the production journey checks it
-- [x] `/review`: 9 findings, 7 fixed (one in part) and 2 rejected
-      (docs/reviews/2026-12-26-fix-one-day-asset-cache-fixes.md)
+- [x] Tried on a copy: install, lint, unit tests, build, audit and a dry run of the deploy
+- [x] The hook tests pass, and the pen-test image builds with pnpm 12.31.0
+- [x] Tried on a copy: `skills.dirs: []` keeps Phaser's 33 skills out, and an old lockfile fails
+      `--frozen-lockfile`
+- [x] The user approves the plan: pnpm 12.31.0, agent skills from packages off (2026-12-26)
+- [x] `/review`: 15 findings, 11 fixed, 3 rejected and 1 on permissions for the user
+      (docs/reviews/2026-12-26-build-pnpm-12-fixes.md)
+- [x] No `COREPACK_` variable is set in Cloudflare's build settings, which hold no variables at all (user,
+      2026-12-26)
 - [ ] Green CI on the last commit, and the merge
+- [ ] The Cloudflare build after the merge succeeds and its log shows pnpm 12.31.0 (user)
 
 ## Open items
 
@@ -52,8 +59,10 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       PR #48 review, sec #2).
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
-- [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
-      install works in the agents' sandbox (ADR 0005, amendment).
+- [ ] In the first Dependabot PR for packages after #69, check the groups: development tools together,
+      Phaser in a PR of its own (ADR 0005, amendment on pnpm 12, and PR #69 review, security #4).
+- [ ] In a PR of its own after #69: ask before `pnpm approve`, `approve-builds`, `permissions`, `self-update`
+      and `pnx` in `.claude/settings.json` (user, 2026-12-26, PR #69 review, security #5).
 
 ### Needs its own plan
 
@@ -161,6 +170,13 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### One-day cache for `/assets/` (`fix/one-day-asset-cache`)
+
+Merged as #68 (159d536) on 2026-12-26. Browsers keep files under `/assets/` for one day and not one year,
+because a missing file there is a 404 with the same cache rule (docs/spec/deployment.md, Security headers).
+The Cloudflare build after the merge succeeded (user). The review had 9 findings: 7 fixed (one in part) and 2
+rejected: docs/reviews/2026-12-26-fix-one-day-asset-cache-fixes.md.
 
 ### Missing browser tests (`test/missing-journeys`)
 
