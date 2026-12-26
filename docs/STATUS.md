@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 418ddfd): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 585c926): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -16,23 +16,20 @@ slow frames in every journey but `production` (#54), and a nightly CI run on slo
 fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59. The guard
 checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and it blocks the call when
 it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, amendment, #63).
-The journeys run in five shards (ADR 0011, fifth amendment, #65).
-**This phase:** an exact version for wrangler, on `build/pin-wrangler`.
+The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
+4.177.0 (ADR 0005, #66).
+**This phase:** the missing browser tests, on `test/missing-journeys`.
 
-## Pin wrangler (`build/pin-wrangler`)
+## Missing browser tests (`test/missing-journeys`)
 
-From the PR #63 review, sec #1.
+The user asked for the open test items on 2026-12-26, and for the image digest and the question about headers
+on a 404 in the same PR. The game doesn't change.
 
-- [x] The user approves the plan: wrangler 4.177.0 as a dev dependency, both install scripts refused
-      (2026-12-26)
-- [x] Tried on a clean copy: install, audit, build and `wrangler deploy --dry-run` pass, and the game files
-      are the same as before
-- [x] `/review`: 16 findings, 12 fixed, 1 for later and 3 rejected
-      (docs/reviews/2026-12-26-build-pin-wrangler-fixes.md)
-- [ ] Green CI on the last commit, and the merge
-- [ ] The Cloudflare build after the merge succeeds (user). Also look in its log for a wrangler version or a
-      download of wrangler, and note here what it shows. If it shows neither, write "build succeeded,
-      version not shown"
+- [x] Journeys for ten of the eleven open test items, each seen to fail when its rule is broken
+- [x] The pen-test base image pinned by digest
+- [x] The question about `_headers` on a 404 answered (docs/spec/deployment.md, Security headers)
+- [x] New shard weights (ADR 0011, note of 2026-12-26)
+- [ ] `/review`, green CI on the last commit, and the merge
 
 ## Open items
 
@@ -41,33 +38,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
-- [ ] Journeys for the two drop calls in GameScene: with `Math.random` fixed at 0.5, a solved puzzle
-      leaves a common power-up at the totem and a beaten enemy leaves nothing (PR #58 review,
-      tests #5).
-- [ ] Boulder journey: end the power-up inside the boulder twice in one life and see one warning, then
-      see a second one after a respawn. Today it ends once, so "only once" proves nothing (PR #58
-      review, tests #6).
-- [ ] Hidden-tab clock test: check that a simulated hide stops Phaser's loop, then add one
-      journey in a normal world (PR #42 review, tests #5).
 - [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and
       the timer's picks during a rainbow (PR #42 review, tests #6, #10).
-- [ ] Candy hazard journeys, second batch: 5 cracks and 6 rain gumballs below half health, the
-      marshmallow hop, the elf's peppermint throw and the mini hop (PR #39 review, tests #4,
-      #5).
-- [ ] Touch candy journey: the jump button clears a candy cane. With S6 (PR #39 review, tests
-      #12).
-- [ ] Forest hazard journeys, second batch: fire ants turn at a ravine, the mosquito dart
-      hurts, the chimp leap and the evil fairy bolt (PR #32 review, tests #1).
-- [ ] Touch forest journey: the jump button clears a boulder or ravine and the attack button
-      defeats a fire ant. With F6 (PR #32 review, tests #6).
-- [ ] `tests/e2e/reef.spec.ts` seaweed journey: assert the hero's right edge is within a few px
-      of the seaweed body's left edge. Today it only checks that the hero is left of it (PR #32
-      review, tests #11).
-- [ ] Journey for the fullscreen and orientation-lock fallback (no `requestFullscreen`, `lock`
-      rejects). Errors are already caught and the real-device check covers it for now (PR #8
-      review).
-- [ ] A journey that reaches GAME OVER through real damage, for example a pit level (PR #8
-      re-review).
 
 ### CI and build
 
@@ -80,21 +52,16 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       PR #48 review, sec #2).
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
-- [ ] Pin the pen-test base image by `@sha256:` digest as well as the tag, before the next pen
-      test that follows a Playwright bump. `pnpm check:docker` already accepts a digest suffix
-      (PR #33 review, security #3).
 - [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
       install works in the agents' sandbox (ADR 0005, amendment).
-- [ ] After the first good deploy with the pinned wrangler: the user changes the deploy command in
-      Cloudflare's dashboard to `pnpm exec wrangler deploy`, which fails when the package is missing instead
+- [ ] The first deploy with the pinned wrangler was good (#66), so the user can now change the deploy command
+      in Cloudflare's dashboard to `pnpm exec wrangler deploy`, which fails when the package is missing instead
       of downloading another version. Change docs/spec/deployment.md and the README with it (PR #66 review,
       security #2).
-- [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
-      static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
-      Cloudflare's headers page for Workers static assets doesn't say either way (checked
-      2026-12-23, and a search on 2026-12-24 found no official answer). Docs only, never a
-      probe of the live site. If they don't apply, decide on `not_found_handling` in its own PR
-      (PR #32 review, sec #1).
+- [ ] A missing file under `/assets/` is sent as a 404 that browsers may keep for a year, because the cache rule
+      for `/assets/*` covers it too (seen with wrangler on a local build, 2026-12-26). It could matter only if a
+      browser asks for a new file before Cloudflare has it. The user decides whether to change it, in a PR of
+      its own.
 
 ### Needs its own plan
 
@@ -155,14 +122,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
     Note) does if one is available. If the iPad still gets keyboard mode, report it to the
     architect (ADR 0008 consequences).
 
-### Needs the user
-
-Open questions:
-
-- The gold switch screen counts up to 471,425 px of shared textures against `SHARED_ART_PIXELS`
-  (283,258). It is mostly text and predates map select. No journey checks that screen. Leave
-  it, or leave text out of the count (ADR 0014).
-
 ### Enhancements
 
 Ideas that improve the setup or the game, not faults. They come from the outside review of the
@@ -171,6 +130,12 @@ Claude setup (2026-12-23). Each needs a plan and the user's yes before it is bui
 - [ ] Accessibility, with a plan of its own: screen shake and flashing, contrast, cues that don't
       rely on colour or sound alone, text size, and controls that need two fingers. The specs say
       nothing about most of it. The user decides any change to the game.
+
+Accessibility: not for now (user, 2026-12-26).
+
+Decided against: counting the gold switch screen's text apart from its art. The screen counts up to 471,425 px
+of shared textures against `SHARED_ART_PIXELS` (283,258), most of it text, and stays as it is (user,
+2026-12-26, ADR 0014).
 
 Decided against: a `/release-check` skill (user, 2026-12-23). Every merge goes live, so it would
 repeat CI, `/review` and `/spec-sync`.
@@ -206,6 +171,13 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Pin wrangler (`build/pin-wrangler`)
+
+Merged as #66 (585c926) on 2026-12-26. wrangler is a dev dependency at exactly 4.177.0, with both install
+scripts refused. The Cloudflare build after the merge succeeded and its log shows `wrangler 4.177.0` (user).
+The review had 16 findings: 12 fixed, 1 for later and 3 rejected:
+docs/reviews/2026-12-26-build-pin-wrangler-fixes.md.
 
 ### A fifth shard (`ci/fifth-shard`)
 
