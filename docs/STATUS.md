@@ -28,8 +28,10 @@ another program.
 
 - [x] The user approves the change to the settings (2026-12-26)
 - [x] `pnpm approve`, `approve-builds`, `permissions`, `self-update` and `pnx` are in the `ask` list
-- [ ] In a new session, `pnpm approve-builds` brings up a prompt (user)
-- [ ] `/review`
+- [x] `pnpx`, `pn` and edits to `pnpm-workspace.yaml` are in the `ask` list too (user, 2026-12-26)
+- [x] In a new session in auto mode, `pnpm approve-builds` brings up a prompt (user, 2026-12-26)
+- [x] `/review`: 10 findings, 9 fixed (one in part) and 1 rejected
+      (docs/reviews/2026-12-26-chore-ask-before-pnpm-approve-fixes.md)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -166,9 +168,9 @@ repeat CI, `/review` and `/spec-sync`.
 ### pnpm 12 (`build/pnpm-12`)
 
 Merged as #69 (da55c09) on 2026-12-26. pnpm goes from 11.29.1 to 12.31.0, and agent skills from packages are
-off (ADR 0005, amendment on pnpm 12). The Cloudflare build after the merge succeeded (user). The review had 15
-findings: 11 fixed, 3 rejected and 1 on permissions, which is the phase after it:
-docs/reviews/2026-12-26-build-pnpm-12-fixes.md.
+off (ADR 0005, amendment on pnpm 12). The Cloudflare build after the merge succeeded and its log shows pnpm
+12.31.0 (user). The review had 15 findings: 11 fixed, 3 rejected and 1 on permissions, which is the phase after
+it: docs/reviews/2026-12-26-build-pnpm-12-fixes.md.
 
 ### One-day cache for `/assets/` (`fix/one-day-asset-cache`)
 

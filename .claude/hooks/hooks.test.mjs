@@ -1757,6 +1757,23 @@ test('the settings deny fetching the live site', () => {
   assert.ok(permissions.deny.includes('WebFetch(domain:bubbagames.deiyanfott.workers.dev)'));
 });
 
+// Without this, a lost or misspelt entry goes unnoticed. It can't show that Claude Code prompts.
+test('the settings ask before pnpm approves a package or runs a downloaded one', () => {
+  for (const rule of [
+    'Bash(pnpm dlx *)',
+    'Bash(pnpm approve *)',
+    'Bash(pnpm approve-builds *)',
+    'Bash(pnpm permissions *)',
+    'Bash(pnpm self-update *)',
+    'Bash(pnx *)',
+    'Bash(pnpx *)',
+    'Bash(pn *)',
+    'Edit(./pnpm-workspace.yaml)',
+  ]) {
+    assert.ok(permissions.ask.includes(rule), rule);
+  }
+});
+
 test('trim-output wraps plain test, lint and typecheck commands', () => {
   for (const command of [
     'pnpm test src/save.test.ts src/controls.test.ts',
