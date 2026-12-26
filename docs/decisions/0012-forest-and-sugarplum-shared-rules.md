@@ -8,7 +8,7 @@ was confirmed by the user on 2026-12-20. Pink passing through candy cane statues
 the user on 2026-12-19. The world designs are in
 docs/spec/game-design.md (Mossvine Wilds, Sugarplum Peaks). Mossvine Wilds was called Forest
 Grove until the user renamed it on 2026-12-18. Its `MapId` stays `'forest'`, which is why this
-file's name still says forest.
+file's name still says forest. Amended 2026-12-27 (why moves count physics steps, at the end).
 
 ## Context
 
@@ -282,3 +282,14 @@ The user's decisions (open, 2026-12-20):
    Recommendation: no, the splat is art only and fades within 1 s.
 
 The user accepted all seven recommendations on 2026-12-20.
+
+## Amendment (2026-12-27): why moves count physics steps
+
+The Frame rate rule above stays: a move whose end depends on movement counts physics steps. Its reason was
+wrong. Arcade physics runs as many 1/60 s steps as fit in a frame, not one. It fell behind because Phaser
+capped the frame delta for the first 120 frames after a start or a return to the game, and
+`delayedCall` fell behind with it. Only deadlines on `time.now` and tweens ran in real time.
+
+ADR 0017 removes that cap, which is the global fix this ADR left out. Counting steps is still needed: a
+120 Hz screen has frames with no step, a frame over 200 ms is dropped from physics, and an unfocused window
+is still capped.

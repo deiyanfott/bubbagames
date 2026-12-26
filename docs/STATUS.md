@@ -30,8 +30,10 @@ The plan is ADR 0017. The user said yes to all three questions on 2026-12-26.
       a frame, in the container: 271 passed and 12 skipped
 - [x] `fps: { panicMax: 0 }` in `src/main.ts`, and a journey that passes 10 of 10 with it. Without it physics
       reaches 37 to 39% of the clock, and 15% at 66 ms a frame more
-- [ ] All journeys with the fix, at normal speed and at 66 ms a frame
-- [ ] Measure the confirm delay after a load again, and amend ADR 0012, ADR 0014 and game-design.md
+- [x] All journeys with the fix, at normal speed (CI run 52025286255) and at 66 ms a frame. Only the trench hit in
+      `reef.spec.ts` failed, because it read the hero too late. The repaired test passes 12 of 12 (ADR 0017)
+- [x] The confirm delay after a load is about 450 ms at 66 ms a frame, down from about 2.2 s. ADR 0012, ADR 0014
+      and game-design.md are amended
 - [ ] `/review`
 - [ ] The user checks it on a real slow phone or tablet, before the merge (ADR 0017, step 7)
 - [ ] Green CI on the last commit, and the merge

@@ -977,8 +977,8 @@ ones are about worlds or water. Ant: "Strong bite, but has to get close." Pengui
 charges in fast." Mermaid: "Slow on foot, but her wave crosses the screen." The other three keep
 theirs. The "Speed on ice" and "Speed in water" notes are left out.
 
-The 500 ms can stretch to about 2 s on a slow device just after the page loads. A confirm in that
-time does nothing and the next one works.
+A confirm in the first 500 ms does nothing and the next one works. The time is about the same on a slow
+device, also just after the page loads (ADR 0014, amendment 12).
 
 All the exact strings are in ADR 0014 (Hero select before the final fight).
 

@@ -143,6 +143,36 @@ On the branch `fix/slow-motion`, with this ADR in the same PR.
    - Open and close the notification shade, and on an iPad use Split View. Check: note whether the panel
      logs `window blur`, and whether `window focus` follows once you touch the game.
 
+### Results of steps 1, 2, 4 and 5 (2026-12-27)
+
+In the container, except the runs at normal speed, which are CI runs.
+
+- **Full journeys at 66 ms a frame:** 271 passed, 12 skipped and 0 failed without the fix. With it, and with
+  the new journey, 271 passed, 12 skipped and 1 failed: the trench hit in `tests/e2e/reef.spec.ts`.
+- **Full journeys at normal speed:** 270 passed and 13 skipped without the fix (CI run 51966477794, the same
+  code as `main`). With it 270 passed, 13 skipped and 1 passed on a retry, the same trench hit at 8.23 px (CI
+  run 52025286255). The slowest shard took 8m53s, against 11m34s in the run before.
+- **The new journey:** 10 of 10 pass with the fix. Without it, physics reached 0.39 and 0.37 of game time with
+  the 33 ms hold, and 0.15 with another 66 ms on top. The limit is 0.80.
+- **Confirm delay,** CONTINUE straight after a page load at 66 ms a frame, three runs each: 448 to 457 ms
+  with the fix, 2169 to 2180 ms without it (ADR 0014, amendment 12).
+
+**The trench failure is in the test, not in play.** The hero must be within 8 px of where the hit sends him.
+At 66 ms, six runs each:
+
+- With the fix: 6 of 6 fail, 9.58 or 11.04 px off.
+- Without the fix: 6 of 6 pass.
+- Without the fix, started 12 frames after the cool-down ended: 6 of 6 fail, by the same 9.58 or 11.04 px.
+
+The test starts to poll after the hero is placed, so it can read him a few frames after the hit, while he
+sinks. At the reef's net gravity of 375 px/s², 9.58 and 11.04 px are 13 and 14 steps after the hit, about
+three frames at this speed. In the cool-down, three frames were only about three steps.
+
+The repair reads the hero in the scene's `postupdate` of the frame that logs `hazard hit`, and keeps the 8 px.
+The rest of that frame's steps have run by then, because the hit comes from an overlap inside a step. That
+is at most about 7 px, even at 12 steps a frame, and about 1 px at 66 ms (worked out, not measured).
+The repaired test passes 6 of 6 at normal speed and 6 of 6 at 66 ms, and fails when the hit doesn't move the hero.
+
 **Roll back:** revert the PR. That is one line and one journey, no save changes, and the merge deploys it.
 
 ## Questions for the user

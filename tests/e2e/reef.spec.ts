@@ -341,6 +341,14 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
   );
 });
 
+/** The hero in the frame of a trench hit, with what the game logged. */
+interface TrenchHit {
+  data: { kind: string; backX: number; backY: number };
+  hp: number;
+  x: number;
+  y: number;
+}
+
 test('a trench hit costs hazard damage and sends the hero back to the last safe ground', async ({
   page,
 }) => {
@@ -362,22 +370,28 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
     { timeout: GAME_WAIT_MS },
   );
   const hpBefore = (await gameSnapshot(page)).hp;
-  await placeHero(page, pit.x + pit.w / 2, GROUND_Y + T);
-  // Read in the frame the hit is logged, before the hero has moved on from where it was sent.
-  const handle = await page.waitForFunction(
-    () => {
+  // The place is kept from the end of the frame with the hit. Read any later, the hero has already
+  // sunk, by more on slow frames.
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+    const keepHit = () => {
       const e = window.__log.entries().find((x) => x.msg === 'hazard hit');
-      if (!e) return null;
-      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
-      return {
-        data: e.data as { kind: string; backX: number; backY: number },
+      if (!e) return;
+      g.events.off('postupdate', keepHit);
+      (window as unknown as { __trenchHit: TrenchHit }).__trenchHit = {
+        data: e.data as TrenchHit['data'],
         hp: g.hp,
         x: g.player.x,
         y: g.player.y,
       };
-    },
+    };
+    g.events.on('postupdate', keepHit);
+  });
+  await placeHero(page, pit.x + pit.w / 2, GROUND_Y + T);
+  const handle = await page.waitForFunction(
+    () => (window as unknown as { __trenchHit?: TrenchHit }).__trenchHit ?? null,
     undefined,
-    { timeout: GAME_WAIT_MS, polling: 'raf' },
+    { timeout: GAME_WAIT_MS },
   );
   const hit = await resultOf(handle);
 

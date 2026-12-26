@@ -228,6 +228,11 @@ The exact rules are in game-design.md (King Karrot, Power-ups, and Health, lives
     Hero select before the final fight, below. It changes decision 3 and the CONTINUE and TRY AGAIN
     rules in decision 2.
 
+12. **The confirm delay no longer stretches after a page load** (2026-12-27, ADR 0017). At 66 ms a frame,
+    CONTINUE straight after a load, it takes 448 to 457 ms (three runs). Before: 1991 ms in the C1 and C2
+    results, and 2169 to 2180 ms measured again without the fix. Phaser's cap on the first 120 frames,
+    given there as the cause, is gone. Journeys must still not depend on frame rate.
+
 As built, with no change to a decision: hard and rage scaling take his charge from a base of 600
 px/s to 750 px/s, and 975 px/s in rage. The root's texture is 72 px tall, because art pixels are 3 px, and
 its hitbox is the planned 70 px.
