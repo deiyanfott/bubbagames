@@ -444,6 +444,69 @@ test('a rainbow lasts 10 s in his arena, and a pause does not count', async ({ p
   expect(span).toBeLessThan(11_000);
 });
 
+test('the timer brings only heals while a rainbow is active on the hero', async ({ page }) => {
+  await openArena(page);
+  // Set-up shortcuts: a roll that means a rainbow when none is active and a small heal when one
+  // is, and a rainbow that doesn't run out by itself.
+  await page.evaluate(() => {
+    const g = scene();
+    if (!g.arena) throw new Error('No item slot');
+    g.arena.random = () => 0.7;
+    g.powers.rainbow = g.time.now + 999_999;
+  });
+
+  const during = await takeUntil(page, 'timed');
+  expect(during.kind, 'while the rainbow is active').toBe('heal');
+
+  await page.evaluate(() => {
+    scene().powers.rainbow = scene().time.now;
+  });
+  await takeItem(page);
+  const after = await takeUntil(page, 'timed');
+  expect(after.kind, 'the same roll once it has ended').toBe('rainbow');
+});
+
+test('a blast that beats the mini boss spares King Karrot, and the next one hurts him', async ({
+  page,
+}) => {
+  await openArena(page);
+  await waitIntro(page);
+  await startPhase(page, 1);
+
+  /**
+   * Set-up shortcut: sets off one of Santa's gifts directly, 20 px from King Karrot. A mini boss on
+   * the field is put on 1 hp, 20 px to the other side of the gift. Both are then well inside the
+   * 90 px that `explode` reaches. It all happens in one step, so nobody can move away first.
+   */
+  const blast = () =>
+    page.evaluate(() => {
+      const g = scene();
+      const { boss: king, mini } = g;
+      if (!king) throw new Error('No King Karrot');
+      const before = king.hp;
+      if (mini) {
+        mini.hp = 1;
+        mini.setPosition(king.x + 40, king.y);
+      }
+      const gift = g.playerShot('gift', 0, 0, 3, { explode: true });
+      gift.setPosition(king.x + 20, king.y);
+      g.explode(gift);
+      return { before, after: king.hp, miniHp: mini?.hp };
+    });
+
+  const first = await blast();
+  expect(first.miniHp, 'the blast beat the mini boss').toBeLessThanOrEqual(0);
+  expect(first.after, 'he was still shielded').toBe(first.before);
+
+  // The same blast in the same place, so the first one did reach him.
+  await waitForLog(page, 'king', 'shield off', { phase: 1 });
+  const second = await blast();
+  expect(second.miniHp).toBeUndefined();
+  expect(second.before, 'nothing hurt him in between').toBe(first.after);
+  // The Fairy's attack multiplier is 1, so the gift's 3 hp arrive unchanged. He takes 75% of them.
+  expect(second.after, 'a 3 hp blast does 75%').toBe(second.before - 2.25);
+});
+
 test('a mini boss shot breaks on King Karrot, shielded or not, and costs him nothing', async ({
   page,
 }) => {
