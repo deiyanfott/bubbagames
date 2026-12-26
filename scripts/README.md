@@ -39,7 +39,9 @@ the `FROM` line differs from the `@playwright/test` version in `pnpm-lock.yaml`,
 `npm install --global pnpm@<version>` line differs from `packageManager` in `package.json`. A
 `@sha256:` digest after the tag is allowed. CI runs it in the `check` job.
 
-A Playwright bump from Dependabot fails this check until the same PR changes the Dockerfile tag.
+A Playwright bump from Dependabot fails this check until the same PR changes the tag in the
+Dockerfile. Change the digest with it. The check can't tell whether the two belong together, and an old
+digest keeps the old image. ADR 0015 says how to get the new one.
 
 `--dockerfile=<file>`, `--lockfile=<file>` and `--package=<file>` point the check at other files.
 The tests use them.

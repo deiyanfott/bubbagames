@@ -31,7 +31,7 @@ export function checkDockerVersions({ dockerfile, lockfile, packageJson }) {
     );
   } else if (from && from[1] !== locked[0]) {
     problems.push(
-      `Dockerfile FROM tag is v${from[1]} but pnpm-lock.yaml locks @playwright/test ${locked[0]}. Change the tag in docker/pen-test/Dockerfile.`,
+      `Dockerfile FROM tag is v${from[1]} but pnpm-lock.yaml locks @playwright/test ${locked[0]}. Change the tag and the sha256 digest together in docker/pen-test/Dockerfile (ADR 0015).`,
     );
   }
 
