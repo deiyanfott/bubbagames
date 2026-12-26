@@ -23,19 +23,28 @@ files under `/assets/` for one day (#68). Claude asks before pnpm approves packa
 
 ## King Karrot's blast and item timer (`test/king-blast-and-rainbow-timer`)
 
-The last two open findings of the PR #42 review (tests #6 and #10). The user picked them on 2026-12-26. Only
-tests change, not the game.
+Two open test findings of the PR #42 review (tests #6 and #10). The user picked them on 2026-12-26. Only tests
+change, not the game.
 
 - [x] A blast that beats the mini boss spares King Karrot, and the same blast hurts him once his shield is down
 - [x] The timer brings only heals while a rainbow is active on the hero
-- [x] Both pass three times in the container, also on slow frames, and each fails when its rule is broken
-- [ ] `/review`
+- [x] Both pass three times in the container, also on slow frames. The timer journey fails when the timer isn't
+      told about the rainbow. The blast journey fails when the mini boss is hit first and the shield also drops
+      at once. The order alone changes nothing
+- [x] `/review`: 9 findings, all low. 5 fixed, 2 for later (Open items, Tests) and 2 rejected (PR #71)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
 Each item names the review or PR it came from. Finished work is under Finished phases. On hold until
 the user picks one (user, 2026-12-23), except what this phase covers.
+
+### Tests
+
+- [ ] A journey where Santa throws a real gift at a mini boss on 1 hp and beats it. No journey covers the way
+      from a thrown gift to its blast (PR #71 review, test #2).
+- [ ] With the next change to `bossList` or `explode`: correct the comment on `bossList`. King Karrot is spared
+      because his shield stays up until his next update, not because of the order (PR #71 review, code #2).
 
 ### CI and build
 

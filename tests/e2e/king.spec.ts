@@ -474,8 +474,9 @@ test('a blast that beats the mini boss spares King Karrot, and the next one hurt
   await startPhase(page, 1);
 
   /**
-   * Sets off one of Santa's gifts 20 px from King Karrot, with the mini boss, if there is one, 20 px
-   * past it on 1 hp. All in one step, so nobody moves out of its 90 px in between.
+   * Set-up shortcut: sets off one of Santa's gifts directly, 20 px from King Karrot. A mini boss on
+   * the field is put on 1 hp, 20 px to the other side of the gift. Both are then well inside the
+   * 90 px that `explode` reaches. It all happens in one step, so nobody can move away first.
    */
   const blast = () =>
     page.evaluate(() => {
@@ -502,6 +503,7 @@ test('a blast that beats the mini boss spares King Karrot, and the next one hurt
   const second = await blast();
   expect(second.miniHp).toBeUndefined();
   expect(second.before, 'nothing hurt him in between').toBe(first.after);
+  // The Fairy's attack multiplier is 1, so the gift's 3 hp arrive unchanged. He takes 75% of them.
   expect(second.after, 'a 3 hp blast does 75%').toBe(second.before - 2.25);
 });
 
