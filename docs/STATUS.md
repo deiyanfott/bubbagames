@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 159d536): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at da55c09): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -15,28 +15,22 @@ stricter guard with a short list for what leaves the sandbox (ADR 0004, second a
 slow frames in every journey but `production` (#54), and a nightly CI run on slow frames (ADR 0011,
 fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59. The guard
 checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and it blocks the call when
-it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, amendment, #63).
+it is broken (#61) or doesn't know the call (#62). pnpm is 12.31.0 (ADR 0005, amendment, #69).
 The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68).
-**This phase:** pnpm 12, on `build/pnpm-12`.
+**This phase:** ask before pnpm approves packages, on `chore/ask-before-pnpm-approve`.
 
-## pnpm 12 (`build/pnpm-12`)
+## Ask before pnpm approves packages (`chore/ask-before-pnpm-approve`)
 
-The user asked for it on 2026-12-26, without waiting for official word from Corepack or Cloudflare (ADR 0005,
-amendment on pnpm 12).
+From the PR #69 review, security #5. These commands can approve a package's scripts or skills, or download
+another program.
 
-- [x] Tried on a copy: install, lint, unit tests, build, audit and a dry run of the deploy
-- [x] The hook tests pass, and the pen-test image builds with pnpm 12.31.0
-- [x] Tried on a copy: `skills.dirs: []` keeps Phaser's 33 skills out, and an old lockfile fails
-      `--frozen-lockfile`
-- [x] The user approves the plan: pnpm 12.31.0, agent skills from packages off (2026-12-26)
-- [x] `/review`: 15 findings, 11 fixed, 3 rejected and 1 on permissions for the user
-      (docs/reviews/2026-12-26-build-pnpm-12-fixes.md)
-- [x] No `COREPACK_` variable is set in Cloudflare's build settings, which hold no variables at all (user,
-      2026-12-26)
+- [x] The user approves the change to the settings (2026-12-26)
+- [x] `pnpm approve`, `approve-builds`, `permissions`, `self-update` and `pnx` are in the `ask` list
+- [ ] In a new session, `pnpm approve-builds` brings up a prompt (user)
+- [ ] `/review`
 - [ ] Green CI on the last commit, and the merge
-- [ ] The Cloudflare build after the merge succeeds and its log shows pnpm 12.31.0 (user)
 
 ## Open items
 
@@ -61,8 +55,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] In the first Dependabot PR for packages after #69, check the groups: development tools together,
       Phaser in a PR of its own (ADR 0005, amendment on pnpm 12, and PR #69 review, security #4).
-- [ ] In a PR of its own after #69: ask before `pnpm approve`, `approve-builds`, `permissions`, `self-update`
-      and `pnx` in `.claude/settings.json` (user, 2026-12-26, PR #69 review, security #5).
 
 ### Needs its own plan
 
@@ -170,6 +162,13 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### pnpm 12 (`build/pnpm-12`)
+
+Merged as #69 (da55c09) on 2026-12-26. pnpm goes from 11.29.1 to 12.31.0, and agent skills from packages are
+off (ADR 0005, amendment on pnpm 12). The Cloudflare build after the merge succeeded (user). The review had 15
+findings: 11 fixed, 3 rejected and 1 on permissions, which is the phase after it:
+docs/reviews/2026-12-26-build-pnpm-12-fixes.md.
 
 ### One-day cache for `/assets/` (`fix/one-day-asset-cache`)
 
