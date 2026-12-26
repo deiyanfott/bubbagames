@@ -22,8 +22,8 @@ const CSP = [
 ];
 
 /**
- * The security headers our test server puts on every response, 404s included. Both tests below check
- * them. What is known about Cloudflare and a 404 is in docs/spec/deployment.md, Security headers.
+ * The security headers our test server puts on every response, 404s included. Three tests below
+ * check them. What is known about Cloudflare and a 404 is in docs/spec/deployment.md, Security headers.
  */
 function expectSecurityHeaders(h: Record<string, string>) {
   expect(h['content-security-policy'], 'the Content-Security-Policy header').toBeDefined();
@@ -53,13 +53,15 @@ test('sends the security headers on a missing path too', async ({ request }) => 
   expectSecurityHeaders(res.headers());
 });
 
-test('caches hashed assets for a year', async ({ page, request }) => {
+test('caches hashed assets for a day and keeps the security headers', async ({ page, request }) => {
   await page.goto('/');
   const script = await page.locator('script[type="module"]').getAttribute('src');
 
   const res = await request.get(new URL(script ?? '', page.url()).pathname);
 
-  expect(res.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+  expect(res.status()).toBe(200);
+  expect(res.headers()['cache-control']).toBe('public, max-age=86400');
+  expectSecurityHeaders(res.headers());
 });
 
 test('loads the game with no errors or policy violations', async ({ page }) => {
