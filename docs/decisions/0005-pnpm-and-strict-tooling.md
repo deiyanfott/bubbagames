@@ -1,6 +1,6 @@
 # 0005 pnpm, strict linting and tests in CI
 
-Status: accepted (2026-12-14), amended 2026-12-25 (pnpm 11)
+Status: accepted (2026-12-14), amended 2026-12-25 (pnpm 11) and 2026-12-26 (wrangler)
 
 ## Decision
 
@@ -61,3 +61,27 @@ approval today: an install without `--ignore-scripts` passes on a clean copy. CI
 `--ignore-scripts`, which skips this check, so they would miss a new case, and the Cloudflare build could fail.
 When a dependency is added or updated, try an install without that flag on a clean copy. If it stops, decide
 whether the script may run, and record that under `allowBuilds` in `pnpm-workspace.yaml`.
+
+## Amendment (2026-12-26): wrangler at an exact version
+
+Accepted by the user on 2026-12-26.
+
+The deploy command is `npx wrangler deploy`, and the repo named no version. A new release could deploy the
+live site before anyone had tried it. Workers Builds uses the version set in `package.json`
+([Workers Builds docs](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)).
+
+| Option                                 | For                                                                                                     | Against                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Dev dependency, exact version (chosen) | The lockfile fixes what it brings along, the one-day wait applies, and Dependabot proposes new versions | 94 more packages in the lockfile, and about 220 MB more on disk after an install   |
+| Version in Cloudflare's deploy command | Nothing to install in the repo                                                                          | Kept by hand in the dashboard, and the lockfile doesn't cover what it brings along |
+| No version, as before                  | No upkeep                                                                                               | A release nobody tried can deploy the live site                                    |
+
+- **4.177.0** was the newest release on the day, four days old. It needs Node 22.19, so `engines` goes from
+  22.13 to 22.19. `.nvmrc` stays at 22.
+- **Two install scripts are refused** under `allowBuilds`: `esbuild` and `workerd`. They check the program
+  for the computer, which comes as a package of its own, and download it when it is missing. Neither is
+  needed: on a clean copy, installed without them, `wrangler deploy --dry-run` passed without a network.
+- **The game doesn't change.** The built files are the same, byte for byte, with and without the package.
+  `wrangler` is never part of the build.
+- **The first deploy after the merge is the real test.** The dry run was on macOS, and Cloudflare builds on
+  Linux. If the build fails, revert the PR.

@@ -16,6 +16,10 @@ No custom domain yet. See ADR 0002 for why a Worker and not Pages.
 | Node            | 22, from `.nvmrc`                                                      |
 | Package manager | pnpm, detected from `pnpm-lock.yaml`, version from `packageManager`    |
 
+The deploy uses the `wrangler` version in `package.json`, an exact one (ADR 0005, amendment of
+2026-12-26). Dependabot proposes new versions in its weekly PR. No check tries a real deploy, so look at
+the Cloudflare build after a merge that changes `wrangler`.
+
 Every merge to `main` builds and deploys. Roll back from the Worker's Deployments tab.
 
 ## Security headers

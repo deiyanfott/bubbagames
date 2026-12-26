@@ -81,7 +81,7 @@ To try touch mode on the dev server with a desktop browser, add `?touch=1` to th
 
 ## Development
 
-Built with [Phaser 4](https://phaser.io), TypeScript and Vite, with pnpm. All art and sound are generated in code, so there are no asset files. Node 22.13 or later (`.nvmrc` picks the newest 22) and pnpm 11.29 (`packageManager` in `package.json`, enable it with `corepack enable`).
+Built with [Phaser 4](https://phaser.io), TypeScript and Vite, with pnpm. All art and sound are generated in code, so there are no asset files. Node 22.19 or later (`.nvmrc` picks the newest 22) and pnpm 11.29 (`packageManager` in `package.json`, enable it with `corepack enable`).
 
 ```bash
 pnpm install
@@ -113,7 +113,7 @@ The game is hosted free on **Cloudflare Workers** (static assets) at **https://b
 - every merge to `main` goes live;
 - preview builds for other branches are off, and per-version preview URLs are disabled in `wrangler.jsonc` (`"preview_urls": false`).
 
-Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file.
+Worker settings live in `wrangler.jsonc` (name `bubbagames`, serves `./dist`). The Worker name in the dashboard must match `name` in that file. The deploy tool, `wrangler`, is a dev dependency at an exact version, and `npx wrangler deploy` uses that one (ADR 0005).
 
 One-time Cloudflare setup (**Workers & Pages -> Create application -> From Git repository -> Continue with GitHub**):
 
