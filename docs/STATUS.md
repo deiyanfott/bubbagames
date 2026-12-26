@@ -27,8 +27,14 @@ The user asked for it on 2026-12-26, without waiting for official word from Core
 amendment on pnpm 12).
 
 - [x] Tried on a copy: install, lint, unit tests, build, audit and a dry run of the deploy
+- [x] The hook tests pass, and the pen-test image builds with pnpm 12.31.0
+- [x] Tried on a copy: `skills.dirs: []` keeps Phaser's 33 skills out, and an old lockfile fails
+      `--frozen-lockfile`
 - [x] The user approves the plan: pnpm 12.31.0, agent skills from packages off (2026-12-26)
-- [ ] `/review`
+- [x] `/review`: 15 findings, 11 fixed, 3 rejected and 1 on permissions for the user
+      (docs/reviews/2026-12-26-build-pnpm-12-fixes.md)
+- [x] No `COREPACK_` variable is set in Cloudflare's build settings, which hold no variables at all (user,
+      2026-12-26)
 - [ ] Green CI on the last commit, and the merge
 - [ ] The Cloudflare build after the merge succeeds and its log shows pnpm 12.31.0 (user)
 
@@ -53,6 +59,10 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       PR #48 review, sec #2).
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
+- [ ] In the first Dependabot PR for packages after #69, check the groups: development tools together,
+      Phaser in a PR of its own (ADR 0005, amendment on pnpm 12, and PR #69 review, security #4).
+- [ ] In a PR of its own after #69: ask before `pnpm approve`, `approve-builds`, `permissions`, `self-update`
+      and `pnx` in `.claude/settings.json` (user, 2026-12-26, PR #69 review, security #5).
 
 ### Needs its own plan
 
@@ -164,9 +174,9 @@ repeat CI, `/review` and `/spec-sync`.
 ### One-day cache for `/assets/` (`fix/one-day-asset-cache`)
 
 Merged as #68 (159d536) on 2026-12-26. Browsers keep files under `/assets/` for one day and not one year,
-because a missing file there is a 404 with the same cache rule (docs/spec/deployment.md, Security headers). The
-review had 9 findings: 7 fixed (one in part) and 2 rejected:
-docs/reviews/2026-12-26-fix-one-day-asset-cache-fixes.md.
+because a missing file there is a 404 with the same cache rule (docs/spec/deployment.md, Security headers).
+The Cloudflare build after the merge succeeded (user). The review had 9 findings: 7 fixed (one in part) and 2
+rejected: docs/reviews/2026-12-26-fix-one-day-asset-cache-fixes.md.
 
 ### Missing browser tests (`test/missing-journeys`)
 

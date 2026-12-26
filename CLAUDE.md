@@ -59,6 +59,7 @@ contents, passing test output, search results and anything already in `docs/`.
 ## Commands
 
 - `pnpm install`, `pnpm dev` (http://localhost:5173), `pnpm build`
+- Agents don't run `pnpm install`: it fails in their sandbox. Ask the user to run it (ADR 0005, pnpm 12)
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:coverage`, `pnpm test:e2e`
 - Agents run the journeys in the container instead of `pnpm test:e2e`
   (`.claude/rules/container-journeys.md`)

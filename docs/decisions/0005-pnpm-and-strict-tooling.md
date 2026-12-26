@@ -35,7 +35,8 @@ now validates every field with type guards.
 
 ## Amendment (2026-12-25): pnpm 11, not 12
 
-Replaced by the amendment on pnpm 12 below, except for `verifyDepsBeforeRun` and the install scripts.
+Replaced by the amendment on pnpm 12 below, except for `verifyDepsBeforeRun`, the install scripts and the pnpm
+versions that Dependabot supports.
 
 pnpm goes from 10.28.0 to 11.29.1, which has security fixes
 ([release notes](https://github.com/pnpm/pnpm/releases/tag/v11.29.1)). Version 12.30.1 was the newest that
@@ -107,21 +108,25 @@ pnpm goes from 11.29.1 to 12.31.0, which was public for more than a day. The ame
 official word from Corepack or Cloudflare. There is still none: Corepack closed the change that would have
 added support ([PR 887](https://github.com/nodejs/corepack/pull/887)), and Cloudflare's
 [docs](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/) don't name pnpm 12. The user chose
-not to wait, because pnpm solved it from its own side and the other reasons were answered on a copy of the repo:
+not to wait, because pnpm 12 ships a start file that Corepack can run, and the other reasons were answered on a
+copy of the repo:
 
-| Reason against on 2026-12-25          | On 2026-12-26                                                                                                                            |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Install fails in the agents' sandbox  | It passes when `XDG_RUNTIME_DIR` names a private folder the sandbox can write to. pnpm keeps its locks in `/tmp` otherwise               |
-| The lockfile grows by about 175 lines | It grows by 177. They are a first part that lists only pnpm's own programs. The part with the game's packages is the same, byte for byte |
-| A second download through Corepack    | Still so, on the first run only. By pnpm's release notes, it checks the program against npm's signature and checksum                     |
-| No official source for Corepack       | pnpm's release notes say that Corepack can run it, and Corepack 0.37 did on this computer. Cloudflare's Corepack version isn't known     |
+| Reason against on 2026-12-25          | On 2026-12-26                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install fails in the agents' sandbox  | It passes when `XDG_RUNTIME_DIR` names a private folder the sandbox can write to, because pnpm keeps its locks in `/tmp` otherwise. The first run of a new pnpm version also needs a writable Corepack folder and `NODE_USE_ENV_PROXY=1`. So the user runs `pnpm install`, not an agent                                 |
+| The lockfile grows by about 175 lines | It grows by 177. They are a first part that lists only pnpm's own programs. The part with the game's packages is the same, byte for byte                                                                                                                                                                                |
+| A second download through Corepack    | Still so, on the first run on each computer and possibly on every Cloudflare build. By pnpm's release notes, the program is checked against npm's signature and checksum, but `COREPACK_INTEGRITY_KEYS` can turn the signature check off. The repo doesn't set it. This download doesn't use the hashes in the lockfile |
+| No official source for Corepack       | pnpm's release notes say that Corepack can run it, and Corepack 0.37 did on this computer. Cloudflare's Corepack version isn't known                                                                                                                                                                                    |
 
 - **Agent skills are off** (`skills.dirs: []` in `pnpm-workspace.yaml`). pnpm 12 can link the skills that a
   package ships into `.claude/skills`, after an approval. Phaser 4.3.0 ships 33. A skill is instructions for
   Claude, and a package update could change them without a review. Our own skills and agents don't change.
-- **A new pnpm version needs a new lockfile.** `--frozen-lockfile` fails when the first part names another
-  version than `packageManager`. Run `pnpm install` after changing it, and commit both.
+  Tried on a copy with Phaser approved: 33 linked without the setting, none with it.
+- **A new pnpm version changes three files:** `packageManager` in `package.json`, `pnpm-lock.yaml` (run
+  `pnpm install`) and the pnpm line in `docker/pen-test/Dockerfile`. Commit them together. An old lockfile
+  fails `--frozen-lockfile`, and an old Dockerfile fails `pnpm check:docker`.
 - **Dependabot:** GitHub closed the bug that hid the packages of such a lockfile on 2026-11-03. Later comments
   there report packages with the wrong production or development label
-  ([issue 15904](https://github.com/dependabot/dependabot-core/issues/15904)).
+  ([issue 15904](https://github.com/dependabot/dependabot-core/issues/15904)). `.github/dependabot.yml` groups
+  by that label, so Phaser could arrive inside the weekly tooling PR, or a tool outside it.
 - **The first deploy after the merge is the real test**, as before. If the build fails, revert the PR.
