@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at da55c09): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at a879a0e): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -18,31 +18,24 @@ checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), a
 it is broken (#61) or doesn't know the call (#62). pnpm is 12.31.0 (ADR 0005, amendment, #69).
 The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
-files under `/assets/` for one day (#68).
-**This phase:** ask before pnpm approves packages, on `chore/ask-before-pnpm-approve`.
+files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70).
+**This phase:** two King Karrot journeys, on `test/king-blast-and-rainbow-timer`.
 
-## Ask before pnpm approves packages (`chore/ask-before-pnpm-approve`)
+## King Karrot's blast and item timer (`test/king-blast-and-rainbow-timer`)
 
-From the PR #69 review, security #5. These commands can approve a package's scripts or skills, or download
-another program.
+The last two open findings of the PR #42 review (tests #6 and #10). The user picked them on 2026-12-26. Only
+tests change, not the game.
 
-- [x] The user approves the change to the settings (2026-12-26)
-- [x] `pnpm approve`, `approve-builds`, `permissions`, `self-update` and `pnx` are in the `ask` list
-- [x] `pnpx`, `pn` and edits to `pnpm-workspace.yaml` are in the `ask` list too (user, 2026-12-26)
-- [x] In a new session in auto mode, `pnpm approve-builds` brings up a prompt (user, 2026-12-26)
-- [x] `/review`: 10 findings, 9 fixed (one in part) and 1 rejected
-      (docs/reviews/2026-12-26-chore-ask-before-pnpm-approve-fixes.md)
+- [x] A blast that beats the mini boss spares King Karrot, and the same blast hurts him once his shield is down
+- [x] The timer brings only heals while a rainbow is active on the hero
+- [x] Both pass three times in the container, also on slow frames, and each fails when its rule is broken
+- [ ] `/review`
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
 Each item names the review or PR it came from. Finished work is under Finished phases. On hold until
 the user picks one (user, 2026-12-23), except what this phase covers.
-
-### Tests
-
-- [ ] With the next change to `explode` or the arena items: test one blast on both bosses, and
-      the timer's picks during a rainbow (PR #42 review, tests #6, #10).
 
 ### CI and build
 
@@ -164,6 +157,13 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Ask before pnpm approves packages (`chore/ask-before-pnpm-approve`)
+
+Merged as #70 (a879a0e) on 2026-12-26. Claude asks before commands that approve a package's scripts or skills,
+update pnpm or download another program, and before edits to `pnpm-workspace.yaml`. A hook test checks the list.
+The review had 10 findings: 9 fixed (one in part) and 1 rejected:
+docs/reviews/2026-12-26-chore-ask-before-pnpm-approve-fixes.md.
 
 ### pnpm 12 (`build/pnpm-12`)
 

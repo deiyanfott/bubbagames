@@ -43,6 +43,14 @@ export interface KingScene {
     vy: number,
     gravity: boolean,
   ) => { x: number; active: boolean };
+  playerShot: (
+    key: string,
+    vx: number,
+    vy: number,
+    dmg: number,
+    opts: { explode: boolean },
+  ) => KingShot;
+  explode: (shot: KingShot) => void;
   hudText: { diff: { text: string }; boss: { text: string }; mini: { text: string } };
   loseLife: (cause: string) => void;
   respawn: () => void;
@@ -50,9 +58,15 @@ export interface KingScene {
   placeRainbow: () => void;
 }
 
+/** One of the hero's shots. */
+export interface KingShot {
+  setPosition: (x: number, y: number) => void;
+}
+
 export interface KingBoss {
   x: number;
   y: number;
+  setPosition: (x: number, y: number) => void;
   hp: number;
   phase: number;
   state: string;
