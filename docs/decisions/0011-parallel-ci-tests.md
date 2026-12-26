@@ -10,7 +10,7 @@ since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). Amended
 2026-12-21 (second amendment, accepted) by the user's request that a docs-only push to a PR
 doesn't rerun the journeys. A third amendment (2026-12-23) balances the shards by time and
 closes the gap in the gate for a normal cancel. A fourth (2026-12-24) adds a nightly run on slow
-frames. See the amendments and notes at the end.
+frames. A fifth (2026-12-26) adds a fifth shard. See the amendments and notes at the end.
 
 ## Context
 
@@ -1125,3 +1125,52 @@ hand, but nothing ran it regularly.
 - **One journey measures the frame time** and fails below `E2E_FRAME_MS`. It is skipped in `CI`, where
   the variable is unset. The job's own command fails first when the variable is missing or below 66,
   so the job can't pass at full speed.
+
+## Amendment 2026-12-26 (fifth): five shards
+
+Status: accepted (2026-12-26, by the user).
+
+### Context
+
+The suite has grown to 260 tests, about 39 minutes in all. Minutes a shard job, set-up included, with
+the weights 48:50:75:74:
+
+| Run                           | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
+| ----------------------------- | ------- | ------- | ------- | ------- |
+| `main` after #59, 51699266100 | 8.2     | 10.8    | 12.2    | 13.2    |
+| PR #63, 51773645142           | 9.4     | 9.5     | 12.5    | 10.1    |
+| PR #63, 51798412685           | 8.9     | 10.1    | 13.2    | 9.8     |
+| `main` after #63, 51800274191 | 9.4     | 7.5     | 7.5     | 9.0     |
+| PR #64, 51802513303           | 12.0    | 11.0    | 10.9    | 13.3    |
+| PR #64, 51812798290           | 9.0     | 11.9    | 12.5    | 14.2    |
+| `main` after #64, 51814818427 | 8.2     | 10.6    | 12.3    | 9.7     |
+
+Six of the seven had a shard over 12 minutes. Shard 3 passed it on both PR #63 runs, one after the
+other, so the rule in docs/spec/deployment.md is met.
+
+Runner speed is a large part of it. Compared with each test's median over the seven runs, a shard's
+runner took 0.6 to 1.4 times as long. No split changes that, but a shorter shard leaves room for it.
+
+### Options
+
+The cuts go where the slowest shard is shortest, using each test's median time. "Typical" and "9 of
+10" are the slowest job of a run, from 20,000 made-up runs that give each shard one of the 28 runner
+speeds seen above at random, plus 0.6 minutes of set-up. They are estimates.
+
+| Split                             | Tests only, slowest | Typical | 9 of 10 under | Runs over 12 min |
+| --------------------------------- | ------------------- | ------- | ------------- | ---------------- |
+| 4 shards, 48:50:75:74             | 11.5                | 12.5    | 16.1          | 76%              |
+| 4 shards, new weights 57:54:70:79 | 9.9                 | 11.8    | 14.7          | 47%              |
+| 5 shards, 48:40:54:53:65 (chosen) | 7.9                 | 11.1    | 11.8          | Almost none      |
+| 6 shards, 40:34:37:48:46:55       | 6.6                 | 9.4     | 10.1          | Almost none      |
+
+### Decision
+
+Five shards with the weights **48:40:54:53:65**, which have 7.9, 7.8, 7.8, 7.9 and 7.8 minutes of
+tests. New weights alone would leave about half the runs over 12 minutes. A sixth shard isn't needed
+yet.
+
+- **Cost:** one more job for each run that has the journeys. Runners are free for a public repo.
+- **Unchanged:** the gate, the check name `e2e`, the 20 minute limit and the 12 minute rule. The next
+  step after new weights is now a sixth shard, which is the user's decision.
+- **Instructions that name a shard count** now use five: `pnpm test:e2e --shard=2/5`.
