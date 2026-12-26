@@ -54,7 +54,7 @@ other.
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | `changes`            | Lists the changed files and sets `code=false` only when all are docs, Markdown, `.claude/`, `docker/`, `.dockerignore` or `LICENSE`                                                                                                                                                                                           | 5 min  |
 | `check`              | Format, lint, typecheck, unit tests with coverage thresholds, hook tests, the build, the bundle size check (`pnpm check:bundle`), the shard check (`pnpm check:shards`), the pen-test image check (`pnpm check:docker`), `pnpm audit`, the em and en dash check, actionlint on the workflows and shellcheck on `scripts/*.sh` | 15 min |
-| `e2e-shard` (1 to 4) | A share of the Playwright journeys each (`--shard`, weighted to take about the same time), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                                                     | 20 min |
+| `e2e-shard` (1 to 5) | A share of the Playwright journeys each (`--shard`, weighted to take about the same time), one worker, one retry, both web servers. Uploads a blob report                                                                                                                                                                     | 20 min |
 | `e2e`                | Gate. Runs even when the run is cancelled (a forced cancel while the shards run leaves no result, which blocks the merge). Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                  | 5 min  |
 | `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI)                                                                  | 2 min  |
 
@@ -68,15 +68,14 @@ The journeys run in parallel shards, each on its own runner, so each keeps one w
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
 test rather than by file, so every journey must stand alone.
 
-There are four shards. `PWTEST_SHARD_WEIGHTS` in `ci.yml` splits the tests between them in the
-proportion 48:50:75:74, because the slow journeys come first in the list (ADR 0011, third
-amendment). `pnpm check:shards` prints the current counts. Every test still runs in exactly one
-shard, new ones included. In the first 11 full runs with these weights the slowest shard job took
-10.1 to 13.0 minutes, set-up included, with a median of 11.8 (ADR 0011, New weights). Runner speed
-varies: shard 1 took from 8.2 to 12.3 minutes with nearly the same tests. When a shard passes 12
+There are five shards. `PWTEST_SHARD_WEIGHTS` in `ci.yml` splits the tests between them in the
+proportion 48:40:54:53:65, because the slow journeys come first in the list (ADR 0011, third and
+fifth amendments). `pnpm check:shards` prints the current counts. Every test still runs in exactly one
+shard, new ones included. Each shard has about 8 minutes of tests at the usual runner speed, and a
+slow runner can take 1.4 times as long (ADR 0011, fifth amendment). When a shard passes 12
 minutes on two full runs in a row (ADR 0014, B5 and B6 results) or the whole run passes 15 minutes,
-work out new weights first. If that happens with these weights, ask the user about a fifth shard.
-The 12 minutes count when the same shard's whole job, set-up included, passes them on both runs.
+work out new weights first. If that happens again with the new weights, ask the user about a sixth
+shard. The 12 minutes count when the same shard's whole job, set-up included, passes them on both runs.
 Playwright doesn't document the setting, so `pnpm check:shards` lists the tests in `check` and fails
 when one is in no shard or in two.
 
@@ -126,11 +125,11 @@ actionlint and shellcheck are release binaries at exact versions, checked agains
 `ci.yml` before they are unpacked. Dependabot doesn't update them, so a new version is a change by
 hand.
 
-`CI` artifacts: `blob-report-1` to `blob-report-4` for one day on every run that isn't cancelled, and
+`CI` artifacts: `blob-report-1` to `blob-report-5` for one day on every run that isn't cancelled, and
 the merged `playwright-report` for seven days when a shard failed. A cancelled run has no merged
 report, and a shard that hits its time limit may not leave one either.
 
-Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/4` runs the same
+Locally `pnpm test:e2e` runs every project on one worker. `pnpm test:e2e --shard=2/5` runs the same
 tests as CI shard 2 when `PWTEST_SHARD_WEIGHTS` has the value from `ci.yml`. That is how people run
 them. Agents run the journeys in the pen-test
 container, which has no network and sees only a copy of the source (ADR 0015). The commands and

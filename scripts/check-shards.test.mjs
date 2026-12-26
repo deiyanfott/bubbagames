@@ -129,11 +129,11 @@ describe('check-shards.sh, a full split', () => {
     const real = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
     const weights = /^ *PWTEST_SHARD_WEIGHTS: '([\d:]+)'$/m.exec(real)?.[1] ?? '';
 
-    const r = run({ cwd: repoRoot, shards: [[A], [B], [C], []] });
+    const r = run({ cwd: repoRoot, shards: [[A], [B], [C], [], []] });
 
     expect(r.status).toBe(0);
     expect(r.calls.slice(1)).toEqual(
-      [1, 2, 3, 4].map((i) => `${LIST_ARGS} --shard=${i}/4|${weights}`),
+      [1, 2, 3, 4, 5].map((i) => `${LIST_ARGS} --shard=${i}/5|${weights}`),
     );
   });
 

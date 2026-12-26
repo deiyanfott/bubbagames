@@ -10,7 +10,7 @@ since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). Amended
 2026-12-21 (second amendment, accepted) by the user's request that a docs-only push to a PR
 doesn't rerun the journeys. A third amendment (2026-12-23) balances the shards by time and
 closes the gap in the gate for a normal cancel. A fourth (2026-12-24) adds a nightly run on slow
-frames. See the amendments and notes at the end.
+frames. A fifth (2026-12-26) adds a fifth shard. See the amendments and notes at the end.
 
 ## Context
 
@@ -81,10 +81,11 @@ That is safe because every spec file was checked for state shared between tests 
 - `production.spec.ts`'s bundle check reads `dist/assets`. Every shard starts both `webServer`
   entries whatever tests it holds, so every shard runs `pnpm build` before any test.
 
-No file needs to stay whole. A future file that must run in order should first be rewritten so
-each test sets up its own state. If that isn't possible, mark only that group with
-`test.describe.configure({ mode: 'serial' })` and check with `--list --shard=N/4` that the group
-lands on one shard. Don't turn `fullyParallel` off for the whole suite again.
+No file needs to stay whole. A future file that must run in order should first be rewritten so each
+test sets up its own state. If that isn't possible, mark only that group with
+`test.describe.configure({ mode: 'serial' })` and check with `--list --shard=N/5`, and
+`PWTEST_SHARD_WEIGHTS` set as in `ci.yml`, that the group lands on one shard. Don't turn
+`fullyParallel` off for the whole suite again.
 
 ### Shard count
 
@@ -98,8 +99,8 @@ Revisit the count when the slowest shard goes over about 12 minutes of tests or 
 over 15 minutes, and check both in the PR that adds a new map's journeys. Don't use the ratio
 between shards as the trigger.
 
-Note (2026-12-21): CI now runs four shards (PR #36). See "Note 2026-12-21: four shards" at the
-end.
+Note (2026-12-26): CI now runs five shards (PR #65). See the fifth amendment at the end. It ran four from
+2026-12-21 (PR #36, "Note 2026-12-21: four shards").
 
 ### The production build: each shard builds its own
 
@@ -160,7 +161,7 @@ are checked in one run of `pnpm test:coverage`.
 ### Local runs
 
 `pnpm test:e2e` is unchanged: one worker, all projects, `list` reporter. A builder can run one
-shard locally with `pnpm test:e2e --shard=2/4` to reproduce a CI shard. It holds the same tests as
+shard locally with `pnpm test:e2e --shard=2/5` to reproduce a CI shard. It holds the same tests as
 CI shard 2 as long as the test list is the same and, since the third amendment,
 `PWTEST_SHARD_WEIGHTS` has the value in `ci.yml`.
 
@@ -562,7 +563,7 @@ acceptance check (slowest shard under 15 minutes) passes on both runs. The 20 mi
 
 The repo is now public, so standard runners are free and the fourth set-up no longer costs
 billed minutes. The original text above (three shards, `e2e-shard (1, 3)`, the PR #19 build
-brief and result) is history. Instructions that name a shard count now use four:
+brief and result) is history. Instructions that name a shard count used four until the fifth amendment:
 `--list --shard=N/4` and `pnpm test:e2e --shard=2/4`.
 
 ## Note 2026-12-23: browser install
@@ -859,7 +860,7 @@ by up to a minute.
 - **Trigger met (2026-12-23).** Shard 4 passed 12 minutes on two runs in a row. The next PR set the
   weights (New weights, below), so the numbers above are the first ones, not today's.
 
-`pnpm test:e2e --shard=2/4` on a laptop matches CI's shard 2 only with the same variable set.
+`pnpm test:e2e --shard=2/5` on a laptop matches CI's shard 2 only with the same variable set.
 
 ### Decision: the gate always reports
 
@@ -1125,3 +1126,99 @@ hand, but nothing ran it regularly.
 - **One journey measures the frame time** and fails below `E2E_FRAME_MS`. It is skipped in `CI`, where
   the variable is unset. The job's own command fails first when the variable is missing or below 66,
   so the job can't pass at full speed.
+
+## Amendment 2026-12-26 (fifth): five shards
+
+Status: accepted (2026-12-26, by the user).
+
+### Context
+
+The suite has grown to 260 tests, about 39 minutes in all. Minutes a shard job, set-up included, with
+the weights 48:50:75:74:
+
+| Run                           | Shard 1 | Shard 2 | Shard 3 | Shard 4 |
+| ----------------------------- | ------- | ------- | ------- | ------- |
+| `main` after #59, 51699266100 | 8.2     | 10.8    | 12.2    | 13.2    |
+| PR #63, 51773645142           | 9.4     | 9.5     | 12.5    | 10.1    |
+| PR #63, 51798412685           | 8.9     | 10.1    | 13.2    | 9.8     |
+| `main` after #63, 51800274191 | 9.4     | 7.5     | 7.5     | 9.0     |
+| PR #64, 51802513303           | 12.0    | 11.0    | 10.9    | 13.3    |
+| PR #64, 51812798290           | 9.0     | 11.9    | 12.5    | 14.2    |
+| `main` after #64, 51814818427 | 8.2     | 10.6    | 12.3    | 9.7     |
+
+Six of the seven had a shard over 12 minutes. Shard 3 passed it on both PR #63 runs, one after the
+other, so the rule in docs/spec/deployment.md is met.
+
+Three full runs before these seven, with the same weights, are not in the table. On `main` at 109b94d shard 4
+took 13.3 minutes. On the next full run, in PR #59, it took 11.4 and shard 1 took 11.7, so the count started
+again (docs/reviews/2026-12-24-feat-boss-speech.md has all four times of both). On the last run of PR #59,
+shard 4 took 7.7 minutes and shard 3 took 7.5. The next run on `main`, the first in the table, took 13.2 and
+12.2 for the same two shards. One fast run therefore proves little.
+
+Runner speed is a large part of it. Compared with each test's median over the seven runs, a shard's
+runner took 0.6 to 1.4 times as long. No split changes that, but a shorter shard leaves room for it.
+
+### Options
+
+The cuts go where the slowest shard is shortest, using each test's median time. "Typical" and "9 of
+10" are the slowest job of a run, from 20,000 made-up runs that give each shard one of the 28 runner
+speeds seen above at random, plus 0.6 minutes of set-up. They are estimates.
+
+| Split                             | Tests only, slowest | Typical | 9 of 10 under | Runs over 12 min       |
+| --------------------------------- | ------------------- | ------- | ------------- | ---------------------- |
+| 4 shards, 48:50:75:74             | 11.5                | 12.5    | 16.1          | 76%                    |
+| 4 shards, new weights 57:54:70:79 | 9.9                 | 11.8    | 14.7          | 47%                    |
+| 5 shards, 48:40:54:53:65 (chosen) | 7.9                 | 11.1    | 11.8          | Almost none, see below |
+| 6 shards, 40:34:37:48:46:55       | 6.6                 | 9.4     | 10.1          | Almost none, see below |
+
+**What the estimates can't show.** No made-up run has a runner slower than the slowest of the 28
+seen, which took 1.44 times as long. For five shards that is about 7.9 x 1.44 + 0.6 = 12.0 minutes,
+so the model can hardly pass 12. "Almost none" therefore says little about real runs. A slightly
+slower runner, a retry or one long new journey can still take a shard past 12 minutes.
+
+The model also reads low. For 48:50:75:74 it gives a typical slowest job of 12.5 minutes and 76% of runs
+over 12. The seven real runs have a median of 13.2 and six of seven over 12. They are also the runs the
+speeds came from, so this is no independent check, and seven are too few to say how far off it is.
+
+**How the times were counted.** A retried test counts the time of all its tries, and the 9 tests that are
+always skipped count as 0. The runner speed of a shard job is the median, over its tests of more than 2 s,
+of the test's time divided by its median over the seven runs. The script wasn't kept. The logs can be
+downloaded again with the run ids above, for as long as GitHub keeps them.
+
+### Decision
+
+Five shards with the weights **48:40:54:53:65**. New weights alone would leave about half the runs over 12
+minutes. Minutes of tests with the chosen weights:
+
+| Measured by | Shard 1 | Shard 2 | Shard 3 | Shard 4 | Shard 5 |
+| ----------- | ------- | ------- | ------- | ------- | ------- |
+| Median      | 7.9     | 7.8     | 7.8     | 7.9     | 7.8     |
+| Mean        | 8.2     | 7.5     | 7.5     | 7.7     | 8.9     |
+
+The cuts use the median. By the mean, shard 5 is the longest, so it is the one to watch. Its tests come from
+the end of the old shard 4, which had three of the four slowest runner speeds. That can be chance or
+something in the tests, and seven runs can't tell. The model gives every shard the same chance of a slow
+runner, so it doesn't show this. The choice holds either way: 8.9 minutes and the set-up make 9.5.
+
+A sixth shard isn't needed yet, but the room is limited. On a runner that takes 1.33 times as long, a job
+passes 12 minutes once its shard has about 8.6 minutes of tests. In the model about half the runs have such a
+runner on some shard. With balanced weights, that leaves about 3.5 minutes of new tests for the whole suite,
+or 9%.
+
+- **Cost:** one more job for each run that has the journeys. Runners are free for a public repo.
+- **Unchanged:** the gate, the check name `e2e`, the 20 minute limit and the 12 minute rule. The next
+  step after new weights is now a sixth shard, which is the user's decision.
+- **Instructions that name a shard count** now use five: `--list --shard=N/5` and
+  `pnpm test:e2e --shard=2/5`.
+
+### First measurement
+
+The PR's own run (51869829263 at 757c9c9) is green. Minutes, set-up included, with the time spent on tests
+below:
+
+| Measured   | Shard 1 | Shard 2 | Shard 3 | Shard 4 | Shard 5 |
+| ---------- | ------- | ------- | ------- | ------- | ------- |
+| Whole job  | 8.7     | 7.4     | 9.7     | 5.7     | 11.2    |
+| Tests only | 8.1     | 7.0     | 9.2     | 5.3     | 10.7    |
+
+This is one run, so it doesn't show how often a slow runner comes up.

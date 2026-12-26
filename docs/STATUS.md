@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at c8a0049): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 091b0d1): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -16,22 +16,13 @@ slow frames in every journey but `production` (#54), and a nightly CI run on slo
 fourth amendment, #55). Random speech for the other bosses and King Karrot shipped in #59. The guard
 checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), and it blocks the call when
 it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, amendment, #63).
-**This phase:** the pit journeys, on `test/pit-journey`.
+**This phase:** a fifth shard for the journeys in CI, on `ci/fifth-shard`.
 
-## Pit journeys (`test/pit-journey`)
+## A fifth shard (`ci/fifth-shard`)
 
-From the PR #63 review, tests #1. Scope: docs/reviews/2026-12-25-build-pnpm-upgrade-fixes.md.
-
-- [x] The user approves the scope (2026-12-25)
-- [x] The likely cause, tried in the container on the old drop code: with blue set by hand, and a whirlwind
-      placed to its left, the hero reached the totem in 1 of 4 runs, and the puzzle paused the game. How it got
-      blue in the failed run was not reproduced
-- [x] Both pit journeys remove spawns, enemies, power-ups and an active blue first, and stop at once if the
-      game is paused
-- [x] The proof in the container, with a whirlwind already carrying a hero that has blue: all 16 runs pass, and
-      all 12 on slow frames. The hero gets no further than x 1079. Without the clearing it got as far as x 1971
-      in 20 runs (the totem is at x 2400)
-- [x] `/review` with the code, security and test reviewers: 1 medium and 4 low, all fixed (user, 2026-12-25)
+- [x] The user approves the plan (2026-12-26)
+- [x] Five shards with new weights from the test times of seven full runs (ADR 0011, fifth amendment)
+- [x] `/review`: 13 findings, 12 fixed and 1 rejected (docs/reviews/2026-12-26-ci-fifth-shard-fixes.md)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -71,13 +62,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### CI and build
 
-- [ ] Watch the shard times after the boss speech merges. Shard 4 took 13m20s on `main` at 109b94d and
-      11m23s on the next full run, and shard 1 took 11m42s there. On `main` at 8755f25 shard 4 took 13m14s
-      and shard 3 took 12m14s, after 7m43s and 7m28s on the last run of PR #59. When the same shard's whole job
-      passes 12 minutes on two full runs in a row, ask the user about a fifth shard. Add the runs to
-      ADR 0011 in that PR (PR #59 review, perf #1).
-      Reasons for the timing: ADR 0011, third amendment, The other items.
-
+- [ ] Watch the shard times with five shards. When the same shard's whole job passes 12 minutes on two full
+      runs in a row, work out new weights first (docs/spec/deployment.md, CI).
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
       because a fork PR runs its own copy of them. Only once there is a second maintainer: GitHub
       doesn't let an author approve their own PR. Until then, read any change to the files listed
@@ -211,6 +197,13 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Pit journeys (`test/pit-journey`)
+
+Merged as #64 (091b0d1) on 2026-12-25. Both pit journeys clear the level first, so nothing can carry the
+hero out of the pit, and they stop at once if the game is paused. How the hero got blue in the failed run was
+never reproduced. The figures of the proof runs are in the text of PR #64. The review had 5 findings, all
+fixed.
 
 ### pnpm 11 (`build/pnpm-upgrade`)
 
@@ -423,7 +416,7 @@ docs/spec/game-design.md. Fix lists in docs/reviews: `2026-12-22-map-select-fixe
 
 ### CI and tools
 
-- Parallel shards (#19, four since #36), the docs-only skip (#40) and title checks on edits
+- Parallel shards (#19, four since #36, five since #65), the docs-only skip (#40) and title checks on edits
   (#38) are in ADR 0011. All nine acceptance steps of #40 passed, the last on run 50816880980
   (a push to `main` runs every shard).
 - Bundle size check (#31): ADR 0013 (W2) and docs/reviews/2026-12-20-ci-bundle-size-fixes.md.

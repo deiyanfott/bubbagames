@@ -84,7 +84,7 @@ jobs:
           "$shellcheck" scripts/*.sh
 
   # Decides whether the journeys need to run. A change that only touches docs, Markdown, Claude
-  # config or the licence can't change how the game plays, and the journeys cost about 35 runner
+  # config or the licence can't change how the game plays, and the journeys cost about 42 runner
   # minutes. `check` still runs on every change, so formatting, the dash check and the hook tests
   # cover those files. Anything this job can't work out counts as code, so it fails toward running
   # the tests. See docs/decisions/0011-parallel-ci-tests.md.
@@ -143,26 +143,26 @@ jobs:
           retention-days: 30
           overwrite: true
 
-  # The journeys run in four shards, each on its own runner with one worker, so every shard has the
+  # The journeys run in five shards, each on its own runner with one worker, so every shard has the
   # same timing as the whole suite had on one runner (the margins from the PR #18 review still
   # hold). fullyParallel lets Playwright split by test, so each shard gets a weighted part of them.
   # See docs/decisions/0011-parallel-ci-tests.md and 0012.
-  # No `name:` here. GitHub's default already names each run "e2e-shard (1, 4)" and so on, and a
+  # No `name:` here. GitHub's default already names each run "e2e-shard (1, 5)" and so on, and a
   # custom name with matrix values shows unexpanded when the shards are skipped.
   e2e-shard:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # With equal test counts the slowest shard had 13.3 min of tests (run 51267632452). The weights
-    # below aim at about 9 min a shard by median run times, plus under a minute of set-up
+    # below aim at about 8 min a shard by median run times, plus under a minute of set-up
     # (ADR 0011).
     timeout-minutes: 20
     strategy:
       # One failing shard must not cancel the others, or the merged report would be incomplete.
       fail-fast: false
       matrix:
-        shardIndex: [1, 2, 3, 4]
-        shardTotal: [4]
+        shardIndex: [1, 2, 3, 4, 5]
+        shardTotal: [5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -181,7 +181,7 @@ jobs:
         env:
           # Test counts per shard, chosen from run times so the shards take about as long as each
           # other (figures in ADR 0011). Every test still runs.
-          PWTEST_SHARD_WEIGHTS: '48:50:75:74'
+          PWTEST_SHARD_WEIGHTS: '48:40:54:53:65'
       # The blob report holds the traces of failed journeys. Artifact names must be unique per
       # shard, and the blobs only need to live long enough for the gate job to merge them.
       - name: Keep the blob report for merging
@@ -193,7 +193,7 @@ jobs:
           retention-days: 1
 
   # The gate keeps the check name "e2e", which the ruleset on main requires, instead of
-  # "e2e-shard (1, 4)" and so on. It always runs, even when the run is cancelled, because GitHub
+  # "e2e-shard (1, 5)" and so on. It always runs, even when the run is cancelled, because GitHub
   # counts a skipped required check as passing. scripts/e2e-gate.sh decides the result, and it
   # passes when the shards were skipped because no code changed (the whole PR is docs-only, or a
   # docs-only push followed a verified green run), so those PRs still show green. The blob reports
