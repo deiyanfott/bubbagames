@@ -1,12 +1,13 @@
 # 0005 pnpm, strict linting and tests in CI
 
-Status: accepted (2026-12-14), amended 2026-12-25 (pnpm 11) and 2026-12-26 (wrangler)
+Status: accepted (2026-12-14), amended 2026-12-25 (pnpm 11) and 2026-12-26 (wrangler, then
+pnpm 12)
 
 ## Decision
 
 - pnpm (pinned in `packageManager`), like the Fuel + EV Finder project, so both repos use the same
   commands and agent setup. Cloudflare Workers Builds picks pnpm from the lockfile and its version
-  from `packageManager`. It was 10.28 at first and is 11.29.1 since the amendment below.
+  from `packageManager`. It was 10.28 at first and is 12.31.0 since the last amendment below.
 - ESLint with typescript-eslint `strict-type-checked` and `stylistic-type-checked` (Google
   TypeScript style), Prettier, and EditorConfig.
 - Vitest unit tests for game logic with coverage tiers (85% overall, 95% for saves, key bindings,
@@ -33,6 +34,8 @@ were replaced with checks (`keyboardOf`, `gameSceneOf`, `enemyList`, `isShot`), 
 now validates every field with type guards.
 
 ## Amendment (2026-12-25): pnpm 11, not 12
+
+Replaced by the amendment on pnpm 12 below, except for `verifyDepsBeforeRun` and the install scripts.
 
 pnpm goes from 10.28.0 to 11.29.1, which has security fixes
 ([release notes](https://github.com/pnpm/pnpm/releases/tag/v11.29.1)). Version 12.30.1 was the newest that
@@ -95,3 +98,30 @@ docs](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)).
   2026-12-26). It fails when the package is missing, where `npx` would download another version. A revert of #66
   removes the package, so first set the dashboard's command back to `npx wrangler deploy`, or every deploy
   fails.
+
+## Amendment (2026-12-26): pnpm 12
+
+Accepted by the user on 2026-12-26.
+
+pnpm goes from 11.29.1 to 12.31.0, which was public for more than a day. The amendment on pnpm 11 waited for
+official word from Corepack or Cloudflare. There is still none: Corepack closed the change that would have
+added support ([PR 887](https://github.com/nodejs/corepack/pull/887)), and Cloudflare's
+[docs](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/) don't name pnpm 12. The user chose
+not to wait, because pnpm solved it from its own side and the other reasons were answered on a copy of the repo:
+
+| Reason against on 2026-12-25          | On 2026-12-26                                                                                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Install fails in the agents' sandbox  | It passes when `XDG_RUNTIME_DIR` names a private folder the sandbox can write to. pnpm keeps its locks in `/tmp` otherwise               |
+| The lockfile grows by about 175 lines | It grows by 177. They are a first part that lists only pnpm's own programs. The part with the game's packages is the same, byte for byte |
+| A second download through Corepack    | Still so, on the first run only. By pnpm's release notes, it checks the program against npm's signature and checksum                     |
+| No official source for Corepack       | pnpm's release notes say that Corepack can run it, and Corepack 0.37 did on this computer. Cloudflare's Corepack version isn't known     |
+
+- **Agent skills are off** (`skills.dirs: []` in `pnpm-workspace.yaml`). pnpm 12 can link the skills that a
+  package ships into `.claude/skills`, after an approval. Phaser 4.3.0 ships 33. A skill is instructions for
+  Claude, and a package update could change them without a review. Our own skills and agents don't change.
+- **A new pnpm version needs a new lockfile.** `--frozen-lockfile` fails when the first part names another
+  version than `packageManager`. Run `pnpm install` after changing it, and commit both.
+- **Dependabot:** GitHub closed the bug that hid the packages of such a lockfile on 2026-11-03. Later comments
+  there report packages with the wrong production or development label
+  ([issue 15904](https://github.com/dependabot/dependabot-core/issues/15904)).
+- **The first deploy after the merge is the real test**, as before. If the build fails, revert the PR.
