@@ -3,7 +3,7 @@
 // read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
 // Victory is in world-art.spec.ts.
 import type { Page } from '@playwright/test';
-import { CHARACTERS, GROUND_Y } from '../../src/constants';
+import { CHARACTERS, GROUND_Y, W } from '../../src/constants';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
@@ -31,6 +31,7 @@ import {
   beatMini,
   finalSelect,
   hitKing,
+  HOME,
   installScene,
   keepSafe,
   logged,
@@ -54,6 +55,11 @@ const KING_HP = 195;
 /** The heights an item's centre can appear at: the floor and the two low side shelves. */
 const FLOOR_ITEM_Y = GROUND_Y - 19;
 const SHELF_ITEM_Y = GROUND_Y - 135 - 19;
+
+/** Where King Karrot starts, well beyond the reach of a gift thrown from `HOME`. */
+const KING_START_X = W - 170;
+/** How far in front of Santa a gift comes down on a mini boss, after it has risen and fallen (px). */
+const GIFT_RANGE_PX = 180;
 
 /** Where each hero's card is on hero select, left to right. */
 const HERO_IDS = CHARACTERS.map((c) => c.id);
@@ -89,9 +95,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** Starts his arena from a save at him, with the hero kept safe. */
-async function openArena(page: Page, cleared?: readonly string[]) {
-  await seedKing(page, { cleared });
-  await openGame(page, '?map=king&char=fairy&diff=easy');
+async function openArena(page: Page, cleared?: readonly string[], character = 'fairy') {
+  await seedKing(page, { cleared, character });
+  await openGame(page, `?map=king&char=${character}&diff=easy`);
   await waitForScene(page, 'Game');
   await keepSafe(page);
 }
@@ -505,6 +511,53 @@ test('a blast that beats the mini boss spares King Karrot, and the next one hurt
   expect(second.before, 'nothing hurt him in between').toBe(first.after);
   // The Fairy's attack multiplier is 1, so the gift's 3 hp arrive unchanged. He takes 75% of them.
   expect(second.after, 'a 3 hp blast does 75%').toBe(second.before - 2.25);
+});
+
+test('a gift Santa throws goes off on the mini boss it hits and beats him', async ({ page }) => {
+  // The Baboon King comes first, because he stands on the floor.
+  await openArena(page, ['forest', 'coral', 'desert', 'candy', 'cloud', 'tundra'], 'santa');
+  await waitIntro(page);
+  await startPhase(page, 1);
+  // Set-up shortcuts: the mini boss stands still on 1 hp, where the gift comes down. King Karrot
+  // stands still far away, because his shield would break the gift.
+  await page.evaluate(
+    ({ home, kingX, range }) => {
+      const g = scene();
+      const { boss: king, mini } = g;
+      if (!king || !mini) throw new Error('A boss is missing');
+      king.stunnedUntil = mini.stunnedUntil = g.time.now + 999_999;
+      king.setPosition(kingX, king.y);
+      mini.hp = 1;
+      mini.setPosition(home.x + range, home.y);
+      g.player.setPosition(home.x, home.y);
+      g.player.body.setVelocity(0, 0);
+      g.facing = 1;
+      // A direct hit without a blast would beat him too, so each blast is recorded. A gift
+      // that lands beside him can beat him as well, so the record says if it touched him.
+      const blasts: { hitMini: boolean }[] = [];
+      (window as unknown as { __blasts: typeof blasts }).__blasts = blasts;
+      const explode = g.explode.bind(g);
+      g.explode = (gift) => {
+        blasts.push({ hitMini: gift.hitSet.has(mini) });
+        explode(gift);
+      };
+    },
+    { home: HOME, kingX: KING_START_X, range: GIFT_RANGE_PX },
+  );
+  await page.waitForFunction(() => scene().player.body.blocked.down, undefined, {
+    timeout: GAME_WAIT_MS,
+    polling: 'raf',
+  });
+  expect(await page.evaluate(() => scene().mini?.hp), 'he waits for the gift').toBe(1);
+
+  await press(page, 'q');
+
+  await waitForLog(page, 'king', 'mini defeated');
+  const blasts = await page.evaluate(
+    () => (window as unknown as { __blasts: { hitMini: boolean }[] }).__blasts,
+  );
+  expect(blasts.length, 'the gift went off').toBeGreaterThan(0);
+  expect(blasts[0].hitMini, 'the gift went off because it hit him').toBe(true);
 });
 
 test('a mini boss shot breaks on King Karrot, shielded or not, and costs him nothing', async ({
