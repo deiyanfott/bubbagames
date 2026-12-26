@@ -399,6 +399,23 @@ describe('ci.yml check job', () => {
     expect(shards[0].trimEnd()).toBe('      - run: pnpm check:shards');
     expect(scripts['check:shards']).toBe('bash scripts/check-shards.sh');
   });
+
+  it('installs without the flag that skips the decision on install scripts', () => {
+    const installs = steps.filter((step) => step.includes('pnpm install'));
+
+    expect(installs.map((step) => step.trimEnd())).toEqual([
+      '      - run: pnpm install --frozen-lockfile',
+    ]);
+  });
+
+  it('tries the deploy without uploading, after the build', () => {
+    const commands = steps.map((step) => step.trimEnd());
+    const buildAt = commands.indexOf('      - run: pnpm build');
+    const deployAt = commands.indexOf('      - run: pnpm exec wrangler deploy --dry-run');
+
+    expect(buildAt).toBeGreaterThan(-1);
+    expect(deployAt).toBeGreaterThan(buildAt);
+  });
 });
 
 describe('required check names', () => {

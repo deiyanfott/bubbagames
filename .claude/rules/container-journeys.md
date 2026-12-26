@@ -83,8 +83,8 @@ For more than one run, repeat steps 1 to 5 for each, then do step 6 once after t
   before reading it.
 - A run has no network, but a build can download packages and runs the branch's Dockerfile. Before
   building a fork's branch, read it, starting with `docker/` and `.dockerignore`.
-- After a Playwright bump, tell the user that the build cache has grown. Only they clear it
-  (`docker builder prune`), because other projects share it.
+- After a Playwright bump or a change to the packages, tell the user that the build cache has grown. Only
+  they clear it (`docker builder prune`), because other projects share it.
 - The guard hook blocks a browser on the host, so only the user can start one, by typing `!` and the
   command. Ask for it only for a failure seen only in desktop Chrome, for timings that need the real
   GPU, or when Docker can't run and the user doesn't want to wait. It is never a fallback when a test

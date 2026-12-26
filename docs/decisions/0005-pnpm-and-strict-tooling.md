@@ -56,19 +56,21 @@ pen-test image builds the game without a network.
 No check reads that setting. If the line is lost, CI and the image probably still pass, because both install
 just before they run scripts. The comment in `pnpm-workspace.yaml` says why it is there.
 
-pnpm 11 also stops an install when a dependency has a build script that nobody approved. No dependency needs
-approval today: an install without `--ignore-scripts` passes on a clean copy. CI and the image use
-`--ignore-scripts`, which skips this check, so they would miss a new case, and the Cloudflare build could fail.
-When a dependency is added or updated, try an install without that flag on a clean copy. If it stops, decide
-whether the script may run, and record that under `allowBuilds` in `pnpm-workspace.yaml`.
+pnpm 11 also stops an install when a dependency has an install script that nobody decided on. No dependency
+needed a decision on 2026-12-25. Two do since the next amendment. `check` in CI installs without
+`--ignore-scripts`, so a missing decision turns it red. Then decide whether the script may run, and record
+that under `allowBuilds` in `pnpm-workspace.yaml`. The other CI jobs and the image use the flag, which skips
+this check.
 
 ## Amendment (2026-12-26): wrangler at an exact version
 
 Accepted by the user on 2026-12-26.
 
-The deploy command is `npx wrangler deploy`, and the repo named no version. A new release could deploy the
-live site before anyone had tried it. Workers Builds uses the version set in `package.json`
-([Workers Builds docs](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)).
+The deploy command is `npx wrangler deploy`, and the repo named no version. A new release could
+deploy the live site before anyone had tried it. The Cloudflare build log after #63 showed only the
+line `Deploy command npx wrangler deploy`, not the version or where it came from (user, 2026-12-25).
+Workers Builds uses the version set in `package.json` ([Workers Builds
+docs](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)).
 
 | Option                                 | For                                                                                                     | Against                                                                            |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -79,9 +81,13 @@ live site before anyone had tried it. Workers Builds uses the version set in `pa
 - **4.177.0** was the newest release on the day, four days old. It needs Node 22.19, so `engines` goes from
   22.13 to 22.19. `.nvmrc` stays at 22.
 - **Two install scripts are refused** under `allowBuilds`: `esbuild` and `workerd`. They check the program
-  for the computer, which comes as a package of its own, and download it when it is missing. Neither is
-  needed: on a clean copy, installed without them, `wrangler deploy --dry-run` passed without a network.
+  for the computer, which comes as a package of its own, and download it when it is missing. On a clean copy
+  on macOS, installed without them, `wrangler deploy --dry-run` passed without a network.
 - **The game doesn't change.** The built files are the same, byte for byte, with and without the package.
-  `wrangler` is never part of the build.
-- **The first deploy after the merge is the real test.** The dry run was on macOS, and Cloudflare builds on
-  Linux. If the build fails, revert the PR.
+  The build never runs `wrangler`, but the lockfile now gives Vite the `esbuild` that comes with it, as an
+  optional peer. A later `wrangler` could change that one, and the comparison covers today's versions only.
+- **CI tries both parts.** `check` installs without `--ignore-scripts` and runs the dry run after the build.
+  A job of its own would also work, but `check` already starts from a clean checkout, so it would only add
+  set-up time.
+- **The first deploy after the merge is the real test.** The dry run doesn't log in or upload. If the build
+  fails, revert the PR.

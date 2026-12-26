@@ -27,9 +27,12 @@ From the PR #63 review, sec #1.
       (2026-12-26)
 - [x] Tried on a clean copy: install, audit, build and `wrangler deploy --dry-run` pass, and the game files
       are the same as before
-- [ ] `/review`
+- [x] `/review`: 16 findings, 12 fixed, 1 for later and 3 rejected
+      (docs/reviews/2026-12-26-build-pin-wrangler-fixes.md)
 - [ ] Green CI on the last commit, and the merge
-- [ ] The Cloudflare build after the merge succeeds with wrangler 4.177.0 (user)
+- [ ] The Cloudflare build after the merge succeeds (user). Also look in its log for a wrangler version or a
+      download of wrangler, and note here what it shows. If it shows neither, write "build succeeded,
+      version not shown"
 
 ## Open items
 
@@ -82,6 +85,10 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       (PR #33 review, security #3).
 - [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
       install works in the agents' sandbox (ADR 0005, amendment).
+- [ ] After the first good deploy with the pinned wrangler: the user changes the deploy command in
+      Cloudflare's dashboard to `pnpm exec wrangler deploy`, which fails when the package is missing instead
+      of downloading another version. Change docs/spec/deployment.md and the README with it (PR #66 review,
+      security #2).
 - [ ] Find a Cloudflare docs source on whether `_headers` rules apply to 404s from Workers
       static assets (no `not_found_handling` set), and record it in docs/spec/deployment.md.
       Cloudflare's headers page for Workers static assets doesn't say either way (checked
