@@ -60,6 +60,8 @@ export interface KingScene {
 
 /** One of the hero's shots. */
 export interface KingShot {
+  x: number;
+  y: number;
   setPosition: (x: number, y: number) => void;
 }
 
@@ -224,7 +226,7 @@ export async function defeatKing(page: Page) {
 }
 
 /** Where the hero waits between pickups: the floor by the left wall, clear of every item spot. */
-const HOME = { x: 96, y: GROUND_Y - 40 };
+export const HOME = { x: 96, y: GROUND_Y - 40 };
 
 /**
  * Puts the hero on the waiting item and waits until it is picked up. A heal can't be taken at a

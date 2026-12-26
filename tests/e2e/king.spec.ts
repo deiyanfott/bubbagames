@@ -31,6 +31,7 @@ import {
   beatMini,
   finalSelect,
   hitKing,
+  HOME,
   installScene,
   keepSafe,
   logged,
@@ -89,9 +90,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** Starts his arena from a save at him, with the hero kept safe. */
-async function openArena(page: Page, cleared?: readonly string[]) {
-  await seedKing(page, { cleared });
-  await openGame(page, '?map=king&char=fairy&diff=easy');
+async function openArena(page: Page, cleared?: readonly string[], character = 'fairy') {
+  await seedKing(page, { cleared, character });
+  await openGame(page, `?map=king&char=${character}&diff=easy`);
   await waitForScene(page, 'Game');
   await keepSafe(page);
 }
@@ -505,6 +506,53 @@ test('a blast that beats the mini boss spares King Karrot, and the next one hurt
   expect(second.before, 'nothing hurt him in between').toBe(first.after);
   // The Fairy's attack multiplier is 1, so the gift's 3 hp arrive unchanged. He takes 75% of them.
   expect(second.after, 'a 3 hp blast does 75%').toBe(second.before - 2.25);
+});
+
+test('a gift Santa throws goes off on the mini boss it hits and beats him', async ({ page }) => {
+  // The Baboon King comes first, because he stands on the floor.
+  await openArena(page, ['forest', 'coral', 'desert', 'candy', 'cloud', 'tundra'], 'santa');
+  await waitIntro(page);
+  await startPhase(page, 1);
+  // Set-up shortcuts: the mini boss stands still on 1 hp, 60 px in front of Santa. King Karrot
+  // stands still far away, because his shield would break the gift.
+  await page.evaluate(
+    ({ home, kingX }) => {
+      const g = scene();
+      const { boss: king, mini } = g;
+      if (!king || !mini) throw new Error('A boss is missing');
+      king.stunnedUntil = mini.stunnedUntil = g.time.now + 999_999;
+      king.setPosition(kingX, king.y);
+      mini.hp = 1;
+      mini.setPosition(home.x + 60, home.y);
+      g.player.setPosition(home.x, home.y);
+      g.player.body.setVelocity(0, 0);
+      g.facing = 1;
+      // A direct hit without a blast would beat him too, so each blast is recorded.
+      const blasts: { fromMini: number }[] = [];
+      (window as unknown as { __blasts: typeof blasts }).__blasts = blasts;
+      const explode = g.explode.bind(g);
+      g.explode = (gift) => {
+        blasts.push({ fromMini: Math.hypot(gift.x - mini.x, gift.y - mini.y) });
+        explode(gift);
+      };
+    },
+    { home: HOME, kingX: 790 },
+  );
+  await page.waitForFunction(() => scene().player.body.blocked.down, undefined, {
+    timeout: GAME_WAIT_MS,
+    polling: 'raf',
+  });
+  expect(await page.evaluate(() => scene().mini?.hp), 'he waits for the gift').toBe(1);
+
+  await press(page, 'q');
+
+  await waitForLog(page, 'king', 'mini defeated');
+  const blasts = await page.evaluate(
+    () => (window as unknown as { __blasts: { fromMini: number }[] }).__blasts,
+  );
+  expect(blasts.length, 'the gift went off').toBeGreaterThan(0);
+  // Under the blast's reach of 90 px, so it went off on him and not on the floor beyond.
+  expect(blasts[0].fromMini, 'the gift went off where it hit him').toBeLessThan(60);
 });
 
 test('a mini boss shot breaks on King Karrot, shielded or not, and costs him nothing', async ({
