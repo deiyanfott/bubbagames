@@ -129,4 +129,5 @@ copy of the repo:
   there report packages with the wrong production or development label
   ([issue 15904](https://github.com/dependabot/dependabot-core/issues/15904)). `.github/dependabot.yml` groups
   by that label, so Phaser could arrive inside the weekly tooling PR, or a tool outside it.
-- **The first deploy after the merge is the real test**, as before. If the build fails, revert the PR.
+- **The first deploy after the merge is the real test**, as before. If the build fails, revert the PR. It
+  succeeded, and the log shows pnpm 12.31.0 (user, 2026-12-26).
