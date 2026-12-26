@@ -92,4 +92,6 @@ docs](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)).
 - **The first deploy after the merge is the real test.** The dry run doesn't log in or upload. If the build
   fails, revert the PR. It succeeded, and the log shows `wrangler 4.177.0` (user, 2026-12-26).
 - **The deploy command is now `pnpm exec wrangler deploy`** (changed in the dashboard by the user,
-  2026-12-26). It fails when the package is missing, where `npx` would download another version.
+  2026-12-26). It fails when the package is missing, where `npx` would download another version. A revert of #66
+  removes the package, so first set the dashboard's command back to `npx wrangler deploy`, or every deploy
+  fails.

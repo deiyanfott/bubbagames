@@ -937,18 +937,18 @@ actionlint also passes the workflows' `run:` blocks to shellcheck.
 
 ### The other items
 
-| Item                                      | When                | Why                                                                                                                                                                                                               |
-| ----------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Two old comments in `ci.yml`              | This PR             | The same lines change                                                                                                                                                                                             |
-| Job `check` in `typescript-7-watch.yml`   | This PR             | Renamed to `watch`. No rule needs its name                                                                                                                                                                        |
-| Per-PR coverage check                     | Closed              | `vitest.config.ts` asks for 100% on every file it counts, new ones included, so the 90% and 85% for new code are already met. Scenes and art aren't gated by that table. Reopen it if a threshold is ever lowered |
-| Slow-frame job                            | Own PR              | Done in `ci/slow-frames`, see the fourth amendment                                                                                                                                                                |
-| Headers missing from `production.spec.ts` | `test/journey-gaps` | Done there. A test change with its own review, not CI                                                                                                                                                             |
-| pnpm major                                | Own PR              | Changes the lockfile, the Dockerfile and what Cloudflare builds with                                                                                                                                              |
-| `_headers` on a 404                       | Own docs change     | Cloudflare's headers page for Workers static assets doesn't say (checked 2026-12-23), so it stays open. It has nothing to do with CI. Answered on 2026-12-26 (docs/spec/deployment.md)                            |
-| Bundle check for other file types         | Waits               | Until CSS or a file in `public/` ships                                                                                                                                                                            |
-| Digest for the pen-test image             | Waits               | Until a pen test after a Playwright bump. Before that, each bump would need a new digest by hand for no gain. Added on 2026-12-26 at the user's request (ADR 0015)                                                |
-| CODEOWNERS                                | Waits               | Until there is a second maintainer                                                                                                                                                                                |
+| Item                                      | When                | Why                                                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two old comments in `ci.yml`              | This PR             | The same lines change                                                                                                                                                                                                                           |
+| Job `check` in `typescript-7-watch.yml`   | This PR             | Renamed to `watch`. No rule needs its name                                                                                                                                                                                                      |
+| Per-PR coverage check                     | Closed              | `vitest.config.ts` asks for 100% on every file it counts, new ones included, so the 90% and 85% for new code are already met. Scenes and art aren't gated by that table. Reopen it if a threshold is ever lowered                               |
+| Slow-frame job                            | Own PR              | Done in `ci/slow-frames`, see the fourth amendment                                                                                                                                                                                              |
+| Headers missing from `production.spec.ts` | `test/journey-gaps` | Done there. A test change with its own review, not CI                                                                                                                                                                                           |
+| pnpm major                                | Own PR              | Changes the lockfile, the Dockerfile and what Cloudflare builds with                                                                                                                                                                            |
+| `_headers` on a 404                       | Own docs change     | Cloudflare's headers page for Workers static assets doesn't say (checked 2026-12-23), so it stays open. It has nothing to do with CI. Answered on 2026-12-26 from public code and a local run, not from the live site (docs/spec/deployment.md) |
+| Bundle check for other file types         | Waits               | Until CSS or a file in `public/` ships                                                                                                                                                                                                          |
+| Digest for the pen-test image             | Waits               | Until a pen test after a Playwright bump. Before that, each bump would need a new digest by hand for no gain. Added on 2026-12-26 at the user's request (ADR 0015)                                                                              |
+| CODEOWNERS                                | Waits               | Until there is a second maintainer                                                                                                                                                                                                              |
 
 ### Build brief
 
@@ -1235,8 +1235,9 @@ The missing journeys take the suite from 260 tests to 280, 13 of them always ski
 | 52:48:62:65:53 (chosen) | 8.1     | 8.2     | 8.1     | 8.2     | 7.9     | 16%              |
 | Six shards, balanced    | 6.8     | 6.8     | 6.8     | 6.7     | 6.8     | Almost none      |
 
-CI has never run the 16 new journeys that aren't skipped. Their times are the median of four runs in the
-container, times 1.74, about 1.8 minutes in all. That factor is a guess from earlier work: the two older
-journeys in the same container runs gave 1.3 and 2.8. The last column comes from the model above, with the 30
-runner speeds of these six runs, and has the same limits. With 8.6 minutes a shard
-as the limit, as above, about 2.5 minutes of new tests still fit.
+The table was made before CI had run the 16 new journeys that aren't skipped. It counts them with the median
+of four runs in the container, times 1.74, about 1.8 minutes in all. In the first full run (51886188822) the
+new and changed journeys took 1.58 times as long as in the container, corrected for the speed of each runner,
+so the guess was a little high and the weights stay. The five jobs took 8.0, 8.1, 9.5, 9.9 and 8.8 minutes.
+The last column comes from the model above, with the 30 runner speeds of the six runs, and has the same
+limits. With 8.6 minutes a shard as the limit, as above, about 2.5 minutes of new tests still fit.

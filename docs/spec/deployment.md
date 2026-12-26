@@ -30,7 +30,8 @@ Every merge to `main` builds and deploys. Roll back from the Worker's Deployment
 
 `public/_headers` is copied into `dist`, and Cloudflare applies it to the files it serves.
 
-A 404 gets the same security headers. Cloudflare's docs don't say so, but its code does: `handleRequest` in
+By Cloudflare's public code and a local run, a 404 gets the same security headers. Cloudflare's docs don't say
+so. In the code, `handleRequest` in
 the asset server (`packages/workers-shared/asset-worker/src/handler.ts` in the public `cloudflare/workers-sdk`
 repo) passes every response for a path on this site through `attachCustomHeaders`, which never looks at the
 status. Our build, served on this computer by `wrangler dev` 4.177.0, sent all of them with a 404 (both checked

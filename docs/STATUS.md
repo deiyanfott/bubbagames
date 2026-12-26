@@ -27,9 +27,12 @@ on a 404 in the same PR. The game doesn't change.
 
 - [x] Journeys for ten of the eleven open test items, each seen to fail when its rule is broken
 - [x] The pen-test base image pinned by digest
-- [x] The question about `_headers` on a 404 answered (docs/spec/deployment.md, Security headers)
+- [x] The question about `_headers` on a 404 answered from Cloudflare's public code and a local run, not from
+      the live site (docs/spec/deployment.md, Security headers)
 - [x] New shard weights (ADR 0011, note of 2026-12-26)
-- [ ] `/review`, green CI on the last commit, and the merge
+- [x] `/review`: 26 findings, 21 fixed and 5 rejected
+      (docs/reviews/2026-12-26-test-missing-journeys-fixes.md)
+- [ ] Green CI on the last commit, and the merge
 
 ## Open items
 
@@ -128,9 +131,7 @@ Claude setup (2026-12-23). Each needs a plan and the user's yes before it is bui
 
 - [ ] Accessibility, with a plan of its own: screen shake and flashing, contrast, cues that don't
       rely on colour or sound alone, text size, and controls that need two fingers. The specs say
-      nothing about most of it. The user decides any change to the game.
-
-Accessibility: not for now (user, 2026-12-26).
+      nothing about most of it. The user decides any change to the game. Not for now (user, 2026-12-26).
 
 Decided against: counting the gold switch screen's text apart from its art. The screen counts up to 471,425 px
 of shared textures against `SHARED_ART_PIXELS` (283,258), most of it text, and stays as it is (user,
