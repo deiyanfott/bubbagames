@@ -22,7 +22,7 @@ it is broken (#61) or doesn't know the call (#62). pnpm is 11.29.1 (ADR 0005, am
 
 - [x] The user approves the plan (2026-12-26)
 - [x] Five shards with new weights from the test times of seven full runs (ADR 0011, fifth amendment)
-- [ ] `/review`
+- [x] `/review`: 13 findings, 12 fixed and 1 rejected (docs/reviews/2026-12-26-ci-fifth-shard-fixes.md)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -201,7 +201,9 @@ repeat CI, `/review` and `/spec-sync`.
 ### Pit journeys (`test/pit-journey`)
 
 Merged as #64 (091b0d1) on 2026-12-25. Both pit journeys clear the level first, so nothing can carry the
-hero out of the pit, and they stop at once if the game is paused. The review had 5 findings, all fixed.
+hero out of the pit, and they stop at once if the game is paused. How the hero got blue in the failed run was
+never reproduced. The figures of the proof runs are in the text of PR #64. The review had 5 findings, all
+fixed.
 
 ### pnpm 11 (`build/pnpm-upgrade`)
 
@@ -414,7 +416,7 @@ docs/spec/game-design.md. Fix lists in docs/reviews: `2026-12-22-map-select-fixe
 
 ### CI and tools
 
-- Parallel shards (#19, four since #36), the docs-only skip (#40) and title checks on edits
+- Parallel shards (#19, four since #36, five since #65), the docs-only skip (#40) and title checks on edits
   (#38) are in ADR 0011. All nine acceptance steps of #40 passed, the last on run 50816880980
   (a push to `main` runs every shard).
 - Bundle size check (#31): ADR 0013 (W2) and docs/reviews/2026-12-20-ci-bundle-size-fixes.md.

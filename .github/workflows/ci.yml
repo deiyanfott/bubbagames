@@ -84,7 +84,7 @@ jobs:
           "$shellcheck" scripts/*.sh
 
   # Decides whether the journeys need to run. A change that only touches docs, Markdown, Claude
-  # config or the licence can't change how the game plays, and the journeys cost about 35 runner
+  # config or the licence can't change how the game plays, and the journeys cost about 42 runner
   # minutes. `check` still runs on every change, so formatting, the dash check and the hook tests
   # cover those files. Anything this job can't work out counts as code, so it fails toward running
   # the tests. See docs/decisions/0011-parallel-ci-tests.md.
