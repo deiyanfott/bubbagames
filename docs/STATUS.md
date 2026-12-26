@@ -23,10 +23,12 @@ The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a 
 ## One-day cache for `/assets/` (`fix/one-day-asset-cache`)
 
 The user asked for this on 2026-12-26, in a PR of its own. A missing file under `/assets/` is a 404 with the
-same cache rule (seen with wrangler on a local build), so a browser could keep it for a year.
+same cache rule (seen with wrangler on a local build), so under the old rule a browser could keep it for
+a year.
 
 - [x] `public/_headers` says one day, without `immutable`, and the production journey checks it
-- [ ] `/review`
+- [x] `/review`: 9 findings, 7 fixed (one in part) and 2 rejected
+      (docs/reviews/2026-12-26-fix-one-day-asset-cache-fixes.md)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -52,8 +54,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] Upgrade pnpm from 11 to 12 in its own PR, once Corepack or Cloudflare officially supports 12 and the
       install works in the agents' sandbox (ADR 0005, amendment).
-- [ ] The first deploy with `pnpm exec wrangler deploy` succeeds, after the merge of #67 (user). The command was
-      changed in the dashboard on 2026-12-26 (PR #66 review, security #2).
 
 ### Needs its own plan
 
@@ -165,7 +165,8 @@ repeat CI, `/review` and `/spec-sync`.
 ### Missing browser tests (`test/missing-journeys`)
 
 Merged as #67 (adce18b) on 2026-12-26. Journeys for ten of the eleven open test items, new shard weights, the
-pen-test base image pinned by digest, and an answer on `_headers` and 404s. The review had 26 findings: 21
+pen-test base image pinned by digest, and an answer on `_headers` and 404s. The Cloudflare build after the merge
+succeeded and its log shows `pnpm exec wrangler deploy` (user). The review had 26 findings: 21
 fixed and 5 rejected: docs/reviews/2026-12-26-test-missing-journeys-fixes.md.
 
 ### Pin wrangler (`build/pin-wrangler`)
