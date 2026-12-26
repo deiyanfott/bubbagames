@@ -2,6 +2,8 @@
 // given in game coordinates (960 by 540) and mapped to the page, including when the game is turned
 // sideways on an upright phone.
 import type { CDPSession, Page } from '@playwright/test';
+import { GROUND_Y } from '../../src/constants';
+import { GAME_WAIT_MS } from './helpers';
 
 /** Maps a game point to the page, the way the CSS rotation in src/style.css places the canvas. */
 export async function toPage(
@@ -94,3 +96,66 @@ export const PAD = {
   menu: { x: 960 - 38, y: 38 },
   openSky: { x: 480, y: 250 },
 };
+
+/** The parts of the Game scene the blocker helpers read or set. */
+interface BlockerScene {
+  player: {
+    setPosition: (x: number, y: number) => void;
+    body: {
+      left: number;
+      right: number;
+      blocked: { down: boolean; right: boolean };
+      touching: { right: boolean };
+    };
+  };
+  enemies: {
+    getChildren: () => {
+      kind: string;
+      active: boolean;
+      x: number;
+      body: { left: number; right: number };
+      destroy: () => void;
+    }[];
+  };
+  invulnUntil: number;
+  nextSpawn: number;
+  time: { now: number };
+}
+
+/** How far before the blocker the hero starts (px). */
+const BLOCKER_RUN_UP_PX = 120;
+
+/**
+ * Set-up shortcut: no spawns, no hits and no other enemies, with the hero just left of the level's
+ * first `kind`.
+ */
+export async function standBeforeBlocker(page: Page, kind: string) {
+  await page.evaluate(
+    ([blockerKind, runUp, y]) => {
+      const g = window.__game.scene.getScene('Game') as unknown as BlockerScene;
+      g.nextSpawn = Number.POSITIVE_INFINITY;
+      g.invulnUntil = g.time.now + 99_999;
+      const blocker = g.enemies.getChildren().find((e) => e.kind === blockerKind && e.active);
+      if (!blocker) throw new Error(`Level 1 has no ${blockerKind}`);
+      for (const e of [...g.enemies.getChildren()]) if (e !== blocker) e.destroy();
+      g.player.setPosition(blocker.x - runUp, y);
+    },
+    [kind, BLOCKER_RUN_UP_PX, GROUND_Y - 60] as const,
+  );
+}
+
+/** Waits until the hero stands on the floor held at the blocker, or is past it. */
+export async function waitForBlocker(page: Page, kind: string, where: 'at' | 'past') {
+  await page.waitForFunction(
+    ([blockerKind, wanted]) => {
+      const g = window.__game.scene.getScene('Game') as unknown as BlockerScene;
+      const blocker = g.enemies.getChildren().find((e) => e.kind === blockerKind && e.active);
+      if (!blocker) throw new Error('The blocker is gone');
+      const hero = g.player.body;
+      if (wanted === 'past') return hero.left >= blocker.body.right;
+      return hero.blocked.down && (hero.blocked.right || hero.touching.right);
+    },
+    [kind, where] as const,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+}

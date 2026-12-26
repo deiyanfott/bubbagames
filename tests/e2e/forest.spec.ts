@@ -15,8 +15,10 @@ import {
   holdUntil,
   logEntries,
   openGame,
+  spawnWatched,
   waitForScene,
   waitFrames,
+  watchedHit,
 } from './helpers';
 
 /** The private parts of the Game scene these journeys read or set. */
@@ -44,16 +46,25 @@ interface ForestScene {
       setState2: (s: string, t: number) => void;
       destroy: () => void;
       x: number;
-      body: { left: number; right: number; top: number; bottom: number };
+      y: number;
+      body: {
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+        velocity: { x: number; y: number };
+      };
     }[];
   };
   powers: { pink: number; blue: number; rainbow: number };
   hp: number;
-  def: { spawnTable: [string, number][] };
+  def: { spawnTable: [string, number][]; pits: { x: number; w: number }[] };
   spawnEnemy: (kind: string, x: number, y: number) => unknown;
   invulnUntil: number;
   nextSpawn: number;
   time: { now: number };
+  dying: boolean;
+  loseLife: (cause: string) => void;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -390,6 +401,55 @@ for (const [power, other] of [
   });
 }
 
+/** The game's warnings that a power-up ended with the hero inside a blocker. */
+async function blockerWarnings(page: Page): Promise<number> {
+  return (await logEntries(page)).filter((e) => e.msg === 'hero inside blocker').length;
+}
+
+/**
+ * Turns pink on, puts the hero at rest inside the level's boulder and ends pink there. Returns once
+ * the game has seen it end.
+ */
+async function endPinkInsideBoulder(page: Page) {
+  await setPower(page, 'pink', Number.MAX_SAFE_INTEGER);
+  await page.evaluate((ground) => {
+    const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
+    const b = g.enemies.getChildren().find((e) => e.kind === 'boulder' && e.active);
+    if (!b) throw new Error('The boulder is gone');
+    g.player.setPosition(b.x + 10, ground - 40);
+    g.player.body.velocity.x = 0;
+  }, GROUND_Y);
+  await waitFrames(page, 3);
+  await setPower(page, 'pink', 0);
+  await waitFrames(page, 3);
+}
+
+test('a hero stuck in a boulder twice in one life is warned about once, and again in the next life', async ({
+  page,
+}) => {
+  await openGame(page, '?map=forest&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  await quiet(page);
+
+  await endPinkInsideBoulder(page);
+  expect(await blockerWarnings(page)).toBe(1);
+  await endPinkInsideBoulder(page);
+  expect(await blockerWarnings(page)).toBe(1);
+
+  // Set-up shortcut: the life is lost directly. The respawn is the game's own.
+  await page.evaluate(() => {
+    (window.__game.scene.getScene('Game') as unknown as ForestScene).loseLife('enemy');
+  });
+  await page.waitForFunction(
+    () => !(window.__game.scene.getScene('Game') as unknown as ForestScene).dying,
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+  await quiet(page);
+  await endPinkInsideBoulder(page);
+  expect(await blockerWarnings(page)).toBe(2);
+});
+
 // Forest hazards (spec, Enemies and Power-ups). Each journey puts the hero on level 1 with nothing
 // else alive, spawns one hazard beside it and reads the game's own log and state.
 
@@ -563,4 +623,130 @@ test('a flytrap does not block the hero, who walks past it', async ({ page }) =>
     () => (window as unknown as { __trapStates: string[] }).__trapStates,
   );
   expect(states).toContain('warn');
+});
+
+/** How many times the fire ant must turn away from the ravine before the test believes it. */
+const RAVINE_TURNS = 3;
+
+test('a fire ant that runs at the hero turns back at a ravine', async ({ page }) => {
+  await openGame(page, '?map=forest&level=1&char=fairy&diff=normal');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page, false);
+  await quiet(page);
+
+  // Set-up shortcut: the hero past the first ravine and one ant before it, so its way to the hero
+  // leads into the ravine.
+  await page.evaluate((ground) => {
+    const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
+    const pit = g.def.pits[0];
+    g.player.setPosition(pit.x + pit.w + 80, ground - 60);
+    g.spawnEnemy('fireant', pit.x - 120, ground - 40);
+    const ant = g.enemies.getChildren().find((e) => e.kind === 'fireant' && e.active);
+    if (!ant) throw new Error('No fire ant spawned');
+    const seen = { pitX: pit.x, turns: 0, maxX: 0, maxBottom: 0 };
+    (window as unknown as { __ant: typeof seen }).__ant = seen;
+    let lastX = ant.x;
+    let wasBack = false;
+    g.events.on('update', () => {
+      const isBack = ant.x < lastX;
+      if (isBack && !wasBack) seen.turns++;
+      wasBack = isBack;
+      lastX = ant.x;
+      seen.maxX = Math.max(seen.maxX, ant.x);
+      seen.maxBottom = Math.max(seen.maxBottom, ant.body.bottom);
+    });
+  }, GROUND_Y);
+  await page.waitForFunction(
+    (n) => (window as unknown as { __ant: { turns: number } }).__ant.turns >= n,
+    RAVINE_TURNS,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+
+  const ant = await page.evaluate(
+    () => (window as unknown as { __ant: { pitX: number; maxX: number; maxBottom: number } }).__ant,
+  );
+  expect(ant.maxX).toBeLessThan(ant.pitX);
+  expect(ant.maxBottom).toBeLessThanOrEqual(GROUND_Y + 1);
+});
+
+/** How far from the hero a mosquito starts its dart (px), clear of the hero but within its reach. */
+const DART_FROM_PX = 45;
+
+/** How fast a mosquito darts on normal (px/s, spec, Mossvine Wilds enemies). */
+const DART_SPEED = 360;
+
+test('a mosquito glows, then its dart costs the hero 1 hit', async ({ page }) => {
+  await openGame(page, '?map=forest&level=1&char=fairy&diff=normal');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page, false);
+  await spawnWatched(page, 'mosquito', 140, 100);
+  // Set-up shortcut: the glow finds it beside the hero. The dart lasts 500 ms whatever the frame rate,
+  // and a slow page moves it less far in that time. So the dart's speed stands in for its reach.
+  await page.evaluate((dx) => {
+    const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
+    const fly = g.enemies.getChildren().find((e) => e.kind === 'mosquito' && e.active);
+    if (!fly) throw new Error('No mosquito spawned');
+    const w = window as unknown as { __dartSpeed: number };
+    w.__dartSpeed = 0;
+    g.events.on('update', () => {
+      if (fly.state === 'dart') {
+        const v = fly.body.velocity;
+        w.__dartSpeed = Math.max(w.__dartSpeed, Math.hypot(v.x, v.y));
+      }
+      if (fly.state !== 'warn') return;
+      fly.x = g.player.x + dx;
+      fly.y = g.player.y;
+    });
+  }, DART_FROM_PX);
+
+  const { states, hit } = await watchedHit(page);
+  const dartSpeed = await page.evaluate(
+    () => (window as unknown as { __dartSpeed: number }).__dartSpeed,
+  );
+
+  expect(states.map((s) => s.name)).toEqual(['hover', 'warn', 'dart']);
+  expect(dartSpeed).toBeCloseTo(DART_SPEED, 0);
+  expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'enemy', state: 'dart' });
+});
+
+/** How far from the hero a chimp starts: inside its 220 px leap range, about one leap away (px). */
+const CHIMP_FROM_PX = 110;
+
+/** The least time a chimp crouches before its leap (spec, Mossvine Wilds enemies). */
+const CROUCH_WARNING_MS = 300;
+
+/** The least time an evil fairy flashes before her bolt (spec, Mossvine Wilds enemies). */
+const FLASH_WARNING_MS = 400;
+
+test('a chimp crouches, then leaps at the hero and costs 1 hit', async ({ page }) => {
+  await openGame(page, '?map=forest&level=1&char=fairy&diff=normal');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page, false);
+  await spawnWatched(page, 'chimp', CHIMP_FROM_PX, 40);
+
+  const { states, leaps, hit } = await watchedHit(page);
+
+  expect(states.map((s) => s.name)).toEqual(['crouch', 'air']);
+  expect(states[1].atMs - states[0].atMs).toBeGreaterThanOrEqual(CROUCH_WARNING_MS);
+  expect(leaps[0]?.isTowardHero).toBe(true);
+  expect(hit).toEqual({ hp: HP_MAX - HIT, cause: 'enemy', state: 'air', isFoeInAir: true });
+});
+
+test('an evil fairy flashes, then fires one thorn bolt that costs the hero 1 hit', async ({
+  page,
+}) => {
+  await openGame(page, '?map=forest&level=1&char=fairy&diff=normal');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page, false);
+  await spawnWatched(page, 'evilfairy', 220, 180);
+
+  const { states, shots, hit } = await watchedHit(page);
+
+  expect(states.slice(0, 2).map((s) => s.name)).toEqual(['flash', 'idle']);
+  expect(states[1].atMs - states[0].atMs).toBeGreaterThanOrEqual(FLASH_WARNING_MS);
+  // Only the first attack: on slow frames the next one can start before the first bolt lands.
+  expect(shots.filter((s) => s.after.length <= 2)).toEqual([
+    { tex: 'thornbolt', after: ['flash', 'idle'] },
+  ]);
+  expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'shot' });
 });

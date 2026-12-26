@@ -23,6 +23,7 @@ describe('checkDockerVersions', () => {
     expect(msg).toContain('1.66.0');
     expect(msg).toContain('1.67.0');
     expect(msg).toContain('Dockerfile');
+    expect(msg).toContain('digest');
   });
 
   it('names both pnpm versions on a mismatch', () => {

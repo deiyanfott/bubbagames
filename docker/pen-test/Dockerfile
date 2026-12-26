@@ -6,8 +6,9 @@
 #   docker build -f docker/pen-test/Dockerfile -t bubbagames-pentest .
 #
 # The tag must equal the locked @playwright/test version so its Chromium is the one the tests
-# expect. pnpm check:docker fails CI when it doesn't.
-FROM mcr.microsoft.com/playwright:v1.66.1-noble
+# expect. pnpm check:docker fails CI when it doesn't. The digest fixes the exact image, because a tag can
+# be pointed at another one. With both, only the digest counts, so change them together.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
 # pnpm is installed globally at the packageManager version in package.json (checked by pnpm
 # check:docker). One pinned install at build time works on whatever Node the base image ships,

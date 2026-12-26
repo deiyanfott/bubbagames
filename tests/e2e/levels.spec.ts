@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { COMMON_POWERS, GROUND_Y, HP_MAX, T } from '../../src/constants';
+import type { GameScene } from '../../src/scenes/GameScene';
 import { expect, test } from './fixtures';
 import {
   BOSS_CYCLE_WAIT_MS,
@@ -9,10 +11,12 @@ import {
   GAME_WAIT_MS,
   gameSnapshot,
   holdUntil,
+  logEntries,
   mapSelectView,
   openGame,
   press,
   puzzleState,
+  setRunState,
   startWorld,
   storedSaveV2,
   waitForScene,
@@ -133,52 +137,225 @@ test('a strong hero loses half a segment a hit', async ({ page }) => {
   expect((await gameSnapshot(page)).hp).toBe(13);
 });
 
+/**
+ * Drops the hero onto the first lava pit, and again after every retry window until the goal is met.
+ * Enemies can't hurt the hero, so only the lava counts. A low frame rate can swallow a drop (the hero is
+ * moved, but the lava overlap never fires), so no single drop is trusted to land. The wait is the only
+ * timeout. The goal is the first hit, or the number of lives left.
+ */
+async function dropIntoLava(page: Page, goal: 'hit' | number) {
+  await page.waitForFunction(
+    ({ retryMs, wanted, fullHp }) => {
+      const w = window as unknown as { __lastDropAt?: number };
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        def: { pits: ({ x: number; w: number } | undefined)[] };
+        player: {
+          setPosition: (x: number, y: number) => void;
+          body: { setVelocity: (x: number, y: number) => void };
+        };
+        invulnUntil: number;
+        hazardCooldownUntil: number;
+        hp: number;
+        lives: number;
+        dying: boolean;
+        time: { now: number };
+      };
+      if (wanted === 'hit' ? g.hp < fullHp : g.lives === wanted) return true;
+      const pit = g.def.pits[0];
+      if (!pit || g.dying) return false;
+      const now = performance.now();
+      if (w.__lastDropAt !== undefined && now - w.__lastDropAt < retryMs) return false;
+      w.__lastDropAt = now;
+      g.invulnUntil = g.time.now + 60_000;
+      g.hazardCooldownUntil = 0;
+      g.player.setPosition(pit.x + pit.w / 2, 300);
+      g.player.body.setVelocity(0, 400);
+      return false;
+    },
+    { retryMs: LAVA_DROP_RETRY_MS, wanted: goal, fullHp: HP_MAX },
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+}
+
 test('lava costs three hits, so a weak hero loses a life on the second fall', async ({ page }) => {
   await openGame(page, '?map=desert&level=1&char=penguin');
   await waitForScene(page, 'Game');
-  // Drops the hero onto the first lava pit, and again after every retry window until the goal is met.
-  // Enemies can't hurt the hero, so only the lava counts. A low frame rate can swallow a drop (the
-  // hero is moved, but the lava overlap never fires), so no single drop is trusted to land. The
-  // wait is the only timeout.
-  const dropUntil = (goal: 'hit' | 'life') =>
-    page.waitForFunction(
-      ({ retryMs, wanted }) => {
-        const w = window as unknown as { __lastDropAt?: number };
-        const g = window.__game.scene.getScene('Game') as unknown as {
-          def: { pits: ({ x: number; w: number } | undefined)[] };
-          player: {
-            setPosition: (x: number, y: number) => void;
-            body: { setVelocity: (x: number, y: number) => void };
-          };
-          invulnUntil: number;
-          hazardCooldownUntil: number;
-          hp: number;
-          lives: number;
-          dying: boolean;
-          time: { now: number };
-        };
-        if (wanted === 'hit' ? g.hp < 14 : g.lives === 2) return true;
-        const pit = g.def.pits[0];
-        if (!pit || g.dying) return false;
-        const now = performance.now();
-        if (w.__lastDropAt !== undefined && now - w.__lastDropAt < retryMs) return false;
-        w.__lastDropAt = now;
-        g.invulnUntil = g.time.now + 60_000;
-        g.hazardCooldownUntil = 0;
-        g.player.setPosition(pit.x + pit.w / 2, 300);
-        g.player.body.setVelocity(0, 400);
-        return false;
-      },
-      { retryMs: LAVA_DROP_RETRY_MS, wanted: goal },
-      { timeout: GAME_WAIT_MS, polling: 'raf' },
-    );
-
   // Wait for the first lava hit, then check its exact cost: 3 hits of the Penguin's 3 hp on its
   // weak world. Polling for the value 5 itself could pass on a later, different hit.
-  await dropUntil('hit');
+  await dropIntoLava(page, 'hit');
   expect(await gameSnapshot(page)).toMatchObject({ hp: 5, lives: 3 });
 
-  await dropUntil('life');
+  await dropIntoLava(page, 2);
+});
+
+test('a fall into lava on the last life leads to GAME OVER', async ({ page }) => {
+  await openGame(page, '?map=desert&level=1&char=penguin');
+  await waitForScene(page, 'Game');
+  // Set-up shortcut: one life left. The damage that takes it is the lava's own.
+  await setRunState(page, { lives: 1 });
+
+  await dropIntoLava(page, 0);
+  await waitForScene(page, 'GameOver');
+
+  const deaths = (await logEntries(page)).filter((e) => e.msg === 'loseLife');
+  expect(deaths.map((e) => [e.data?.cause, e.data?.lives])).toEqual([['hazard', 0]]);
+});
+
+/** A roll that gives a solved puzzle a common power-up and a beaten enemy nothing (spec, Power-ups). */
+const PUZZLE_ONLY_ROLL = 0.5;
+
+/** A roll under an enemy's 10% for a common power-up (spec, Power-ups). */
+const ENEMY_DROP_ROLL = 0.05;
+
+/** Fixes every random roll until `freeRolls`, which must come before the next call. */
+async function fixRolls(page: Page, roll: number) {
+  await page.evaluate((r) => {
+    (window as unknown as { __realRandom: () => number }).__realRandom = Math.random;
+    Math.random = () => r;
+  }, roll);
+}
+
+/**
+ * Gives the game its real random rolls back. Phaser gives each new text a random texture name, so the
+ * puzzle's texts would clash and it would never open.
+ */
+async function freeRolls(page: Page) {
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { __realRandom: () => number }).__realRandom;
+  });
+}
+
+/** Spawns a scorpion in the hero's line of fire and keeps it on `window`. */
+async function spawnScorpion(page: Page) {
+  await page.evaluate((ground) => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    g.spawnEnemy('scorpion', g.player.x + 150, ground - 40);
+    const scorpion = g.enemies.getChildren().at(-1);
+    (window as unknown as { __scorpion: unknown }).__scorpion = scorpion;
+  }, GROUND_Y);
+}
+
+/** Attacks until no enemy is left. */
+async function beatEnemies(page: Page) {
+  await holdUntil(page, 'Shift', () => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    return g.enemies.getLength() === 0;
+  });
+}
+
+test('a beaten enemy and a solved puzzle each drop by their own odds', async ({ page }) => {
+  await openGame(page, '?map=desert&level=1&char=fairy&diff=easy');
+  await waitForScene(page, 'Game');
+  // Set-up shortcut: an empty level with one enemy beside a safe hero.
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    g.nextSpawn = Number.POSITIVE_INFINITY;
+    g.invulnUntil = g.time.now + 99_999;
+    g.enemies.clear(true, true);
+    g.pickups.clear(true, true);
+  });
+  const pickups = (from: 'scorpion' | 'totem') =>
+    page.evaluate((place) => {
+      const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+      // A destroyed sprite keeps its last x.
+      const scorpion = (window as unknown as { __scorpion: { x: number } }).__scorpion;
+      const fromX = place === 'totem' ? g.def.totemX : scorpion.x;
+      return g.pickups.getChildren().map((p) => ({
+        kind: String(p.getData('kind')),
+        awayPx: (p as unknown as { x: number }).x - fromX,
+      }));
+    }, from);
+
+  await spawnScorpion(page);
+  await fixRolls(page, PUZZLE_ONLY_ROLL);
+
+  const scoreBefore = (await gameSnapshot(page)).score;
+  await beatEnemies(page);
+  // The score shows that the enemy was beaten and not just removed.
+  expect((await gameSnapshot(page)).score).toBeGreaterThan(scoreBefore);
+  expect(await pickups('scorpion')).toEqual([]);
+  await freeRolls(page);
+
+  await spawnScorpion(page);
+  await fixRolls(page, ENEMY_DROP_ROLL);
+  await beatEnemies(page);
+  expect(await pickups('scorpion')).toEqual([{ kind: COMMON_POWERS.desert[0], awayPx: 0 }]);
+  await freeRolls(page);
+  await page.evaluate(() => {
+    (window.__game.scene.getScene('Game') as unknown as GameScene).pickups.clear(true, true);
+  });
+
+  await placeHero(page, 'totem');
+  await holdUntil(page, 'd', () => window.__game.scene.isActive('Puzzle'));
+  await waitForScene(page, 'Puzzle');
+  await fixRolls(page, PUZZLE_ONLY_ROLL);
+  await press(page, String((await riddleState(page)).answer + 1));
+  await waitForScene(page, 'Game');
+
+  expect(await pickups('totem')).toEqual([{ kind: COMMON_POWERS.desert[0], awayPx: T * 1.5 }]);
+});
+
+/** How long the simulated hidden tab lasts, in real time (ms). Three times the slack below. */
+const HIDDEN_MS = 1_500;
+
+/** The most game time a hidden tab may use up: the frames around it on a slow machine (ms). */
+const HIDDEN_SLACK_MS = 500;
+
+test('time in a hidden tab takes nothing off a power-up', async ({ page }) => {
+  await openGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  // A real hidden tab gets no animation frames, and Phaser counts on that: its own handler doesn't stop
+  // the loop. So the simulated one holds the frames back as well.
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    g.nextSpawn = Number.POSITIVE_INFINITY;
+    g.powers.blue = g.time.now + 60_000;
+    const w = window as unknown as { __held: FrameRequestCallback[]; __showTab: () => void };
+    const held: FrameRequestCallback[] = [];
+    w.__held = held;
+    const realFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => held.push(callback);
+    const setHidden = (isHidden: boolean) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: isHidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    setHidden(true);
+    w.__showTab = () => {
+      window.requestAnimationFrame = realFrame;
+      setHidden(false);
+      for (const callback of held) realFrame(callback);
+    };
+  });
+  // One frame was already on its way when the tab was hidden. It is over once it asks for the next one.
+  // Polled by time, because no frames run now.
+  await page.waitForFunction(
+    () => (window as unknown as { __held: unknown[] }).__held.length > 0,
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 100 },
+  );
+  const read = () =>
+    page.evaluate(() => {
+      const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+      return { frame: window.__game.loop.frame, blueLeftMs: g.powers.blue - g.time.now };
+    });
+  const hidden = await read();
+  await page.waitForTimeout(HIDDEN_MS);
+  expect((await read()).frame, 'set-up: no frames while hidden').toBe(hidden.frame);
+
+  // The time left is read in the first update after the tab is back, before more of it runs down.
+  const blueLeftMs = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+        g.events.once('update', () => {
+          resolve(g.powers.blue - g.time.now);
+        });
+        (window as unknown as { __showTab: () => void }).__showTab();
+      }),
+  );
+
+  expect(hidden.blueLeftMs - blueLeftMs).toBeGreaterThanOrEqual(0);
+  expect(hidden.blueLeftMs - blueLeftMs).toBeLessThan(HIDDEN_SLACK_MS);
 });
 
 test('solving the riddle opens the gate, a wrong answer costs one hit and held keys answer nothing', async ({

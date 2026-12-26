@@ -23,7 +23,7 @@ const CSP = [
 
 /**
  * The security headers our test server puts on every response, 404s included. Both tests below check
- * them. Whether Cloudflare adds them to a 404 is open (docs/STATUS.md).
+ * them. What is known about Cloudflare and a 404 is in docs/spec/deployment.md, Security headers.
  */
 function expectSecurityHeaders(h: Record<string, string>) {
   expect(h['content-security-policy'], 'the Content-Security-Policy header').toBeDefined();

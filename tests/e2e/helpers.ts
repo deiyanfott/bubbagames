@@ -2,7 +2,7 @@
 // only the dev server exposes (see src/main.ts).
 import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
-import { MAP_ORDER, type MapId } from '../../src/constants';
+import { GROUND_Y, MAP_ORDER, type MapId } from '../../src/constants';
 import type { GameScene } from '../../src/scenes/GameScene';
 
 declare global {
@@ -937,4 +937,102 @@ export async function setRunState(page: Page, state: { score?: number; lives?: n
     if (s.score !== undefined) g.score = s.score;
     if (s.lives !== undefined) g.lives = s.lives;
   }, state);
+}
+
+/** What `spawnWatched` records about one enemy, in the game's own updates and calls. */
+export interface WatchedFoe {
+  /** Every state it entered up to the first hit, in order, with the game time. */
+  states: { name: string; atMs: number }[];
+  /**
+   * Each leap or hop up to the first hit: when it left the floor, and whether it went toward the hero.
+   * Means nothing for a flyer, which also moves up when it only climbs.
+   */
+  leaps: { atMs: number; isTowardHero: boolean }[];
+  /** The first hit the hero took from anything. */
+  hit?: { hp: number; cause: string; state: string; isFoeInAir: boolean };
+  /** Each shot fired up to the first hit, with the states the enemy had entered by then. */
+  shots: { tex: string; after: string[] }[];
+}
+
+/**
+ * Spawns one enemy `dx` px right of the hero and `rise` px above the floor, ready to act at once, and
+ * makes the hero hittable. The game's own calls do the recording, so a slow page can't miss a short
+ * state. The hero is safe again after the first hit, so a second one can't change what is read.
+ */
+export async function spawnWatched(page: Page, kind: string, dx: number, rise: number) {
+  await page.evaluate(
+    ([foeKind, offset, y]) => {
+      const g = window.__game.scene.getScene('Game') as unknown as {
+        player: { x: number };
+        hp: number;
+        invulnUntil: number;
+        time: { now: number };
+        spawnEnemy: (
+          kind: string,
+          x: number,
+          y: number,
+        ) => {
+          active: boolean;
+          x: number;
+          state: string;
+          nextAction: number;
+          setState2: (s: string, t: number) => void;
+          body: { blocked: { down: boolean }; setVelocity: (x: number, y: number) => unknown };
+        };
+        hurtPlayer: (hits?: number, fromX?: number, cause?: string) => void;
+        enemyShot: (...args: unknown[]) => unknown;
+      };
+      const foe = g.spawnEnemy(foeKind, g.player.x + offset, y);
+      foe.nextAction = 0;
+      g.invulnUntil = 0;
+      const seen: WatchedFoe = { states: [], leaps: [], shots: [] };
+      (window as unknown as { __foe: WatchedFoe }).__foe = seen;
+
+      const setState2 = foe.setState2.bind(foe);
+      foe.setState2 = (s, t) => {
+        if (!seen.hit) seen.states.push({ name: s, atMs: t });
+        setState2(s, t);
+      };
+      const enemyShot = g.enemyShot.bind(g);
+      g.enemyShot = (...args) => {
+        if (!seen.hit)
+          seen.shots.push({ tex: String(args[0]), after: seen.states.map((s) => s.name) });
+        return enemyShot(...args);
+      };
+      const hurtPlayer = g.hurtPlayer.bind(g);
+      g.hurtPlayer = (hits, fromX, cause = 'enemy') => {
+        const before = g.hp;
+        hurtPlayer(hits, fromX, cause);
+        if (g.hp >= before || seen.hit) return;
+        const isFoeInAir = foe.active && !foe.body.blocked.down;
+        seen.hit = { hp: g.hp, cause, state: foe.state, isFoeInAir };
+        g.invulnUntil = g.time.now + 99_999;
+      };
+      const setVelocity = foe.body.setVelocity.bind(foe.body);
+      foe.body.setVelocity = (x, y) => {
+        // Noted in the call itself, so it has the hop's own game time and a slow page can't miss one.
+        if (y < 0 && !seen.hit)
+          seen.leaps.push({
+            atMs: g.time.now,
+            isTowardHero: Math.sign(x) === Math.sign(g.player.x - foe.x),
+          });
+        return setVelocity(x, y);
+      };
+    },
+    [kind, dx, GROUND_Y - rise] as const,
+  );
+}
+
+/** Waits until the hero is hit, and returns everything `spawnWatched` recorded up to then. */
+export async function watchedHit(
+  page: Page,
+): Promise<WatchedFoe & { hit: NonNullable<WatchedFoe['hit']> }> {
+  await page.waitForFunction(
+    () => (window as unknown as { __foe: WatchedFoe }).__foe.hit !== undefined,
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+  const foe = await page.evaluate(() => (window as unknown as { __foe: WatchedFoe }).__foe);
+  if (!foe.hit) throw new Error('No hit was recorded');
+  return { ...foe, hit: foe.hit };
 }

@@ -376,4 +376,6 @@ The PR #47 review added two settings, approved by the user on 2026-12-23: Claude
   build tests old code, so the rule is to build before every run.
 - Files in the `pt` folder are written by the container. Read them, but never run them on the host.
 - A Playwright bump changes the tag and downloads a new base image. `pnpm check:docker` already catches
-  a mismatch.
+  a mismatch in the tag. Since 2026-12-26 the image is also pinned by its digest, and with both only the digest
+  counts. `check:docker` can't tell whether the two belong together, so change them together: put in the new
+  tag without a digest, build once, and copy the `sha256:` value that the build prints after the tag.

@@ -23,8 +23,18 @@ import {
 /** The game logs a saved respawn point at most this often, so this long without one means none. */
 const SAVE_LOG_WINDOW_MS = 2500;
 
+/** How far from the seaweed's edge the hero may come to rest (px). */
+const SEAWEED_EDGE_SLACK_PX = 4;
+
+/** How many updates in a row the hero pushes against the seaweed. */
+const SEAWEED_PUSH_UPDATES = 30;
+
 /** The private parts of the Game scene these journeys read or set. */
 interface ReefScene {
+  events: {
+    on: (event: string, fn: () => void) => unknown;
+    off: (event: string, fn: () => void) => unknown;
+  };
   def: {
     pits: { x: number; w: number }[];
     winds: { x: number; w: number; dir: number }[];
@@ -36,6 +46,7 @@ interface ReefScene {
     y: number;
     setPosition: (x: number, y: number) => void;
     body: {
+      right: number;
       top: number;
       velocity: { x: number; y: number };
       blocked: { down: boolean; right: boolean };
@@ -49,7 +60,7 @@ interface ReefScene {
     maxHp: number;
     takeDamage: (n: number) => void;
   };
-  enemies: { getChildren: () => { kind: string; y: number }[] };
+  enemies: { getChildren: () => { kind: string; x: number; y: number; body: { left: number } }[] };
   enemyShots: { getChildren: () => { texture: { key: string } }[] };
   powers: { pink: number; blue: number };
   invulnUntil: number;
@@ -468,6 +479,7 @@ test('seaweed stops a hero without pink and does no damage', async ({ page }) =>
   const seaweedX = await seaweedAhead(page, false);
   const hpBefore = (await gameSnapshot(page)).hp;
 
+  let largestGapPx: number;
   await page.keyboard.down('d');
   try {
     await page.waitForFunction(
@@ -476,13 +488,36 @@ test('seaweed stops a hero without pink and does no damage', async ({ page }) =>
       undefined,
       { timeout: GAME_WAIT_MS, polling: 100 },
     );
-    await waitFrames(page, 30);
+    // Every update counts while the key is down, so a hero who jitters at the edge can't pass.
+    largestGapPx = await page.evaluate(
+      ([x, updates]) =>
+        new Promise<number>((resolve, reject) => {
+          const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+          const weed = g.enemies.getChildren().find((e) => e.kind === 'seaweed' && e.x === x);
+          if (!weed) {
+            reject(new Error('The seaweed is gone'));
+            return;
+          }
+          let largest = 0;
+          let left = updates;
+          const measure = () => {
+            largest = Math.max(largest, Math.abs(weed.body.left - g.player.body.right));
+            if (--left > 0) return;
+            g.events.off('update', measure);
+            resolve(largest);
+          };
+          g.events.on('update', measure);
+        }),
+      [seaweedX, SEAWEED_PUSH_UPDATES] as const,
+    );
   } finally {
     await page.keyboard.up('d');
   }
 
   const g = await gameSnapshot(page);
   expect(g.playerX).toBeLessThan(seaweedX);
+  // It stops at the seaweed's edge, not somewhere before it or partly inside.
+  expect(largestGapPx).toBeLessThanOrEqual(SEAWEED_EDGE_SLACK_PX);
   expect(g.hp).toBe(hpBefore);
 });
 

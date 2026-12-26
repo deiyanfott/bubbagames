@@ -28,10 +28,12 @@ import {
   seedSaveV2,
   setRunState,
   slowDownSetting,
+  spawnWatched,
   startWorld,
   storedSaveV2,
   waitForScene,
   waitFrames,
+  watchedHit,
   worldArtLog,
   worldTextureCount,
   type LogEntry,
@@ -106,6 +108,7 @@ interface CandyScene {
     x: number;
     y: number;
     hp: number;
+    maxHp: number;
     state: string;
     queue: string[];
     body: { blocked: { down: boolean }; touching: { down: boolean } };
@@ -472,6 +475,67 @@ test('a whipped cream blob that lands on the hero costs 1 hit', async ({ page })
 
   expect(shots[0]).toBe('creamblob');
   expect(hit.hp).toBe(HP_MAX - HIT);
+});
+
+/** How far from the hero a marshmallow starts: inside its 260 px range, about one hop away (px). */
+const MARSHMALLOW_FROM_PX = 110;
+
+/** The least time a marshmallow squats before its hop (spec, Sugarplum Peaks enemies). */
+const SQUAT_WARNING_MS = 400;
+
+/** The least time an evil elf stands still before its peppermint (spec, Sugarplum Peaks enemies). */
+const THROW_WARNING_MS = 300;
+
+/** The least time between two hops of a Gingerbread Mini (spec, Sugarplum Peaks enemies). */
+const MINI_GAP_MS = 800;
+
+test('a marshmallow squats, then hops at the hero and costs 1 hit', async ({ page }) => {
+  await openGame(page, '?map=candy&level=1&char=penguin&diff=normal');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page);
+  await spawnWatched(page, 'marshmallow', MARSHMALLOW_FROM_PX, 40);
+
+  const { states, leaps, hit } = await watchedHit(page);
+
+  expect(states.map((s) => s.name)).toEqual(['squat', 'air']);
+  expect(states[1].atMs - states[0].atMs).toBeGreaterThanOrEqual(SQUAT_WARNING_MS);
+  expect(leaps[0]?.isTowardHero).toBe(true);
+  expect(hit).toEqual({ hp: HP_MAX - HIT, cause: 'enemy', state: 'air', isFoeInAir: true });
+});
+
+test('an evil elf stops, then lobs a peppermint that costs the hero 1 hit', async ({ page }) => {
+  await openGame(page, '?map=candy&level=1&char=penguin&diff=normal');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page);
+  await spawnWatched(page, 'evilelf', 300, 40);
+
+  const { states, shots, hit } = await watchedHit(page);
+
+  expect(states.slice(0, 2).map((s) => s.name)).toEqual(['throw', 'run']);
+  expect(states[1].atMs - states[0].atMs).toBeGreaterThanOrEqual(THROW_WARNING_MS);
+  // Only the first attack: on slow frames the next one can start before the first shot lands.
+  expect(shots.filter((s) => s.after.length <= 2)).toEqual([
+    { tex: 'peppermint', after: ['throw', 'run'] },
+  ]);
+  expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'shot' });
+});
+
+/** How far from the hero a Gingerbread Mini starts, so that it needs its second hop (px). */
+const MINI_FROM_PX = 160;
+
+test('a Gingerbread Mini hops at the hero, no sooner than its gap, and costs 1 hit', async ({
+  page,
+}) => {
+  await openGame(page, '?map=candy&level=1&char=penguin&diff=normal');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page);
+  await spawnWatched(page, 'gingermini', MINI_FROM_PX, 40);
+
+  const { leaps, hit } = await watchedHit(page);
+
+  expect(leaps.map((l) => l.isTowardHero)).toEqual([true, true]);
+  expect(leaps[1].atMs - leaps[0].atMs).toBeGreaterThanOrEqual(MINI_GAP_MS);
+  expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'enemy', isFoeInAir: true });
 });
 
 /** Blue on, a hero in the middle of the floor, and a way to read which shots reached him. */
@@ -881,6 +945,42 @@ test('each rain gumball lands on its warning, and costs a hero on warning 0 with
     const gap = Math.min(...warnings.map((w) => Math.abs(w - x)));
     expect(gap).toBeLessThanOrEqual(RAIN_LANDING_SLACK_PX);
   }
+});
+
+test('below half health the Nutcracker cracks 5 shells and rains 6 gumballs', async ({ page }) => {
+  test.setTimeout(BOSS_PASS_TIMEOUT_MS);
+  await openGame(page, '?map=candy&level=6&char=penguin&diff=easy');
+  await waitForScene(page, 'Game');
+  await watchBoss(page);
+  // Set-up shortcut: just under half health, with the two moves next and the hero safe.
+  await page.evaluate(() => {
+    const g = scene();
+    g.nextSpawn = Number.POSITIVE_INFINITY;
+    g.invulnUntil = g.time.now + 99_999;
+    g.boss.hp = g.boss.maxHp / 2 - 1;
+    g.boss.queue = ['crack', 'rain'];
+  });
+
+  // The move after the rain shows that both are over.
+  await page.waitForFunction(
+    () => {
+      const moves = window.__log
+        .entries()
+        .filter((e) => e.msg === 'move' && e.data?.kind === 'nutcracker');
+      const rainAt = moves.findIndex((e) => e.data?.move === 'rain');
+      return rainAt >= 0 && moves.length > rainAt + 1;
+    },
+    undefined,
+    { timeout: BOSS_CYCLE_WAIT_MS, polling: 'raf' },
+  );
+  const seen = await page.evaluate(
+    () => (window as unknown as { __bossSeen: BossShotRecord[] }).__bossSeen,
+  );
+
+  expect(seen.filter((r) => r.move === 'crack' && r.tex === 'walnut')).toHaveLength(5);
+  const rain = seen.filter((r) => r.move === 'rain');
+  expect(rain.filter((r) => r.kind === 'warning')).toHaveLength(6);
+  expect(rain.filter((r) => r.tex === 'gumball_0')).toHaveLength(6);
 });
 
 test('the Nutcracker calls Minis, then Elves, each move adding exactly 2 of its own kind', async ({

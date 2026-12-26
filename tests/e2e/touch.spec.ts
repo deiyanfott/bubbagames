@@ -10,6 +10,7 @@ import {
   heroCard,
   holdLevelBanner,
   levelBanner,
+  logEntries,
   mapCard,
   noteBannerAtResume,
   openTouchGame,
@@ -344,6 +345,44 @@ test('the game keeps 16:9 at full size and follows a turn of the phone', async (
   const size = page.viewportSize() ?? { width: 0, height: 0 };
   await page.setViewportSize({ width: size.height, height: size.width });
   await expectFit(!portrait);
+});
+
+test('without fullscreen and an orientation lock the game turns itself and still plays', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'phone-portrait', 'only an upright phone needs turning');
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  // As on an iPhone: no fullscreen at all, and a lock that is refused.
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Element.prototype, 'requestFullscreen');
+    Object.defineProperty(ScreenOrientation.prototype, 'lock', {
+      value: () => Promise.reject(new DOMException('refused', 'NotSupportedError')),
+    });
+  });
+  await openTouchGame(page, '?map=desert&level=1&char=ant&diff=easy');
+  await waitForScene(page, 'Game');
+  const fingers = await Fingers.on(page);
+
+  // The first tap asks for both.
+  await fingers.tap(PAD.openSky.x, PAD.openSky.y);
+  await page.waitForFunction(
+    () => window.__log.entries().some((e) => e.msg.startsWith('lock ')),
+    undefined,
+    { timeout: GAME_WAIT_MS },
+  );
+  const locks = (await logEntries(page)).filter((e) => e.msg.startsWith('lock '));
+  expect(locks.map((e) => [e.msg, e.data?.step, e.data?.name])).toEqual([
+    ['lock failed', 'orientation', 'NotSupportedError'],
+  ]);
+
+  // The page is turned, and the joystick still lands where it is drawn.
+  expect(await page.evaluate(() => document.body.classList.contains('rotated'))).toBe(true);
+  await fingers.down(1, PAD.joystick.x, PAD.joystick.y);
+  await fingers.move(1, PAD.joystick.x + 60, PAD.joystick.y);
+  await waitForMoveRight(page, 40);
+  await fingers.up(1);
+  expect(pageErrors).toEqual([]);
 });
 
 // `openPuzzle` and `dropPower` below are set-up shortcuts. The taps are real.

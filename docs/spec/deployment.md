@@ -10,15 +10,16 @@ No custom domain yet. See ADR 0002 for why a Worker and not Pages.
 | Worker name     | `bubbagames` (must match `name` in `wrangler.jsonc`)                   |
 | Git connection  | Workers Builds, repo `deiyanfott/bubbagames`, production branch `main` |
 | Build command   | `pnpm build`                                                           |
-| Deploy command  | `npx wrangler deploy`                                                  |
+| Deploy command  | `pnpm exec wrangler deploy`                                            |
 | Preview builds  | Off                                                                    |
 | Version URLs    | Off (`"preview_urls": false` in `wrangler.jsonc`)                      |
 | Node            | 22, from `.nvmrc`                                                      |
 | Package manager | pnpm, detected from `pnpm-lock.yaml`, version from `packageManager`    |
 
 The deploy uses the `wrangler` version in `package.json`, an exact one (ADR 0005, amendment of
-2026-12-26). Dependabot proposes new versions in its weekly PR. `check` tries the deploy without a login or
-an upload (`pnpm exec wrangler deploy --dry-run`). A misspelt setting in `wrangler.jsonc` gives only a
+2026-12-26). `pnpm exec` fails when the package is missing, where `npx` would download another version.
+Dependabot proposes new versions in its weekly PR. `check` tries the deploy without a login or an upload
+(`pnpm exec wrangler deploy --dry-run`). A misspelt setting in `wrangler.jsonc` gives only a
 warning there. No check tries a real deploy, so look at the Cloudflare build after a merge that changes
 `wrangler`. When a new version needs a newer Node, raise `engines` in `package.json` and the version in the
 README too.
@@ -27,9 +28,16 @@ Every merge to `main` builds and deploys. Roll back from the Worker's Deployment
 
 ## Security headers
 
-`public/_headers` is copied into `dist`, and Cloudflare applies it to the files it serves. Its
-headers page for Workers static assets doesn't say whether a 404 gets them too (checked 2026-12-23,
-open in docs/STATUS.md). The rules set:
+`public/_headers` is copied into `dist`, and Cloudflare applies it to the files it serves.
+
+By Cloudflare's public code and a local run, a 404 gets the same security headers. Cloudflare's docs don't say
+so. In the code, `handleRequest` in
+the asset server (`packages/workers-shared/asset-worker/src/handler.ts` in the public `cloudflare/workers-sdk`
+repo) passes every response for a path on this site through `attachCustomHeaders`, which never looks at the
+status. Our build, served on this computer by `wrangler dev` 4.177.0, sent all of them with a 404 (both checked
+2026-12-26). The live site was not asked, so whether it runs the same code is not proven.
+
+The rules set:
 
 - Content-Security-Policy: `default-src`, `script-src`, `style-src`, `connect-src` and
   `font-src` are `'self'`. `img-src` and `media-src` are `'self' data: blob:`, for the art and
@@ -76,8 +84,8 @@ same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright s
 test rather than by file, so every journey must stand alone.
 
 There are five shards. `PWTEST_SHARD_WEIGHTS` in `ci.yml` splits the tests between them in the
-proportion 48:40:54:53:65, because the slow journeys come first in the list (ADR 0011, third and
-fifth amendments). `pnpm check:shards` prints the current counts. Every test still runs in exactly one
+proportion 52:48:62:65:53, because journeys differ in length (ADR 0011, third and fifth amendments, and
+the note of 2026-12-26). `pnpm check:shards` prints the current counts. Every test still runs in exactly one
 shard, new ones included. Each shard has about 8 minutes of tests at the usual runner speed, and a
 slow runner can take 1.4 times as long (ADR 0011, fifth amendment). When a shard passes 12
 minutes on two full runs in a row (ADR 0014, B5 and B6 results) or the whole run passes 15 minutes,
