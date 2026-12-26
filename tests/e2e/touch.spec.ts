@@ -347,7 +347,6 @@ test('the game keeps 16:9 at full size and follows a turn of the phone', async (
   await expectFit(!portrait);
 });
 
-// `openPuzzle` and `dropPower` below are set-up shortcuts. The taps are real.
 test('without fullscreen and an orientation lock the game turns itself and still plays', async ({
   page,
 }, info) => {
@@ -386,6 +385,7 @@ test('without fullscreen and an orientation lock the game turns itself and still
   expect(pageErrors).toEqual([]);
 });
 
+// `openPuzzle` and `dropPower` below are set-up shortcuts. The taps are real.
 test('riddle answers and hangman letters are tapped', async ({ page }) => {
   const fingers = await Fingers.on(page);
   const openPuzzle = async (query: string) => {

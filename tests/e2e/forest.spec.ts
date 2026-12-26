@@ -47,7 +47,13 @@ interface ForestScene {
       destroy: () => void;
       x: number;
       y: number;
-      body: { left: number; right: number; top: number; bottom: number };
+      body: {
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+        velocity: { x: number; y: number };
+      };
     }[];
   };
   powers: { pink: number; blue: number; rainbow: number };
@@ -666,18 +672,27 @@ test('a fire ant that runs at the hero turns back at a ravine', async ({ page })
 /** How far from the hero a mosquito starts its dart (px), clear of the hero but within its reach. */
 const DART_FROM_PX = 45;
 
+/** How fast a mosquito darts on normal (px/s, spec, Mossvine Wilds enemies). */
+const DART_SPEED = 360;
+
 test('a mosquito glows, then its dart costs the hero 1 hit', async ({ page }) => {
   await openGame(page, '?map=forest&level=1&char=fairy&diff=normal');
   await waitForScene(page, 'Game');
   await hazardSetUp(page, false);
   await spawnWatched(page, 'mosquito', 140, 100);
   // Set-up shortcut: the glow finds it beside the hero. The dart lasts 500 ms whatever the frame rate,
-  // and a slow page moves it less far in that time.
+  // and a slow page moves it less far in that time. So the dart's speed stands in for its reach.
   await page.evaluate((dx) => {
     const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
     const fly = g.enemies.getChildren().find((e) => e.kind === 'mosquito' && e.active);
     if (!fly) throw new Error('No mosquito spawned');
+    const w = window as unknown as { __dartSpeed: number };
+    w.__dartSpeed = 0;
     g.events.on('update', () => {
+      if (fly.state === 'dart') {
+        const v = fly.body.velocity;
+        w.__dartSpeed = Math.max(w.__dartSpeed, Math.hypot(v.x, v.y));
+      }
       if (fly.state !== 'warn') return;
       fly.x = g.player.x + dx;
       fly.y = g.player.y;
@@ -685,13 +700,23 @@ test('a mosquito glows, then its dart costs the hero 1 hit', async ({ page }) =>
   }, DART_FROM_PX);
 
   const { states, hit } = await watchedHit(page);
+  const dartSpeed = await page.evaluate(
+    () => (window as unknown as { __dartSpeed: number }).__dartSpeed,
+  );
 
-  expect(states).toEqual(['hover', 'warn', 'dart']);
+  expect(states.map((s) => s.name)).toEqual(['hover', 'warn', 'dart']);
+  expect(dartSpeed).toBeCloseTo(DART_SPEED, 0);
   expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'enemy', state: 'dart' });
 });
 
 /** How far from the hero a chimp starts: inside its 220 px leap range, about one leap away (px). */
 const CHIMP_FROM_PX = 110;
+
+/** The least time a chimp crouches before its leap (spec, Mossvine Wilds enemies). */
+const CROUCH_WARNING_MS = 300;
+
+/** The least time an evil fairy flashes before her bolt (spec, Mossvine Wilds enemies). */
+const FLASH_WARNING_MS = 400;
 
 test('a chimp crouches, then leaps at the hero and costs 1 hit', async ({ page }) => {
   await openGame(page, '?map=forest&level=1&char=fairy&diff=normal');
@@ -701,7 +726,8 @@ test('a chimp crouches, then leaps at the hero and costs 1 hit', async ({ page }
 
   const { states, leaps, hit } = await watchedHit(page);
 
-  expect(states).toEqual(['crouch', 'air']);
+  expect(states.map((s) => s.name)).toEqual(['crouch', 'air']);
+  expect(states[1].atMs - states[0].atMs).toBeGreaterThanOrEqual(CROUCH_WARNING_MS);
   expect(leaps[0]?.isTowardHero).toBe(true);
   expect(hit).toEqual({ hp: HP_MAX - HIT, cause: 'enemy', state: 'air', isFoeInAir: true });
 });
@@ -716,7 +742,11 @@ test('an evil fairy flashes, then fires one thorn bolt that costs the hero 1 hit
 
   const { states, shots, hit } = await watchedHit(page);
 
-  expect(states.slice(0, 2)).toEqual(['flash', 'idle']);
-  expect(shots[0]).toBe('thornbolt');
+  expect(states.slice(0, 2).map((s) => s.name)).toEqual(['flash', 'idle']);
+  expect(states[1].atMs - states[0].atMs).toBeGreaterThanOrEqual(FLASH_WARNING_MS);
+  // Only the first attack: on slow frames the next one can start before the first bolt lands.
+  expect(shots.filter((s) => s.after.length <= 2)).toEqual([
+    { tex: 'thornbolt', after: ['flash', 'idle'] },
+  ]);
   expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'shot' });
 });

@@ -37,7 +37,7 @@ const rules = parseHeaders(await readFile(join(root, '_headers'), 'utf8'));
 /**
  * Sets the headers of every rule that matches the path. This local server sends the _headers
  * rules on every response, 404s included, so the 404 test checks the rules themselves.
- * Cloudflare's handling of 404s is not confirmed here (see docs/STATUS.md).
+ * What is known about Cloudflare's own 404s is in docs/spec/deployment.md, Security headers.
  */
 function applyHeaders(res, path) {
   for (const rule of rules)

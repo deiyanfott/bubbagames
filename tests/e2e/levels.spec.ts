@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { COMMON_POWERS, GROUND_Y, T } from '../../src/constants';
+import { COMMON_POWERS, GROUND_Y, HP_MAX, T } from '../../src/constants';
 import type { GameScene } from '../../src/scenes/GameScene';
 import { expect, test } from './fixtures';
 import {
@@ -145,7 +145,7 @@ test('a strong hero loses half a segment a hit', async ({ page }) => {
  */
 async function dropIntoLava(page: Page, goal: 'hit' | number) {
   await page.waitForFunction(
-    ({ retryMs, wanted }) => {
+    ({ retryMs, wanted, fullHp }) => {
       const w = window as unknown as { __lastDropAt?: number };
       const g = window.__game.scene.getScene('Game') as unknown as {
         def: { pits: ({ x: number; w: number } | undefined)[] };
@@ -160,7 +160,7 @@ async function dropIntoLava(page: Page, goal: 'hit' | number) {
         dying: boolean;
         time: { now: number };
       };
-      if (wanted === 'hit' ? g.hp < 14 : g.lives === wanted) return true;
+      if (wanted === 'hit' ? g.hp < fullHp : g.lives === wanted) return true;
       const pit = g.def.pits[0];
       if (!pit || g.dying) return false;
       const now = performance.now();
@@ -172,7 +172,7 @@ async function dropIntoLava(page: Page, goal: 'hit' | number) {
       g.player.body.setVelocity(0, 400);
       return false;
     },
-    { retryMs: LAVA_DROP_RETRY_MS, wanted: goal },
+    { retryMs: LAVA_DROP_RETRY_MS, wanted: goal, fullHp: HP_MAX },
     { timeout: GAME_WAIT_MS, polling: 'raf' },
   );
 }
@@ -202,14 +202,17 @@ test('a fall into lava on the last life leads to GAME OVER', async ({ page }) =>
 });
 
 /** A roll that gives a solved puzzle a common power-up and a beaten enemy nothing (spec, Power-ups). */
-const DROP_ROLL = 0.5;
+const PUZZLE_ONLY_ROLL = 0.5;
 
-/** Fixes every random roll at `DROP_ROLL` until `freeRolls`. */
-async function fixRolls(page: Page) {
-  await page.evaluate((roll) => {
+/** A roll under an enemy's 10% for a common power-up (spec, Power-ups). */
+const ENEMY_DROP_ROLL = 0.05;
+
+/** Fixes every random roll until `freeRolls`, which must come before the next call. */
+async function fixRolls(page: Page, roll: number) {
+  await page.evaluate((r) => {
     (window as unknown as { __realRandom: () => number }).__realRandom = Math.random;
-    Math.random = () => roll;
-  }, DROP_ROLL);
+    Math.random = () => r;
+  }, roll);
 }
 
 /**
@@ -222,60 +225,83 @@ async function freeRolls(page: Page) {
   });
 }
 
-test('on the same roll a beaten enemy leaves nothing and a solved puzzle leaves a common power-up at the totem', async ({
-  page,
-}) => {
+/** Spawns a scorpion in the hero's line of fire and keeps it on `window`. */
+async function spawnScorpion(page: Page) {
+  await page.evaluate((ground) => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    g.spawnEnemy('scorpion', g.player.x + 150, ground - 40);
+    const scorpion = g.enemies.getChildren().at(-1);
+    (window as unknown as { __scorpion: unknown }).__scorpion = scorpion;
+  }, GROUND_Y);
+}
+
+/** Attacks until no enemy is left. */
+async function beatEnemies(page: Page) {
+  await holdUntil(page, 'Shift', () => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    return g.enemies.getLength() === 0;
+  });
+}
+
+test('a beaten enemy and a solved puzzle each drop by their own odds', async ({ page }) => {
   await openGame(page, '?map=desert&level=1&char=fairy&diff=easy');
   await waitForScene(page, 'Game');
   // Set-up shortcut: an empty level with one enemy beside a safe hero.
-  await page.evaluate((ground) => {
+  await page.evaluate(() => {
     const g = window.__game.scene.getScene('Game') as unknown as GameScene;
     g.nextSpawn = Number.POSITIVE_INFINITY;
     g.invulnUntil = g.time.now + 99_999;
     g.enemies.clear(true, true);
     g.pickups.clear(true, true);
-    g.spawnEnemy('scorpion', g.player.x + 150, ground - 40);
-  }, GROUND_Y);
-  await fixRolls(page);
-  const pickups = () =>
-    page.evaluate(() => {
+  });
+  const pickups = (from: 'scorpion' | 'totem') =>
+    page.evaluate((place) => {
       const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+      // A destroyed sprite keeps its last x.
+      const scorpion = (window as unknown as { __scorpion: { x: number } }).__scorpion;
+      const fromX = place === 'totem' ? g.def.totemX : scorpion.x;
       return g.pickups.getChildren().map((p) => ({
         kind: String(p.getData('kind')),
-        fromTotemPx: (p as unknown as { x: number }).x - g.def.totemX,
+        awayPx: (p as unknown as { x: number }).x - fromX,
       }));
-    });
+    }, from);
+
+  await spawnScorpion(page);
+  await fixRolls(page, PUZZLE_ONLY_ROLL);
 
   const scoreBefore = (await gameSnapshot(page)).score;
-  await holdUntil(page, 'Shift', () => {
-    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
-    return g.enemies.getLength() === 0;
-  });
+  await beatEnemies(page);
   // The score shows that the enemy was beaten and not just removed.
   expect((await gameSnapshot(page)).score).toBeGreaterThan(scoreBefore);
-  expect(await pickups()).toEqual([]);
+  expect(await pickups('scorpion')).toEqual([]);
   await freeRolls(page);
+
+  await spawnScorpion(page);
+  await fixRolls(page, ENEMY_DROP_ROLL);
+  await beatEnemies(page);
+  expect(await pickups('scorpion')).toEqual([{ kind: COMMON_POWERS.desert[0], awayPx: 0 }]);
+  await freeRolls(page);
+  await page.evaluate(() => {
+    (window.__game.scene.getScene('Game') as unknown as GameScene).pickups.clear(true, true);
+  });
 
   await placeHero(page, 'totem');
   await holdUntil(page, 'd', () => window.__game.scene.isActive('Puzzle'));
   await waitForScene(page, 'Puzzle');
-  await fixRolls(page);
+  await fixRolls(page, PUZZLE_ONLY_ROLL);
   await press(page, String((await riddleState(page)).answer + 1));
   await waitForScene(page, 'Game');
 
-  expect(await pickups()).toEqual([{ kind: COMMON_POWERS.desert[0], fromTotemPx: T * 1.5 }]);
+  expect(await pickups('totem')).toEqual([{ kind: COMMON_POWERS.desert[0], awayPx: T * 1.5 }]);
 });
 
-/** Longer than one frame on the slowest machine these journeys run on (ms). */
-const HIDDEN_FRAME_MS = 300;
-
-/** How long the simulated hidden tab lasts, in real time (ms). */
-const HIDDEN_MS = 3_000;
+/** How long the simulated hidden tab lasts, in real time (ms). Three times the slack below. */
+const HIDDEN_MS = 1_500;
 
 /** The most game time a hidden tab may use up: the frames around it on a slow machine (ms). */
 const HIDDEN_SLACK_MS = 500;
 
-test('a hidden tab stops the game, and its time takes nothing off a power-up', async ({ page }) => {
+test('time in a hidden tab takes nothing off a power-up', async ({ page }) => {
   await openGame(page, '?map=desert&level=1&char=ant&diff=easy');
   await waitForScene(page, 'Game');
   // A real hidden tab gets no animation frames, and Phaser counts on that: its own handler doesn't stop
@@ -284,8 +310,9 @@ test('a hidden tab stops the game, and its time takes nothing off a power-up', a
     const g = window.__game.scene.getScene('Game') as unknown as GameScene;
     g.nextSpawn = Number.POSITIVE_INFINITY;
     g.powers.blue = g.time.now + 60_000;
-    const w = window as unknown as { __showTab: () => void };
+    const w = window as unknown as { __held: FrameRequestCallback[]; __showTab: () => void };
     const held: FrameRequestCallback[] = [];
+    w.__held = held;
     const realFrame = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) => held.push(callback);
     const setHidden = (isHidden: boolean) => {
@@ -299,8 +326,13 @@ test('a hidden tab stops the game, and its time takes nothing off a power-up', a
       for (const callback of held) realFrame(callback);
     };
   });
-  // One frame was already on its way when the tab was hidden.
-  await page.waitForTimeout(HIDDEN_FRAME_MS);
+  // One frame was already on its way when the tab was hidden. It is over once it asks for the next one.
+  // Polled by time, because no frames run now.
+  await page.waitForFunction(
+    () => (window as unknown as { __held: unknown[] }).__held.length > 0,
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 100 },
+  );
   const read = () =>
     page.evaluate(() => {
       const g = window.__game.scene.getScene('Game') as unknown as GameScene;
@@ -308,7 +340,7 @@ test('a hidden tab stops the game, and its time takes nothing off a power-up', a
     });
   const hidden = await read();
   await page.waitForTimeout(HIDDEN_MS);
-  expect((await read()).frame, 'the loop stands still while hidden').toBe(hidden.frame);
+  expect((await read()).frame, 'set-up: no frames while hidden').toBe(hidden.frame);
 
   // The time left is read in the first update after the tab is back, before more of it runs down.
   const blueLeftMs = await page.evaluate(

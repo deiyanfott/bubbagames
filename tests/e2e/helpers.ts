@@ -941,14 +941,17 @@ export async function setRunState(page: Page, state: { score?: number; lives?: n
 
 /** What `spawnWatched` records about one enemy, in the game's own updates and calls. */
 export interface WatchedFoe {
-  /** Every state it entered up to the first hit, in order. */
-  states: string[];
-  /** Each leap or hop up to the first hit: when it left the floor, and whether it went toward the hero. */
+  /** Every state it entered up to the first hit, in order, with the game time. */
+  states: { name: string; atMs: number }[];
+  /**
+   * Each leap or hop up to the first hit: when it left the floor, and whether it went toward the hero.
+   * Means nothing for a flyer, which also moves up when it only climbs.
+   */
   leaps: { atMs: number; isTowardHero: boolean }[];
   /** The first hit the hero took from anything. */
   hit?: { hp: number; cause: string; state: string; isFoeInAir: boolean };
-  /** The texture of each shot fired since the spawn. */
-  shots: string[];
+  /** Each shot fired up to the first hit, with the states the enemy had entered by then. */
+  shots: { tex: string; after: string[] }[];
 }
 
 /**
@@ -960,7 +963,6 @@ export async function spawnWatched(page: Page, kind: string, dx: number, rise: n
   await page.evaluate(
     ([foeKind, offset, y]) => {
       const g = window.__game.scene.getScene('Game') as unknown as {
-        events: { on: (event: string, fn: () => void) => void };
         player: { x: number };
         hp: number;
         invulnUntil: number;
@@ -975,7 +977,7 @@ export async function spawnWatched(page: Page, kind: string, dx: number, rise: n
           state: string;
           nextAction: number;
           setState2: (s: string, t: number) => void;
-          body: { blocked: { down: boolean }; velocity: { x: number; y: number } };
+          body: { blocked: { down: boolean }; setVelocity: (x: number, y: number) => unknown };
         };
         hurtPlayer: (hits?: number, fromX?: number, cause?: string) => void;
         enemyShot: (...args: unknown[]) => unknown;
@@ -988,12 +990,13 @@ export async function spawnWatched(page: Page, kind: string, dx: number, rise: n
 
       const setState2 = foe.setState2.bind(foe);
       foe.setState2 = (s, t) => {
-        if (!seen.hit) seen.states.push(s);
+        if (!seen.hit) seen.states.push({ name: s, atMs: t });
         setState2(s, t);
       };
       const enemyShot = g.enemyShot.bind(g);
       g.enemyShot = (...args) => {
-        seen.shots.push(String(args[0]));
+        if (!seen.hit)
+          seen.shots.push({ tex: String(args[0]), after: seen.states.map((s) => s.name) });
         return enemyShot(...args);
       };
       const hurtPlayer = g.hurtPlayer.bind(g);
@@ -1005,18 +1008,16 @@ export async function spawnWatched(page: Page, kind: string, dx: number, rise: n
         seen.hit = { hp: g.hp, cause, state: foe.state, isFoeInAir };
         g.invulnUntil = g.time.now + 99_999;
       };
-      let wasRising = false;
-      g.events.on('update', () => {
-        if (!foe.active || seen.hit) return;
-        const v = foe.body.velocity;
-        const isRising = v.y < 0;
-        if (isRising && !wasRising)
+      const setVelocity = foe.body.setVelocity.bind(foe.body);
+      foe.body.setVelocity = (x, y) => {
+        // Noted in the call itself, so it has the hop's own game time and a slow page can't miss one.
+        if (y < 0 && !seen.hit)
           seen.leaps.push({
             atMs: g.time.now,
-            isTowardHero: Math.sign(v.x) === Math.sign(g.player.x - foe.x),
+            isTowardHero: Math.sign(x) === Math.sign(g.player.x - foe.x),
           });
-        wasRising = isRising;
-      });
+        return setVelocity(x, y);
+      };
     },
     [kind, dx, GROUND_Y - rise] as const,
   );

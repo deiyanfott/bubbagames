@@ -8,7 +8,6 @@
 // test applies. The keys pressed are real.
 import type { Page } from '@playwright/test';
 import { GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
-import { MINI_HOP_GAP_MS } from '../../src/game/candy';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
@@ -481,6 +480,15 @@ test('a whipped cream blob that lands on the hero costs 1 hit', async ({ page })
 /** How far from the hero a marshmallow starts: inside its 260 px range, about one hop away (px). */
 const MARSHMALLOW_FROM_PX = 110;
 
+/** The least time a marshmallow squats before its hop (spec, Sugarplum Peaks enemies). */
+const SQUAT_WARNING_MS = 400;
+
+/** The least time an evil elf stands still before its peppermint (spec, Sugarplum Peaks enemies). */
+const THROW_WARNING_MS = 300;
+
+/** The least time between two hops of a Gingerbread Mini (spec, Sugarplum Peaks enemies). */
+const MINI_GAP_MS = 800;
+
 test('a marshmallow squats, then hops at the hero and costs 1 hit', async ({ page }) => {
   await openGame(page, '?map=candy&level=1&char=penguin&diff=normal');
   await waitForScene(page, 'Game');
@@ -489,7 +497,8 @@ test('a marshmallow squats, then hops at the hero and costs 1 hit', async ({ pag
 
   const { states, leaps, hit } = await watchedHit(page);
 
-  expect(states).toEqual(['squat', 'air']);
+  expect(states.map((s) => s.name)).toEqual(['squat', 'air']);
+  expect(states[1].atMs - states[0].atMs).toBeGreaterThanOrEqual(SQUAT_WARNING_MS);
   expect(leaps[0]?.isTowardHero).toBe(true);
   expect(hit).toEqual({ hp: HP_MAX - HIT, cause: 'enemy', state: 'air', isFoeInAir: true });
 });
@@ -502,8 +511,12 @@ test('an evil elf stops, then lobs a peppermint that costs the hero 1 hit', asyn
 
   const { states, shots, hit } = await watchedHit(page);
 
-  expect(states.slice(0, 2)).toEqual(['throw', 'run']);
-  expect(shots[0]).toBe('peppermint');
+  expect(states.slice(0, 2).map((s) => s.name)).toEqual(['throw', 'run']);
+  expect(states[1].atMs - states[0].atMs).toBeGreaterThanOrEqual(THROW_WARNING_MS);
+  // Only the first attack: on slow frames the next one can start before the first shot lands.
+  expect(shots.filter((s) => s.after.length <= 2)).toEqual([
+    { tex: 'peppermint', after: ['throw', 'run'] },
+  ]);
   expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'shot' });
 });
 
@@ -521,7 +534,7 @@ test('a Gingerbread Mini hops at the hero, no sooner than its gap, and costs 1 h
   const { leaps, hit } = await watchedHit(page);
 
   expect(leaps.map((l) => l.isTowardHero)).toEqual([true, true]);
-  expect(leaps[1].atMs - leaps[0].atMs).toBeGreaterThanOrEqual(MINI_HOP_GAP_MS);
+  expect(leaps[1].atMs - leaps[0].atMs).toBeGreaterThanOrEqual(MINI_GAP_MS);
   expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'enemy', isFoeInAir: true });
 });
 
