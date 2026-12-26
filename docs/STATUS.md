@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at a879a0e): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at dd5aef6): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -19,19 +19,16 @@ it is broken (#61) or doesn't know the call (#62). pnpm is 12.31.0 (ADR 0005, am
 The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70).
-**This phase:** two King Karrot journeys, on `test/king-blast-and-rainbow-timer`.
+**This phase:** a journey for Santa's thrown gift, on `test/santa-gift`.
 
-## King Karrot's blast and item timer (`test/king-blast-and-rainbow-timer`)
+## Santa's thrown gift (`test/santa-gift`)
 
-Two open test findings of the PR #42 review (tests #6 and #10). The user picked them on 2026-12-26. Only tests
-change, not the game.
+From the PR #71 review, test #2. Only tests change, not the game.
 
-- [x] A blast that beats the mini boss spares King Karrot, and the same blast hurts him once his shield is down
-- [x] The timer brings only heals while a rainbow is active on the hero
-- [x] Both pass three times in the container, also on slow frames. The timer journey fails when the timer isn't
-      told about the rainbow. The blast journey fails when the mini boss is hit first and the shield also drops
-      at once. The order alone changes nothing
-- [x] `/review`: 9 findings, all low. 5 fixed, 2 for later (Open items, Tests) and 2 rejected (PR #71)
+- [x] Santa throws a gift with the attack key. It goes off on the mini boss it hits and beats him
+- [x] It passes three times in the container, also on slow frames. It fails when the gift hits without a blast,
+      when it does a plain hit and when it flies through
+- [ ] `/review`
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -41,8 +38,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
-- [ ] A journey where Santa throws a real gift at a mini boss on 1 hp and beats it. No journey covers the way
-      from a thrown gift to its blast (PR #71 review, test #2).
 - [ ] With the next change to `bossList` or `explode`: correct the comment on `bossList`. King Karrot is spared
       because his shield stays up until his next update, not because of the order (PR #71 review, code #2).
 
@@ -166,6 +161,12 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### King Karrot's blast and item timer (`test/king-blast-and-rainbow-timer`)
+
+Merged as #71 (dd5aef6) on 2026-12-26. Two journeys: a blast that beats the mini boss spares King Karrot behind
+his shield, and the timer brings only heals while a rainbow is active. The review had 9 low findings: 5 fixed, 2
+for later and 2 rejected (PR #71).
 
 ### Ask before pnpm approves packages (`chore/ask-before-pnpm-approve`)
 
