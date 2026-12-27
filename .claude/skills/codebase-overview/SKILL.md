@@ -68,9 +68,11 @@ final hero select, keep only Desert. Game Over keeps the world it was lost in.
 
 Game builds the level from `buildLevel(map, level)`, then each frame reads input through
 `ActionKeys` (keyboard, plus the touch controls in touch mode, ADR 0008), updates shots, enemies and
-bosses, moves the hero and spawns enemies. Timed moves that depend on movement count Arcade physics
-steps from the world's `worldstep` event through `StepMeter` (`src/game/steps.ts`), not `update`
-calls, so they last the same on 60 Hz and 120 Hz screens. Pause, Puzzle and the gold power-up Select run as
+bosses, moves the hero and spawns enemies. Some timed moves (King Karrot's charge, the Nutcracker's
+run and the reindeer's charge, for example) count Arcade physics steps from the world's `worldstep`
+event through `StepMeter` (`src/game/steps.ts`), not `update` calls, so they last the same on 60 Hz
+and 120 Hz screens. Others, such as the bear's charge and the Evil Pirate Queen's jump, end on scene
+time. Pause, Puzzle and the gold power-up Select run as
 overlays on top of the paused Game. Puzzle and Select report back through `gameSceneOf`. Pause resumes
 Game, or stops it and opens Title.
 
