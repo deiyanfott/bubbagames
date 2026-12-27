@@ -31,6 +31,9 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: touchMode ? Phaser.Scale.NO_CENTER : Phaser.Scale.CENTER_BOTH,
   },
+  // Phaser would count at most 16.7 ms a frame for the first 120 frames after a load or a return to
+  // the game, so a slow device played those seconds in slow motion while power-ups ran out (ADR 0017).
+  fps: { panicMax: 0 },
   physics: { default: 'arcade', arcade: { debug: false } },
   input: {
     activePointers: 4, // several fingers at once: joystick, jump and attack

@@ -5,8 +5,8 @@ clarifying questions and accepted the proposed defaults the same day, with defau
 (rainbow only, 5 s, in his arena). The end boss is named King Karrot (user, 2026-12-21). The
 user's first name, "The Carrot King", was dropped because an existing game character has it
 (game-design.md, King Karrot, Names). The file name and the branch `feat/carrot-king` keep the
-first title. Amended 2026-12-22 after B1 to B4 were built and the user played the fight (see
-Amendments). Where a decision below differs from an amendment, the amendment holds.
+first title. Amended 2026-12-22 after B1 to B4 were built and the
+user played the fight, and on 2026-12-23 and 2026-12-27 (see Amendments). Where a decision below differs from an amendment, the amendment holds.
 
 ## Context
 
@@ -228,6 +228,11 @@ The exact rules are in game-design.md (King Karrot, Power-ups, and Health, lives
     Hero select before the final fight, below. It changes decision 3 and the CONTINUE and TRY AGAIN
     rules in decision 2.
 
+12. **The confirm delay no longer stretches after a page load** (2026-12-27, ADR 0017). At 66 ms a frame,
+    CONTINUE straight after a load, it takes 448 to 457 ms (three runs). Before: 1991 ms in the C1 and C2
+    results, and 2169 to 2180 ms measured again without the fix. Phaser's cap on the first 120 frames,
+    given there as the cause, is gone. Journeys must still not depend on frame rate.
+
 As built, with no change to a decision: hard and rage scaling take his charge from a base of 600
 px/s to 750 px/s, and 975 px/s in rage. The root's texture is 72 px tall, because art pixels are 3 px, and
 its hitbox is the planned 70 px.
@@ -387,8 +392,8 @@ Design, with where each answer comes from:
   a key held since before any menu opened does nothing (`menuKey` in `src/scenes/MenuScenes.ts`, and
   checks in Pause and Controls, where held arrows still scroll). And in `'final'` mode a hero can't be
   confirmed, by key or tap, for the first 500 ms (`FINAL_CONFIRM_DELAY_MS` in `src/scenes/MenuScenes.ts`, a scene timer that sets `confirmReady`).
-  Moving and going back work at once. The delay is longer on a slow device just after a page load
-  (C1 and C2 results).
+  Moving and going back work at once. The delay was longer on a slow device
+  just after a page load (C1 and C2 results), until amendment 12.
 - **Dev URL.** `?map=king&char=fairy` still goes straight to the arena, because `BootScene` starts
   `Game` itself.
 - **Log.** `boss end` gives `next` `'Select'` for the sixth clear. New `scene` entries:
@@ -479,8 +484,8 @@ The confirm delay, measured from the first visible frame until a hero can be con
 | 66 ms a frame, after the sixth boss                | about 465 ms |
 | 66 ms a frame, CONTINUE straight after a page load | 1991 ms      |
 
-The last one is long because Phaser counts about 16.7 ms a frame for the first 120 frames after a
-load, however long each one takes. Accepted: a confirm in that time does nothing and the next one
+The last one was long because Phaser counted about 16.7 ms a frame for the first 120 frames after a
+load, however long each one took. It no longer is (amendment 12). Accepted: a confirm in that time does nothing and the next one
 works.
 
 ### Input and budgets

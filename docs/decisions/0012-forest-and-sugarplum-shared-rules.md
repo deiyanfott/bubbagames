@@ -8,7 +8,7 @@ was confirmed by the user on 2026-12-20. Pink passing through candy cane statues
 the user on 2026-12-19. The world designs are in
 docs/spec/game-design.md (Mossvine Wilds, Sugarplum Peaks). Mossvine Wilds was called Forest
 Grove until the user renamed it on 2026-12-18. Its `MapId` stays `'forest'`, which is why this
-file's name still says forest.
+file's name still says forest. Amended 2026-12-27 (why moves count physics steps, at the end).
 
 ## Context
 
@@ -218,7 +218,7 @@ step. No coverage threshold may go down.
 
 Rules carried over from the Mossvine Wilds build and review:
 
-- **Frame rate.** CI runs at about 15 fps and Arcade physics takes one 1/60 s step per drawn frame,
+- **Frame rate** (the reason given here is wrong, see the amendment of 2026-12-27). CI runs at about 15 fps and Arcade physics takes one 1/60 s step per drawn frame,
   so physics runs about 4x slow there while timers run in real time. Every move or enemy state
   whose end depends on movement (the Nutcracker's run and hop, the reindeer charge, the gumball's
   pop after its second bounce) counts physics steps, like `poundTimedOut`, never `scene.time` or
@@ -260,8 +260,7 @@ Deferred Mossvine items:
   time goes to this world's hazards first, and F6 has not run), the seaweed assert, and the
   Cloudflare 404 source (docs only, any PR).
 - The global physics step stays out. Counting physics steps for the moves that depend on movement
-  keeps this world correct on slow devices without changing how the other five play. That fix
-  needs its own ADR.
+  keeps this world correct on slow devices without changing how the other five play. That fix needs its own ADR (now ADR 0017).
 
 The user's decisions (open, 2026-12-20):
 
@@ -282,3 +281,14 @@ The user's decisions (open, 2026-12-20):
    Recommendation: no, the splat is art only and fades within 1 s.
 
 The user accepted all seven recommendations on 2026-12-20.
+
+## Amendment (2026-12-27): why moves count physics steps
+
+The Frame rate rule above stays: a move whose end depends on movement counts physics steps. Its reason was
+wrong. Arcade physics runs as many 1/60 s steps as fit in a frame, not one. It fell behind because Phaser
+capped the frame delta for the first 120 frames after a start or a return to the game, and
+`delayedCall` fell behind with it. Only deadlines on `time.now` and tweens ran in real time.
+
+ADR 0017 removes that cap, which is the global fix this ADR left out. Counting steps is still needed: a
+120 Hz screen has frames with no step, a frame over 200 ms is dropped from physics, and an unfocused window
+is still capped.

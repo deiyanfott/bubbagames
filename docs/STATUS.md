@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at dd5aef6): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at a0b7838): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -19,16 +19,24 @@ it is broken (#61) or doesn't know the call (#62). pnpm is 12.31.0 (ADR 0005, am
 The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70).
-**This phase:** a journey for Santa's thrown gift, on `test/santa-gift`.
+**This phase:** no more slow motion after a load or a return to the game, on `fix/slow-motion`.
 
-## Santa's thrown gift (`test/santa-gift`)
+## Slow motion on slow devices (`fix/slow-motion`)
 
-From the PR #71 review, test #2. Only tests change, not the game.
+The plan is ADR 0017. The user said yes to all three questions on 2026-12-26.
 
-- [x] Santa throws a gift with the attack key. It goes off on the mini boss it hits and beats him
-- [x] It passes three times in the container, also on slow frames. It fails when the gift hits without a blast,
-      does a plain hit, flies through him, doesn't fall or has no forward speed
-- [x] `/review`: 8 findings, 2 medium and 6 low. 5 fixed, 1 for later (Open items, Tests) and 2 rejected (PR #72)
+- [x] Find the real cause and measure it in the container
+- [x] Baseline of the game without the fix. Normal speed: CI run 51966477794, 270 passed and 13 skipped. 66 ms
+      a frame, in the container: 271 passed and 12 skipped
+- [x] `fps: { panicMax: 0 }` in `src/main.ts`, and a journey that passes 10 of 10 with it. Without it physics
+      reaches 37 to 39% of the clock, and 15% at 66 ms a frame more
+- [x] All journeys with the fix, at normal speed (CI run 52025286255) and at 66 ms a frame. Only the trench hit in
+      `reef.spec.ts` failed, because it read the hero too late. The repaired test passes 12 of 12 (ADR 0017)
+- [x] The confirm delay after a load is about 450 ms at 66 ms a frame, down from about 2.2 s. ADR 0012, ADR 0014
+      and game-design.md are amended
+- [x] `/review`: 13 findings, 9 fixed, 1 for later (Open items, Tests) and 3 rejected
+      (docs/reviews/2026-12-27-fix-slow-motion-fixes.md)
+- [ ] The user checks it on a real slow phone or tablet, before the merge (ADR 0017, step 7)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -38,6 +46,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
+- [ ] The trench journey in `reef.spec.ts` compares the hero's place only with the point logged in the same
+      hit, so a wrong saved point goes unnoticed. Also check that `backX` is before the trench and matches the
+      last `respawn point saved` entry (PR #73 review, test #4).
 - [ ] The damage of Santa's gift: one gift costs a mini boss on full health 4.8 hp. The journey for the throw
       uses a mini boss on 1 hp, so wrong damage goes unnoticed (PR #72 review, test #3).
 - [ ] With the next change to `bossList` or `explode`: correct the comment on `bossList`. King Karrot is spared
@@ -45,6 +56,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### CI and build
 
+- [ ] Add `reef.spec.ts` to the nightly `slow-frames.yml`, in a PR of its own, once a trial run shows that it
+      fits the 22 minute limit (PR #73 review, user 2026-12-27).
 - [ ] Watch the shard times with five shards. When the same shard's whole job passes 12 minutes on two full
       runs in a row, work out new weights first (docs/spec/deployment.md, CI).
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
@@ -59,11 +72,10 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Needs its own plan
 
-- [ ] Physics runs in slow motion on slow devices: Arcade physics takes one 1/60 s step per
-      drawn frame while timers run in real time (found by PR #32 CI, 2026-12-20). The Baboon
-      King's pound was fixed on its own in PR #32. A global fix (physics stepped by real
-      elapsed time) changes how every world plays on slow devices, so the architect plans it
-      with an ADR first.
+- [ ] On a slow device, a visible game whose window isn't in focus still runs in slow motion. Phaser caps the
+      frame delta there, for physics and `delayedCall` alike, while deadlines run in real time. Left as it is
+      until a device check shows a problem (user, 2026-12-26, ADR 0017). Not known: how often a phone or
+      tablet takes the focus away from a visible game.
 
 ### Needs a real device
 
@@ -88,15 +100,12 @@ the user picks one (user, 2026-12-23), except what this phase covers.
     on a phone and make it bigger if not.
   - Ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user looks
     at it, then remove them or accept it in a comment (code #4).
-- [ ] With B7: timers at low frame rates, on every boss and older than PR #42. For about the
-      first 120 frames after the game starts or its tab regains focus, Phaser caps the frame
-      delta that `delayedCall` counts. At 15 fps the 1300 ms death pause could then take about
-      5 s, and delayed shots could land during the next move. Ground warnings still match their
-      shots. Worked out from the code and a failed journey, not seen on a device. More evidence
-      (2026-12-23): a journey run at 66 ms a frame logged the `stuckDying` warning (dying for
-      3.5 s, cleared at 4.1 s), most likely in the King Karrot TRY AGAIN journey. It came up
-      again around TRY AGAIN in the 66 ms run after the PR #44 review fixes, and not at normal
-      speed. Likely the same cause, not checked on `main` (PR #42 review).
+- [ ] With B7: timers at low frame rates, on every boss (PR #42 review). Until #73, Phaser capped the frame
+      delta that `delayedCall` counts for about 120 frames after a load or a return to the game. At 15 fps
+      the 1300 ms death pause could then take about 5 s, and delayed shots could land during the next move.
+      On the device, check that neither happens. Still open: journeys at 66 ms a frame logged the
+      `stuckDying` warning around TRY AGAIN (2026-12-23). TRY AGAIN didn't start the cap, so it may have
+      another cause. Look for the warning in the next run at 66 ms.
 - [ ] Watch whether lava ever fails to hurt in the Desert. At about 15 fps on CI a hero dropped
       into lava sometimes lost no hp. The journey now retries the drop, so it no longer shows
       whether a real fall can miss too (2026-12-19, `tests/e2e/levels.spec.ts`).
@@ -163,6 +172,12 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Santa's thrown gift (`test/santa-gift`)
+
+Merged as #72 (a0b7838) on 2026-12-26. A journey in which Santa's gift goes off on the mini boss it hits and
+beats him. Only tests changed. The review had 8 findings: 5 fixed, 1 for later (Open items, Tests) and 2
+rejected (PR #72).
 
 ### King Karrot's blast and item timer (`test/king-blast-and-rainbow-timer`)
 
