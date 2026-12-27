@@ -24,6 +24,7 @@ export interface KingScene {
     on: (event: string, fn: () => void) => unknown;
     once: (event: string, fn: () => void) => unknown;
   };
+  physics: { world: { on: (event: string, fn: () => void) => unknown } };
   player: {
     x: number;
     y: number;
@@ -45,7 +46,7 @@ export interface KingScene {
     vx: number,
     vy: number,
     gravity: boolean,
-  ) => { x: number; active: boolean };
+  ) => { x: number; active: boolean; body: Sides };
   playerShot: (
     key: string,
     vx: number,
@@ -59,6 +60,12 @@ export interface KingScene {
   respawn: () => void;
   placeFullHeal: () => void;
   placeRainbow: () => void;
+}
+
+/** The left and right edges of a physics body, which move with every physics step. */
+export interface Sides {
+  left: number;
+  right: number;
 }
 
 /** One of the hero's shots. */

@@ -630,9 +630,11 @@ test('a mini boss shot breaks on King Karrot, shielded or not, and costs him not
       // write to the second call's.
       const seen = { maxX: shot.x, gone: false };
       (window as unknown as { __shot: typeof seen }).__shot = seen;
-      g.events.on('update', () => {
+      // Read after every physics step, because on a slow frame the shot flies up to him and breaks
+      // between two drawn places.
+      g.physics.world.on('worldstep', () => {
         if (seen.gone) return;
-        if (shot.active) seen.maxX = Math.max(seen.maxX, shot.x);
+        if (shot.active) seen.maxX = Math.max(seen.maxX, (shot.body.left + shot.body.right) / 2);
         else seen.gone = true;
       });
       return { king: king.x, hp: king.hp, invulnerable: king.invulnerable };
@@ -734,7 +736,7 @@ test('CONTINUE opens hero select, ESC writes nothing, and his entrance then play
   await waitForScene(page, 'Game');
 
   expect(await page.evaluate(() => [scene().map, scene().level])).toEqual(['king', 6]);
-  expect(await page.evaluate(() => scene().boss?.state), 'still rising').toBe('intro');
+  // His entrance is checked by its length in the log. A live look comes too late on a slow page.
   await page.waitForFunction(
     (n) => window.__log.entries().filter((e) => e.msg === 'move').length > n,
     seen,
