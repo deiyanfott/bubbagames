@@ -59,6 +59,7 @@ import {
   reindeerFloorAhead,
   reindeerHeading,
 } from './candy';
+import { stepLeavesFloor, turnsAtEdge } from './step-guard';
 import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
@@ -407,6 +408,22 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     // A gumball is only a hazard once it has dropped, not while its warning shows.
     if (this.kind === 'gumball') return this.state === 'drop';
     return this.def.contact > 0;
+  }
+
+  /**
+   * Stops an enemy that turns back at pits when its next physics step would take it over one. It
+   * turns round once its update sees the new place, at most one update later. The scene calls this
+   * after every step, because a slow frame runs several between two updates. It also calls it after
+   * every update, because an update judges from the place before the frame's steps and can send the
+   * enemy at the pit again (ADR 0018). On a fast frame the enemy has turned long before, so this
+   * does nothing.
+   */
+  stopAtEdge() {
+    if (!this.active || !turnsAtEdge(this.kind)) return;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    // The body's own place, because the sprite only follows it at the end of the frame.
+    if (stepLeavesFloor(this.game2.def, b.position.x + b.halfWidth, b.velocity.x))
+      b.setVelocityX(0);
   }
 
   takeDamage(amount: number) {

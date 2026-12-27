@@ -56,6 +56,7 @@ interface ForestScene {
       };
     }[];
   };
+  enemyShots: { getChildren: () => { destroy: () => void }[] };
   powers: { pink: number; blue: number; rainbow: number };
   hp: number;
   def: { spawnTable: [string, number][]; pits: { x: number; w: number }[] };
@@ -453,18 +454,25 @@ test('a hero stuck in a boulder twice in one life is warned about once, and agai
 // Forest hazards (spec, Enemies and Power-ups). Each journey puts the hero on level 1 with nothing
 // else alive, spawns one hazard beside it and reads the game's own log and state.
 
-/** Clears every enemy, stops the level's spawns and makes the hero hittable, with blue on or off. */
+/**
+ * Clears every enemy and enemy shot, stops the level's spawns and makes the hero hittable, with blue
+ * on or off. Also refills the hero's hit points and stops the hero.
+ */
 async function hazardSetUp(page: Page, blue: boolean) {
   await page.evaluate(
-    ([isBlue, ground]) => {
+    ([isBlue, ground, fullHp]) => {
       const g = window.__game.scene.getScene('Game') as unknown as ForestScene;
       for (const e of g.enemies.getChildren()) e.destroy();
+      for (const s of g.enemyShots.getChildren()) s.destroy();
+      // On slow frames the level can hit the hero before this set-up runs.
+      g.hp = fullHp;
       g.nextSpawn = Number.POSITIVE_INFINITY;
       g.invulnUntil = 0;
       g.powers.blue = isBlue ? g.time.now + 99_999 : 0;
       g.player.setPosition(g.player.x, ground - 60);
+      g.player.body.velocity.x = g.player.body.velocity.y = 0;
     },
-    [blue, GROUND_Y] as const,
+    [blue, GROUND_Y, HP_MAX] as const,
   );
 }
 

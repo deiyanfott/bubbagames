@@ -24,6 +24,7 @@ reports drift.
 | `src/game/swim.ts`             | Swimming in the Coral Reef and Desert lakes, jellyfish pulses, the Empress's pull          |
 | `src/game/health.ts`           | What a hit or hazard costs, and the segments of the life bar                               |
 | `src/game/steps.ts`            | Physics step counting: `StepMeter`, `stepsTimedOut`, `PHYSICS_STEP_MS`, `closeOpenMove`    |
+| `src/game/step-guard.ts`       | `stepLeavesFloor`: stops reindeer, fire ants and crabs at pit edges on slow frames         |
 | `src/game/map-select.ts`       | Map select rules: first open card, card moves on the 3 by 2 grid, Game Over choices        |
 | `src/game/king.ts`             | King Karrot rules: phases, damage, mini bosses, arena items and their one slot, log points |
 | `src/game/clock.ts`            | `GameClock`: game time that stands still while paused or the tab is hidden                 |

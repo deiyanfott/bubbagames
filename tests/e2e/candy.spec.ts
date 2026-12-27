@@ -8,6 +8,7 @@
 // test applies. The keys pressed are real.
 import type { Page } from '@playwright/test';
 import { GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
+import { REINDEER_LOOKAHEAD_PX } from '../../src/game/candy';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
@@ -19,6 +20,7 @@ import {
   expectArt,
   GAME_WAIT_MS,
   gameSnapshot,
+  holdFrames,
   holdUntil,
   logEntries,
   mapSelectView,
@@ -42,6 +44,12 @@ import {
   waitForLine,
 } from './helpers';
 import { waitFinalSelect } from './king-helpers';
+
+/**
+ * How far below the setting the average may fall (ms). Each hold lasts the full time, but the
+ * average reads its own clock a moment later, so a late first reading makes it slightly short.
+ */
+const CLOCK_MARGIN_MS = 0.5;
 
 /** How long a gumball's ground warning shows (spec: 600 ms), read in game time. */
 const GUMBALL_WARN_MS = 600;
@@ -91,6 +99,7 @@ interface CandyEnemy {
 /** The private parts of the Game scene these journeys read or set. */
 interface CandyScene {
   events: { on: (event: string, fn: () => void) => unknown };
+  physics: { world: { on: (event: string, fn: () => void) => unknown } };
   player: {
     x: number;
     y: number;
@@ -102,7 +111,9 @@ interface CandyScene {
     };
   };
   enemies: { getChildren: () => CandyEnemy[] };
-  enemyShots: { getChildren: () => { texture: { key: string }; x: number; y: number }[] };
+  enemyShots: {
+    getChildren: () => { texture: { key: string }; x: number; y: number; destroy: () => void }[];
+  };
   enemyShotHits: (s: { texture: { key: string } }) => void;
   boss: {
     x: number;
@@ -142,19 +153,24 @@ test.beforeEach(async ({ page }) => {
 
 /**
  * Clears the enemies except those of `keep`, stops the level's spawns, makes the hero hittable (or
- * safe) and puts it on the floor, with blue on or off.
+ * safe) and puts it on the floor, with blue on or off. Also refills the hero's hit points, clears
+ * enemy shots and stops the hero.
  */
 async function hazardSetUp(page: Page, opts: { blue?: boolean; keep?: string } = {}) {
   await page.evaluate(
-    ([blue, keep, ground]) => {
+    ([blue, keep, ground, fullHp]) => {
       const g = scene();
       for (const e of g.enemies.getChildren()) if (e.kind !== keep) e.destroy();
+      for (const s of g.enemyShots.getChildren()) s.destroy();
+      // On slow frames the level can hit the hero before this set-up runs.
+      g.hp = fullHp;
       g.nextSpawn = Number.POSITIVE_INFINITY;
       g.invulnUntil = 0;
       g.powers.blue = blue ? g.time.now + 99_999 : 0;
       g.player.setPosition(g.player.x, ground - 60);
+      g.player.body.velocity.x = g.player.body.velocity.y = 0;
     },
-    [opts.blue ?? false, opts.keep ?? '', GROUND_Y] as const,
+    [opts.blue ?? false, opts.keep ?? '', GROUND_Y, HP_MAX] as const,
   );
 }
 
@@ -404,6 +420,64 @@ test('a reindeer charging at a caramel pit turns back at its edge and stays out'
   expect(enteredPit).toBe(false);
 });
 
+/** The slowest frames the rules of play are promised for (ADR 0018). */
+const SLOWEST_FRAME_MS = 100;
+
+// Each start puts the edge at another point of a frame, because where the enemy last looked decides
+// how far a slow frame can carry it.
+test('on the slowest frames a reindeer charging on hard never gets its centre past a pit edge', async ({
+  page,
+}) => {
+  await holdFrames(page, SLOWEST_FRAME_MS);
+  await openGame(page, '?map=candy&level=1&char=penguin&diff=hard&log=debug');
+  await waitForScene(page, 'Game');
+  await hazardSetUp(page);
+  await keepSafe(page);
+  // Without this, a hold that stopped working would let the journey pass at full speed.
+  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
+
+  for (const startPx of [130, 150, 170]) {
+    const logFrom = await logLength(page);
+    await page.evaluate(
+      ([ground, before]) => {
+        const g = scene();
+        for (const e of g.enemies.getChildren()) e.destroy();
+        const pit = g.def.pits[0];
+        g.player.setPosition(pit.x + pit.w + 100, ground - 60);
+        const deer = g.spawnEnemy('reindeer', pit.x - before, ground - 50);
+        deer.setState2('paw', g.time.now);
+        const w = window as unknown as { __pastEdge: number };
+        w.__pastEdge = Number.NEGATIVE_INFINITY;
+        // Read after every physics step, because a slow frame has several and draws only the last.
+        g.physics.world.on('worldstep', () => {
+          if (!deer.active) return;
+          const centre = (deer.body.left + deer.body.right) / 2;
+          w.__pastEdge = Math.max(w.__pastEdge, centre - pit.x);
+        });
+      },
+      [GROUND_Y, startPx] as const,
+    );
+    await page.waitForFunction(
+      (from) =>
+        window.__log
+          .entries()
+          .slice(from)
+          .some((e) => e.msg === 'reindeer pit edge'),
+      logFrom,
+      { timeout: GAME_WAIT_MS, polling: 'raf' },
+    );
+    // The turn is logged when the reindeer looks, and the frame after it shows the overshoot.
+    await waitFrames(page, 3);
+
+    const pastEdge = await page.evaluate(
+      () => (window as unknown as { __pastEdge: number }).__pastEdge,
+    );
+    expect(pastEdge, `from ${startPx} px before the pit`).toBeLessThan(0);
+    // It did reach the edge, so the check above means something.
+    expect(pastEdge, `from ${startPx} px before the pit`).toBeGreaterThan(-REINDEER_LOOKAHEAD_PX);
+  }
+});
+
 test('a reindeer walking at a caramel pit turns back at its edge and stays out', async ({
   page,
 }) => {
@@ -615,16 +689,15 @@ test('blue does not stop a reindeer or a marshmallow touching the hero', async (
   );
   expect((await firstHit(page)).hp).toBe(HP_MAX - HIT);
 
-  // Same again with a marshmallow: the hero is healed and hittable, and the reindeer is gone.
+  // Same again with a marshmallow: the set-up heals the hero and removes the reindeer.
   await hazardSetUp(page, { blue: true });
   await watchFirstHit(page);
   await page.evaluate(
-    ([ground, max]) => {
+    ([ground]) => {
       const g = scene();
-      g.hp = max;
       g.spawnEnemy('marshmallow', g.player.x + 120, ground - 50);
     },
-    [GROUND_Y, HP_MAX] as const,
+    [GROUND_Y] as const,
   );
   expect((await firstHit(page)).hp).toBe(HP_MAX - HIT);
 });
@@ -1160,15 +1233,22 @@ test('the Baboon King returns to map select, and Sugarplum Peaks starts with onl
   });
 });
 
+/** How much longer than asked a frame may take on average before the job tests something else. */
+const FRAME_SLACK = 1.1;
+
 // Guards the slow-frame job (.github/workflows/slow-frames.yml). If the slow-down stopped working,
 // every other journey would pass there at full speed and the job would prove nothing.
-test('each frame takes at least as long as E2E_FRAME_MS asks', async ({ page }) => {
+test('each frame takes as long as E2E_FRAME_MS asks, and not much longer', async ({ page }) => {
   const frameMs = slowDownSetting('E2E_FRAME_MS');
   test.skip(frameMs === undefined, 'E2E_FRAME_MS is not set');
 
   await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
   await waitForScene(page, 'Game');
 
+  const averageMs = await averageFrameMs(page);
   // The skip above doesn't narrow the type. Infinity is never reached, and would fail the check.
-  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(frameMs ?? Infinity);
+  expect(averageMs).toBeGreaterThanOrEqual((frameMs ?? Infinity) - CLOCK_MARGIN_MS);
+  expect(averageMs, 'the runner is too slow for this check').toBeLessThanOrEqual(
+    (frameMs ?? 0) * FRAME_SLACK,
+  );
 });
