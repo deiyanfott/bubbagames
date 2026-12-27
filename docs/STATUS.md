@@ -43,6 +43,9 @@ isn't at fault.
 Review of PR #76: 18 findings, 15 fixed, 2 for PR #75 and 1 rejected
 (docs/reviews/2026-12-27-test-slow-frame-journeys-fixes.md).
 
+Review of PR #77 (PR 2): 8 findings, 7 fixed and 1 rejected
+(docs/reviews/2026-12-27-fix-edges-on-slow-frames-fixes.md).
+
 ## Open items
 
 Each item names the review or PR it came from. Finished work is under Finished phases. On hold until
@@ -56,7 +59,7 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       mini boss shot that breaks on King Karrot, and CONTINUE with his entrance in full. From reading them, the
       tests are at fault and not the game: the shot moves 40 px between two looks, and the 2 s entrance can end
       before the test looks. Repair them before `king.spec.ts` joins the nightly run (found while testing PR 2 of
-      ADR 0018).
+      ADR 0018). The repair goes into PR 3, after two measurements (user, 2026-12-27).
 
 ### CI and build
 

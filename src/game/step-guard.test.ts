@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { LevelDef } from './level';
-import { stepLeavesFloor } from './step-guard';
+import { ENEMY_TEX, type LevelDef } from './level';
+import { stepLeavesFloor, turnsAtEdge } from './step-guard';
 
-/** Floor from 0 to 500, a pit from 500 to 600, and floor from 600 to 1000. */
+/**
+ * Floor from 0 to 500, a pit from 500 to 600, and floor from 600 to 1000. The cast is safe because
+ * `solidAt` reads only `segs`.
+ */
 const def = {
   segs: [
     { x: 0, w: 500 },
@@ -12,6 +15,14 @@ const def = {
 
 /** Moves exactly 10 px in one physics step (1/60 s). */
 const TEN_PX_A_STEP = 600;
+
+describe('turnsAtEdge', () => {
+  it('is true for the crab, the fire ant and the reindeer, and for no other enemy', () => {
+    const turning = Object.keys(ENEMY_TEX).filter(turnsAtEdge).sort();
+
+    expect(turning).toEqual(['crab', 'fireant', 'reindeer']);
+  });
+});
 
 describe('stepLeavesFloor', () => {
   it('stops a move to the right whose next step ends over the pit', () => {

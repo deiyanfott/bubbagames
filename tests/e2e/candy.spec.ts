@@ -434,7 +434,7 @@ test('on the slowest frames a reindeer charging on hard never gets its centre pa
   await hazardSetUp(page);
   await keepSafe(page);
   // Without this, a hold that stopped working would let the journey pass at full speed.
-  expect(await averageFrameMs(page, 10)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
+  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
 
   for (const startPx of [130, 150, 170]) {
     const logFrom = await logLength(page);

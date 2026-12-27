@@ -6,6 +6,9 @@
 import { solidAt, type LevelDef } from './level';
 import { PHYSICS_STEP_MS } from './steps';
 
+/** Walkers that turn back at a pit edge (spec, Enemies). The other walkers go in. */
+export const turnsAtEdge = (k: string) => k === 'reindeer' || k === 'fireant' || k === 'crab';
+
 /**
  * True when one more physics step at `velocityX` (px/s) takes a centre at `centreX` from the floor
  * to over a pit. False for one that is over a pit already, so an enemy that fell in keeps falling

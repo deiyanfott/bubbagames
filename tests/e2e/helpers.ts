@@ -744,7 +744,10 @@ export function slowDownSetting(name: 'E2E_FRAME_MS' | 'E2E_CPU_THROTTLE'): numb
   return value;
 }
 
-/** How long the frames took since the last page load, kept while `E2E_FRAME_MS` is set. */
+/**
+ * How long the frames took since the last page load, kept while frames are held, by `holdFrames` or
+ * `E2E_FRAME_MS`.
+ */
 interface FrameTimes {
   frames: number;
   totalMs: number;
@@ -753,7 +756,7 @@ interface FrameTimes {
 
 /**
  * The frame times since the last page load as text for the report, or undefined when there are none
- * or the page can't be read.
+ * or the page can't be read. The report shows them only with `E2E_FRAME_MS`.
  */
 export async function frameTimesText(page: Page): Promise<string | undefined> {
   if (slowDownSetting('E2E_FRAME_MS') === undefined || page.isClosed()) return undefined;

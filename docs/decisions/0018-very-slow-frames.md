@@ -9,7 +9,7 @@ each: 18 of 18 pass on the game before #73, 6 of 18 when those journeys wait for
 8 of 18 now. So the faults are older than ADR 0017. The slow start hid them.
 
 All `E2E_FRAME_MS` figures in this ADR were measured before PR 1, when the setting was added to the runner's own
-time. The two tables hold or state whole frames.
+time. The tables hold or state whole frames.
 
 ### How a frame runs
 
@@ -116,7 +116,7 @@ What took his last points was not recorded. Without the wait, 5 of 5 passed.
    - 60 Hz and 120 Hz: no change. A reindeer on hard gets no nearer than 18 px to the edge and moves 9 px a step.
      The fastest boss got to 68 px from the wall and moves at most 19.5 px a step.
    - Slow devices: exact at any frame time. At worst an enemy stands still for a frame before it turns.
-   - Cost: a few comparisons a step for at most 11 enemies and 2 bosses. It must not allocate.
+   - Cost: a few comparisons a step for at most 11 spawned enemies, the level's placed ones and 2 bosses. It must not allocate.
    - Existing tests: the headings and their unit tests stay as they are.
 4. **Cap the steps in a frame.** Four steps would leave movement at 67% speed at 100 ms while warnings and
    power-ups run in real time. That is the slow motion ADR 0017 removed. Slowing the clock as well is fair, but

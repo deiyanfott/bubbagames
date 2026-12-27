@@ -59,7 +59,7 @@ import {
   reindeerFloorAhead,
   reindeerHeading,
 } from './candy';
-import { stepLeavesFloor } from './step-guard';
+import { stepLeavesFloor, turnsAtEdge } from './step-guard';
 import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
@@ -323,8 +323,6 @@ export const isBlocker = (k: string) =>
   k === 'seal' || k === 'statue' || k === 'seaweed' || k === 'boulder' || k === 'candycane';
 /** Blockers that can't hurt: seaweed only stops the hero. */
 export const isHarmlessBlocker = (k: string) => k === 'seaweed';
-/** Walkers that turn back at a pit edge (spec, Enemies). The other walkers go in. */
-const turnsAtEdge = (k: string) => k === 'reindeer' || k === 'fireant' || k === 'crab';
 /** Reef enemies that swim with no gravity and are removed when far from the camera. */
 export const isSwimmer = (k: string) => k === 'shark' || k === 'boxjelly' || k === 'eel';
 /**
@@ -413,10 +411,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   /**
-   * Stops an enemy that turns back at pits when its next physics step would take it over one. Its
-   * next update turns it round. The scene calls it after every step and after every update, because
-   * a slow frame runs several steps between two updates (ADR 0018). On a fast frame the enemy has
-   * turned long before, so this does nothing.
+   * Stops an enemy that turns back at pits when its next physics step would take it over one. It
+   * turns round once its update sees the new place, at most one update later. The scene calls this
+   * after every step, because a slow frame runs several between two updates. It also calls it after
+   * every update, because an update judges from the place before the frame's steps and can send the
+   * enemy at the pit again (ADR 0018). On a fast frame the enemy has turned long before, so this
+   * does nothing.
    */
   stopAtEdge() {
     if (!this.active || !turnsAtEdge(this.kind)) return;
