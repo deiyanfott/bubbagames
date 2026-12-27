@@ -1,8 +1,9 @@
 name: Slow frames
 
-# Runs the candy, forest and reef journeys with every game frame held up for 66 ms (at most about 15
-# frames a second), to find journeys and rules of play that only work at a fast frame rate. It is not a
-# required check, so it never blocks a merge. See docs/decisions/0011-parallel-ci-tests.md, fourth
+# Runs the candy, forest and reef journeys with every game frame made to last 100 ms (at most 10
+# frames a second, the slowest the rules of play are promised for, ADR 0018), to find journeys and
+# rules of play that only work at a fast frame rate. It is not a required check, so it never blocks a
+# merge. See docs/decisions/0011-parallel-ci-tests.md, fourth
 # amendment and the note on the reef journeys.
 on:
   schedule:
@@ -42,15 +43,15 @@ jobs:
       - run: |
           # Without this, a lost or misspelt E2E_FRAME_MS gives a green run at full speed, because the
           # journey that measures the frame time skips itself when the variable is unset.
-          if ! [ "${E2E_FRAME_MS:-0}" -ge 66 ]; then
-            echo '::error::E2E_FRAME_MS must be 66 or more, or this job proves nothing.'
+          if ! [ "${E2E_FRAME_MS:-0}" -ge 100 ]; then
+            echo '::error::E2E_FRAME_MS must be 100 or more, or this job proves nothing.'
             exit 1
           fi
           pnpm test:e2e candy.spec.ts forest.spec.ts reef.spec.ts --retries=0 \
             --reporter=list,html --global-timeout=1320000
         env:
           # Not E2E_CPU_THROTTLE, which barely changes the frame time (tests/e2e/helpers.ts).
-          E2E_FRAME_MS: '66'
+          E2E_FRAME_MS: '100'
       - name: Keep the report when a journey fails
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

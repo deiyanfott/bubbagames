@@ -1247,10 +1247,8 @@ limits. With 8.6 minutes a shard as the limit, as above, about 2.5 minutes of ne
 
 ### Note 2026-12-27: the reef journeys on slow frames
 
-The nightly run now also runs `reef`, with its touch spec (user, 2026-12-27). Its trench journey was wrong on slow
-frames, and no regular run showed it (ADR 0017).
-
-A trial in the container at 66 ms a frame, on 7d984de, ran 66 tests: 58 passed, 8 skipped (the touch journeys on
-an upright phone) and none failed. The candy and forest journeys took 5.6 minutes there and the reef ones 3.3, so
-the run gets about 58% longer. On GitHub the 44 candy and forest tests took 9.1 minutes (run 51998869480), so
-about 14.5 minutes are expected, against the limit of 22.
+Changed on 2026-12-27 (ADR 0018): the job also runs `reef.spec.ts` with its touch specs, and holds whole frames of
+100 ms. The shell check rejects anything below 100. The trench journey in `reef.spec.ts` failed at 66 ms a frame
+once the slow start was gone, and normal CI showed it only as a pass on a retry (ADR 0017). In the container the
+three worlds took 5.9 and 4.8 minutes at 100 ms, as two shards side by side. A test in `scripts/` fails when one of
+the spec files is renamed. The log has the frame time of each journey.
