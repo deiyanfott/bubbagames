@@ -69,6 +69,9 @@ const ARROWS = (
 /** Actions the controls can hold down, for the diagnostics panel. */
 const HELD_ACTIONS: readonly Action[] = ['left', 'right', 'aim', 'attack', 'special', 'jump'];
 
+/** The actions that the joystick's position stands for. */
+const JOY_ACTIONS = ['left', 'right', 'aim'] as const;
+
 /** A read-only view of the controls for the diagnostics panel (ADR 0010). */
 export interface TouchDiagState {
   /** Each finger the controls own: Phaser pointer id and the control it is on. */
@@ -356,9 +359,12 @@ export class TouchControls {
     this.attackHeld = attackHeld;
     this.specialHeld = specialHeld;
     const joy = joystickActions(this.knobDx, this.knobDy, JOY.r);
-    touch.set('left', this.joyHeld && joy.left);
-    touch.set('right', this.joyHeld && joy.right);
-    touch.set('aim', this.joyHeld && joy.aim);
+    for (const a of JOY_ACTIONS) {
+      touch.set(a, this.joyHeld && joy[a]);
+      // Only the latest position of a finger that is still down counts, or a slide from left to right
+      // within one slow frame would read as both. A lift keeps the press, so a flick counts (ADR 0018).
+      if (this.joyHeld && !joy[a]) touch.pressed(a);
+    }
     touch.set('attack', this.attackHeld);
     touch.set('special', this.specialHeld);
     touch.set('jump', jumpHeld);

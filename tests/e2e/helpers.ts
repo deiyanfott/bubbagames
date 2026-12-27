@@ -811,6 +811,116 @@ export async function holdFrames(page: Page, frameMs: number) {
   }, frameMs);
 }
 
+/** Taps that must fall within one frame. */
+const TAPS = 3;
+/** Tries before the journey gives up on getting that many. */
+const MAX_TRIES = 10;
+/** Rising faster than this means a jump began (px/s). A tapped jump is cut to 260 at once. */
+const RISING_PX_S = 200;
+
+/** Forgets the last tap. A frame of -1 means that no such event arrived. */
+async function clearTap(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as { __tap: Tap }).__tap = {
+      downFrame: -1,
+      upFrame: -1,
+      jumped: false,
+      attacked: false,
+      usedSpecial: false,
+    };
+  });
+}
+
+/** Notes the frame of each tap event, and the first jump, attack and special since `clearTap`. */
+async function watchTaps(page: Page, events: TapEvents) {
+  await clearTap(page);
+  await page.evaluate(
+    ([rising, [down, up]]) => {
+      const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+      g.nextSpawn = Number.POSITIVE_INFINITY;
+      for (const e of g.enemies.getChildren()) e.destroy();
+      const w = window as unknown as { __tap: Tap };
+      // Capture, so the frame is noted before the game hears the tap.
+      window.addEventListener(down, () => (w.__tap.downFrame = window.__game.loop.frame), true);
+      window.addEventListener(up, () => (w.__tap.upFrame = window.__game.loop.frame), true);
+      g.events.on('postupdate', () => {
+        if ((g.player.body?.velocity.y ?? 0) < -rising) w.__tap.jumped = true;
+        if (g.attackReadyAt > 0) w.__tap.attacked = true;
+        if (g.specialReadyAt > 0) w.__tap.usedSpecial = true;
+      });
+    },
+    [RISING_PX_S, events] as const,
+  );
+}
+
+/** The browser events that start and end a tap. */
+type TapEvents = readonly [down: string, up: string];
+
+interface Tap {
+  downFrame: number;
+  upFrame: number;
+  jumped: boolean;
+  attacked: boolean;
+  usedSpecial: boolean;
+}
+
+/** Stands the hero on the ground at the start of the level with every action ready. */
+async function readyHero(page: Page) {
+  await page.evaluate((y) => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    g.player.setPosition(200, y).setVelocity(0, 0);
+    // Still true from the last step otherwise, and the hero would seem to have landed already.
+    (g.player.body as unknown as { blocked: { down: boolean } }).blocked.down = false;
+    g.slideUntil = 0;
+    g.invulnUntil = g.time.now + 99_999;
+  }, GROUND_Y - 60);
+  await page.waitForFunction(
+    () => {
+      const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+      return (g.player.body as unknown as { blocked: { down: boolean } }).blocked.down;
+    },
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    g.attackReadyAt = 0;
+    g.specialReadyAt = 0;
+  });
+  await clearTap(page);
+}
+
+/**
+ * Checks on the slowest frames that every tap which starts and ends within one frame does its action
+ * and is then over. Call `holdFrames` with `SLOWEST_FRAME_MS` before the page opens.
+ * @param done What each tap must do.
+ * @param events The events that start and end the tap.
+ * @param tap Sends one tap, as short as it can be.
+ */
+export async function expectQuickTapsCount(
+  page: Page,
+  done: 'jumped' | 'attacked' | 'usedSpecial',
+  events: TapEvents,
+  tap: () => Promise<void>,
+) {
+  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
+  await watchTaps(page, events);
+
+  let withinOneFrame = 0;
+  for (let i = 0; i < MAX_TRIES && withinOneFrame < TAPS; i++) {
+    await readyHero(page);
+    await tap();
+    await waitFrames(page, 3);
+    const seen = await page.evaluate(() => (window as unknown as { __tap: Tap }).__tap);
+    // Split over two frames, or never heard.
+    if (seen.downFrame !== seen.upFrame || seen.downFrame === -1) continue;
+    withinOneFrame++;
+    expect(seen[done], `tap ${withinOneFrame}`).toBe(true);
+    expect(await actionHeld(page, 'attack'), `attack after tap ${withinOneFrame}`).toBe(false);
+  }
+  expect(withinOneFrame, 'set-up: taps that fell within one frame').toBe(TAPS);
+}
+
 /**
  * Slows the page's CPU when `E2E_CPU_THROTTLE` is set (for example 80), to check by hand that a
  * journey does not depend on a fast frame rate. 80 is the example because 4 did not slow the

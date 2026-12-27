@@ -136,6 +136,22 @@ describe('on-screen button state', () => {
     expect(touch.released('jump')).toBe(false);
   });
 
+  it('reports a press as unread until it is read or the frame ends, finger up or not', async () => {
+    const { touch } = await loadFor({ maxTouchPoints: 5, primary: 'coarse' });
+
+    touch.set('attack', true);
+    touch.set('attack', false);
+    expect(touch.isUnread('attack')).toBe(true);
+    // The diagnostics show the fingers that are down, so this must not count the tap.
+    expect(touch.isDown('attack')).toBe(false);
+    touch.endFrame();
+    expect(touch.isUnread('attack')).toBe(false);
+
+    touch.set('jump', true);
+    touch.pressed('jump');
+    expect(touch.isUnread('jump')).toBe(false);
+  });
+
   it('does not report a second press while the button stays held', async () => {
     const { touch } = await loadFor({ maxTouchPoints: 5, primary: 'coarse' });
 

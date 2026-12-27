@@ -3,14 +3,12 @@ import { COMMON_POWERS, GROUND_Y, HP_MAX, T } from '../../src/constants';
 import type { GameScene } from '../../src/scenes/GameScene';
 import { expect, test } from './fixtures';
 import {
-  actionHeld,
-  averageFrameMs,
   BOSS_CYCLE_WAIT_MS,
   bgKeys,
   clearStorage,
-  CLOCK_MARGIN_MS,
   defeatBoss,
   expectArt,
+  expectQuickTapsCount,
   GAME_WAIT_MS,
   gameSnapshot,
   holdFrames,
@@ -420,80 +418,7 @@ test('on slow frames, movement keeps up with the clock right after a return to t
   expect(physicsMs / gameMs).toBeGreaterThan(KEEPS_UP);
 });
 
-/** Taps of each key that must fall within one frame. */
-const TAPS = 3;
-/** Tries before the journey gives up on getting that many. */
-const MAX_TRIES = 10;
-/** Rising faster than this means a jump began (px/s). A tapped jump is cut to 260 at once. */
-const RISING_PX_S = 200;
-
-/** Forgets the last tap. A frame of -1 means that no such key event arrived. */
-async function clearTap(page: Page) {
-  await page.evaluate(() => {
-    (window as unknown as { __tap: Tap }).__tap = {
-      downFrame: -1,
-      upFrame: -1,
-      jumped: false,
-      attacked: false,
-      usedSpecial: false,
-    };
-  });
-}
-
-/** Notes the frame of each key event, and the first jump, attack and special since `clearTap`. */
-async function watchTaps(page: Page) {
-  await clearTap(page);
-  await page.evaluate((rising) => {
-    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
-    g.nextSpawn = Number.POSITIVE_INFINITY;
-    for (const e of g.enemies.getChildren()) e.destroy();
-    const w = window as unknown as { __tap: Tap };
-    // Capture, so the frame is noted before the game hears the key.
-    window.addEventListener('keydown', () => (w.__tap.downFrame = window.__game.loop.frame), true);
-    window.addEventListener('keyup', () => (w.__tap.upFrame = window.__game.loop.frame), true);
-    g.events.on('postupdate', () => {
-      if ((g.player.body?.velocity.y ?? 0) < -rising) w.__tap.jumped = true;
-      if (g.attackReadyAt > 0) w.__tap.attacked = true;
-      if (g.specialReadyAt > 0) w.__tap.usedSpecial = true;
-    });
-  }, RISING_PX_S);
-}
-
-interface Tap {
-  downFrame: number;
-  upFrame: number;
-  jumped: boolean;
-  attacked: boolean;
-  usedSpecial: boolean;
-}
-
-/** Stands the hero on the ground at the start of the level with every action ready. */
-async function readyHero(page: Page) {
-  await page.evaluate((y) => {
-    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
-    g.player.setPosition(200, y).setVelocity(0, 0);
-    // Still true from the last step otherwise, and the hero would seem to have landed already.
-    (g.player.body as unknown as { blocked: { down: boolean } }).blocked.down = false;
-    g.slideUntil = 0;
-    g.invulnUntil = g.time.now + 99_999;
-  }, GROUND_Y - 60);
-  await page.waitForFunction(
-    () => {
-      const g = window.__game.scene.getScene('Game') as unknown as GameScene;
-      return (g.player.body as unknown as { blocked: { down: boolean } }).blocked.down;
-    },
-    undefined,
-    { timeout: GAME_WAIT_MS, polling: 'raf' },
-  );
-  await page.evaluate(() => {
-    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
-    g.attackReadyAt = 0;
-    g.specialReadyAt = 0;
-  });
-  await clearTap(page);
-}
-
-/** Each key, what one tap of it must do and where `watchTaps` notes that. */
+/** Each key, what one tap of it must do and where `expectQuickTapsCount` looks for that. */
 const TAPPED_KEYS = [
   ['Space', 'jumps', 'jumped'],
   ['q', 'attacks', 'attacked'],
@@ -505,23 +430,10 @@ for (const [key, does, done] of TAPPED_KEYS) {
     await holdFrames(page, SLOWEST_FRAME_MS);
     await openGame(page, '?map=desert&level=1&char=penguin&diff=easy');
     await waitForScene(page, 'Game');
-    expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
-    await watchTaps(page);
-
-    let withinOneFrame = 0;
-    for (let i = 0; i < MAX_TRIES && withinOneFrame < TAPS; i++) {
-      await readyHero(page);
+    await expectQuickTapsCount(page, done, ['keydown', 'keyup'], async () => {
       // Sent together, so the key comes up as soon as the page can take it.
       await Promise.all([page.keyboard.down(key), page.keyboard.up(key)]);
-      await waitFrames(page, 3);
-      const tap = await page.evaluate(() => (window as unknown as { __tap: Tap }).__tap);
-      // Split over two frames, or never heard.
-      if (tap.downFrame !== tap.upFrame || tap.downFrame === -1) continue;
-      withinOneFrame++;
-      expect(tap[done], `tap ${withinOneFrame}`).toBe(true);
-      expect(await actionHeld(page, 'attack'), `attack after tap ${withinOneFrame}`).toBe(false);
-    }
-    expect(withinOneFrame, 'set-up: taps that fell within one frame').toBe(TAPS);
+    });
   });
 }
 

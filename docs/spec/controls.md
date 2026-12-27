@@ -77,9 +77,10 @@ game, a Pause, Esc or Sound on/off key that is still held from an overlay does n
 pressed again. Jump, attack, special, aim and movement keys still count while held.
 
 During play, a quick tap of a jump, attack, special, aim or movement key always reaches the game, even when the key goes
-down and up within one slow frame (ADR 0018). It acts as a key held for one frame, so a tapped jump is a low one. A tap
-while the hero can't act, or just as an overlay opens, is dropped. Menus, pause and sound need the key to be down when a
-frame starts. Puzzles and the Controls screen act on the key press itself, so a quick tap counts there.
+down and up within one slow frame (ADR 0018). The touch controls work the same way. Such a tap acts as a key or button
+held for one frame, so a tapped jump is a low one. A tap while the hero can't act, or just as an overlay opens, is
+dropped. Menus, pause and sound need the key to be down when a frame starts. Puzzles and the Controls screen act on the
+key press itself, so a quick tap counts there.
 
 The level's name, shown when a level starts, is hidden while Pause or another overlay is open, on
 the keyboard and on touch. After Pause it returns for the rest of its time. After a puzzle or the
@@ -131,7 +132,9 @@ In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode
   again, and glows while it stays ready. The keyboard HUD's special timer is hidden on touch.
 - Up to four fingers at once (for example joystick, jump and attack together).
 - Joystick: the knob must move 30% of the radius sideways before the hero walks, and 55% upward
-  before the hero aims up.
+  before the hero aims up. While a finger is on it, only its latest position counts, even when it
+  slides across within one slow frame. A flick that lifts within one frame still counts for one
+  frame.
 - Every finger is released before an overlay opens (Pause, a puzzle, the gold power-up) and when
   the game resumes, so nothing stays held. A finger held through the overlay takes the joystick on
   its next move inside the joystick zone. This is usually the thumb that was already on it, but a

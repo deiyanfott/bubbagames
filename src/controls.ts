@@ -309,10 +309,11 @@ export class ActionKeys {
 
   /**
    * True while the action is held on the keyboard or the touch controls, and for one update after a
-   * key tap too short to be seen as held. `pressed` uses such a tap up.
+   * tap too short to be seen as held. `pressed` uses such a tap up.
    */
   isDown(a: Action) {
-    return this.keys[a].some((k) => k.isDown) || this.wentDown.has(a) || touch.isDown(a);
+    const key = this.keys[a].some((k) => k.isDown) || this.wentDown.has(a);
+    return key || touch.isDown(a) || touch.isUnread(a);
   }
   /**
    * True once per press, from the keyboard or the touch controls. Every source is read on each
