@@ -744,19 +744,24 @@ export function slowDownSetting(name: 'E2E_FRAME_MS' | 'E2E_CPU_THROTTLE'): numb
   return value;
 }
 
-/** How long the frames of a page took, kept while `E2E_FRAME_MS` is set. */
+/** How long the frames took since the last page load, kept while `E2E_FRAME_MS` is set. */
 interface FrameTimes {
   frames: number;
   totalMs: number;
   longestMs: number;
 }
 
-/** The frame times of the page as text for the report, or undefined when none were kept. */
+/**
+ * The frame times since the last page load as text for the report, or undefined when there are none
+ * or the page can't be read.
+ */
 export async function frameTimesText(page: Page): Promise<string | undefined> {
   if (slowDownSetting('E2E_FRAME_MS') === undefined || page.isClosed()) return undefined;
-  const times = await page.evaluate(
-    () => (window as unknown as { __frameTimes?: FrameTimes }).__frameTimes,
-  );
+  // A crashed or closing page can't answer. The error is dropped on purpose, because a note for the
+  // report must never decide whether a test passes.
+  const times = await page
+    .evaluate(() => (window as unknown as { __frameTimes?: FrameTimes }).__frameTimes)
+    .catch(() => undefined);
   if (!times?.frames) return undefined;
   const averageMs = Math.round(times.totalMs / times.frames);
   return `average ${averageMs} ms, longest ${Math.round(times.longestMs)} ms`;
@@ -784,11 +789,16 @@ export async function throttleCpuFromEnv(page: Page) {
         const game = (window as Partial<Window>).__game;
         if (!game?.events) return;
         clearInterval(wait);
-        // Counted from the end of the last hold, so the machine's own work is part of the frame.
-        let lastMs = performance.now();
+        // Counted from the end of the last hold, so the machine's own work is part of the frame. The
+        // first frame only starts the count, or the page's start-up would count as a frame.
+        let lastMs: number | undefined;
         const times: FrameTimes = { frames: 0, totalMs: 0, longestMs: 0 };
         (window as unknown as { __frameTimes: FrameTimes }).__frameTimes = times;
         game.events.on('prestep', () => {
+          if (lastMs === undefined) {
+            lastMs = performance.now();
+            return;
+          }
           while (performance.now() < lastMs + ms);
           const nowMs = performance.now();
           times.frames++;

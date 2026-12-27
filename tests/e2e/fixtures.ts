@@ -8,7 +8,7 @@ export { expect } from '@playwright/test';
 /**
  * Playwright's `test`, with the page slowed down as `E2E_FRAME_MS` or `E2E_CPU_THROTTLE` asks. It runs
  * before each test's own set-up, so no spec can forget it. With `E2E_FRAME_MS`, the report notes how
- * long the frames of each test really took.
+ * long the frames really took since the test's last page load.
  */
 export const test = base.extend<{ slowPage: undefined }>({
   slowPage: [

@@ -1,9 +1,9 @@
 // Coral Reef journeys (docs/spec/game-design.md, "Coral Reef (world 4)", ADR 0009). The hero
 // swims the whole world, so these check the swim rules, undertow, trenches, blue and the boss.
 //
-// `quiet`, `placeHero` and the spawn calls are set-up shortcuts. They stop the level's own spawns
-// from hitting the hero mid-test and put the hero where the rule under test applies. The keys
-// pressed are real.
+// `quiet`, `placeHero`, `holdUntilStroke` and the spawn calls are set-up shortcuts. They stop the
+// level's own spawns from hitting the hero mid-test and put the hero where the rule under test
+// applies. The keys pressed are real.
 import type { JSHandle, Page } from '@playwright/test';
 import {
   GROUND_Y,
@@ -34,7 +34,7 @@ const SAVE_LOG_WINDOW_MS = 2500;
 /** How far from the seaweed's edge the hero may come to rest (px). */
 const SEAWEED_EDGE_SLACK_PX = 4;
 
-/** Rising faster than this means that a stroke has begun (px/s). A stroke starts at -330. */
+/** Rising faster than this means that a stroke has begun (px/s). A stroke starts at `-SWIM_STROKE`. */
 const STROKE_SPEED = -100;
 
 /** How many updates in a row the hero pushes against the seaweed. */
@@ -138,7 +138,7 @@ async function placeHero(page: Page, x: number, y: number) {
 
 /**
  * Keeps the hero at `x`, `y` until a stroke begins, then lets go. On slow frames a key press takes
- * seconds, and the hero would sink out of reach before it.
+ * seconds, and the hero would sink out of reach before it. Letting go adds 1 to `strokeCount`.
  */
 async function holdUntilStroke(page: Page, x: number, y: number) {
   await page.evaluate(
@@ -149,8 +149,13 @@ async function holdUntilStroke(page: Page, x: number, y: number) {
         g.player.body.velocity.y = 0;
       };
       const hold = () => {
-        if (g.player.body.velocity.y < strokeSpeed) g.events.off('update', hold);
-        else place();
+        if (g.player.body.velocity.y >= strokeSpeed) {
+          place();
+          return;
+        }
+        g.events.off('update', hold);
+        const w = window as unknown as { __strokes?: number };
+        w.__strokes = (w.__strokes ?? 0) + 1;
       };
       // Placed once before the first check, or the end of an earlier stroke would count as this one.
       place();
@@ -159,6 +164,10 @@ async function holdUntilStroke(page: Page, x: number, y: number) {
     [x, y, STROKE_SPEED] as const,
   );
 }
+
+/** How many strokes `holdUntilStroke` has seen begin on this page. */
+const strokeCount = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __strokes?: number }).__strokes ?? 0);
 
 const heroY = (page: Page) =>
   page.evaluate(() => (window.__game.scene.getScene('Game') as unknown as ReefScene).player.y);
@@ -308,18 +317,26 @@ test('swimming: a stroke lifts the hero, it sinks slowly, and it never rises abo
     { timeout: GAME_WAIT_MS, polling: 'raf' },
   );
 
-  // More strokes push against the line and never cross it.
-  await page.evaluate(() => {
-    (window as unknown as { __minTop: number }).__minTop = Number.POSITIVE_INFINITY;
-  });
+  // More strokes, each from right at the line, never carry the hero over it. The game puts the hero
+  // back at the line in the same frame, so the hero's place looks the same with and without a
+  // stroke. The counter shows that each one happened. The 1 px keeps rounding from putting the hero
+  // over the line before the stroke.
+  const atLine = SEA_SURFACE_Y + 1 - topAboveSprite;
   for (let i = 0; i < 5; i++) {
-    await holdUntilStroke(page, 3 * T, SEA_SURFACE_Y + 40);
+    const before = await strokeCount(page);
+    await holdUntilStroke(page, 3 * T, atLine);
+    await page.evaluate(() => {
+      (window as unknown as { __minTop: number }).__minTop = Number.POSITIVE_INFINITY;
+    });
     await press(page, 'ArrowUp');
+    await page.waitForFunction(
+      (count) => ((window as unknown as { __strokes?: number }).__strokes ?? 0) > count,
+      before,
+      { timeout: GAME_WAIT_MS, polling: 'raf' },
+    );
+    await waitFrames(page);
+    expect(await highestTop()).toBeGreaterThanOrEqual(SEA_SURFACE_Y - 1);
   }
-  await waitFrames(page);
-  const minTop = await highestTop();
-
-  expect(minTop).toBeGreaterThanOrEqual(SEA_SURFACE_Y - 1);
 });
 
 test('undertow pushes the hero toward the trench and no respawn point is saved in it', async ({

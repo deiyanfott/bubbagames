@@ -144,7 +144,8 @@ test.beforeEach(async ({ page }) => {
 
 /**
  * Clears the enemies except those of `keep`, stops the level's spawns, makes the hero hittable (or
- * safe) and puts it on the floor, with blue on or off.
+ * safe) and puts it on the floor, with blue on or off. Also refills the hero's hit points, clears
+ * enemy shots and stops the hero.
  */
 async function hazardSetUp(page: Page, opts: { blue?: boolean; keep?: string } = {}) {
   await page.evaluate(
@@ -621,16 +622,15 @@ test('blue does not stop a reindeer or a marshmallow touching the hero', async (
   );
   expect((await firstHit(page)).hp).toBe(HP_MAX - HIT);
 
-  // Same again with a marshmallow: the hero is healed and hittable, and the reindeer is gone.
+  // Same again with a marshmallow: the set-up heals the hero and removes the reindeer.
   await hazardSetUp(page, { blue: true });
   await watchFirstHit(page);
   await page.evaluate(
-    ([ground, max]) => {
+    ([ground]) => {
       const g = scene();
-      g.hp = max;
       g.spawnEnemy('marshmallow', g.player.x + 120, ground - 50);
     },
-    [GROUND_Y, HP_MAX] as const,
+    [GROUND_Y] as const,
   );
   expect((await firstHit(page)).hp).toBe(HP_MAX - HIT);
 });
@@ -1169,6 +1169,12 @@ test('the Baboon King returns to map select, and Sugarplum Peaks starts with onl
 /** How much longer than asked a frame may take on average before the job tests something else. */
 const FRAME_SLACK = 1.1;
 
+/**
+ * How far below the setting the average may fall (ms). Each hold lasts the full time, but the
+ * average reads its own clock a moment later, so a late first reading makes it slightly short.
+ */
+const CLOCK_MARGIN_MS = 0.5;
+
 // Guards the slow-frame job (.github/workflows/slow-frames.yml). If the slow-down stopped working,
 // every other journey would pass there at full speed and the job would prove nothing.
 test('each frame takes as long as E2E_FRAME_MS asks, and not much longer', async ({ page }) => {
@@ -1180,7 +1186,7 @@ test('each frame takes as long as E2E_FRAME_MS asks, and not much longer', async
 
   const averageMs = await averageFrameMs(page);
   // The skip above doesn't narrow the type. Infinity is never reached, and would fail the check.
-  expect(averageMs).toBeGreaterThanOrEqual(frameMs ?? Infinity);
+  expect(averageMs).toBeGreaterThanOrEqual((frameMs ?? Infinity) - CLOCK_MARGIN_MS);
   expect(averageMs, 'the runner is too slow for this check').toBeLessThanOrEqual(
     (frameMs ?? 0) * FRAME_SLACK,
   );

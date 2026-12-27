@@ -454,7 +454,10 @@ test('a hero stuck in a boulder twice in one life is warned about once, and agai
 // Forest hazards (spec, Enemies and Power-ups). Each journey puts the hero on level 1 with nothing
 // else alive, spawns one hazard beside it and reads the game's own log and state.
 
-/** Clears every enemy, stops the level's spawns and makes the hero hittable, with blue on or off. */
+/**
+ * Clears every enemy and enemy shot, stops the level's spawns and makes the hero hittable, with blue
+ * on or off. Also refills the hero's hit points and stops the hero.
+ */
 async function hazardSetUp(page: Page, blue: boolean) {
   await page.evaluate(
     ([isBlue, ground, fullHp]) => {

@@ -34,7 +34,13 @@ it. The user said yes to all five questions on 2026-12-27. One PR after the othe
 - [ ] PR 3, `fix/boss-runs-on-slow-frames`: three bosses stay on the screen
 - [ ] PR 4, `fix/short-key-taps`: a quick key tap always counts
 
-Until PR 2 is in, the nightly run on `main` can go red in `candy` and `forest`. It blocks nothing.
+Until PR 2 is in, the nightly run on `main` can go red in `candy` and `forest`. It blocks nothing. A
+green night proves nothing about the pit edges until PR #75 sets 100 ms, because at 66 ms the faults may not show.
+If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game
+isn't at fault.
+
+Review of PR #76: 18 findings, 15 fixed, 2 for PR #75 and 1 rejected
+(docs/reviews/2026-12-27-test-slow-frame-journeys-fixes.md).
 
 ## Open items
 

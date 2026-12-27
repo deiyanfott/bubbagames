@@ -8,6 +8,9 @@ Six journeys fail when a frame takes about 100 ms or more. In the container at `
 each: 18 of 18 pass on the game before #73, 6 of 18 when those journeys wait for Phaser's cool-down to end, and
 8 of 18 now. So the faults are older than ADR 0017. The slow start hid them.
 
+All `E2E_FRAME_MS` figures in this ADR were measured before PR 1, when the setting was added to the runner's own
+time. The two tables hold or state whole frames.
+
 ### How a frame runs
 
 1. Physics runs every 1/60 s step that fits: 6 or 7 at 100 to 117 ms.
@@ -20,6 +23,8 @@ next frame. An enemy that looks ahead can cover two frames of travel past the la
 `furthest centre past the edge = 2 x speed x frame time - look-ahead`
 
 ## The six journeys
+
+Line numbers are those of 7d984de.
 
 | Journey                | Verdict                  | Fails when                                       |
 | ---------------------- | ------------------------ | ------------------------------------------------ |
@@ -117,8 +122,8 @@ the most visible fault here. His speed, damage, warnings and margin stay the sam
 
 ## The nightly run
 
-`E2E_FRAME_MS` is added to the runner's own time. In the container 66 gives 79 ms a frame on average (longest 170)
-and 100 gives 112 (longest 197). On GitHub, 66 was perhaps 117 to 128 ms, worked out from two failures.
+Before PR 1, `E2E_FRAME_MS` was added to the runner's own time. In the container 66 gave 79 ms a frame on average
+(longest 170) and 100 gave 112 (longest 197). On GitHub, 66 was perhaps 117 to 128 ms, worked out from two failures.
 
 - **State the whole frame.** The hold in `throttleCpuFromEnv` waits until that many ms after the last frame's hold
   ended. The runner's own time then counts towards it.
@@ -129,6 +134,10 @@ and 100 gives 112 (longest 197). On GitHub, 66 was perhaps 117 to 128 ms, worked
 
 **PR #75 stays on hold** until PRs 1 and 2 are in. Until then the nightly run on `main` can go red in `candy` and
 `forest`. That is a true result, so don't add retries or skip the journeys.
+
+From PR 1 until PR #75 the nightly run holds whole frames of 66 ms, below the 70 and 75 ms where the two pit
+faults show. A green night then proves nothing about pit edges. A frame time journey that fails on its upper
+limit means a slow runner, not a game fault.
 
 ## Build steps
 
@@ -180,7 +189,8 @@ Each PR needs the user's yes, and `/review` and `/spec-sync` before the merge.
 **PR #75, `ci/nightly-reef`, after PR 2**
 
 9. **`game-dev`, `.github/workflows/slow-frames.yml`. `architect`, ADR 0011 and deployment.md.** Update it from
-   `main` and set 100, in the shell check too. Check: three green runs in a row on GitHub, each with its frame time
+   `main` and set 100, in the shell check too. Reword the comment at the top of the workflow to "made to last". Keep the
+   report, or print the frame times, on green runs too. Check: three green runs in a row on GitHub, each with its frame time
    and under 19 minutes.
 
 **Roll back:** each PR reverts on its own, with no save changes, except that PR 3 uses PR 2's file and goes first.
