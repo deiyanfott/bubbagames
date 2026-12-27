@@ -61,8 +61,7 @@ The rules of play hold down to 10 frames a second (100 ms a frame, all work incl
 still runs, but nothing is promised. Known exceptions:
 
 - The short grace for a jump just after a ledge is gone at that limit.
-- Until PRs 3 and 4 of ADR 0018 are in, three bosses can run off the screen for a moment, and a key that goes down and
-  up within one frame doesn't count.
+- Until PR 4 of ADR 0018 is in, a key that goes down and up within one frame doesn't count.
 
 ### Life bar drawing
 
@@ -86,9 +85,9 @@ Released means merged to `main`, which builds and deploys on every merge
 
 | Order | World           | Status   | Enemies                                                                                                            | Obstacles                                 | Boss                       |
 | ----- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | -------------------------- |
-| 1     | Desert          | Released | Scorpion, vulture, whirlwind, sandworm, imp                                                                        | Lava pits, lakes, cacti                   | The Lava Monster           |
-| 2     | Tundra          | Released | Bear, snowman, icicle, yeti, deckhand                                                                              | Freezing water, cracking ice, seals       | The Evil Pirate Queen      |
-| 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle, storm imp                                                              | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
+| 1     | Desert          | Released | Scorpion, vulture, whirlwind, sandworm, imp (levels 4, 5)                                                          | Lava pits, lakes, cacti                   | The Lava Monster           |
+| 2     | Tundra          | Released | Bear, snowman, icicle, yeti (levels 2 to 5), deckhand (levels 4, 5)                                                | Freezing water, cracking ice, seals       | The Evil Pirate Queen      |
+| 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle (levels 2 to 5), storm imp (levels 4, 5)                                | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
 | 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
 | 5     | Mossvine Wilds  | Released | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
 | 6     | Sugarplum Peaks | Released | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, peppermint canes            | The Gingerbread Nutcracker |
@@ -262,8 +261,9 @@ proposals the same day (blue, the Penguin's swim speed, hazard damage and the bo
 underwater approach is ADR 0009. The reef builds on the 7-segment life bar (Health, lives and
 checkpoints), which merged first.
 
-The Coral Reef comes after the Cloud Palace in `MAP_ORDER`. Beating the Storm King now leads to
-Coral Reef level 1, and beating the Driftlight Empress leads to Mossvine Wilds level 1.
+The Coral Reef comes after the Cloud Palace in `MAP_ORDER`. Beating the Storm King leads to
+Coral Reef level 1, and beating the Driftlight Empress leads to Mossvine Wilds level 1 (the old fixed order, see
+Worlds).
 Strong heroes: Penguin and Mermaid. Weak heroes: Ant and Fairy. Every hero stays at two strong
 and two weak worlds.
 

@@ -140,5 +140,6 @@ or the limits changed.
 
 - [x] The user approved this list.
 - [x] F1 to F4 done, with three green runs in a row and their times in ADR 0011.
-- [ ] `/spec-sync` done.
-- [ ] The last commit is green in `check`, in all five `e2e-shard` jobs and in `e2e`.
+- [x] `/spec-sync` done.
+- [x] The last commit is green in `check`, in all five `e2e-shard` jobs and in `e2e`. The last push changed
+      docs only, so the shards ran on the commit before it.

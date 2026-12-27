@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 709ccd9): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 23cd5ff): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -20,7 +20,7 @@ The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a 
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
 devices keep full speed after a load or a return to the game (ADR 0017, #73).
-**This phase:** very slow frames (ADR 0018), third PR on `ci/nightly-reef`.
+**This phase:** very slow frames (ADR 0018), fourth PR on `fix/boss-runs-on-slow-frames`.
 
 ## Very slow frames (ADR 0018)
 
@@ -31,8 +31,8 @@ it. The user said yes to all five questions on 2026-12-27. One PR after the othe
       #76 (bd0e57c) on 2026-12-27
 - [x] PR 2, `fix/edges-on-slow-frames`: reindeer, fire ants and crabs stop at pit edges. Merged as #77 (709ccd9) on
       2026-12-27
-- [ ] PR #75, `ci/nightly-reef`: the reef journeys in the nightly run, at 100 ms a frame.
-      Its first `Slow frames` run failed (52038625076), which started this phase
+- [x] PR #75, `ci/nightly-reef`: the reef journeys in the nightly run, at 100 ms a frame. Its first `Slow frames`
+      run failed (52038625076), which started this phase. Merged as #75 (23cd5ff) on 2026-12-27
 - [ ] PR 3, `fix/boss-runs-on-slow-frames`: three bosses stay on the screen
 - [ ] PR 4, `fix/short-key-taps`: a quick key tap always counts
 
@@ -57,11 +57,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 - [ ] With the next change to `bossList` or `explode`: correct the comment on `bossList`. King Karrot is spared
       because his shield stays up until his next update, not because of the order (PR #71 review, code #2).
-- [ ] Two journeys in `king.spec.ts` fail at `E2E_FRAME_MS=100`, 5 of 5 each, with and without the edge guard: the
-      mini boss shot that breaks on King Karrot, and CONTINUE with his entrance in full. From reading them, the
-      tests are at fault and not the game: the shot moves 40 px between two looks, and the 2 s entrance can end
-      before the test looks. Repair them before `king.spec.ts` joins the nightly run (found while testing PR 2 of
-      ADR 0018). The repair goes into PR 3, after two measurements (user, 2026-12-27).
 
 ### CI and build
 
@@ -182,6 +177,9 @@ repeat CI, `/review` and `/spec-sync`.
       `?diag=1` panel on the live site (ADR 0010, #18) to see whether the browser, Phaser or
       the touch controls lost the touch. Open question: does it happen with only two fingers
       down?
+- [ ] The riddle journey in `levels.spec.ts` failed once at `E2E_FRAME_MS=100`: the hero ended with 11 hp, not 12. The
+      Ant loses 1 hp to an enemy in the desert and the log shows no hazard, so an enemy probably hit him, which the
+      journey doesn't prevent. It passed 10 of 10 afterwards, with hits logged (found while testing PR 3 of ADR 0018).
 
 ## Finished phases
 
