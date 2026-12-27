@@ -55,6 +55,15 @@ in full however long the player stayed on the menu before it (`src/game/clock.ts
 A weak hero has one segment (2 hp) left after four hits, and the fifth ends the life. Half
 segments already show on the bar (a half-filled segment), so no number needs rounding.
 
+### Slow devices
+
+The rules of play hold down to 10 frames a second (100 ms a frame, all work included, ADR 0018). Below that the game
+still runs, but nothing is promised. Known exceptions:
+
+- The short grace for a jump just after a ledge is gone at that limit.
+- Until PRs 3 and 4 of ADR 0018 are in, three bosses can run off the screen for a moment, and a key that goes down and
+  up within one frame doesn't count.
+
 ### Life bar drawing
 
 The HUD draws `HP_MAX / HIT` segments (7), never a fixed count. Each segment is 28 by 13 pixels

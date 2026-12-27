@@ -57,6 +57,21 @@ A player sees a fault only when the enemy drops into the pit. The reindeer did o
 and 57 ms on hard. Fire ants and crabs never fell in. It helps the player rather than hurting, but it breaks the
 user's decision that reindeer stay out of the caramel (2026-12-21).
 
+**After PR 2,** measured the same way in the container:
+
+| Enemy, difficulty | 17 ms | 50 ms | 67 ms | 83 ms | 100 ms | 133 ms |
+| ----------------- | ----- | ----- | ----- | ----- | ------ | ------ |
+| Reindeer, easy    | -24   | -3    | -3    | -2    | -2     | -1     |
+| Reindeer, normal  | -20   | -1    | 0     | -3    | -1     | -1     |
+| Reindeer, hard    | -17   | 0     | 0     | -6    | -2     | -2     |
+| Fire ant, easy    | -19   | -13   | -12   | -5    | -5     | 0      |
+| Fire ant, normal  | -16   | -9    | -5    | -2    | -1     | 0      |
+| Fire ant, hard    | -16   | -8    | -1    | -1    | -2     | 0      |
+
+A 0 is a centre less than half a pixel before the edge. No centre passed an edge, crabs included, and nothing fell
+in. At normal speed the guard never acted, over about two minutes of enemies running at pits. It first acted at 50 ms
+for reindeer, 67 ms for fire ants and 133 ms for crabs.
+
 **Branch and gumball.** `hazardSetUp` ran 4.5 to 4.9 s into the level and never refills `hp`. The first spawn
 comes at 2.5 s, so its branch or gumball can hit the hero first. Of 12 runs 3 failed. Two of them had 12 `hp` and one
 `hurt` entry before the set-up. The third, a gumball run, still had 14, with a live gumball. That one probably hit

@@ -59,6 +59,7 @@ import {
   reindeerFloorAhead,
   reindeerHeading,
 } from './candy';
+import { stepLeavesFloor } from './step-guard';
 import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { log } from '../log';
 import type { GameScene } from '../scenes/GameScene';
@@ -322,6 +323,8 @@ export const isBlocker = (k: string) =>
   k === 'seal' || k === 'statue' || k === 'seaweed' || k === 'boulder' || k === 'candycane';
 /** Blockers that can't hurt: seaweed only stops the hero. */
 export const isHarmlessBlocker = (k: string) => k === 'seaweed';
+/** Walkers that turn back at a pit edge (spec, Enemies). The other walkers go in. */
+const turnsAtEdge = (k: string) => k === 'reindeer' || k === 'fireant' || k === 'crab';
 /** Reef enemies that swim with no gravity and are removed when far from the camera. */
 export const isSwimmer = (k: string) => k === 'shark' || k === 'boxjelly' || k === 'eel';
 /**
@@ -407,6 +410,20 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     // A gumball is only a hazard once it has dropped, not while its warning shows.
     if (this.kind === 'gumball') return this.state === 'drop';
     return this.def.contact > 0;
+  }
+
+  /**
+   * Stops an enemy that turns back at pits when its next physics step would take it over one. Its
+   * next update turns it round. The scene calls it after every step and after every update, because
+   * a slow frame runs several steps between two updates (ADR 0018). On a fast frame the enemy has
+   * turned long before, so this does nothing.
+   */
+  stopAtEdge() {
+    if (!this.active || !turnsAtEdge(this.kind)) return;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    // The body's own place, because the sprite only follows it at the end of the frame.
+    if (stepLeavesFloor(this.game2.def, b.position.x + b.halfWidth, b.velocity.x))
+      b.setVelocityX(0);
   }
 
   takeDamage(amount: number) {
