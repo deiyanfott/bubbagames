@@ -70,6 +70,7 @@ export interface KingBoss {
   y: number;
   setPosition: (x: number, y: number) => void;
   hp: number;
+  maxHp: number;
   phase: number;
   state: string;
   startRoots: () => void;

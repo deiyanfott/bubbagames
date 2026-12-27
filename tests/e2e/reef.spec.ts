@@ -344,6 +344,8 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
 /** The hero in the frame of a trench hit, with what the game logged. */
 interface TrenchHit {
   data: { kind: string; backX: number; backY: number };
+  /** The last respawn point logged before the hit. */
+  saved?: { x: number; y: number };
   hp: number;
   x: number;
   y: number;
@@ -375,11 +377,17 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
   await page.evaluate(() => {
     const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
     const keepHit = () => {
-      const e = window.__log.entries().find((x) => x.msg === 'hazard hit');
-      if (!e) return;
+      const entries = window.__log.entries();
+      const hitAt = entries.findIndex((x) => x.msg === 'hazard hit');
+      if (hitAt < 0) return;
       g.events.off('postupdate', keepHit);
+      const lastSave = entries
+        .slice(0, hitAt)
+        .filter((x) => x.msg === 'respawn point saved')
+        .at(-1);
       (window as unknown as { __trenchHit: TrenchHit }).__trenchHit = {
-        data: e.data as TrenchHit['data'],
+        data: entries[hitAt].data as TrenchHit['data'],
+        saved: lastSave?.data as TrenchHit['saved'],
         hp: g.hp,
         x: g.player.x,
         y: g.player.y,
@@ -397,6 +405,13 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
 
   expect(hit.data.kind).toBe('trench');
   expect(hit.hp).toBe(hpBefore - HAZARD_HITS * HIT);
+  // The point itself has to be right too, or the hero goes back to the wrong place unnoticed.
+  expect(hit.data.backX, 'the saved point is before the trench').toBeLessThan(pit.x);
+  if (!hit.saved) throw new Error('No respawn point was logged before the hit');
+  expect(Math.abs(hit.data.backX - hit.saved.x)).toBeLessThanOrEqual(2);
+  // The game logs a point at most every 2 s, so on slow frames the entry can be from the landing,
+  // a few px before the hero came to rest.
+  expect(Math.abs(hit.data.backY - hit.saved.y)).toBeLessThanOrEqual(8);
   expect(Math.abs(hit.x - hit.data.backX)).toBeLessThanOrEqual(2);
   // The hero is put 20 px above the saved point.
   expect(Math.abs(hit.y - (hit.data.backY - 20))).toBeLessThanOrEqual(8);

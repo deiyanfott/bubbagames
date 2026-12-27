@@ -1,7 +1,8 @@
 # 0017 Slow motion on slow devices
 
 Status: accepted (user, 2026-12-26), with the recommended answer to all three questions. Built on
-`fix/slow-motion`.
+`fix/slow-motion` and merged as #73. Step 7, the check on a real slow device, was not done, because the user
+has none (2026-12-27). It stays open in STATUS.
 
 ## Context
 

@@ -513,13 +513,28 @@ test('a blast that beats the mini boss spares King Karrot, and the next one hurt
   expect(second.after, 'a 3 hp blast does 75%').toBe(second.before - 2.25);
 });
 
-test('a gift Santa throws goes off on the mini boss it hits and beats him', async ({ page }) => {
+/** What one gift takes off a boss: 3 for the gift, times 1.6 for Santa's attack of 5. */
+const GIFT_DAMAGE = 4.8;
+
+/** One gift going off. */
+interface GiftBlast {
+  /** The gift touched the mini boss, and didn't just land beside him. */
+  hitMini: boolean;
+  /** The mini boss's health right after the blast. */
+  miniHp: number;
+}
+
+/**
+ * Opens the arena as Santa, with a mini boss standing where a thrown gift comes down, and records
+ * every blast.
+ */
+async function openGiftRange(page: Page) {
   // The Baboon King comes first, because he stands on the floor.
   await openArena(page, ['forest', 'coral', 'desert', 'candy', 'cloud', 'tundra'], 'santa');
   await waitIntro(page);
   await startPhase(page, 1);
-  // Set-up shortcuts: the mini boss stands still on 1 hp, where the gift comes down. King Karrot
-  // stands still far away, because his shield would break the gift.
+  // Set-up shortcuts: the mini boss stands still where the gift comes down. King Karrot stands
+  // still far away, because his shield would break the gift.
   await page.evaluate(
     ({ home, kingX, range }) => {
       const g = scene();
@@ -527,19 +542,17 @@ test('a gift Santa throws goes off on the mini boss it hits and beats him', asyn
       if (!king || !mini) throw new Error('A boss is missing');
       king.stunnedUntil = mini.stunnedUntil = g.time.now + 999_999;
       king.setPosition(kingX, king.y);
-      mini.hp = 1;
       mini.setPosition(home.x + range, home.y);
       g.player.setPosition(home.x, home.y);
       g.player.body.setVelocity(0, 0);
       g.facing = 1;
-      // A direct hit without a blast would beat him too, so each blast is recorded. A gift
-      // that lands beside him can beat him as well, so the record says if it touched him.
-      const blasts: { hitMini: boolean }[] = [];
+      const blasts: GiftBlast[] = [];
       (window as unknown as { __blasts: typeof blasts }).__blasts = blasts;
       const explode = g.explode.bind(g);
       g.explode = (gift) => {
-        blasts.push({ hitMini: gift.hitSet.has(mini) });
+        const hitMini = gift.hitSet.has(mini);
         explode(gift);
+        blasts.push({ hitMini, miniHp: mini.hp });
       };
     },
     { home: HOME, kingX: KING_START_X, range: GIFT_RANGE_PX },
@@ -548,16 +561,51 @@ test('a gift Santa throws goes off on the mini boss it hits and beats him', asyn
     timeout: GAME_WAIT_MS,
     polling: 'raf',
   });
+}
+
+/** The first gift that went off, once one has. */
+async function firstBlast(page: Page) {
+  const handle = await page.waitForFunction(
+    () => (window as unknown as { __blasts: GiftBlast[] }).__blasts.at(0) ?? null,
+    undefined,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+  const blast = await handle.jsonValue();
+  if (!blast) throw new Error('No gift went off');
+  return blast;
+}
+
+test('a gift Santa throws goes off on the mini boss it hits and beats him', async ({ page }) => {
+  await openGiftRange(page);
+  await page.evaluate(() => {
+    const { mini } = scene();
+    if (mini) mini.hp = 1;
+  });
   expect(await page.evaluate(() => scene().mini?.hp), 'he waits for the gift').toBe(1);
 
   await press(page, 'q');
 
   await waitForLog(page, 'king', 'mini defeated');
-  const blasts = await page.evaluate(
-    () => (window as unknown as { __blasts: { hitMini: boolean }[] }).__blasts,
-  );
-  expect(blasts.length, 'the gift went off').toBeGreaterThan(0);
-  expect(blasts[0].hitMini, 'the gift went off because it hit him').toBe(true);
+  // A direct hit without a blast would beat him too, and so would a gift that lands beside him.
+  expect((await firstBlast(page)).hitMini, 'the gift went off because it hit him').toBe(true);
+});
+
+test("one of Santa's gifts takes its damage off a mini boss on full health once", async ({
+  page,
+}) => {
+  await openGiftRange(page);
+  const health = await page.evaluate(() => {
+    const { mini } = scene();
+    if (!mini) throw new Error('No mini boss');
+    return { hp: mini.hp, maxHp: mini.maxHp };
+  });
+  expect(health.hp, 'set-up: he is on full health').toBe(health.maxHp);
+
+  await press(page, 'q');
+
+  const blast = await firstBlast(page);
+  expect(blast.hitMini, 'the gift went off because it hit him').toBe(true);
+  expect(health.maxHp - blast.miniHp).toBeCloseTo(GIFT_DAMAGE);
 });
 
 test('a mini boss shot breaks on King Karrot, shielded or not, and costs him nothing', async ({
