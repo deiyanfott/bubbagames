@@ -770,7 +770,7 @@ describe('ActionKeys with the touch controls', () => {
     },
   );
 
-  it('drops a tap when the controls let go of everything, as they do when an overlay opens', () => {
+  it('drops a tap when the controls let go of everything', () => {
     const ctl = new ActionKeys(fakeScene().scene, fresh());
     touch.set('attack', true);
     touch.set('attack', false);

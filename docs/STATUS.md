@@ -56,6 +56,9 @@ Review of PR #78 (PR 3): 11 findings, 6 fixed, 2 decided by the CI times (no cha
 Review of PR #79 (PR 4): 18 findings, 12 fixed, 1 for PR 5 and 5 rejected
 (docs/reviews/2026-12-27-fix-short-key-taps-fixes.md).
 
+Review of PR #81 (PR 5): 8 findings, 7 fixed and 1 rejected
+(docs/reviews/2026-12-27-fix-short-touch-taps-fixes.md).
+
 ## Open items
 
 Each item names the review or PR it came from. Finished work is under Finished phases. On hold until

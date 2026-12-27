@@ -892,7 +892,7 @@ async function readyHero(page: Page) {
 
 /**
  * Checks on the slowest frames that every tap which starts and ends within one frame does its action
- * once and is then over. Call `holdFrames` with `SLOWEST_FRAME_MS` before the page opens.
+ * and is then over. Call `holdFrames` with `SLOWEST_FRAME_MS` before the page opens.
  * @param done What each tap must do.
  * @param events The events that start and end the tap.
  * @param tap Sends one tap, as short as it can be.

@@ -58,7 +58,8 @@ segments already show on the bar (a half-filled segment), so no number needs rou
 ### Slow devices
 
 The rules of play hold down to 10 frames a second (100 ms a frame, all work included, ADR 0018). Below that the game
-still runs, but nothing is promised. One known exception at that limit: the short grace for a jump just after a ledge is gone.
+still runs, but nothing is promised. One known exception at that limit: the short grace for a jump just after a ledge
+is gone.
 
 On slow frames a running boss can pass the place where his run normally stops, but his centre stays at least one tile
 (48 px) from the wall.

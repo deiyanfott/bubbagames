@@ -761,4 +761,89 @@ describe('TouchControls', () => {
       expect(held()).toEqual(['right', 'attack']);
     });
   });
+
+  describe('touches that fit between two updates', () => {
+    const LEFT = { x: JOY_X - 60, y: JOY_Y };
+    const RIGHT = { x: JOY_X + 60, y: JOY_Y };
+    const TOP = { x: JOY_X, y: JOY_Y - 60 };
+    /** The joystick actions the next update acts on, as `ActionKeys.isDown` reads them. */
+    const counts = () =>
+      (['left', 'right', 'aim'] as const).filter((a) => touch.isDown(a) || touch.isUnread(a));
+
+    it.each([
+      ['left', LEFT],
+      ['right', RIGHT],
+      ['aim', TOP],
+    ] as const)('count a flick to %s for one update', (action, at) => {
+      landOnGame(at);
+      lift(1);
+
+      expect(counts()).toEqual([action]);
+      scene.events.emit('postupdate');
+      expect(counts()).toEqual([]);
+    });
+
+    it.each([
+      ['left to right', LEFT, RIGHT, 'right'],
+      ['right to left', RIGHT, LEFT, 'left'],
+      ['the top to right', TOP, RIGHT, 'right'],
+    ] as const)('count only the end of a slide from %s', (_way, from, to, action) => {
+      landOnGame(from);
+      slide(to, 1);
+
+      expect(counts()).toEqual([action]);
+    });
+
+    it('count only the end of a slide that then lifts', () => {
+      landOnGame(LEFT);
+      slide(RIGHT, 1);
+      lift(1);
+
+      expect(counts()).toEqual(['right']);
+    });
+
+    it('count only the thumb that takes the joystick from a palm in the bar', () => {
+      landInBar(BAR.joyLeft, 1);
+      landOnGame(RIGHT, 2);
+
+      expect(counts()).toEqual(['right']);
+    });
+
+    it('count only the second of two flicks while its finger is down', () => {
+      landOnGame(LEFT);
+      lift(1);
+      landOnGame(RIGHT);
+
+      expect(counts()).toEqual(['right']);
+    });
+
+    it.each([
+      [
+        'the game pauses',
+        () => {
+          controls.releaseAll('pause');
+        },
+      ],
+      [
+        'the game resumes',
+        () => {
+          controls.releaseAll('resume');
+        },
+      ],
+      [
+        'the scene shuts down',
+        () => {
+          scene.events.emit('shutdown');
+        },
+      ],
+    ])('drop a tap of ATTACK when %s', (_when, letGo) => {
+      landInBar(BAR.attack);
+      scene.input.emit('pointerupoutside', finger(BAR.attack.x, BAR.attack.y));
+      expect(touch.isUnread('attack')).toBe(true);
+
+      letGo();
+
+      expect(touch.isUnread('attack')).toBe(false);
+    });
+  });
 });
