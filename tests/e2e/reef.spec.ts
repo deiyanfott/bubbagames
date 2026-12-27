@@ -360,7 +360,8 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
   );
 
   // Stand on the floor just before the trench so a respawn point is saved there.
-  await placeHero(page, pit.x - 2 * T, GROUND_Y - 40);
+  const standX = pit.x - 2 * T;
+  await placeHero(page, standX, GROUND_Y - 40);
   await page.waitForFunction(
     (x) =>
       window.__log
@@ -372,7 +373,7 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
   const hpBefore = (await gameSnapshot(page)).hp;
   // The place is kept from the end of the frame with the hit. Read any later, the hero has already
   // sunk, by more on slow frames.
-  await page.evaluate(() => {
+  const standY = await page.evaluate(() => {
     const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
     const keepHit = () => {
       const e = window.__log.entries().find((x) => x.msg === 'hazard hit');
@@ -386,6 +387,7 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
       };
     };
     g.events.on('postupdate', keepHit);
+    return g.player.y;
   });
   await placeHero(page, pit.x + pit.w / 2, GROUND_Y + T);
   const handle = await page.waitForFunction(
@@ -397,6 +399,10 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
 
   expect(hit.data.kind).toBe('trench');
   expect(hit.hp).toBe(hpBefore - HAZARD_HITS * HIT);
+  // The saved point is where the hero stood. The game's own log can't show that, because a point
+  // that is saved wrong is logged wrong too.
+  expect(Math.abs(hit.data.backX - standX), 'the saved point, sideways').toBeLessThanOrEqual(2);
+  expect(Math.abs(hit.data.backY - standY), 'the saved point, in height').toBeLessThanOrEqual(8);
   expect(Math.abs(hit.x - hit.data.backX)).toBeLessThanOrEqual(2);
   // The hero is put 20 px above the saved point.
   expect(Math.abs(hit.y - (hit.data.backY - 20))).toBeLessThanOrEqual(8);

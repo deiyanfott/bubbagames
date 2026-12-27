@@ -1,7 +1,8 @@
 # 0017 Slow motion on slow devices
 
 Status: accepted (user, 2026-12-26), with the recommended answer to all three questions. Built on
-`fix/slow-motion`.
+`fix/slow-motion` and merged as #73. Step 7, the check on a real slow device, was not done, because the user
+has none (2026-12-27). It stays open in STATUS.
 
 ## Context
 
@@ -182,7 +183,8 @@ The repaired test passes 6 of 6 at normal speed and 6 of 6 at 66 ms, and fails w
 
 ## Questions for the user
 
-Answered on 2026-12-26: yes to all three.
+Answered on 2026-12-26: yes to all three. On 2026-12-27 it turned out that the user has no slow device, so
+step 7 was not done (see Status).
 
 1. May we remove the slow start with the one-line setting (option 2)? Recommendation: yes.
 2. When the game is visible but another app has the focus, leave it as it is until your device check

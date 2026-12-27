@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at a0b7838): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 346e844): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -18,25 +18,18 @@ checks bare hosts and harmful pushes (ADR 0004, amendment of 2026-12-25, #60), a
 it is broken (#61) or doesn't know the call (#62). pnpm is 12.31.0 (ADR 0005, amendment, #69).
 The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
-files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70).
-**This phase:** no more slow motion after a load or a return to the game, on `fix/slow-motion`.
+files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
+devices keep full speed after a load or a return to the game (ADR 0017, #73).
+**This phase:** two test gaps, on `test/gift-damage-and-safe-spot`.
 
-## Slow motion on slow devices (`fix/slow-motion`)
+## Two test gaps (`test/gift-damage-and-safe-spot`)
 
-The plan is ADR 0017. The user said yes to all three questions on 2026-12-26.
+Approved by the user on 2026-12-27. Only tests and docs change.
 
-- [x] Find the real cause and measure it in the container
-- [x] Baseline of the game without the fix. Normal speed: CI run 51966477794, 270 passed and 13 skipped. 66 ms
-      a frame, in the container: 271 passed and 12 skipped
-- [x] `fps: { panicMax: 0 }` in `src/main.ts`, and a journey that passes 10 of 10 with it. Without it physics
-      reaches 37 to 39% of the clock, and 15% at 66 ms a frame more
-- [x] All journeys with the fix, at normal speed (CI run 52025286255) and at 66 ms a frame. Only the trench hit in
-      `reef.spec.ts` failed, because it read the hero too late. The repaired test passes 12 of 12 (ADR 0017)
-- [x] The confirm delay after a load is about 450 ms at 66 ms a frame, down from about 2.2 s. ADR 0012, ADR 0014
-      and game-design.md are amended
-- [x] `/review`: 13 findings, 9 fixed, 1 for later (Open items, Tests) and 3 rejected
-      (docs/reviews/2026-12-27-fix-slow-motion-fixes.md)
-- [ ] The user checks it on a real slow phone or tablet, before the merge (ADR 0017, step 7)
+- [x] One of Santa's gifts takes exactly 4.8 hp off a mini boss on full health (PR #72 review, test #3)
+- [x] The trench journey also checks the saved point itself (PR #73 review, test #4)
+- [x] Both pass at normal speed and at 66 ms a frame, and fail on broken copies of the game
+- [x] `/review` (code and test): 7 findings, 5 fixed, 1 rejected and 1 that only asked for green CI (PR #74)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -46,11 +39,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Tests
 
-- [ ] The trench journey in `reef.spec.ts` compares the hero's place only with the point logged in the same
-      hit, so a wrong saved point goes unnoticed. Also check that `backX` is before the trench and matches the
-      last `respawn point saved` entry (PR #73 review, test #4).
-- [ ] The damage of Santa's gift: one gift costs a mini boss on full health 4.8 hp. The journey for the throw
-      uses a mini boss on 1 hp, so wrong damage goes unnoticed (PR #72 review, test #3).
 - [ ] With the next change to `bossList` or `explode`: correct the comment on `bossList`. King Karrot is spared
       because his shield stays up until his next update, not because of the order (PR #71 review, code #2).
 
@@ -79,6 +67,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### Needs a real device
 
+- [ ] Full speed after a return to the game, on a slow phone or tablet (ADR 0017, step 7, #73). The user has no
+      slow device and merged without this check (2026-12-27). Any device can show whether the notification shade
+      or Split View logs `window blur` while the game stays visible.
 - [ ] N10 touches beside the game, on the live site (#49, ADR 0016). On an iPad, upright and
       sideways, and on a phone held sideways:
   - Press ATTACK, SPECIAL and the menu button from the bar beside them, and steer from the bar. (A
@@ -173,10 +164,17 @@ repeat CI, `/review` and `/spec-sync`.
 
 ## Finished phases
 
+### Slow motion on slow devices (`fix/slow-motion`)
+
+Merged as #73 (346e844) on 2026-12-27. `fps: { panicMax: 0 }` in `src/main.ts` removes Phaser's cap on the
+frame delta after a load or a return to the game (ADR 0017). A journey guards it, and the trench journey no
+longer reads the hero too late. The review had 13 findings: 9 fixed, 1 for later (done in #74) and 3
+rejected (docs/reviews/2026-12-27-fix-slow-motion-fixes.md). Not checked on a real slow device (Open items).
+
 ### Santa's thrown gift (`test/santa-gift`)
 
 Merged as #72 (a0b7838) on 2026-12-26. A journey in which Santa's gift goes off on the mini boss it hits and
-beats him. Only tests changed. The review had 8 findings: 5 fixed, 1 for later (Open items, Tests) and 2
+beats him. Only tests changed. The review had 8 findings: 5 fixed, 1 for later (done in #74) and 2
 rejected (PR #72).
 
 ### King Karrot's blast and item timer (`test/king-blast-and-rainbow-timer`)
