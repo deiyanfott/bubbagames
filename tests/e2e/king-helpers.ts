@@ -20,7 +20,10 @@ export interface KingScene {
   invulnUntil: number;
   time: { now: number; delayedCall: (ms: number, fn: () => void) => unknown };
   powers: { rainbow: number };
-  events: { on: (event: string, fn: () => void) => unknown };
+  events: {
+    on: (event: string, fn: () => void) => unknown;
+    once: (event: string, fn: () => void) => unknown;
+  };
   player: {
     x: number;
     y: number;

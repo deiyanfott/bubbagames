@@ -344,8 +344,6 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
 /** The hero in the frame of a trench hit, with what the game logged. */
 interface TrenchHit {
   data: { kind: string; backX: number; backY: number };
-  /** The last respawn point logged before the hit. */
-  saved?: { x: number; y: number };
   hp: number;
   x: number;
   y: number;
@@ -362,7 +360,8 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
   );
 
   // Stand on the floor just before the trench so a respawn point is saved there.
-  await placeHero(page, pit.x - 2 * T, GROUND_Y - 40);
+  const standX = pit.x - 2 * T;
+  await placeHero(page, standX, GROUND_Y - 40);
   await page.waitForFunction(
     (x) =>
       window.__log
@@ -374,26 +373,21 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
   const hpBefore = (await gameSnapshot(page)).hp;
   // The place is kept from the end of the frame with the hit. Read any later, the hero has already
   // sunk, by more on slow frames.
-  await page.evaluate(() => {
+  const standY = await page.evaluate(() => {
     const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
     const keepHit = () => {
-      const entries = window.__log.entries();
-      const hitAt = entries.findIndex((x) => x.msg === 'hazard hit');
-      if (hitAt < 0) return;
+      const e = window.__log.entries().find((x) => x.msg === 'hazard hit');
+      if (!e) return;
       g.events.off('postupdate', keepHit);
-      const lastSave = entries
-        .slice(0, hitAt)
-        .filter((x) => x.msg === 'respawn point saved')
-        .at(-1);
       (window as unknown as { __trenchHit: TrenchHit }).__trenchHit = {
-        data: entries[hitAt].data as TrenchHit['data'],
-        saved: lastSave?.data as TrenchHit['saved'],
+        data: e.data as TrenchHit['data'],
         hp: g.hp,
         x: g.player.x,
         y: g.player.y,
       };
     };
     g.events.on('postupdate', keepHit);
+    return g.player.y;
   });
   await placeHero(page, pit.x + pit.w / 2, GROUND_Y + T);
   const handle = await page.waitForFunction(
@@ -405,13 +399,10 @@ test('a trench hit costs hazard damage and sends the hero back to the last safe 
 
   expect(hit.data.kind).toBe('trench');
   expect(hit.hp).toBe(hpBefore - HAZARD_HITS * HIT);
-  // The point itself has to be right too, or the hero goes back to the wrong place unnoticed.
-  expect(hit.data.backX, 'the saved point is before the trench').toBeLessThan(pit.x);
-  if (!hit.saved) throw new Error('No respawn point was logged before the hit');
-  expect(Math.abs(hit.data.backX - hit.saved.x)).toBeLessThanOrEqual(2);
-  // The game logs a point at most every 2 s, so on slow frames the entry can be from the landing,
-  // a few px before the hero came to rest.
-  expect(Math.abs(hit.data.backY - hit.saved.y)).toBeLessThanOrEqual(8);
+  // The saved point is where the hero stood. The game's own log can't show that, because a point
+  // that is saved wrong is logged wrong too.
+  expect(Math.abs(hit.data.backX - standX), 'the saved point, sideways').toBeLessThanOrEqual(2);
+  expect(Math.abs(hit.data.backY - standY), 'the saved point, in height').toBeLessThanOrEqual(8);
   expect(Math.abs(hit.x - hit.data.backX)).toBeLessThanOrEqual(2);
   // The hero is put 20 px above the saved point.
   expect(Math.abs(hit.y - (hit.data.backY - 20))).toBeLessThanOrEqual(8);

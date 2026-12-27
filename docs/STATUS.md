@@ -29,7 +29,7 @@ Approved by the user on 2026-12-27. Only tests and docs change.
 - [x] One of Santa's gifts takes exactly 4.8 hp off a mini boss on full health (PR #72 review, test #3)
 - [x] The trench journey also checks the saved point itself (PR #73 review, test #4)
 - [x] Both pass at normal speed and at 66 ms a frame, and fail on broken copies of the game
-- [ ] `/review`
+- [x] `/review` (code and test): 7 findings, 5 fixed, 1 rejected and 1 that only asked for green CI (PR #74)
 - [ ] Green CI on the last commit, and the merge
 
 ## Open items
@@ -168,13 +168,13 @@ repeat CI, `/review` and `/spec-sync`.
 
 Merged as #73 (346e844) on 2026-12-27. `fps: { panicMax: 0 }` in `src/main.ts` removes Phaser's cap on the
 frame delta after a load or a return to the game (ADR 0017). A journey guards it, and the trench journey no
-longer reads the hero too late. The review had 13 findings: 9 fixed, 1 for later (fixed in the next PR) and 3
+longer reads the hero too late. The review had 13 findings: 9 fixed, 1 for later (done in #74) and 3
 rejected (docs/reviews/2026-12-27-fix-slow-motion-fixes.md). Not checked on a real slow device (Open items).
 
 ### Santa's thrown gift (`test/santa-gift`)
 
 Merged as #72 (a0b7838) on 2026-12-26. A journey in which Santa's gift goes off on the mini boss it hits and
-beats him. Only tests changed. The review had 8 findings: 5 fixed, 1 for later (fixed after #73) and 2
+beats him. Only tests changed. The review had 8 findings: 5 fixed, 1 for later (done in #74) and 2
 rejected (PR #72).
 
 ### King Karrot's blast and item timer (`test/king-blast-and-rainbow-timer`)

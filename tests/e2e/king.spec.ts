@@ -520,7 +520,7 @@ const GIFT_DAMAGE = 4.8;
 interface GiftBlast {
   /** The gift touched the mini boss, and didn't just land beside him. */
   hitMini: boolean;
-  /** The mini boss's health right after the blast. */
+  /** The mini boss's health at the end of the frame with the blast. */
   miniHp: number;
 }
 
@@ -552,7 +552,10 @@ async function openGiftRange(page: Page) {
       g.explode = (gift) => {
         const hitMini = gift.hitSet.has(mini);
         explode(gift);
-        blasts.push({ hitMini, miniHp: mini.hp });
+        // Read at the end of the frame, so a second hit just after the blast counts too.
+        g.events.once('postupdate', () => {
+          blasts.push({ hitMini, miniHp: mini.hp });
+        });
       };
     },
     { home: HOME, kingX: KING_START_X, range: GIFT_RANGE_PX },
