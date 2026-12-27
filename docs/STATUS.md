@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 346e844): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 7d984de): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -20,17 +20,27 @@ The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a 
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
 devices keep full speed after a load or a return to the game (ADR 0017, #73).
-**This phase:** two test gaps, on `test/gift-damage-and-safe-spot`.
+**This phase:** very slow frames (ADR 0018), first PR on `test/slow-frame-journeys`.
 
-## Two test gaps (`test/gift-damage-and-safe-spot`)
+## Very slow frames (ADR 0018)
 
-Approved by the user on 2026-12-27. Only tests and docs change.
+On slow devices enemies run over pit edges, bosses leave the screen and a quick key tap can be lost. #73 uncovered
+it. The user said yes to all five questions on 2026-12-27. One PR after the other:
 
-- [x] One of Santa's gifts takes exactly 4.8 hp off a mini boss on full health (PR #72 review, test #3)
-- [x] The trench journey also checks the saved point itself (PR #73 review, test #4)
-- [x] Both pass at normal speed and at 66 ms a frame, and fail on broken copies of the game
-- [x] `/review` (code and test): 7 findings, 5 fixed, 1 rejected and 1 that only asked for green CI (PR #74)
-- [ ] Green CI on the last commit, and the merge
+- [ ] PR 1, `test/slow-frame-journeys`: repairs four journeys, and `E2E_FRAME_MS` states the whole frame
+- [ ] PR 2, `fix/edges-on-slow-frames`: reindeer, fire ants and crabs stop at pit edges
+- [ ] PR #75, `ci/nightly-reef`, on hold until PR 2 is in: the reef journeys in the nightly run, at 100 ms a frame.
+      Its first `Slow frames` run failed (52038625076), which started this phase
+- [ ] PR 3, `fix/boss-runs-on-slow-frames`: three bosses stay on the screen
+- [ ] PR 4, `fix/short-key-taps`: a quick key tap always counts
+
+Until PR 2 is in, the nightly run on `main` can go red in `candy` and `forest`. It blocks nothing. A
+green night proves nothing about the pit edges until PR #75 sets 100 ms, because at 66 ms the faults may not show.
+If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game
+isn't at fault.
+
+Review of PR #76: 18 findings, 15 fixed, 2 for PR #75 and 1 rejected
+(docs/reviews/2026-12-27-test-slow-frame-journeys-fixes.md).
 
 ## Open items
 
@@ -163,6 +173,12 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Two test gaps (`test/gift-damage-and-safe-spot`)
+
+Merged as #74 (7d984de) on 2026-12-27. One of Santa's gifts is checked to cost a mini boss exactly 4.8 hp, and
+the trench journey checks that the saved point is where the hero stood. Only tests and docs changed. The review
+had 7 findings: 5 fixed, 1 rejected and 1 that only asked for green CI (PR #74).
 
 ### Slow motion on slow devices (`fix/slow-motion`)
 

@@ -1121,7 +1121,9 @@ hand, but nothing ran it regularly.
   `main`, so without this a change to it couldn't be tried first.
 - **`candy` and `forest`, with their touch specs.** They have the most timed hazards and boss moves.
 - **`E2E_FRAME_MS=66`, not `E2E_CPU_THROTTLE`,** which barely changes the frame time. The 66 ms are
-  added to the runner's own frame time, so frames on CI are slower than 15 a second.
+  added to the runner's own frame time, so frames on CI are slower than 15 a second. (Changed on 2026-12-27: the
+  setting is now the whole frame, ADR 0018. The journey that measures the frame time now also fails when the
+  average is more than 10% over the setting.)
 - **No retries.** A journey that passes only sometimes on slow frames is what the job looks for.
 - **One journey measures the frame time** and fails below `E2E_FRAME_MS`. It is skipped in `CI`, where
   the variable is unset. The job's own command fails first when the variable is missing or below 66,
