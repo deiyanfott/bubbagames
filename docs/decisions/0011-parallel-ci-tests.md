@@ -1252,3 +1252,7 @@ Changed on 2026-12-27 (ADR 0018): the job also runs `reef.spec.ts` with its touc
 once the slow start was gone, and normal CI showed it only as a pass on a retry (ADR 0017). In the container the
 three worlds took 5.9 and 4.8 minutes at 100 ms, as two shards side by side. A test in `scripts/` fails when one of
 the spec files is renamed. The log has the frame time of each journey.
+
+On GitHub three runs in a row on 4fc9bff were green (run 52078593176, attempts 1 to 3): 59 passed and 8 skipped each
+time, in 10.7, 10.7 and 10.2 minutes. The longest of them times 1.44, the slowest runner seen, is about 15.4 minutes,
+so the limits of 22 and 30 minutes stay.

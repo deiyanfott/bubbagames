@@ -139,6 +139,6 @@ or the limits changed.
 ## Before the merge
 
 - [x] The user approved this list.
-- [ ] F1 to F4 done, with three green runs in a row and their times in ADR 0011.
+- [x] F1 to F4 done, with three green runs in a row and their times in ADR 0011.
 - [ ] `/spec-sync` done.
 - [ ] The last commit is green in `check`, in all five `e2e-shard` jobs and in `e2e`.
