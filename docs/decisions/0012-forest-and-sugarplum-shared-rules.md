@@ -218,7 +218,7 @@ step. No coverage threshold may go down.
 
 Rules carried over from the Mossvine Wilds build and review:
 
-- **Frame rate.** CI runs at about 15 fps and Arcade physics takes one 1/60 s step per drawn frame,
+- **Frame rate** (the reason given here is wrong, see the amendment of 2026-12-27). CI runs at about 15 fps and Arcade physics takes one 1/60 s step per drawn frame,
   so physics runs about 4x slow there while timers run in real time. Every move or enemy state
   whose end depends on movement (the Nutcracker's run and hop, the reindeer charge, the gumball's
   pop after its second bounce) counts physics steps, like `poundTimedOut`, never `scene.time` or
@@ -260,8 +260,7 @@ Deferred Mossvine items:
   time goes to this world's hazards first, and F6 has not run), the seaweed assert, and the
   Cloudflare 404 source (docs only, any PR).
 - The global physics step stays out. Counting physics steps for the moves that depend on movement
-  keeps this world correct on slow devices without changing how the other five play. That fix
-  needs its own ADR.
+  keeps this world correct on slow devices without changing how the other five play. That fix needs its own ADR (now ADR 0017).
 
 The user's decisions (open, 2026-12-20):
 

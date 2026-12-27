@@ -5,8 +5,8 @@ Status: accepted (user, 2026-12-26), with the recommended answer to all three qu
 
 ## Context
 
-STATUS and ADR 0012 say that Arcade physics takes one 1/60 s step per drawn frame while timers run in
-real time. That is wrong.
+Until this ADR, STATUS and ADR 0012 said that Arcade physics takes one 1/60 s step per drawn frame while
+timers run in real time. That was wrong.
 
 ### The cause
 
@@ -56,7 +56,9 @@ steps in one frame, because the hero and enemies decide only once per frame.
      200 ms is dropped from physics, as today after the cool-down. The draw of a world's art (31 ms on
      desktop at 4x throttle, ADR 0013) is caught up within 10 frames.
    - Burst: the average can't pass 200 ms, so at most about 12 steps a frame, and only at a steady 5 fps.
-     Slow devices already run this way once the cool-down ends.
+     Slow devices already run this way once the cool-down ends. More steps also make a frame longer, but the
+     200 ms rule stops that from growing without end. What a step costs on a real phone is not measured. The
+     device check (step 7) would show a problem.
    - 60 Hz and 120 Hz: no visible change. The cap hardly touches frames that short.
    - Pause, hidden tab and `GameClock`: unchanged. Phaser still resets its last frame time when the tab
      returns, so the time away never counts.
@@ -138,6 +140,8 @@ On the branch `fix/slow-motion`, with this ADR in the same PR.
    Check: `/spec-sync` finds no drift.
 7. **The user, on a real slow phone or tablet, before the merge.** Run `pnpm dev --host` and open the
    address it shows on the device, with `?map=desert&level=1&char=ant&diff=easy&diag=1`.
+   Use a trusted home network, not public or guest Wi-Fi, because everyone on it can open the dev build while
+   the server runs. Stop the server (Ctrl+C) after the check.
    - Go to the home screen and back, then at once time a walk between two landmarks. Wait 15 s and
      time the same walk. Check: both take the same time. On `main`, the first is slower on a slow device.
    - Open and close the notification shade, and on an iPad use Split View. Check: note whether the panel
@@ -153,7 +157,8 @@ In the container, except the runs at normal speed, which are CI runs.
   code as `main`). With it 270 passed, 13 skipped and 1 passed on a retry, the same trench hit at 8.23 px (CI
   run 52025286255). The slowest shard took 8m53s, against 11m34s in the run before.
 - **The new journey:** 10 of 10 pass with the fix. Without it, physics reached 0.39 and 0.37 of game time with
-  the 33 ms hold, and 0.15 with another 66 ms on top. The limit is 0.80.
+  the 33 ms hold, and 0.15 with another 66 ms on top. The limit is 0.80. With the fix it reached 0.95 to 0.96,
+  and 0.93 to 0.94 with another 66 ms (five runs each).
 - **Confirm delay,** CONTINUE straight after a page load at 66 ms a frame, three runs each: 448 to 457 ms
   with the fix, 2169 to 2180 ms without it (ADR 0014, amendment 12).
 
