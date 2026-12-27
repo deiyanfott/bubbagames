@@ -770,6 +770,15 @@ export async function frameTimesText(page: Page): Promise<string | undefined> {
   return `average ${averageMs} ms, longest ${Math.round(times.longestMs)} ms`;
 }
 
+/** The slowest frames the rules of play are promised for (ADR 0018). */
+export const SLOWEST_FRAME_MS = 100;
+
+/**
+ * How far below the setting the average may fall (ms). Each hold lasts the full time, but the
+ * average reads its own clock a moment later, so a late first reading makes it slightly short.
+ */
+export const CLOCK_MARGIN_MS = 0.5;
+
 /**
  * Makes every game frame last `frameMs`, the machine's own time included, from the next page load
  * on. A journey calls it before `openGame` to check a rule on slow frames in every run, whatever

@@ -20,7 +20,7 @@ The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a 
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
 devices keep full speed after a load or a return to the game (ADR 0017, #73).
-**This phase:** very slow frames (ADR 0018), fifth and last PR on `fix/short-key-taps`.
+**This phase:** very slow frames (ADR 0018), fifth PR on `fix/short-key-taps`.
 
 ## Very slow frames (ADR 0018)
 
@@ -36,6 +36,7 @@ it. The user said yes to all five questions on 2026-12-27. One PR after the othe
 - [x] PR 3, `fix/boss-runs-on-slow-frames`: three bosses stay on the screen. Also repairs two `king.spec.ts` journeys
       that failed at 100 ms (the tests were at fault). Merged as #78 (6c9c214) on 2026-12-27
 - [ ] PR 4, `fix/short-key-taps`: a quick key tap always counts
+- [ ] PR 5, `fix/short-touch-taps`: a quick tap of ATTACK counts on touch (PR #79 review, test #1)
 
 If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game
 isn't at fault.
@@ -51,6 +52,9 @@ Review of PR #75: 12 findings, 8 fixed, 1 for later and 3 rejected
 
 Review of PR #78 (PR 3): 11 findings, 6 fixed, 2 decided by the CI times (no change needed) and 3 rejected
 (docs/reviews/2026-12-27-fix-boss-runs-on-slow-frames-fixes.md).
+
+Review of PR #79 (PR 4): 18 findings, 12 fixed, 1 for PR 5 and 5 rejected
+(docs/reviews/2026-12-27-fix-short-key-taps-fixes.md).
 
 ## Open items
 

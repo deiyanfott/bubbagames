@@ -296,10 +296,15 @@ export class ActionKeys {
     const forget = () => {
       this.wentDown.clear();
     };
-    const { POST_UPDATE, SHUTDOWN } = Phaser.Scenes.Events;
+    const { PAUSE, POST_UPDATE, SHUTDOWN } = Phaser.Scenes.Events;
     scene.events.on(POST_UPDATE, forget);
+    // An overlay can open before the scene's update in the same frame, and that update still runs once.
+    scene.events.on(PAUSE, forget);
     // The scene keeps its events when it starts again, and this object is replaced then.
-    scene.events.once(SHUTDOWN, () => scene.events.off(POST_UPDATE, forget));
+    scene.events.once(SHUTDOWN, () => {
+      scene.events.off(POST_UPDATE, forget);
+      scene.events.off(PAUSE, forget);
+    });
   }
 
   /**

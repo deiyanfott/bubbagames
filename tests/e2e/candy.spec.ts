@@ -42,14 +42,10 @@ import {
   recordSpeech,
   spokenLines,
   waitForLine,
+  SLOWEST_FRAME_MS,
+  CLOCK_MARGIN_MS,
 } from './helpers';
 import { waitFinalSelect } from './king-helpers';
-
-/**
- * How far below the setting the average may fall (ms). Each hold lasts the full time, but the
- * average reads its own clock a moment later, so a late first reading makes it slightly short.
- */
-const CLOCK_MARGIN_MS = 0.5;
 
 /** How long a gumball's ground warning shows (spec: 600 ms), read in game time. */
 const GUMBALL_WARN_MS = 600;
@@ -419,9 +415,6 @@ test('a reindeer charging at a caramel pit turns back at its edge and stays out'
   expect(edges.some((e) => e.data?.outcome === 'fell')).toBe(false);
   expect(enteredPit).toBe(false);
 });
-
-/** The slowest frames the rules of play are promised for (ADR 0018). */
-const SLOWEST_FRAME_MS = 100;
 
 // Each start puts the edge at another point of a frame, because where the enemy last looked decides
 // how far a slow frame can carry it.
