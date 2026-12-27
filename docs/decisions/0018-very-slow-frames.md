@@ -9,7 +9,7 @@ each: 18 of 18 pass on the game before #73, 6 of 18 when those journeys wait for
 8 of 18 now. So the faults are older than ADR 0017. The slow start hid them.
 
 All `E2E_FRAME_MS` figures in this ADR were measured before PR 1, when the setting was added to the runner's own
-time. The two tables hold or state whole frames.
+time. The tables hold or state whole frames.
 
 ### How a frame runs
 
@@ -57,6 +57,21 @@ A player sees a fault only when the enemy drops into the pit. The reindeer did o
 and 57 ms on hard. Fire ants and crabs never fell in. It helps the player rather than hurting, but it breaks the
 user's decision that reindeer stay out of the caramel (2026-12-21).
 
+**After PR 2,** measured the same way in the container:
+
+| Enemy, difficulty | 17 ms | 50 ms | 67 ms | 83 ms | 100 ms | 133 ms |
+| ----------------- | ----- | ----- | ----- | ----- | ------ | ------ |
+| Reindeer, easy    | -24   | -3    | -3    | -2    | -2     | -1     |
+| Reindeer, normal  | -20   | -1    | 0     | -3    | -1     | -1     |
+| Reindeer, hard    | -17   | 0     | 0     | -6    | -2     | -2     |
+| Fire ant, easy    | -19   | -13   | -12   | -5    | -5     | 0      |
+| Fire ant, normal  | -16   | -9    | -5    | -2    | -1     | 0      |
+| Fire ant, hard    | -16   | -8    | -1    | -1    | -2     | 0      |
+
+A 0 is a centre less than half a pixel before the edge. No centre passed an edge, crabs included, and nothing fell
+in. At normal speed the guard never acted, over about two minutes of enemies running at pits. It first acted at 50 ms
+for reindeer, 67 ms for fire ants and 133 ms for crabs.
+
 **Branch and gumball.** `hazardSetUp` ran 4.5 to 4.9 s into the level and never refills `hp`. The first spawn
 comes at 2.5 s, so its branch or gumball can hit the hero first. Of 12 runs 3 failed. Two of them had 12 `hp` and one
 `hurt` entry before the set-up. The third, a gumball run, still had 14, with a live gumball. That one probably hit
@@ -101,7 +116,7 @@ What took his last points was not recorded. Without the wait, 5 of 5 passed.
    - 60 Hz and 120 Hz: no change. A reindeer on hard gets no nearer than 18 px to the edge and moves 9 px a step.
      The fastest boss got to 68 px from the wall and moves at most 19.5 px a step.
    - Slow devices: exact at any frame time. At worst an enemy stands still for a frame before it turns.
-   - Cost: a few comparisons a step for at most 11 enemies and 2 bosses. It must not allocate.
+   - Cost: a few comparisons a step for at most 11 spawned enemies, the level's placed ones and 2 bosses. It must not allocate.
    - Existing tests: the headings and their unit tests stay as they are.
 4. **Cap the steps in a frame.** Four steps would leave movement at 67% speed at 100 ms while warnings and
    power-ups run in real time. That is the slow motion ADR 0017 removed. Slowing the clock as well is fair, but
