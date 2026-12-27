@@ -3,6 +3,7 @@ import { DIFFICULTIES, W } from '../constants';
 import { FRAME_MS, FakeFight } from '../test-support/fake-boss-host';
 import { KING_HP, MINI_HP, type PastBoss } from './king';
 import { BOSS_SPEECH, LINE_GAP_MS, LINE_MS } from './speech';
+import { runsToWall } from './step-guard';
 
 // Phaser needs a browser. The boss tests run the real class against a stand-in.
 vi.mock('phaser', async () => ({
@@ -217,6 +218,12 @@ describe('Nutcracker run and crack helpers', () => {
     expect(crackCount(true)).toBe(5);
   });
 
+  it('names the dash, the run and the charge, and no other move, as runs to a wall', () => {
+    const moves = new Set(Object.values(BOSS_QUEUES).flat());
+
+    expect([...moves].filter(runsToWall).sort()).toEqual(['charge', 'dash', 'run']);
+  });
+
   it('stops at x 110 running left and at 850 running right', () => {
     expect(runReachedWall(111, -1)).toBe(false);
     expect(runReachedWall(109, -1)).toBe(true);
@@ -409,6 +416,65 @@ describe('a defeat mid-run', () => {
     const endRun = vi.fn();
     runningBoss(1, endRun).takeDamage(5);
     expect(endRun).not.toHaveBeenCalled();
+  });
+});
+
+describe('stopAtWall', () => {
+  /** Moves exactly 10 px in one physics step (1/60 s). */
+  const TEN_PX_A_STEP = 600;
+  /** The Evil Pirate Queen, whose body's centre is left of the place where she is drawn. */
+  const FULL_SIZE = { offsetX: 28, halfWidth: 40, displayOriginX: 72 };
+  const MINI = { offsetX: 14, halfWidth: 20, displayOriginX: 36 };
+
+  /** A queen at `bodyLeft`. Returns the speed she has after the guard looked at her. */
+  function speedAfterGuard(
+    size: typeof FULL_SIZE,
+    bodyLeft: number,
+    speed: number,
+    over: Record<string, unknown> = {},
+  ) {
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    const velocity = { x: speed };
+    Object.assign(boss, {
+      active: true,
+      state: 'dash',
+      displayOriginX: size.displayOriginX,
+      body: {
+        position: { x: bodyLeft },
+        offset: { x: size.offsetX },
+        halfWidth: size.halfWidth,
+        velocity,
+        setVelocityX: (x: number) => {
+          velocity.x = x;
+        },
+      },
+      ...over,
+    });
+    boss.stopAtWall();
+    return velocity.x;
+  }
+
+  // Judged from the body's centre, each of these four would go the other way.
+  it.each([
+    ['full size', 'drawn at 904', FULL_SIZE, 860],
+    ['mini', 'drawn at 903', MINI, 881],
+  ])('stops a %s queen, %s, before she is drawn past 912', (_size, _at, size, bodyLeft) => {
+    expect(speedAfterGuard(size, bodyLeft, TEN_PX_A_STEP)).toBe(0);
+  });
+
+  it.each([
+    ['full size', 'drawn at 60', FULL_SIZE, 16],
+    ['mini', 'drawn at 59', MINI, 37],
+  ])('lets a %s queen, %s, run on to the left', (_size, _at, size, bodyLeft) => {
+    expect(speedAfterGuard(size, bodyLeft, -TEN_PX_A_STEP)).toBe(-TEN_PX_A_STEP);
+  });
+
+  it('leaves a move that is not a run alone', () => {
+    expect(speedAfterGuard(FULL_SIZE, 860, TEN_PX_A_STEP, { state: 'shoot' })).toBe(TEN_PX_A_STEP);
+  });
+
+  it('leaves a boss who is no longer active alone', () => {
+    expect(speedAfterGuard(FULL_SIZE, 860, TEN_PX_A_STEP, { active: false })).toBe(TEN_PX_A_STEP);
   });
 });
 

@@ -24,6 +24,7 @@ export interface KingScene {
     on: (event: string, fn: () => void) => unknown;
     once: (event: string, fn: () => void) => unknown;
   };
+  physics: { world: { on: (event: string, fn: () => void) => unknown } };
   player: {
     x: number;
     y: number;
@@ -45,7 +46,7 @@ export interface KingScene {
     vx: number,
     vy: number,
     gravity: boolean,
-  ) => { x: number; active: boolean };
+  ) => { x: number; active: boolean; body: Sides };
   playerShot: (
     key: string,
     vx: number,
@@ -61,6 +62,12 @@ export interface KingScene {
   placeRainbow: () => void;
 }
 
+/** The left and right edges of a physics body, which move with every physics step. */
+export interface Sides {
+  left: number;
+  right: number;
+}
+
 /** One of the hero's shots. */
 export interface KingShot {
   /** Everything the shot has touched so far. */
@@ -69,6 +76,7 @@ export interface KingShot {
 }
 
 export interface KingBoss {
+  active: boolean;
   x: number;
   y: number;
   setPosition: (x: number, y: number) => void;
@@ -76,6 +84,7 @@ export interface KingBoss {
   maxHp: number;
   phase: number;
   state: string;
+  queue: string[];
   startRoots: () => void;
   invulnerable: boolean;
   stunnedUntil: number;

@@ -3,10 +3,11 @@
 // read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
 // Victory is in world-art.spec.ts.
 import type { Page } from '@playwright/test';
-import { CHARACTERS, GROUND_Y, W } from '../../src/constants';
+import { CHARACTERS, GROUND_Y, MAP_ORDER, T, W } from '../../src/constants';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
+  averageFrameMs,
   bgKeys,
   blockStorage,
   clearStorage,
@@ -14,6 +15,7 @@ import {
   expectArt,
   GAME_WAIT_MS,
   gameSnapshot,
+  holdFrames,
   mapSelectView,
   openGame,
   press,
@@ -630,9 +632,11 @@ test('a mini boss shot breaks on King Karrot, shielded or not, and costs him not
       // write to the second call's.
       const seen = { maxX: shot.x, gone: false };
       (window as unknown as { __shot: typeof seen }).__shot = seen;
-      g.events.on('update', () => {
+      // Read after every physics step, because on a slow frame the shot flies up to him and breaks
+      // between two drawn places.
+      g.physics.world.on('worldstep', () => {
         if (seen.gone) return;
-        if (shot.active) seen.maxX = Math.max(seen.maxX, shot.x);
+        if (shot.active) seen.maxX = Math.max(seen.maxX, (shot.body.left + shot.body.right) / 2);
         else seen.gone = true;
       });
       return { king: king.x, hp: king.hp, invulnerable: king.invulnerable };
@@ -662,6 +666,106 @@ test('a mini boss shot breaks on King Karrot, shielded or not, and costs him not
   expect(await page.evaluate(() => scene().boss?.invulnerable)).toBe(true);
   await fireAtKing();
 });
+
+/** The slowest frames the rules of play are promised for (ADR 0018). */
+const SLOWEST_FRAME_MS = 100;
+/** Allows for the clock's rounding, as in the frame time journey in candy.spec.ts. */
+const CLOCK_MARGIN_MS = 0.5;
+/** A run starts to stop this far from the wall, so a run that got here did cross the arena. */
+const RUN_MARGIN_PX = 110;
+
+/**
+ * Has King Karrot or the mini boss do `move` three times in a row, and returns the furthest left
+ * and right the boss was drawn. Each run starts at another point of a frame, because where the
+ * boss last looked decides how far a slow frame can carry it.
+ */
+async function reachOfThreeRuns(page: Page, who: 'boss' | 'mini', move: string) {
+  const RUNS = 3;
+  const from = (await logged(page, 'move')).length;
+  await page.evaluate(
+    ([w, m, n]) => {
+      const runner = scene()[w];
+      if (!runner) throw new Error(`No ${w}`);
+      runner.queue = Array.from({ length: n }, () => m);
+      const reach = { left: Infinity, right: -Infinity };
+      (window as unknown as { __reach: typeof reach }).__reach = reach;
+      // The sprite has its place for the frame by now. A run goes one way within a frame, so this is
+      // its furthest point. The move is not checked, because a run can end in its furthest frame.
+      scene().events.on('postupdate', () => {
+        reach.left = Math.min(reach.left, runner.x);
+        reach.right = Math.max(reach.right, runner.x);
+      });
+    },
+    [who, move, RUNS] as const,
+  );
+  // The move after the last run is logged once that run is over.
+  await page.waitForFunction(
+    ([skip, m, n, isMini]) => {
+      const moves = window.__log
+        .entries()
+        .filter((e) => e.msg === 'move')
+        .slice(skip)
+        .filter((e) => e.data?.mini === isMini)
+        .map((e) => e.data?.move);
+      return moves.filter((k) => k === m).length >= n && moves.at(-1) !== m;
+    },
+    [from, move, RUNS, who === 'mini'] as const,
+    { timeout: SCENE_WAIT_MS, polling: 'raf' },
+  );
+  return page.evaluate(
+    () => (window as unknown as { __reach: { left: number; right: number } }).__reach,
+  );
+}
+
+/** Checks that the runs crossed the arena and stayed off both walls. */
+function expectBetweenWalls(reach: { left: number; right: number }) {
+  expect(reach.left, 'he ran to the left wall').toBeLessThan(RUN_MARGIN_PX);
+  expect(reach.right, 'he ran to the right wall').toBeGreaterThan(W - RUN_MARGIN_PX);
+  expect(reach.left).toBeGreaterThanOrEqual(T);
+  expect(reach.right).toBeLessThanOrEqual(W - T);
+}
+
+test('on the slowest frames King Karrot stays on the screen when he charges below half health', async ({
+  page,
+}) => {
+  await holdFrames(page, SLOWEST_FRAME_MS);
+  await openArena(page);
+  await waitIntro(page);
+  // Without this, a hold that stopped working would let the journey pass at full speed.
+  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
+  // Below half health he is at his fastest.
+  await page.evaluate(() => {
+    const king = scene().boss;
+    if (king) king.hp = king.maxHp * 0.4;
+  });
+
+  const reach = await reachOfThreeRuns(page, 'boss', 'charge');
+
+  expectBetweenWalls(reach);
+});
+
+for (const [name, world, move] of [
+  ['Evil Pirate Queen', 'tundra', 'dash'],
+  ['Gingerbread Nutcracker', 'candy', 'run'],
+] as const)
+  test(`on the slowest frames a mini ${name} stays on the screen in the ${move}`, async ({
+    page,
+  }) => {
+    await holdFrames(page, SLOWEST_FRAME_MS);
+    // Mini bosses come in the order the worlds were cleared in.
+    await openArena(page, [world, ...MAP_ORDER.filter((m) => m !== world)]);
+    await waitIntro(page);
+    expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
+    await startPhase(page, 1);
+    await page.waitForFunction(() => scene().mini?.active, undefined, {
+      timeout: GAME_WAIT_MS,
+      polling: 'raf',
+    });
+
+    const reach = await reachOfThreeRuns(page, 'mini', move);
+
+    expectBetweenWalls(reach);
+  });
 
 /** Takes the hero's last life and beats the boss in the same frame. */
 async function beatBossWhileDying(page: Page) {
@@ -734,7 +838,7 @@ test('CONTINUE opens hero select, ESC writes nothing, and his entrance then play
   await waitForScene(page, 'Game');
 
   expect(await page.evaluate(() => [scene().map, scene().level])).toEqual(['king', 6]);
-  expect(await page.evaluate(() => scene().boss?.state), 'still rising').toBe('intro');
+  // His entrance is checked by its length in the log. A live look comes too late on a slow page.
   await page.waitForFunction(
     (n) => window.__log.entries().filter((e) => e.msg === 'move').length > n,
     seen,

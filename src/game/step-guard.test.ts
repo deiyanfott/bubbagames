@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY_TEX, type LevelDef } from './level';
-import { stepLeavesFloor, turnsAtEdge } from './step-guard';
+import { stepLeavesFloor, stepReachesWall, turnsAtEdge } from './step-guard';
 
 /**
  * Floor from 0 to 500, a pit from 500 to 600, and floor from 600 to 1000. The cast is safe because
@@ -55,5 +55,27 @@ describe('stepLeavesFloor', () => {
   it('does not hold an enemy that is already over the pit', () => {
     expect(stepLeavesFloor(def, 550, TEN_PX_A_STEP)).toBe(false);
     expect(stepLeavesFloor(def, 550, -TEN_PX_A_STEP)).toBe(false);
+  });
+});
+
+describe('stepReachesWall', () => {
+  it('stops a run to the left whose next step ends nearer than 48 px to the wall', () => {
+    expect(stepReachesWall(57, -TEN_PX_A_STEP)).toBe(true);
+    expect(stepReachesWall(59, -TEN_PX_A_STEP)).toBe(false);
+  });
+
+  it('stops a run to the right whose next step ends nearer than 48 px to the wall', () => {
+    expect(stepReachesWall(903, TEN_PX_A_STEP)).toBe(true);
+    expect(stepReachesWall(901, TEN_PX_A_STEP)).toBe(false);
+  });
+
+  it('lets a boss who is too near a wall move away from it', () => {
+    expect(stepReachesWall(20, TEN_PX_A_STEP)).toBe(false);
+    expect(stepReachesWall(940, -TEN_PX_A_STEP)).toBe(false);
+  });
+
+  it('leaves a boss who stands still alone, even too near a wall', () => {
+    expect(stepReachesWall(20, 0)).toBe(false);
+    expect(stepReachesWall(940, 0)).toBe(false);
   });
 });

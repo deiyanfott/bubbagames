@@ -24,6 +24,9 @@ warning there. No check tries a real deploy, so look at the Cloudflare build aft
 `wrangler`. When a new version needs a newer Node, raise `engines` in `package.json` and the version in the
 README too.
 
+`"send_metrics": false` in `wrangler.jsonc` stops wrangler from sending usage data to Cloudflare. That data is about the
+computer that runs wrangler, never about players.
+
 Every merge to `main` builds and deploys. Roll back from the Worker's Deployments tab.
 
 ## Security headers
