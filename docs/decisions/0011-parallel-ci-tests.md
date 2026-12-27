@@ -1120,6 +1120,7 @@ hand, but nothing ran it regularly.
 - **Also on a PR that changes the workflow file.** GitHub starts a workflow by hand only once it is on
   `main`, so without this a change to it couldn't be tried first.
 - **`candy` and `forest`, with their touch specs.** They have the most timed hazards and boss moves.
+  `reef` joined them on 2026-12-27 (note at the end).
 - **`E2E_FRAME_MS=66`, not `E2E_CPU_THROTTLE`,** which barely changes the frame time. The 66 ms are
   added to the runner's own frame time, so frames on CI are slower than 15 a second.
 - **No retries.** A journey that passes only sometimes on slow frames is what the job looks for.
@@ -1241,3 +1242,13 @@ new and changed journeys took 1.58 times as long as in the container, corrected 
 so the guess was a little high and the weights stay. The five jobs took 8.0, 8.1, 9.5, 9.9 and 8.8 minutes.
 The last column comes from the model above, with the 30 runner speeds of the six runs, and has the same
 limits. With 8.6 minutes a shard as the limit, as above, about 2.5 minutes of new tests still fit.
+
+### Note 2026-12-27: the reef journeys on slow frames
+
+The nightly run now also runs `reef`, with its touch spec (user, 2026-12-27). Its trench journey was wrong on slow
+frames, and no regular run showed it (ADR 0017).
+
+A trial in the container at 66 ms a frame, on 7d984de, ran 66 tests: 58 passed, 8 skipped (the touch journeys on
+an upright phone) and none failed. The candy and forest journeys took 5.6 minutes there and the reef ones 3.3, so
+the run gets about 58% longer. On GitHub the 44 candy and forest tests took 9.1 minutes (run 51998869480), so
+about 14.5 minutes are expected, against the limit of 22.

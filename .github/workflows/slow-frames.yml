@@ -1,9 +1,9 @@
 name: Slow frames
 
-# Runs the candy and forest journeys with every game frame held up for 66 ms (at most about 15 frames
-# a second), to find journeys and rules of play that only work at a fast frame rate. It is not a
+# Runs the candy, forest and reef journeys with every game frame held up for 66 ms (at most about 15
+# frames a second), to find journeys and rules of play that only work at a fast frame rate. It is not a
 # required check, so it never blocks a merge. See docs/decisions/0011-parallel-ci-tests.md, fourth
-# amendment.
+# amendment and the note on the reef journeys.
 on:
   schedule:
     - cron: '43 15 * * *' # 15:43 UTC, the middle of the night in Victoria
@@ -36,9 +36,9 @@ jobs:
       # No --with-deps, for the reason given in ci.yml.
       - run: pnpm exec playwright install chromium
         timeout-minutes: 5
-      # The names also match touch-candy and touch-forest. No retries, because a journey that passes
-      # only sometimes on slow frames is what this job looks for. The global timeout is shorter than
-      # the job's, so Playwright still writes its report when the run is too slow.
+      # The names also match touch-candy, touch-forest and touch-reef. No retries, because a journey
+      # that passes only sometimes on slow frames is what this job looks for. The global timeout is
+      # shorter than the job's, so Playwright still writes its report when the run is too slow.
       - run: |
           # Without this, a lost or misspelt E2E_FRAME_MS gives a green run at full speed, because the
           # journey that measures the frame time skips itself when the variable is unset.
@@ -46,8 +46,8 @@ jobs:
             echo '::error::E2E_FRAME_MS must be 66 or more, or this job proves nothing.'
             exit 1
           fi
-          pnpm test:e2e candy.spec.ts forest.spec.ts --retries=0 --reporter=list,html \
-            --global-timeout=1320000
+          pnpm test:e2e candy.spec.ts forest.spec.ts reef.spec.ts --retries=0 \
+            --reporter=list,html --global-timeout=1320000
         env:
           # Not E2E_CPU_THROTTLE, which barely changes the frame time (tests/e2e/helpers.ts).
           E2E_FRAME_MS: '66'
