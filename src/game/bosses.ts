@@ -874,9 +874,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
 
   /**
    * Stops a running boss whose next physics step would take his centre too near a wall. The scene
-   * calls it after every physics step and after each update, because on a slow frame he runs many
-   * steps before he looks at the wall again (ADR 0018). His next look ends the run. On a fast frame
-   * he has stopped long before, so this does nothing.
+   * calls it after every physics step, because a slow frame runs several before he looks at the
+   * wall again. It also calls it after every update, because an update judges from the place before
+   * the frame's steps and can send him at the wall again. His run ends at most one update later
+   * (ADR 0018). When a frame holds one step he has stopped long before.
    */
   stopAtWall() {
     if (!this.active || !runsToWall(this.state)) return;

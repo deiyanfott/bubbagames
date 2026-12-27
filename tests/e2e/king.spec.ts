@@ -676,7 +676,7 @@ const RUN_MARGIN_PX = 110;
 
 /**
  * Has King Karrot or the mini boss do `move` three times in a row, and returns the furthest left
- * and right the runs took the boss. Each run starts at another point of a frame, because where the
+ * and right the boss was drawn. Each run starts at another point of a frame, because where the
  * boss last looked decides how far a slow frame can carry it.
  */
 async function reachOfThreeRuns(page: Page, who: 'boss' | 'mini', move: string) {
@@ -689,15 +689,11 @@ async function reachOfThreeRuns(page: Page, who: 'boss' | 'mini', move: string) 
       runner.queue = Array.from({ length: n }, () => m);
       const reach = { left: Infinity, right: -Infinity };
       (window as unknown as { __reach: typeof reach }).__reach = reach;
-      // From the body's left edge to where the boss is drawn. The Queen's body isn't centred on her.
-      const drawnFromLeft = runner.displayOriginX - runner.body.offset.x;
-      // After every physics step, because a slow frame has several and draws only the last. The
-      // sprite itself follows the body only at the end of a frame.
-      scene().physics.world.on('worldstep', () => {
-        if (runner.state !== m) return;
-        const drawnX = runner.body.left + drawnFromLeft;
-        reach.left = Math.min(reach.left, drawnX);
-        reach.right = Math.max(reach.right, drawnX);
+      // The sprite has its place for the frame by now. A run goes one way within a frame, so this is
+      // its furthest point. The move is not checked, because a run can end in its furthest frame.
+      scene().events.on('postupdate', () => {
+        reach.left = Math.min(reach.left, runner.x);
+        reach.right = Math.max(reach.right, runner.x);
       });
     },
     [who, move, RUNS] as const,

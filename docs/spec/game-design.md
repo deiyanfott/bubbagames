@@ -63,6 +63,9 @@ still runs, but nothing is promised. Known exceptions:
 - The short grace for a jump just after a ledge is gone at that limit.
 - Until PR 4 of ADR 0018 is in, a key that goes down and up within one frame doesn't count.
 
+On slow frames a running boss can pass the place where his run normally stops, but his centre stays at least one tile
+(48 px) from the wall.
+
 ### Life bar drawing
 
 The HUD draws `HP_MAX / HIT` segments (7), never a fixed count. Each segment is 28 by 13 pixels

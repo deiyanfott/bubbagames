@@ -33,7 +33,8 @@ it. The user said yes to all five questions on 2026-12-27. One PR after the othe
       2026-12-27
 - [x] PR #75, `ci/nightly-reef`: the reef journeys in the nightly run, at 100 ms a frame. Its first `Slow frames`
       run failed (52038625076), which started this phase. Merged as #75 (23cd5ff) on 2026-12-27
-- [ ] PR 3, `fix/boss-runs-on-slow-frames`: three bosses stay on the screen
+- [ ] PR 3, `fix/boss-runs-on-slow-frames`: three bosses stay on the screen. Also repairs two `king.spec.ts` journeys
+      that failed at 100 ms (the tests were at fault)
 - [ ] PR 4, `fix/short-key-taps`: a quick key tap always counts
 
 If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game
@@ -47,6 +48,9 @@ Review of PR #77 (PR 2): 8 findings, 7 fixed and 1 rejected
 
 Review of PR #75: 12 findings, 8 fixed, 1 for later and 3 rejected
 (docs/reviews/2026-12-27-ci-nightly-reef-fixes.md).
+
+Review of PR #78 (PR 3): 11 findings, 6 fixed, 2 decided by the CI times (no change needed) and 3 rejected
+(docs/reviews/2026-12-27-fix-boss-runs-on-slow-frames-fixes.md).
 
 ## Open items
 

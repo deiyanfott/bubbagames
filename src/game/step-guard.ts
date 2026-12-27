@@ -25,8 +25,8 @@ export const runsToWall = (move: string) => move === 'dash' || move === 'run' ||
 
 /**
  * True when one more physics step at `velocityX` (px/s) takes a boss's centre at `centreX` nearer
- * than one tile to the wall it moves towards. That is where King Karrot and the Nutcracker are put
- * back in each update. A boss who is too near a wall already may still move away from it.
+ * than one tile to the wall it moves towards. That is where these bosses are put back in
+ * each update. A boss who is too near a wall already may still move away from it.
  */
 export function stepReachesWall(centreX: number, velocityX: number): boolean {
   const nextX = afterStep(centreX, velocityX);

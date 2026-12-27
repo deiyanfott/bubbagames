@@ -419,6 +419,65 @@ describe('a defeat mid-run', () => {
   });
 });
 
+describe('stopAtWall', () => {
+  /** Moves exactly 10 px in one physics step (1/60 s). */
+  const TEN_PX_A_STEP = 600;
+  /** The Evil Pirate Queen, whose body's centre is left of the place where she is drawn. */
+  const FULL_SIZE = { offsetX: 28, halfWidth: 40, displayOriginX: 72 };
+  const MINI = { offsetX: 14, halfWidth: 20, displayOriginX: 36 };
+
+  /** A queen at `bodyLeft`. Returns the speed she has after the guard looked at her. */
+  function speedAfterGuard(
+    size: typeof FULL_SIZE,
+    bodyLeft: number,
+    speed: number,
+    over: Record<string, unknown> = {},
+  ) {
+    const boss = Object.create(Boss.prototype) as InstanceType<typeof Boss>;
+    const velocity = { x: speed };
+    Object.assign(boss, {
+      active: true,
+      state: 'dash',
+      displayOriginX: size.displayOriginX,
+      body: {
+        position: { x: bodyLeft },
+        offset: { x: size.offsetX },
+        halfWidth: size.halfWidth,
+        velocity,
+        setVelocityX: (x: number) => {
+          velocity.x = x;
+        },
+      },
+      ...over,
+    });
+    boss.stopAtWall();
+    return velocity.x;
+  }
+
+  // Judged from the body's centre, each of these four would go the other way.
+  it.each([
+    ['full size', 'drawn at 904', FULL_SIZE, 860],
+    ['mini', 'drawn at 903', MINI, 881],
+  ])('stops a %s queen, %s, before she is drawn past 912', (_size, _at, size, bodyLeft) => {
+    expect(speedAfterGuard(size, bodyLeft, TEN_PX_A_STEP)).toBe(0);
+  });
+
+  it.each([
+    ['full size', 'drawn at 60', FULL_SIZE, 16],
+    ['mini', 'drawn at 59', MINI, 37],
+  ])('lets a %s queen, %s, run on to the left', (_size, _at, size, bodyLeft) => {
+    expect(speedAfterGuard(size, bodyLeft, -TEN_PX_A_STEP)).toBe(-TEN_PX_A_STEP);
+  });
+
+  it('leaves a move that is not a run alone', () => {
+    expect(speedAfterGuard(FULL_SIZE, 860, TEN_PX_A_STEP, { state: 'shoot' })).toBe(TEN_PX_A_STEP);
+  });
+
+  it('leaves a boss who is no longer active alone', () => {
+    expect(speedAfterGuard(FULL_SIZE, 860, TEN_PX_A_STEP, { active: false })).toBe(TEN_PX_A_STEP);
+  });
+});
+
 describe("King Karrot's hits", () => {
   function karrot(over: Record<string, unknown>) {
     const g = { onBossDefeated: vi.fn(), placeFullHeal: vi.fn() };

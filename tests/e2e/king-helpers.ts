@@ -84,8 +84,6 @@ export interface KingBoss {
   maxHp: number;
   phase: number;
   state: string;
-  displayOriginX: number;
-  body: Sides & { offset: { x: number } };
   queue: string[];
   startRoots: () => void;
   invulnerable: boolean;
