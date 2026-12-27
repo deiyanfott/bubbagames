@@ -28,6 +28,8 @@ import {
   waitFrames,
   waitForScene,
   waitGameMs,
+  SLOWEST_FRAME_MS,
+  CLOCK_MARGIN_MS,
 } from './helpers';
 import {
   beatMini,
@@ -667,10 +669,6 @@ test('a mini boss shot breaks on King Karrot, shielded or not, and costs him not
   await fireAtKing();
 });
 
-/** The slowest frames the rules of play are promised for (ADR 0018). */
-const SLOWEST_FRAME_MS = 100;
-/** Allows for the clock's rounding, as in the frame time journey in candy.spec.ts. */
-const CLOCK_MARGIN_MS = 0.5;
 /** A run starts to stop this far from the wall, so a run that got here did cross the arena. */
 const RUN_MARGIN_PX = 110;
 

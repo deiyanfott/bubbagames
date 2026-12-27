@@ -153,8 +153,8 @@ const HELD_FRAMES = 2;
 /**
  * Presses a key the way a player does: held across a few frames, so the game sees it even when
  * frames are slow (CI runners draw much more slowly than a laptop). The hold counts frames as well
- * as time. A key released inside one frame is never seen as pressed, and a throttled page can take
- * longer than the time hold for a single frame.
+ * as time. A menu, Pause or Sound key released inside one frame is never seen as pressed, and a
+ * throttled page can take longer than the time hold for a single frame.
  */
 export async function press(page: Page, key: string) {
   const start = await page.evaluate(() => window.__game.loop.frame);
@@ -769,6 +769,15 @@ export async function frameTimesText(page: Page): Promise<string | undefined> {
   const averageMs = Math.round(times.totalMs / times.frames);
   return `average ${averageMs} ms, longest ${Math.round(times.longestMs)} ms`;
 }
+
+/** The slowest frames the rules of play are promised for (ADR 0018). */
+export const SLOWEST_FRAME_MS = 100;
+
+/**
+ * How far below the setting the average may fall (ms). Each hold lasts the full time, but the
+ * average reads its own clock a moment later, so a late first reading makes it slightly short.
+ */
+export const CLOCK_MARGIN_MS = 0.5;
 
 /**
  * Makes every game frame last `frameMs`, the machine's own time included, from the next page load

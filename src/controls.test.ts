@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from './test-support/memory-storage';
 
@@ -15,6 +16,7 @@ vi.mock('phaser', async () => {
       Input: {
         Keyboard: { KeyCodes: keyCodes, JustDown: consume('downOnce'), JustUp: consume('upOnce') },
       },
+      Scenes: { Events: { PAUSE: 'pause', POST_UPDATE: 'postupdate', SHUTDOWN: 'shutdown' } },
     },
   };
 });
@@ -457,10 +459,10 @@ class FakeKey {
   downOnce = false;
   upOnce = false;
   originalEvent = { repeat: false };
-  private listeners: (() => void)[] = [];
+  private events = new EventEmitter();
 
-  on(_event: 'down', listener: () => void) {
-    this.listeners.push(listener);
+  on(event: string, listener: () => void) {
+    this.events.on(event, listener);
   }
 
   /** A browser keydown. Like Phaser, only the first one while the key is up counts as going down. */
@@ -469,9 +471,8 @@ class FakeKey {
     if (this.isDown) return;
     this.isDown = true;
     this.downOnce = true;
-    this.listeners.forEach((listener) => {
-      listener();
-    });
+    this.upOnce = false;
+    this.events.emit('down');
   }
 
   /** A browser keyup. Like Phaser, it drops a press nobody has read. */
@@ -479,6 +480,7 @@ class FakeKey {
     this.isDown = false;
     this.downOnce = false;
     this.upOnce = true;
+    this.events.emit('up');
   }
 }
 
@@ -492,9 +494,10 @@ function fakeScene(withKeyboard = true) {
       return key;
     },
   };
-  const scene = { input: { keyboard: withKeyboard ? keyboard : null } };
+  const events = new EventEmitter();
+  const scene = { input: { keyboard: withKeyboard ? keyboard : null }, events };
   // The fake only has the members ActionKeys and keyboardOf use.
-  return { scene: scene as unknown as Parameters<typeof keyboardOf>[0], keys };
+  return { scene: scene as unknown as Parameters<typeof keyboardOf>[0], keys, events };
 }
 
 describe('keyboardOf', () => {
@@ -618,6 +621,124 @@ describe('ActionKeys and a key held since before the scene started', () => {
     key.down(true);
 
     expect(ctl.isDown(action)).toBe(true);
+  });
+});
+
+describe('ActionKeys and a key that goes down and up between two updates', () => {
+  const tapped = (code: number) => {
+    const { scene, keys, events } = fakeScene();
+    const ctl = new ActionKeys(scene, fresh());
+    const key = keys.get(code);
+    if (!key) throw new Error(`No key ${code}`);
+    key.down();
+    key.up();
+    return { ctl, key, events, endUpdate: () => events.emit('postupdate') };
+  };
+
+  it.each([
+    ['jump', KC.SPACE],
+    ['jump', KC.UP],
+    ['special', KC.E],
+  ] as const)('counts a %s tap on key %i once', (action, code) => {
+    const { ctl } = tapped(code);
+
+    expect(ctl.pressed(action)).toBe(true);
+    expect(ctl.pressed(action)).toBe(false);
+  });
+
+  it('reports the release of the tap too, so a tapped jump stays low', () => {
+    const { ctl } = tapped(KC.SPACE);
+
+    expect(ctl.pressed('jump')).toBe(true);
+    expect(ctl.released('jump')).toBe(true);
+    expect(ctl.released('jump')).toBe(false);
+  });
+
+  it.each([
+    ['attack', KC.Q],
+    ['aim', KC.W],
+    ['left', KC.LEFT],
+    ['right', KC.RIGHT],
+  ] as const)('holds %s for one update', (action, code) => {
+    const { ctl, endUpdate } = tapped(code);
+
+    expect(ctl.isDown(action)).toBe(true);
+    endUpdate();
+    expect(ctl.isDown(action)).toBe(false);
+  });
+
+  it('forgets a tap that the update did not read', () => {
+    // A jump tapped while the hero is dying must not fire once play goes on.
+    const { ctl, endUpdate } = tapped(KC.SPACE);
+
+    endUpdate();
+
+    expect(ctl.pressed('jump')).toBe(false);
+  });
+
+  it.each([
+    ['jump', KC.SPACE],
+    ['attack', KC.Q],
+  ] as const)('forgets a tap of %s when an overlay pauses the scene', (action, code) => {
+    // The scene still updates once after a puzzle has paused it in the same frame.
+    const { ctl, events } = tapped(code);
+
+    events.emit('pause');
+
+    expect(ctl.isDown(action)).toBe(false);
+    expect(ctl.pressed(action)).toBe(false);
+  });
+
+  it('counts a tap followed by a hold as a press that is still held', () => {
+    const { ctl, key } = tapped(KC.SPACE);
+
+    key.down();
+
+    expect(ctl.pressed('jump')).toBe(true);
+    expect(ctl.released('jump')).toBe(false);
+  });
+
+  it('does not count letting go of a held key as a press', () => {
+    const { ctl, key, endUpdate } = tapped(KC.Q);
+    endUpdate();
+    key.down();
+    endUpdate();
+
+    key.up();
+
+    expect(ctl.isDown('attack')).toBe(false);
+    expect(ctl.pressed('attack')).toBe(false);
+  });
+
+  it('does not count a held key again after the update that read it', () => {
+    const { ctl, key, endUpdate } = tapped(KC.SPACE);
+    endUpdate();
+
+    key.down();
+    expect(ctl.pressed('jump')).toBe(true);
+    endUpdate();
+    key.down(true);
+
+    expect(ctl.pressed('jump')).toBe(false);
+    expect(ctl.isDown('jump')).toBe(true);
+  });
+
+  it.each([
+    ['pause', KC.P],
+    ['mute', KC.N],
+  ] as const)('leaves a %s tap uncounted, as before', (action, code) => {
+    const { ctl } = tapped(code);
+
+    expect(ctl.pressed(action)).toBe(false);
+  });
+
+  it('stops listening when the scene shuts down', () => {
+    const { events } = tapped(KC.SPACE);
+
+    events.emit('shutdown');
+
+    expect(events.listenerCount('postupdate')).toBe(0);
+    expect(events.listenerCount('pause')).toBe(0);
   });
 });
 

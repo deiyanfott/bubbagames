@@ -58,10 +58,7 @@ segments already show on the bar (a half-filled segment), so no number needs rou
 ### Slow devices
 
 The rules of play hold down to 10 frames a second (100 ms a frame, all work included, ADR 0018). Below that the game
-still runs, but nothing is promised. Known exceptions:
-
-- The short grace for a jump just after a ledge is gone at that limit.
-- Until PR 4 of ADR 0018 is in, a key that goes down and up within one frame doesn't count.
+still runs, but nothing is promised. Two known exceptions at that limit: the short grace for a jump just after a ledge is gone, and on touch a tap of ATTACK that starts and ends within one frame doesn't count.
 
 On slow frames a running boss can pass the place where his run normally stops, but his centre stays at least one tile
 (48 px) from the wall.
@@ -91,7 +88,7 @@ Released means merged to `main`, which builds and deploys on every merge
 | 1     | Desert          | Released | Scorpion, vulture, whirlwind, sandworm, imp (levels 4, 5)                                                          | Lava pits, lakes, cacti                   | The Lava Monster           |
 | 2     | Tundra          | Released | Bear, snowman, icicle, yeti (levels 2 to 5), deckhand (levels 4, 5)                                                | Freezing water, cracking ice, seals       | The Evil Pirate Queen      |
 | 3     | Cloud Palace    | Released | Harpy, thundercloud, wind sprite, gargoyle (levels 2 to 5), storm imp (levels 4, 5)                                | Sky gaps, vanishing clouds, wind, statues | The Storm King             |
-| 4     | Coral Reef      | Released | Crab, shark, box jellyfish, electric eel (levels 4, 5)                                                             | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
+| 4     | Coral Reef      | Released | Crab, shark, box jellyfish and electric eel (levels 4, 5)                                                          | Trenches, undertow, seaweed, sea urchins  | The Driftlight Empress     |
 | 5     | Mossvine Wilds  | Released | Venus flytrap, falling branch, fire ant, mosquito, chimpanzee and evil fairy (levels 4, 5)                         | Ravines, boulders                         | The Baboon King            |
 | 6     | Sugarplum Peaks | Released | Whipped cream shooter, falling gumball, reindeer, marshmallow monster, evil elf and gingerbread mini (levels 4, 5) | Caramel pits, peppermint canes            | The Gingerbread Nutcracker |
 

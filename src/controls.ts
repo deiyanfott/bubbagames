@@ -274,6 +274,12 @@ export function freshKey(scene: Phaser.Scene, code: number): Phaser.Input.Keyboa
 export class ActionKeys {
   private keys: Record<Action, Phaser.Input.Keyboard.Key[]>;
 
+  /**
+   * Actions whose key went down since the last update. Phaser forgets a press when the key comes up,
+   * so without this a tap that fits between two slow frames would be lost (ADR 0018).
+   */
+  private readonly wentDown = new Set<Action>();
+
   constructor(scene: Phaser.Scene, b: Bindings = loadBindings()) {
     const kb = keyboardOf(scene);
     this.keys = {} as Record<Action, Phaser.Input.Keyboard.Key[]>;
@@ -283,12 +289,30 @@ export class ActionKeys {
       this.keys[id] = b[id]
         .filter((k): k is number => k !== null)
         .map((k) => (onePerPress ? freshKey(scene, k) : kb.addKey(k, true)));
+      if (onePerPress) continue;
+      for (const key of this.keys[id]) key.on('down', () => this.wentDown.add(id));
     }
+    // A tap that this update didn't read, while the hero is dying for example, must not count later.
+    const forget = () => {
+      this.wentDown.clear();
+    };
+    const { PAUSE, POST_UPDATE, SHUTDOWN } = Phaser.Scenes.Events;
+    scene.events.on(POST_UPDATE, forget);
+    // An overlay can open before the scene's update in the same frame, and that update still runs once.
+    scene.events.on(PAUSE, forget);
+    // The scene keeps its events when it starts again, and this object is replaced then.
+    scene.events.once(SHUTDOWN, () => {
+      scene.events.off(POST_UPDATE, forget);
+      scene.events.off(PAUSE, forget);
+    });
   }
 
-  /** True while the action is held on the keyboard or the touch controls. */
+  /**
+   * True while the action is held on the keyboard or the touch controls, and for one update after a
+   * key tap too short to be seen as held. `pressed` uses such a tap up.
+   */
   isDown(a: Action) {
-    return this.keys[a].some((k) => k.isDown) || touch.isDown(a);
+    return this.keys[a].some((k) => k.isDown) || this.wentDown.has(a) || touch.isDown(a);
   }
   /**
    * True once per press, from the keyboard or the touch controls. Every source is read on each
@@ -296,7 +320,8 @@ export class ActionKeys {
    */
   pressed(a: Action) {
     const key = this.keys[a].map((k) => Phaser.Input.Keyboard.JustDown(k)).some(Boolean);
-    return touch.pressed(a) || key;
+    const tap = this.wentDown.delete(a);
+    return touch.pressed(a) || key || tap;
   }
   /** True once per release, read the same way as `pressed`. */
   released(a: Action) {

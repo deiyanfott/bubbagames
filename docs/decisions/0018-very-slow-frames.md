@@ -111,7 +111,12 @@ What took his last points was not recorded. Without the wait, 5 of 5 passed.
 
 - **Keyboard: a short tap is lost. A game fault, measured.** Phaser's `Key.onUp` clears the press, so a key that
   goes down and up within one frame never counts: 0 of 20 strokes, against 20 of 20 when held for 260 ms. Nobody taps
-  that fast at 60 Hz, but at 100 ms a frame people do. Touch keeps the press (`src/touch.ts`).
+  that fast at 60 Hz, but at 100 ms a frame people do. Touch keeps the press for jump and special only (`src/touch.ts`). A quick tap of ATTACK is still lost there.
+
+  **After PR 4,** 60 of 60 taps within one frame counted at 100 ms, 20 each for jump, attack and special. Without the fix
+  the first tap was lost in 6 of 6 runs. `ActionKeys` keeps a press until the end of the next update, so a tap acts
+  as a key held for one frame.
+
 - **Late jump off a ledge:** the 100 ms of grace is gone once a frame takes 100 ms, on both inputs.
 - **Hazards that hit twice, tunnelling:** none found. `time.now` stands still within a frame, and a step is always
   1/60 s.
