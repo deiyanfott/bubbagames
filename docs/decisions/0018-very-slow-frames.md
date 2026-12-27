@@ -95,6 +95,20 @@ What took his last points was not recorded. Without the wait, 5 of 5 passed.
   charge stop at a 110 px margin, judged from the same late `this.x`. At 17 ms their centres stay between 68 and
   888 on the 960 px screen. At 100 ms they reach -28 to 982 (queen), -82 to 1045 (Nutcracker) and -63 to 1025 (King
   Karrot), off the screen in up to 14 updates of 9 s. The Nutcracker and King Karrot are then completely invisible.
+
+  **After PR 3,** the furthest left and right each boss was drawn in 9 s of runs, over normal and hard, at full and at
+  40% health:
+
+  | Boss              | 17 ms     | 100 ms    |
+  | ----------------- | --------- | --------- |
+  | Evil Pirate Queen | 71 to 889 | 48 to 908 |
+  | Nutcracker        | 68 to 889 | 48 to 912 |
+  | King Karrot       | 78 to 888 | 48 to 912 |
+
+  None left 48 to 912. At 17 ms the guard acted once in two such tables, about 3.6 minutes of runs: on the queen on hard
+  at 65 px, when a frame held more than one step. The guard measures from where the boss is drawn, because the queen's
+  body is 4 px to the left of her sprite.
+
 - **Keyboard: a short tap is lost. A game fault, measured.** Phaser's `Key.onUp` clears the press, so a key that
   goes down and up within one frame never counts: 0 of 20 strokes, against 20 of 20 when held for 260 ms. Nobody taps
   that fast at 60 Hz, but at 100 ms a frame people do. Touch keeps the press (`src/touch.ts`).

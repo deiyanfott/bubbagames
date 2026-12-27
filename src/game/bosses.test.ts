@@ -3,6 +3,7 @@ import { DIFFICULTIES, W } from '../constants';
 import { FRAME_MS, FakeFight } from '../test-support/fake-boss-host';
 import { KING_HP, MINI_HP, type PastBoss } from './king';
 import { BOSS_SPEECH, LINE_GAP_MS, LINE_MS } from './speech';
+import { runsToWall } from './step-guard';
 
 // Phaser needs a browser. The boss tests run the real class against a stand-in.
 vi.mock('phaser', async () => ({
@@ -215,6 +216,12 @@ describe('Nutcracker run and crack helpers', () => {
   it('spits 3 shells, 5 below half health', () => {
     expect(crackCount(false)).toBe(3);
     expect(crackCount(true)).toBe(5);
+  });
+
+  it('names the dash, the run and the charge, and no other move, as runs to a wall', () => {
+    const moves = new Set(Object.values(BOSS_QUEUES).flat());
+
+    expect([...moves].filter(runsToWall).sort()).toEqual(['charge', 'dash', 'run']);
   });
 
   it('stops at x 110 running left and at 850 running right', () => {

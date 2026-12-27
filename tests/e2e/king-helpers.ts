@@ -76,6 +76,7 @@ export interface KingShot {
 }
 
 export interface KingBoss {
+  active: boolean;
   x: number;
   y: number;
   setPosition: (x: number, y: number) => void;
@@ -83,6 +84,9 @@ export interface KingBoss {
   maxHp: number;
   phase: number;
   state: string;
+  displayOriginX: number;
+  body: Sides & { offset: { x: number } };
+  queue: string[];
   startRoots: () => void;
   invulnerable: boolean;
   stunnedUntil: number;

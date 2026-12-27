@@ -376,11 +376,17 @@ export class GameScene extends Phaser.Scene {
     this.physicsSteps += 1;
     // The group's own set, because `getChildren` builds a new array and this runs every step.
     this.enemies.children.forEach(this.stopEnemyAtEdge);
+    this.stopBossesAtWall();
   };
 
   private readonly stopEnemyAtEdge = (e: Phaser.GameObjects.GameObject) => {
     if (e instanceof Enemy) e.stopAtEdge();
   };
+
+  private stopBossesAtWall() {
+    this.boss?.stopAtWall();
+    this.mini?.stopAtWall();
+  }
 
   /** It outlives level restarts, so `time.now` stays on one timeline. */
   private readonly clock = new GameClock();
@@ -2210,6 +2216,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.boss?.active) this.boss.update(t);
     if (this.mini?.active) this.mini.update(t);
+    this.stopBossesAtWall();
 
     if (!this.dying && !this.levelDone) {
       this.updatePlayer(t, dt);

@@ -3,10 +3,11 @@
 // read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
 // Victory is in world-art.spec.ts.
 import type { Page } from '@playwright/test';
-import { CHARACTERS, GROUND_Y, W } from '../../src/constants';
+import { CHARACTERS, GROUND_Y, MAP_ORDER, T, W } from '../../src/constants';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
+  averageFrameMs,
   bgKeys,
   blockStorage,
   clearStorage,
@@ -14,6 +15,7 @@ import {
   expectArt,
   GAME_WAIT_MS,
   gameSnapshot,
+  holdFrames,
   mapSelectView,
   openGame,
   press,
@@ -664,6 +666,110 @@ test('a mini boss shot breaks on King Karrot, shielded or not, and costs him not
   expect(await page.evaluate(() => scene().boss?.invulnerable)).toBe(true);
   await fireAtKing();
 });
+
+/** The slowest frames the rules of play are promised for (ADR 0018). */
+const SLOWEST_FRAME_MS = 100;
+/** Allows for the clock's rounding, as in the frame time journey in candy.spec.ts. */
+const CLOCK_MARGIN_MS = 0.5;
+/** A run starts to stop this far from the wall, so a run that got here did cross the arena. */
+const RUN_MARGIN_PX = 110;
+
+/**
+ * Has King Karrot or the mini boss do `move` three times in a row, and returns the furthest left
+ * and right the runs took the boss. Each run starts at another point of a frame, because where the
+ * boss last looked decides how far a slow frame can carry it.
+ */
+async function reachOfThreeRuns(page: Page, who: 'boss' | 'mini', move: string) {
+  const RUNS = 3;
+  const from = (await logged(page, 'move')).length;
+  await page.evaluate(
+    ([w, m, n]) => {
+      const runner = scene()[w];
+      if (!runner) throw new Error(`No ${w}`);
+      runner.queue = Array.from({ length: n }, () => m);
+      const reach = { left: Infinity, right: -Infinity };
+      (window as unknown as { __reach: typeof reach }).__reach = reach;
+      // From the body's left edge to where the boss is drawn. The Queen's body isn't centred on her.
+      const drawnFromLeft = runner.displayOriginX - runner.body.offset.x;
+      // After every physics step, because a slow frame has several and draws only the last. The
+      // sprite itself follows the body only at the end of a frame.
+      scene().physics.world.on('worldstep', () => {
+        if (runner.state !== m) return;
+        const drawnX = runner.body.left + drawnFromLeft;
+        reach.left = Math.min(reach.left, drawnX);
+        reach.right = Math.max(reach.right, drawnX);
+      });
+    },
+    [who, move, RUNS] as const,
+  );
+  // The move after the last run is logged once that run is over.
+  await page.waitForFunction(
+    ([skip, m, n, isMini]) => {
+      const moves = window.__log
+        .entries()
+        .filter((e) => e.msg === 'move')
+        .slice(skip)
+        .filter((e) => e.data?.mini === isMini)
+        .map((e) => e.data?.move);
+      return moves.filter((k) => k === m).length >= n && moves.at(-1) !== m;
+    },
+    [from, move, RUNS, who === 'mini'] as const,
+    { timeout: SCENE_WAIT_MS, polling: 'raf' },
+  );
+  return page.evaluate(
+    () => (window as unknown as { __reach: { left: number; right: number } }).__reach,
+  );
+}
+
+/** Checks that the runs crossed the arena and stayed off both walls. */
+function expectBetweenWalls(reach: { left: number; right: number }) {
+  expect(reach.left, 'he ran to the left wall').toBeLessThan(RUN_MARGIN_PX);
+  expect(reach.right, 'he ran to the right wall').toBeGreaterThan(W - RUN_MARGIN_PX);
+  expect(reach.left).toBeGreaterThanOrEqual(T);
+  expect(reach.right).toBeLessThanOrEqual(W - T);
+}
+
+test('on the slowest frames King Karrot stays on the screen when he charges below half health', async ({
+  page,
+}) => {
+  await holdFrames(page, SLOWEST_FRAME_MS);
+  await openArena(page);
+  await waitIntro(page);
+  // Without this, a hold that stopped working would let the journey pass at full speed.
+  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
+  // Below half health he is at his fastest.
+  await page.evaluate(() => {
+    const king = scene().boss;
+    if (king) king.hp = king.maxHp * 0.4;
+  });
+
+  const reach = await reachOfThreeRuns(page, 'boss', 'charge');
+
+  expectBetweenWalls(reach);
+});
+
+for (const [name, world, move] of [
+  ['Evil Pirate Queen', 'tundra', 'dash'],
+  ['Gingerbread Nutcracker', 'candy', 'run'],
+] as const)
+  test(`on the slowest frames a mini ${name} stays on the screen in the ${move}`, async ({
+    page,
+  }) => {
+    await holdFrames(page, SLOWEST_FRAME_MS);
+    // Mini bosses come in the order the worlds were cleared in.
+    await openArena(page, [world, ...MAP_ORDER.filter((m) => m !== world)]);
+    await waitIntro(page);
+    expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
+    await startPhase(page, 1);
+    await page.waitForFunction(() => scene().mini?.active, undefined, {
+      timeout: GAME_WAIT_MS,
+      polling: 'raf',
+    });
+
+    const reach = await reachOfThreeRuns(page, 'mini', move);
+
+    expectBetweenWalls(reach);
+  });
 
 /** Takes the hero's last life and beats the boss in the same frame. */
 async function beatBossWhileDying(page: Page) {

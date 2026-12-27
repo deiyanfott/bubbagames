@@ -22,6 +22,7 @@ import {
   type PastBoss,
 } from './king';
 import { BOSS_SPEECH, BossSpeech, LINE_MS, linePlace } from './speech';
+import { runsToWall, stepReachesWall } from './step-guard';
 import { StepMeter, closeOpenMove, stepsTimedOut } from './steps';
 import { swimLaneY } from './swim';
 import type { GameScene } from '../scenes/GameScene';
@@ -869,6 +870,21 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     // first volley, then release the carrots that fell due in a bunch.
     this.stunnedUntil = 0;
     this.next(t);
+  }
+
+  /**
+   * Stops a running boss whose next physics step would take his centre too near a wall. The scene
+   * calls it after every physics step and after each update, because on a slow frame he runs many
+   * steps before he looks at the wall again (ADR 0018). His next look ends the run. On a fast frame
+   * he has stopped long before, so this does nothing.
+   */
+  stopAtWall() {
+    if (!this.active || !runsToWall(this.state)) return;
+    const b = this.body as Phaser.Physics.Arcade.Body;
+    // Where he will be drawn. His `x` only follows the body at the end of the frame, and the body's
+    // centre isn't always his: the Evil Pirate Queen's is 4 px to the left.
+    const drawnX = b.position.x - b.offset.x + this.displayOriginX;
+    if (stepReachesWall(drawnX, b.velocity.x)) b.setVelocityX(0);
   }
 
   /**
