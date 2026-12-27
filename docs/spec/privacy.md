@@ -13,8 +13,9 @@ approves.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `bubbagames.biomebound.v2` | Progress: version (`2`), hero id, difficulty, the list of cleared world ids, and the world (or King Karrot's arena) and level in progress or "on map select" | A level starts, a world boss is beaten, Game Over MAP SELECT is chosen, a v1 save is migrated | The title screen, a dev URL level start, and to log an erase |
 | `bubbagames.controls.v1`   | Two key codes per action                                                                                                                                     | A key is changed or cleared. Removed when controls are reset                                  | Any scene with input                                         |
+| `bubbagames.biomebound.v1` | The old progress key: world, level, hero id and difficulty                                                                                                   | Never. It is only removed                                                                     | Once, to migrate it to v2                                    |
 
-Both are validated on load (`src/save.ts`, `loadBindings` in `src/controls.ts`). Unknown,
+All are validated on load (`src/save.ts`, `loadBindings` in `src/controls.ts`). Unknown,
 out-of-range or tampered values fall back to the defaults. If the browser blocks storage, the game
 still plays and keeps settings for the current visit only. Key bindings it won't save are held in
 memory, and win over any older stored ones, until the page is reloaded or a later save or reset works.
@@ -24,8 +25,8 @@ in memory, so a visit with blocked storage can still clear every world. Reset Pr
 screen removes the v2 key and any leftover v1 key once the player confirms. Beating King Karrot also
 erases the progress, before Victory.
 
-The old progress key, `bubbagames.biomebound.v1` (world, level, hero id and difficulty), is no
-longer written. It is read once to migrate, then removed (see Migration below).
+The old progress key, `bubbagames.biomebound.v1`, is read once to migrate, then removed (see
+Migration below).
 
 ### Progress version 2 (ADR 0014, approved by the user 2026-12-21, built in PR A)
 

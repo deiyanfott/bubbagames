@@ -1256,3 +1256,19 @@ the spec files is renamed. The log has the frame time of each journey.
 On GitHub three runs in a row on 4fc9bff were green (run 52078593176, attempts 1 to 3): 59 passed and 8 skipped each
 time, in 10.7, 10.7 and 10.2 minutes. The longest of them times 1.44, the slowest runner seen, is about 15.4 minutes,
 so the limits of 22 and 30 minutes stay.
+
+### Note 2026-12-27: the King Karrot journeys on slow frames
+
+The nightly run also covers `king.spec.ts` with its touch spec, in a second job beside the first. Two journeys in that
+file failed at 100 ms a frame until #78 repaired them, and no regular run checks them at that speed.
+
+In the container each journey ran twice at 100 ms: 50 passed, 4 skipped, none failed. One pass takes 7.6 minutes, as the
+sum of two shards side by side. In an earlier run there, the three worlds took 10.4. In one job that is 18 minutes, and
+times 1.44, the slowest runner seen, about 26, past the global timeout of 22 minutes. Raising the limits would also
+work, but the run would take longer and one report would hold both. Two jobs need no new limit: about 11 minutes for
+King Karrot on the slowest runner.
+
+- **By file, not `--shard`,** so the job's name says which part failed.
+- **One frame time journey.** It is in `candy.spec.ts`, so it guards the first job only. The second has the shell check
+  and the frame time of each journey in its log.
+- **`fail-fast: false`,** so a failure in one job doesn't stop the other.

@@ -27,7 +27,7 @@ reports drift.
 | `src/game/step-guard.ts`       | `stepLeavesFloor`, `stepReachesWall`: stop enemies at pit edges and bosses at walls on slow frames |
 | `src/game/drops.ts`            | What a beaten enemy or a solved puzzle drops: `ENEMY_DROPS`, `PUZZLE_REWARDS`, `rollDrop`          |
 | `src/game/speech.ts`           | What the bosses say and when: `BOSS_SPEECH`, `BossSpeech`                                          |
-| `src/game/map-select.ts`       | Map select rules: first open card, card moves on the 3 by 2 grid, Game Over choices                |
+| `src/game/map-select.ts`       | Map select rules: first open card, card moves, Game Over choices, where a beaten boss leads        |
 | `src/game/king.ts`             | King Karrot rules: phases, damage, mini bosses, arena items and their one slot, log points         |
 | `src/game/clock.ts`            | `GameClock`: game time that stands still while paused or the tab is hidden                         |
 | `src/scenes/GameScene.ts`      | The level: hero, physics, HUD, power-ups, checkpoints, puzzle gate                                 |
@@ -36,7 +36,7 @@ reports drift.
 | `src/scenes/PuzzleScene.ts`    | Riddle, brain teaser and hangman overlay                                                           |
 | `src/scenes/ControlsScene.ts`  | Key rebinding screen                                                                               |
 | `src/controls.ts`              | Key bindings, saved bindings, `ActionKeys`                                                         |
-| `src/touch.ts`                 | Touch mode detection and on-screen button state (read by `ActionKeys`)                             |
+| `src/touch.ts`                 | Touch mode detection, on-screen button state (for `ActionKeys`), control positions and bar areas   |
 | `src/ui/TouchControls.ts`      | Joystick, ATTACK, SPECIAL and menu button, drawn over the level                                    |
 | `src/ui/tap.ts`                | `tapZone`: tap targets for the menus and overlays in touch mode                                    |
 | `src/style.css`                | Page styles: the canvas, CSS rotation and the diagnostics panel                                    |
