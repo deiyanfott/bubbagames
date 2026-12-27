@@ -1120,6 +1120,7 @@ hand, but nothing ran it regularly.
 - **Also on a PR that changes the workflow file.** GitHub starts a workflow by hand only once it is on
   `main`, so without this a change to it couldn't be tried first.
 - **`candy` and `forest`, with their touch specs.** They have the most timed hazards and boss moves.
+  `reef` joined them on 2026-12-27 (note at the end).
 - **`E2E_FRAME_MS=66`, not `E2E_CPU_THROTTLE`,** which barely changes the frame time. The 66 ms are
   added to the runner's own frame time, so frames on CI are slower than 15 a second. (Changed on 2026-12-27: the
   setting is now the whole frame, ADR 0018. The journey that measures the frame time now also fails when the
@@ -1243,3 +1244,15 @@ new and changed journeys took 1.58 times as long as in the container, corrected 
 so the guess was a little high and the weights stay. The five jobs took 8.0, 8.1, 9.5, 9.9 and 8.8 minutes.
 The last column comes from the model above, with the 30 runner speeds of the six runs, and has the same
 limits. With 8.6 minutes a shard as the limit, as above, about 2.5 minutes of new tests still fit.
+
+### Note 2026-12-27: the reef journeys on slow frames
+
+Changed on 2026-12-27 (ADR 0018): the job also runs `reef.spec.ts` with its touch specs, and holds whole frames of
+100 ms. The shell check rejects anything below 100. The trench journey in `reef.spec.ts` failed at 66 ms a frame
+once the slow start was gone, and normal CI showed it only as a pass on a retry (ADR 0017). In the container the
+three worlds took 5.9 and 4.8 minutes at 100 ms, as two shards side by side. A test in `scripts/` fails when one of
+the spec files is renamed. The log has the frame time of each journey.
+
+On GitHub three runs in a row on 4fc9bff were green (run 52078593176, attempts 1 to 3): 59 passed and 8 skipped each
+time, in 10.7, 10.7 and 10.2 minutes. The longest of them times 1.44, the slowest runner seen, is about 15.4 minutes,
+so the limits of 22 and 30 minutes stay.

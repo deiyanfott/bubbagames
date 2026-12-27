@@ -85,12 +85,12 @@ other.
 | `e2e`                | Gate. Runs even when the run is cancelled (a forced cancel while the shards run leaves no result, which blocks the merge). Fails unless every shard passed, or they were skipped because no code changed (`scripts/e2e-gate.sh`). When one failed, merges the blob reports into one HTML `playwright-report`                                           | 5 min  |
 | `pr-title`           | `PR title` workflow, two steps. The Conventional Commits title check (skipped for Dependabot's PRs), then a guard that, on an edit, fails unless the newest `CI` run for the commit was for the current base (close and reopen the PR, or push, to rerun CI)                                                                                           | 2 min  |
 
-`Slow frames` runs the candy and forest journeys, touch ones included, with `E2E_FRAME_MS=66` (at most
-about 15 frames a second), no retries and a 30 minute limit. It isn't a required check. One journey
+`Slow frames` runs the candy, forest and reef journeys, touch ones included, with `E2E_FRAME_MS=100` (at most
+10 frames a second), no retries and a 30 minute limit. It isn't a required check. One journey
 fails when the frames aren't slowed as asked, or take over 10% longer on average. The setting is the whole frame,
 the runner's own time included (ADR 0018). The job also fails, before any journey, when
-`E2E_FRAME_MS` is missing or below 66. When a journey fails, the report is kept for 7 days as
-`slow-frames-report` (ADR 0011, fourth amendment).
+`E2E_FRAME_MS` is missing or below 100. The log has the frame time of each journey, on green runs too. When a journey fails, the report is kept for 7 days as
+`slow-frames-report` (ADR 0011, fourth amendment and the note on the reef journeys).
 
 The journeys run in parallel shards, each on its own runner, so each keeps one worker and the
 same timing as a single run (ADR 0011). `fullyParallel: true` makes Playwright split the shards by
