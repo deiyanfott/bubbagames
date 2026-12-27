@@ -5,9 +5,11 @@ import {
   activeScenes,
   bannerAtResume,
   clearStorage,
+  expectQuickTapsCount,
   GAME_WAIT_MS,
   gameSnapshot,
   heroCard,
+  holdFrames,
   holdLevelBanner,
   levelBanner,
   logEntries,
@@ -17,6 +19,7 @@ import {
   press,
   puzzleOption,
   selectState,
+  SLOWEST_FRAME_MS,
   waitForMoveRight,
   waitForScene,
   textAt,
@@ -167,6 +170,16 @@ test('the joystick moves, a tap jumps while moving, and the buttons attack and u
     return g.hudText.special.visible;
   });
   expect(labelShows).toBe(false);
+});
+
+test('on the slowest frames a quick tap of ATTACK always attacks', async ({ page }) => {
+  await holdFrames(page, SLOWEST_FRAME_MS);
+  await openTouchGame(page, '?map=desert&level=1&char=penguin&diff=easy');
+  await waitForScene(page, 'Game');
+  const fingers = await Fingers.on(page);
+  await expectQuickTapsCount(page, 'attacked', ['touchstart', 'touchend'], () =>
+    fingers.quickTap(PAD.attack.x, PAD.attack.y),
+  );
 });
 
 test('the menu button pauses, toggles sound and returns to the title', async ({ page }) => {

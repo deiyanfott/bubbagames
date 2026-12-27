@@ -79,6 +79,15 @@ export class Fingers {
     });
   }
 
+  /** A tap that lifts as soon as the page can take it, so on slow frames it fits within one. */
+  async quickTap(gx: number, gy: number, id = 9) {
+    const point = { id, ...(await toPage(this.page, gx, gy)) };
+    await Promise.all([
+      this.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] }),
+      this.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [point] }),
+    ]);
+  }
+
   /** A quick tap, held across a few frames so slow CI frames still see it. */
   async tap(gx: number, gy: number, id = 9) {
     await this.down(id, gx, gy);

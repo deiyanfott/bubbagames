@@ -44,8 +44,16 @@ class TouchState {
     }
   }
 
+  /** Whether a finger is on the button right now. The diagnostics show this. */
   isDown(a: Action) {
     return this.down.has(a);
+  }
+  /**
+   * True from a press until `pressed` reads it or the frame ends, even if the finger is up again.
+   * Without this a tap that fits between two slow frames would be lost (ADR 0018).
+   */
+  isUnread(a: Action) {
+    return this.justDown.has(a);
   }
   /** True once per press. */
   pressed(a: Action) {

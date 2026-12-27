@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 6c9c214): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at bcfb43e): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -20,7 +20,7 @@ The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a 
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
 devices keep full speed after a load or a return to the game (ADR 0017, #73).
-**This phase:** very slow frames (ADR 0018), fifth PR on `fix/short-key-taps`.
+**This phase:** very slow frames (ADR 0018), last PR on `fix/short-touch-taps`.
 
 ## Very slow frames (ADR 0018)
 
@@ -35,7 +35,7 @@ it. The user said yes to all five questions on 2026-12-27. One PR after the othe
       run failed (52038625076), which started this phase. Merged as #75 (23cd5ff) on 2026-12-27
 - [x] PR 3, `fix/boss-runs-on-slow-frames`: three bosses stay on the screen. Also repairs two `king.spec.ts` journeys
       that failed at 100 ms (the tests were at fault). Merged as #78 (6c9c214) on 2026-12-27
-- [ ] PR 4, `fix/short-key-taps`: a quick key tap always counts
+- [x] PR 4, `fix/short-key-taps`: a quick key tap always counts. Merged as #79 (bcfb43e) on 2026-12-27
 - [ ] PR 5, `fix/short-touch-taps`: a quick tap of ATTACK counts on touch (PR #79 review, test #1)
 
 If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game

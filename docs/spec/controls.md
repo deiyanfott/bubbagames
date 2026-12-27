@@ -77,7 +77,8 @@ game, a Pause, Esc or Sound on/off key that is still held from an overlay does n
 pressed again. Jump, attack, special, aim and movement keys still count while held.
 
 During play, a quick tap of a jump, attack, special, aim or movement key always reaches the game, even when the key goes
-down and up within one slow frame (ADR 0018). It acts as a key held for one frame, so a tapped jump is a low one. A tap
+down and up within one slow frame (ADR 0018). The touch controls
+work the same way. Such a tap acts as a key or button held for one frame, so a tapped jump is a low one. A tap
 while the hero can't act, or just as an overlay opens, is dropped. Menus, pause and sound need the key to be down when a
 frame starts. Puzzles and the Controls screen act on the key press itself, so a quick tap counts there.
 

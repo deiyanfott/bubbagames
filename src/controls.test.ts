@@ -751,8 +751,33 @@ describe('ActionKeys with the touch controls', () => {
     const ctl = new ActionKeys(fakeScene().scene, fresh());
     touch.set('right', true);
     expect(ctl.isDown('right')).toBe(true);
+    touch.endFrame();
+    expect(ctl.isDown('right')).toBe(true);
     touch.set('right', false);
     expect(ctl.isDown('right')).toBe(false);
+  });
+
+  it.each(['attack', 'aim', 'left', 'right'] as const)(
+    'holds %s for one update after a tap that fits between two updates',
+    (action) => {
+      const ctl = new ActionKeys(fakeScene().scene, fresh());
+      touch.set(action, true);
+      touch.set(action, false);
+
+      expect(ctl.isDown(action)).toBe(true);
+      touch.endFrame();
+      expect(ctl.isDown(action)).toBe(false);
+    },
+  );
+
+  it('drops a tap when the controls let go of everything, as they do when an overlay opens', () => {
+    const ctl = new ActionKeys(fakeScene().scene, fresh());
+    touch.set('attack', true);
+    touch.set('attack', false);
+
+    touch.reset();
+
+    expect(ctl.isDown('attack')).toBe(false);
   });
 
   it('holds an action while either the key or the finger is down', () => {
@@ -762,6 +787,7 @@ describe('ActionKeys with the touch controls', () => {
     touch.set('right', true);
     if (right) right.isDown = true;
     touch.set('right', false);
+    touch.endFrame();
     expect(ctl.isDown('right')).toBe(true);
     if (right) right.isDown = false;
     expect(ctl.isDown('right')).toBe(false);

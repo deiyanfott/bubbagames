@@ -58,7 +58,7 @@ segments already show on the bar (a half-filled segment), so no number needs rou
 ### Slow devices
 
 The rules of play hold down to 10 frames a second (100 ms a frame, all work included, ADR 0018). Below that the game
-still runs, but nothing is promised. Two known exceptions at that limit: the short grace for a jump just after a ledge is gone, and on touch a tap of ATTACK that starts and ends within one frame doesn't count.
+still runs, but nothing is promised. One known exception at that limit: the short grace for a jump just after a ledge is gone.
 
 On slow frames a running boss can pass the place where his run normally stops, but his centre stays at least one tile
 (48 px) from the wall.
@@ -424,7 +424,7 @@ All drawn in code in `src/art.ts`, at the same sizes as the Cloud Palace's textu
 | `shock`                                         | The Empress's shock orb                                             |
 
 Theme in `GameScene.ts`: top `reef_top`, fill `reef_fill`, pit `trench`, platform `plat_coral`,
-sky `#0b3d6b`, boss `empress`.
+sky `#0b3d6b`. The boss, `empress`, is set in `WORLD_BOSS` (`src/game/level.ts`).
 Undertow streaks are drawn with graphics, like wind. The eel minions are the level eel. A
 full-screen water wash (a rectangle at alpha 0.2, depth 7) sits over the backgrounds and the
 level, under the HUD (depth 100) and banners (depth 110).
@@ -613,7 +613,8 @@ All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
 | `rock`, `quake`, `thornbolt`, `branchfall`         | His rock, the shockwave, the evil fairy's bolt, and a falling branch shot for his drum |
 
 Theme in `GameScene.ts`: top `forest_top`, fill `forest_fill`, pit `ravine`, platform
-`plat_forest`, sky `#7fbf9a`, boss `baboon`, boss bar `0x63c74d`.
+`plat_forest`, sky `#7fbf9a`, boss bar `0x63c74d`. The boss, `baboon`, is set in `WORLD_BOSS`
+(`src/game/level.ts`).
 
 Sound reuses the existing effects, plus two new ones (Web Audio, made in code): `buzz` for the
 mosquito's warning and `bark` for the Baboon King's bark.
@@ -837,7 +838,8 @@ All drawn in code in `src/art.ts`, at the same sizes as the other worlds.
 | `creamblob`, `walnut`, `peppermint`             | Shots. The rain reuses `gumball_0`                                                                               |
 
 Theme in `GameScene.ts`: top `candy_top`, fill `candy_fill`, pit `caramel`, platform `plat_candy`,
-sky `#f7d6e4`, boss `nutcracker`, boss bar `0xf6757a`.
+sky `#f7d6e4`, boss bar `0xf6757a`. The boss, `nutcracker`, is set in `WORLD_BOSS`
+(`src/game/level.ts`).
 
 Sound reuses the existing effects, plus one new `boing` (Web Audio, made in code) for gumball
 bounces and the marshmallow monster's hop.
