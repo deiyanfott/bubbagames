@@ -87,7 +87,8 @@ other.
 
 `Slow frames` runs the candy and forest journeys, touch ones included, with `E2E_FRAME_MS=66` (at most
 about 15 frames a second), no retries and a 30 minute limit. It isn't a required check. One journey
-fails when the frames aren't slowed as asked. The job also fails, before any journey, when
+fails when the frames aren't slowed as asked, or take over 10% longer on average. The setting is the whole frame,
+the runner's own time included (ADR 0018). The job also fails, before any journey, when
 `E2E_FRAME_MS` is missing or below 66. When a journey fails, the report is kept for 7 days as
 `slow-frames-report` (ADR 0011, fourth amendment).
 

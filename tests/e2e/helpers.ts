@@ -375,20 +375,24 @@ export async function waitFrames(page: Page, frames = 10) {
   );
 }
 
-/** The average real time between two frames, in milliseconds, measured over `frames` frames. */
+/**
+ * The average real time between two frames, in milliseconds, measured over `frames` frames. It
+ * counts from the start of one frame to the start of another, after any hold by `E2E_FRAME_MS`.
+ */
 export async function averageFrameMs(page: Page, frames = 30): Promise<number> {
   return page.evaluate(
     (count) =>
       new Promise<number>((resolve) => {
-        const { loop } = window.__game;
-        const startFrame = loop.frame;
-        const startMs = performance.now();
-        const check = () => {
-          const drawn = loop.frame - startFrame;
-          if (drawn >= count) resolve((performance.now() - startMs) / drawn);
-          else requestAnimationFrame(check);
+        const { events } = window.__game;
+        let startMs: number | undefined;
+        let drawn = 0;
+        const onFrame = () => {
+          startMs ??= performance.now();
+          if (drawn++ < count) return;
+          events.off('prestep', onFrame);
+          resolve((performance.now() - startMs) / count);
         };
-        requestAnimationFrame(check);
+        events.on('prestep', onFrame);
       }),
     frames,
   );
@@ -740,15 +744,34 @@ export function slowDownSetting(name: 'E2E_FRAME_MS' | 'E2E_CPU_THROTTLE'): numb
   return value;
 }
 
+/** How long the frames of a page took, kept while `E2E_FRAME_MS` is set. */
+interface FrameTimes {
+  frames: number;
+  totalMs: number;
+  longestMs: number;
+}
+
+/** The frame times of the page as text for the report, or undefined when none were kept. */
+export async function frameTimesText(page: Page): Promise<string | undefined> {
+  if (slowDownSetting('E2E_FRAME_MS') === undefined || page.isClosed()) return undefined;
+  const times = await page.evaluate(
+    () => (window as unknown as { __frameTimes?: FrameTimes }).__frameTimes,
+  );
+  if (!times?.frames) return undefined;
+  const averageMs = Math.round(times.totalMs / times.frames);
+  return `average ${averageMs} ms, longest ${Math.round(times.longestMs)} ms`;
+}
+
 /**
  * Slows the page's CPU when `E2E_CPU_THROTTLE` is set (for example 80), to check by hand that a
  * journey does not depend on a fast frame rate. 80 is the example because 4 did not slow the
  * game enough to show a frame-rate dependency. Does nothing when the variable is unset. The
  * setting stays for the page's later navigations.
  *
- * `E2E_FRAME_MS` (for example 66, about 15 fps) instead holds up every game frame for that long.
- * CPU throttling barely changes the frame time, so this is the way to check a journey at a low
- * frame rate, where Phaser's timers can fall a little behind its frame timestamps (ADR 0017).
+ * `E2E_FRAME_MS` (for example 66, about 15 fps) instead makes every game frame take that long, the
+ * machine's own time included. A machine that needs longer takes longer. CPU throttling barely
+ * changes the frame time, so this is the way to check a journey at a low frame rate, where Phaser's
+ * timers can fall a little behind its frame timestamps (ADR 0017).
  *
  * Throws when either variable is set to anything but a number of 1 or more.
  */
@@ -761,9 +784,17 @@ export async function throttleCpuFromEnv(page: Page) {
         const game = (window as Partial<Window>).__game;
         if (!game?.events) return;
         clearInterval(wait);
+        // Counted from the end of the last hold, so the machine's own work is part of the frame.
+        let lastMs = performance.now();
+        const times: FrameTimes = { frames: 0, totalMs: 0, longestMs: 0 };
+        (window as unknown as { __frameTimes: FrameTimes }).__frameTimes = times;
         game.events.on('prestep', () => {
-          const until = performance.now() + ms;
-          while (performance.now() < until);
+          while (performance.now() < lastMs + ms);
+          const nowMs = performance.now();
+          times.frames++;
+          times.totalMs += nowMs - lastMs;
+          times.longestMs = Math.max(times.longestMs, nowMs - lastMs);
+          lastMs = nowMs;
         });
       }, 1);
     }, frameMs);

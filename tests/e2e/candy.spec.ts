@@ -102,7 +102,9 @@ interface CandyScene {
     };
   };
   enemies: { getChildren: () => CandyEnemy[] };
-  enemyShots: { getChildren: () => { texture: { key: string }; x: number; y: number }[] };
+  enemyShots: {
+    getChildren: () => { texture: { key: string }; x: number; y: number; destroy: () => void }[];
+  };
   enemyShotHits: (s: { texture: { key: string } }) => void;
   boss: {
     x: number;
@@ -146,15 +148,19 @@ test.beforeEach(async ({ page }) => {
  */
 async function hazardSetUp(page: Page, opts: { blue?: boolean; keep?: string } = {}) {
   await page.evaluate(
-    ([blue, keep, ground]) => {
+    ([blue, keep, ground, fullHp]) => {
       const g = scene();
       for (const e of g.enemies.getChildren()) if (e.kind !== keep) e.destroy();
+      for (const s of g.enemyShots.getChildren()) s.destroy();
+      // On slow frames the level can hit the hero before this set-up runs.
+      g.hp = fullHp;
       g.nextSpawn = Number.POSITIVE_INFINITY;
       g.invulnUntil = 0;
       g.powers.blue = blue ? g.time.now + 99_999 : 0;
       g.player.setPosition(g.player.x, ground - 60);
+      g.player.body.velocity.x = g.player.body.velocity.y = 0;
     },
-    [opts.blue ?? false, opts.keep ?? '', GROUND_Y] as const,
+    [opts.blue ?? false, opts.keep ?? '', GROUND_Y, HP_MAX] as const,
   );
 }
 
@@ -1160,15 +1166,22 @@ test('the Baboon King returns to map select, and Sugarplum Peaks starts with onl
   });
 });
 
+/** How much longer than asked a frame may take on average before the job tests something else. */
+const FRAME_SLACK = 1.1;
+
 // Guards the slow-frame job (.github/workflows/slow-frames.yml). If the slow-down stopped working,
 // every other journey would pass there at full speed and the job would prove nothing.
-test('each frame takes at least as long as E2E_FRAME_MS asks', async ({ page }) => {
+test('each frame takes as long as E2E_FRAME_MS asks, and not much longer', async ({ page }) => {
   const frameMs = slowDownSetting('E2E_FRAME_MS');
   test.skip(frameMs === undefined, 'E2E_FRAME_MS is not set');
 
   await openGame(page, '?map=candy&level=1&char=ant&diff=easy');
   await waitForScene(page, 'Game');
 
+  const averageMs = await averageFrameMs(page);
   // The skip above doesn't narrow the type. Infinity is never reached, and would fail the check.
-  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(frameMs ?? Infinity);
+  expect(averageMs).toBeGreaterThanOrEqual(frameMs ?? Infinity);
+  expect(averageMs, 'the runner is too slow for this check').toBeLessThanOrEqual(
+    (frameMs ?? 0) * FRAME_SLACK,
+  );
 });

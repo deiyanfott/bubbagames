@@ -5,7 +5,15 @@
 // from hitting the hero mid-test and put the hero where the rule under test applies. The keys
 // pressed are real.
 import type { JSHandle, Page } from '@playwright/test';
-import { GROUND_Y, HAZARD_HITS, HIT, JELLY_SPAWN_Y, SEA_SURFACE_Y, T } from '../../src/constants';
+import {
+  GROUND_Y,
+  HAZARD_HITS,
+  HIT,
+  HP_MAX,
+  JELLY_SPAWN_Y,
+  SEA_SURFACE_Y,
+  T,
+} from '../../src/constants';
 import { expect, test } from './fixtures';
 import {
   BOSS_CYCLE_WAIT_MS,
@@ -25,6 +33,9 @@ const SAVE_LOG_WINDOW_MS = 2500;
 
 /** How far from the seaweed's edge the hero may come to rest (px). */
 const SEAWEED_EDGE_SLACK_PX = 4;
+
+/** Rising faster than this means that a stroke has begun (px/s). A stroke starts at -330. */
+const STROKE_SPEED = -100;
 
 /** How many updates in a row the hero pushes against the seaweed. */
 const SEAWEED_PUSH_UPDATES = 30;
@@ -60,7 +71,15 @@ interface ReefScene {
     maxHp: number;
     takeDamage: (n: number) => void;
   };
-  enemies: { getChildren: () => { kind: string; x: number; y: number; body: { left: number } }[] };
+  enemies: {
+    getChildren: () => {
+      kind: string;
+      x: number;
+      y: number;
+      body: { left: number };
+      destroy: () => void;
+    }[];
+  };
   enemyShots: { getChildren: () => { texture: { key: string } }[] };
   powers: { pink: number; blue: number };
   invulnUntil: number;
@@ -114,6 +133,30 @@ async function placeHero(page: Page, x: number, y: number) {
       g.player.body.velocity.y = 0;
     },
     [x, y],
+  );
+}
+
+/**
+ * Keeps the hero at `x`, `y` until a stroke begins, then lets go. On slow frames a key press takes
+ * seconds, and the hero would sink out of reach before it.
+ */
+async function holdUntilStroke(page: Page, x: number, y: number) {
+  await page.evaluate(
+    ([px, py, strokeSpeed]) => {
+      const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      const place = () => {
+        g.player.setPosition(px, py);
+        g.player.body.velocity.y = 0;
+      };
+      const hold = () => {
+        if (g.player.body.velocity.y < strokeSpeed) g.events.off('update', hold);
+        else place();
+      };
+      // Placed once before the first check, or the end of an earlier stroke would count as this one.
+      place();
+      g.events.on('update', hold);
+    },
+    [x, y, STROKE_SPEED] as const,
   );
 }
 
@@ -256,17 +299,23 @@ test('swimming: a stroke lifts the hero, it sinks slowly, and it never rises abo
   const highestTop = () =>
     page.evaluate(() => (window as unknown as { __minTop: number }).__minTop);
 
-  // Strokes carry the hero up to the surface line.
-  await placeHero(page, 3 * T, SEA_SURFACE_Y + 40);
-  for (let i = 0; i < 10 && (await highestTop()) > SEA_SURFACE_Y + 4; i++)
-    await press(page, 'ArrowUp');
-  expect(await highestTop()).toBeLessThanOrEqual(SEA_SURFACE_Y + 4);
+  // A stroke from just below carries the hero up to the surface line.
+  await holdUntilStroke(page, 3 * T, SEA_SURFACE_Y + 40);
+  await press(page, 'ArrowUp');
+  await page.waitForFunction(
+    (line) => (window as unknown as { __minTop: number }).__minTop <= line,
+    SEA_SURFACE_Y + 4,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
 
   // More strokes push against the line and never cross it.
   await page.evaluate(() => {
     (window as unknown as { __minTop: number }).__minTop = Number.POSITIVE_INFINITY;
   });
-  for (let i = 0; i < 5; i++) await press(page, 'ArrowUp');
+  for (let i = 0; i < 5; i++) {
+    await holdUntilStroke(page, 3 * T, SEA_SURFACE_Y + 40);
+    await press(page, 'ArrowUp');
+  }
   await waitFrames(page);
   const minTop = await highestTop();
 
@@ -316,23 +365,25 @@ test('undertow pushes the hero toward the trench and no respawn point is saved i
 
   // A surge pushes the idle hero along the stretch, toward the trench. The wait above can run long
   // on a slow machine, and every surge in it carries the hero into the trench (the hazard ignores
-  // invulnerability), so the hero can run out of hit points and be dying or already respawned at
-  // the start of the level. Wait for that to finish, then put the hero at the start of the stretch
-  // and read where it stands in the same step, so nothing can move it between the two.
-  await page.waitForFunction(
-    () => !(window.__game.scene.getScene('Game') as unknown as ReefScene).dying,
-    undefined,
-    { timeout: GAME_WAIT_MS },
-  );
-  const start = await page.evaluate(
-    ([x, y]) => {
+  // invulnerability), so the hero can be dying or already respawned at the start of the level. In
+  // one step, so nothing can come between: wait until the hero isn't dying, clear what could hit
+  // the hero, and place the hero at the start of the stretch.
+  const placed = await page.waitForFunction(
+    ([x, y, fullHp]) => {
       const g = window.__game.scene.getScene('Game') as unknown as ReefScene;
+      if (g.dying) return null;
+      for (const e of g.enemies.getChildren()) e.destroy();
+      g.nextSpawn = Number.POSITIVE_INFINITY;
+      g.hp = fullHp;
+      g.invulnUntil = g.time.now + 99_999;
       g.player.setPosition(x, y);
       g.player.body.velocity.y = 0;
-      return g.player.x;
+      return { x: g.player.x };
     },
-    [wind.x + T, GROUND_Y - 40],
+    [wind.x + T, GROUND_Y - 40, HP_MAX] as const,
+    { timeout: GAME_WAIT_MS },
   );
+  const start = (await resultOf(placed)).x;
   await page.waitForFunction(
     ([x0, dir]) =>
       ((window.__game.scene.getScene('Game') as unknown as ReefScene).player.x - x0) * dir > 30,
