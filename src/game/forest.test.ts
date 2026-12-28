@@ -2,17 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../constants';
 import {
   BARK_WALL_NEAR_PX,
-  FLYTRAP_REST_MS,
-  FLYTRAP_SNAP_MS,
-  FLYTRAP_WARN_MS,
-  MOSQUITO_BACK_MS,
-  MOSQUITO_DART_MS,
-  MOSQUITO_HOVER_MS,
-  MOSQUITO_WARN_MS,
   antHeading,
   barkAgainstWall,
   boxesOverlap,
   branchLanded,
+  chimpNextCrouchAt,
+  fairyNextFlashAt,
   fireAntGroupBase,
   fireAntGroupSize,
   flytrapNext,
@@ -20,6 +15,8 @@ import {
   mosquitoPhase,
 } from './forest';
 
+// The times in this file are the spec's own numbers (Mossvine Wilds, Enemies), not the game's
+// constants, so a wrong constant fails.
 describe('flytrapSees', () => {
   it('sees a hero within 110 px across and 80 px up or down', () => {
     expect(flytrapSees(110, 80)).toBe(true);
@@ -36,23 +33,25 @@ describe('flytrapNext', () => {
   });
 
   it('opens for 350 ms, snaps for 250 ms, then rests closed for 1400 ms', () => {
-    expect(flytrapNext('warn', FLYTRAP_WARN_MS - 1, true, 1)).toBe('warn');
-    expect(flytrapNext('warn', FLYTRAP_WARN_MS, true, 1)).toBe('snap');
-    expect(flytrapNext('snap', FLYTRAP_SNAP_MS - 1, true, 1)).toBe('snap');
-    expect(flytrapNext('snap', FLYTRAP_SNAP_MS, true, 1)).toBe('rest');
-    expect(flytrapNext('rest', FLYTRAP_REST_MS - 1, true, 1)).toBe('rest');
-    expect(flytrapNext('rest', FLYTRAP_REST_MS, true, 1)).toBe('idle');
+    expect(flytrapNext('warn', 349, true, 1)).toBe('warn');
+    expect(flytrapNext('warn', 350, true, 1)).toBe('snap');
+    expect(flytrapNext('snap', 249, true, 1)).toBe('snap');
+    expect(flytrapNext('snap', 250, true, 1)).toBe('rest');
+    expect(flytrapNext('rest', 1399, true, 1)).toBe('rest');
+    expect(flytrapNext('rest', 1400, true, 1)).toBe('idle');
   });
 
   it('keeps the warning and snap fixed and divides the rest by enemy speed', () => {
-    expect(flytrapNext('warn', FLYTRAP_WARN_MS, true, 1.25)).toBe('snap');
-    expect(flytrapNext('snap', FLYTRAP_SNAP_MS, true, 0.75)).toBe('rest');
-    expect(flytrapNext('rest', FLYTRAP_REST_MS / 1.25, true, 1.25)).toBe('idle');
-    expect(flytrapNext('rest', FLYTRAP_REST_MS / 0.75 - 1, true, 0.75)).toBe('rest');
+    expect(flytrapNext('warn', 349, true, 1.25)).toBe('warn');
+    expect(flytrapNext('warn', 350, true, 1.25)).toBe('snap');
+    expect(flytrapNext('snap', 249, true, 1.25)).toBe('snap');
+    expect(flytrapNext('snap', 250, true, 0.75)).toBe('rest');
+    expect(flytrapNext('rest', 1120, true, 1.25)).toBe('idle');
+    expect(flytrapNext('rest', 1866, true, 0.75)).toBe('rest');
   });
 
   it('still finishes the snap when the hero walks away mid-warning', () => {
-    expect(flytrapNext('warn', FLYTRAP_WARN_MS, false, 1)).toBe('snap');
+    expect(flytrapNext('warn', 350, false, 1)).toBe('snap');
   });
 
   it('takes the same steps however long each update is, because it reads only ages', () => {
@@ -100,22 +99,48 @@ describe('antHeading', () => {
 });
 
 describe('mosquitoPhase', () => {
-  it('hovers, glows for 300 ms, darts for 500 ms, backs off for 400 ms, then repeats', () => {
-    const hover = MOSQUITO_HOVER_MS;
-    expect(mosquitoPhase(0, 1)).toBe('hover');
-    expect(mosquitoPhase(hover - 1, 1)).toBe('hover');
-    expect(mosquitoPhase(hover, 1)).toBe('warn');
-    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS, 1)).toBe('dart');
-    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS + MOSQUITO_DART_MS, 1)).toBe('back');
-    const cycle = hover + MOSQUITO_WARN_MS + MOSQUITO_DART_MS + MOSQUITO_BACK_MS;
-    expect(mosquitoPhase(cycle, 1)).toBe('hover');
+  it.each([
+    [0, 'hover'],
+    [1999, 'hover'],
+    [2000, 'warn'],
+    [2299, 'warn'],
+    [2300, 'dart'],
+    [2799, 'dart'],
+    [2800, 'back'],
+    [3199, 'back'],
+    [3200, 'hover'],
+  ])('at %i ms on normal is in its %s phase', (ageMs, phase) => {
+    expect(mosquitoPhase(ageMs, 1)).toBe(phase);
   });
 
-  it('divides only the hover by enemy speed', () => {
-    const hover = MOSQUITO_HOVER_MS / 1.25;
-    expect(mosquitoPhase(hover - 1, 1.25)).toBe('hover');
-    expect(mosquitoPhase(hover, 1.25)).toBe('warn');
-    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS, 1.25)).toBe('dart');
+  it.each([
+    [1599, 'hover'],
+    [1600, 'warn'],
+    [1899, 'warn'],
+    [1900, 'dart'],
+    [2399, 'dart'],
+    [2400, 'back'],
+    [2799, 'back'],
+    [2800, 'hover'],
+  ])(
+    'divides only the hover by enemy speed: at %i ms on hard it is in its %s phase',
+    (ageMs, phase) => {
+      expect(mosquitoPhase(ageMs, 1.25)).toBe(phase);
+    },
+  );
+});
+
+describe('chimpNextCrouchAt', () => {
+  it('waits 1600 ms after a leap, divided by enemy speed', () => {
+    expect(chimpNextCrouchAt(5000, 1)).toBe(6600);
+    expect(chimpNextCrouchAt(5000, 1.25)).toBe(6280);
+  });
+});
+
+describe('fairyNextFlashAt', () => {
+  it('waits 2400 ms after a bolt, divided by enemy speed', () => {
+    expect(fairyNextFlashAt(5000, 1)).toBe(7400);
+    expect(fairyNextFlashAt(5000, 1.25)).toBe(6920);
   });
 });
 

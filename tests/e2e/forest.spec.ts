@@ -6,7 +6,7 @@
 // own spawns from acting mid-test and put the hero where the rule under test applies. The keys
 // pressed are real.
 import type { Page } from '@playwright/test';
-import { BOSS_WIND_PUSH, GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
+import { BOSS_WIND_PUSH, DIFFICULTIES, GROUND_Y, HIT, HP_MAX, W } from '../../src/constants';
 import { expect, test } from './fixtures';
 import {
   BOSS_CYCLE_WAIT_MS,
@@ -19,6 +19,7 @@ import {
   waitForScene,
   waitFrames,
   watchedHit,
+  type WatchedFoe,
 } from './helpers';
 
 /** The private parts of the Game scene these journeys read or set. */
@@ -758,3 +759,54 @@ test('an evil fairy flashes, then fires one thorn bolt that costs the hero 1 hit
   ]);
   expect(hit).toMatchObject({ hp: HP_MAX - HIT, cause: 'shot' });
 });
+
+/** The enemy speed on Easy, which divides every wait. */
+const EASY_SPEED = DIFFICULTIES.easy.enemySpeed;
+
+// On Easy the waits are longer than on normal, so a wait that isn't divided by the enemy speed
+// fails, as does one that starts at the warning or the landing.
+for (const { kind, name, dx, rise, warning, attack, waitMs } of [
+  {
+    kind: 'chimp',
+    name: 'a chimp crouches again only 1600 ms after its leap',
+    dx: CHIMP_FROM_PX,
+    rise: 40,
+    warning: 'crouch',
+    attack: 'air',
+    waitMs: 1600,
+  },
+  {
+    kind: 'evilfairy',
+    name: 'an evil fairy flashes again only 2400 ms after her bolt',
+    dx: 220,
+    rise: 180,
+    warning: 'flash',
+    attack: 'idle',
+    waitMs: 2400,
+  },
+]) {
+  test(`${name}, divided by enemy speed`, async ({ page }) => {
+    await openGame(page, '?map=forest&level=1&char=fairy&diff=easy');
+    await waitForScene(page, 'Game');
+    await hazardSetUp(page, false);
+    await spawnWatched(page, kind, dx, rise, true);
+    await page.waitForFunction(
+      (warn) =>
+        (window as unknown as { __foe: WatchedFoe }).__foe.states.filter((s) => s.name === warn)
+          .length >= 2,
+      warning,
+      { timeout: GAME_WAIT_MS, polling: 'raf' },
+    );
+
+    const { states } = await page.evaluate(
+      () => (window as unknown as { __foe: WatchedFoe }).__foe,
+    );
+    expect(states.slice(0, 2).map((s) => s.name)).toEqual([warning, attack]);
+    const attackAt = states[1].atMs;
+    const nextWarning = states.filter((s) => s.name === warning)[1];
+
+    // The wait the game set, so neither a frame's length nor the way back to the hero counts.
+    expect(nextWarning.readyAtMs - attackAt).toBeCloseTo(waitMs / EASY_SPEED, 3);
+    expect(nextWarning.atMs).toBeGreaterThanOrEqual(nextWarning.readyAtMs);
+  });
+}

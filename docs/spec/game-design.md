@@ -317,6 +317,7 @@ Difficulty and reef enemy timings (decided in the 2026-12-18 review triage, ADR 
 - Speeds (every px/s figure below) are multiplied by the difficulty's enemy speed.
 - Cooldowns, rests and the time between actions are divided by it: the shark's rest and the gap
   between charges, and the box jellyfish's beat.
+- A new shark waits 800 to 2000 ms, at random and on every difficulty, before its first tail flick.
 - Warnings keep their length on every difficulty, so a telegraph never gets shorter: the shark's
   tail flick (350 ms) and the eel's lurk (700 ms).
 - Action lengths keep their length too: the crab's 1200 ms and 500 ms scuttles, the shark's
@@ -746,7 +747,9 @@ Ordinary land levels with the normal walking and jumping rules. No water, wind o
 
 ### Enemies
 
-Speeds and cooldowns follow the difficulty as elsewhere.
+Speeds and cooldowns follow the difficulty as elsewhere. A new cream shooter, reindeer, marshmallow
+monster, evil elf or gingerbread mini waits 800 to 2000 ms, at random and on every difficulty,
+before its first attack or hop.
 
 | Enemy                 | Levels       | hp            | Contact | Score | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Spawns                                                                                                            |
 | --------------------- | ------------ | ------------- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |

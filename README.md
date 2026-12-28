@@ -30,7 +30,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
   | Santa   | 2                        | 2    | 5      | Gift bomb        | Sleigh dash               | Tundra, Sugarplum Peaks       | Cloud Palace, Mossvine Wilds |
   | Mermaid | 2 (5 in water)           | 3    | 3      | Bubble shot      | Tidal wave                | Tundra, Coral Reef            | Desert, Sugarplum Peaks      |
 
-- **Lives:** the life bar has 7 segments and you have 3 lives. A hit costs one segment, half a segment on a hero's strong map and one and a half on a weak one, so a life lasts 7, 14 or 5 hits. The bar refills at the start of every level, and each level has a mid-way checkpoint. If you lose all 3 lives, Game Over offers TRY AGAIN (level 1 of the **current** map), MAP SELECT or BACK TO TITLE.
+- **Lives:** the life bar has 7 segments and you have 3 lives. A hit costs one segment, half a segment on a hero's strong map and one and a half on a weak one, so a life lasts 7, 14 or 5 hits. The bar refills at the start of every level, and each normal level has a mid-way checkpoint. If you lose all 3 lives, Game Over offers TRY AGAIN (level 1 of the **current** map), MAP SELECT or BACK TO TITLE.
 - **Power-ups (10 s unless noted):**
 
   | Power-up | Desert      | Tundra             | Cloud Palace         | Coral Reef               | Mossvine Wilds        | Sugarplum Peaks               |
@@ -40,7 +40,7 @@ A retro pixel-art, side-scrolling action game that runs in the web browser. Ther
 
   Gold offers a hero switch (levels 2 and 4 each hide one). Rainbow makes you invincible for 30 s and lets you pass through blockers (levels 3 and 5 each hide one). Enemies and puzzles can also drop power-ups.
 
-- **Puzzles:** a puzzle gate in every level cycles through riddle, brain teaser and hangman (levels 1-5: riddle, teaser, hangman, riddle, teaser).
+- **Puzzles:** a puzzle gate in every normal level cycles through riddle, brain teaser and hangman (levels 1-5: riddle, teaser, hangman, riddle, teaser).
 - **Difficulty:** Easy, Normal or Hard.
 - **Saving:** the game remembers only your map, level, hero, difficulty, which worlds you have cleared and any keys you have changed. CONTINUE on the title screen resumes the level you were on, or opens map select if you were choosing a world. These are stored in this browser's `localStorage` on your device and never sent anywhere.
 

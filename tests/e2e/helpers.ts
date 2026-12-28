@@ -1113,8 +1113,11 @@ export async function setRunState(page: Page, state: { score?: number; lives?: n
 
 /** What `spawnWatched` records about one enemy, in the game's own updates and calls. */
 export interface WatchedFoe {
-  /** Every state it entered up to the first hit, in order, with the game time. */
-  states: { name: string; atMs: number }[];
+  /**
+   * Every state it entered up to the first hit, in order, with the game time. `readyAtMs` is the
+   * time from which it could act again, as the game had it on entering the state.
+   */
+  states: { name: string; atMs: number; readyAtMs: number }[];
   /**
    * Each leap or hop up to the first hit: when it left the floor, and whether it went toward the hero.
    * Means nothing for a flyer, which also moves up when it only climbs.
@@ -1130,10 +1133,17 @@ export interface WatchedFoe {
  * Spawns one enemy `dx` px right of the hero and `rise` px above the floor, ready to act at once, and
  * makes the hero hittable. The game's own calls do the recording, so a slow page can't miss a short
  * state. The hero is safe again after the first hit, so a second one can't change what is read.
+ * With `isHeroSafe` nothing hits the hero, so the recording goes on past the first attack.
  */
-export async function spawnWatched(page: Page, kind: string, dx: number, rise: number) {
+export async function spawnWatched(
+  page: Page,
+  kind: string,
+  dx: number,
+  rise: number,
+  isHeroSafe = false,
+) {
   await page.evaluate(
-    ([foeKind, offset, y]) => {
+    ([foeKind, offset, y, isSafe]) => {
       const g = window.__game.scene.getScene('Game') as unknown as {
         player: { x: number };
         hp: number;
@@ -1156,13 +1166,13 @@ export async function spawnWatched(page: Page, kind: string, dx: number, rise: n
       };
       const foe = g.spawnEnemy(foeKind, g.player.x + offset, y);
       foe.nextAction = 0;
-      g.invulnUntil = 0;
+      g.invulnUntil = isSafe ? g.time.now + 99_999 : 0;
       const seen: WatchedFoe = { states: [], leaps: [], shots: [] };
       (window as unknown as { __foe: WatchedFoe }).__foe = seen;
 
       const setState2 = foe.setState2.bind(foe);
       foe.setState2 = (s, t) => {
-        if (!seen.hit) seen.states.push({ name: s, atMs: t });
+        if (!seen.hit) seen.states.push({ name: s, atMs: t, readyAtMs: foe.nextAction });
         setState2(s, t);
       };
       const enemyShot = g.enemyShot.bind(g);
@@ -1191,7 +1201,7 @@ export async function spawnWatched(page: Page, kind: string, dx: number, rise: n
         return setVelocity(x, y);
       };
     },
-    [kind, dx, GROUND_Y - rise] as const,
+    [kind, dx, GROUND_Y - rise, isHeroSafe] as const,
   );
 }
 

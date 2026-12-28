@@ -79,7 +79,9 @@ export interface LevelDef {
   length: number;
   segs: Seg[]; // solid ground, top at GROUND_Y
   cracks: number[]; // x of single crumbly ice tiles (top at GROUND_Y)
-  pits: Pit[]; // lava (desert), freezing water (tundra), sky gaps (cloud) or trenches (coral)
+  // Lava (desert), freezing water (tundra), sky gaps (cloud), trenches (coral), ravines (forest) or
+  // caramel pits (candy)
+  pits: Pit[];
   lakes: Lake[]; // swimmable water basins
   plats: Plat[];
   winds: Wind[]; // wind gusts (cloud) or undertow (coral)
