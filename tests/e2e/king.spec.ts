@@ -43,6 +43,7 @@ import {
   seedKing,
   shotLooks,
   standMiniInRange,
+  standOnItem,
   startPhase,
   takeItem,
   takeUntil,
@@ -310,11 +311,7 @@ test('heals restore 6 hp up to 14 or the whole bar, and pass through a full one'
   expect(await waitingItem(page)).toMatchObject({ kind: 'heal', source: 'start' });
 
   // A full bar passes through the starting heal.
-  await page.evaluate(() => {
-    const g = scene();
-    const item = g.arenaPickup;
-    if (item) g.player.setPosition(item.x, item.y);
-  });
+  await standOnItem(page);
   await waitForLog(page, 'king', 'heal passed', { hp: 14 });
   await waitFrames(page);
   expect(await page.evaluate(() => [scene().hp, scene().pickups.getLength()])).toEqual([14, 1]);

@@ -123,8 +123,13 @@ What took his last points was not recorded. Without the wait, 5 of 5 passed.
   frame counted at 100 ms, on a phone held upright and sideways. Without the fix the first tap was lost in both.
 
 - **Late jump off a ledge:** the 100 ms of grace is gone once a frame takes 100 ms, on both inputs.
-- **Hazards that hit twice, tunnelling:** none found. `time.now` stands still within a frame, and a step is always
+- **Hazards that hit twice within a frame, tunnelling:** none found. `time.now` stands still within a frame, and a step is always
   1/60 s.
+- **One fall that costs two or three hits: a game fault, measured on 2026-12-28.** `hazardHit` put the hero back with
+  `setPosition`, and Phaser then added the frame's whole fall to the new place. On a slow frame that is more than the
+  20 px the hero is put back above the floor, so the hero sank through and was hurt again. At 100 ms a frame 4 of 12 falls
+  cost more than one hit, at 33 ms 7 of 12. The lava journey's retry had hidden it. `hazardHit` now uses the body's
+  `reset`, and none of 54 falls in the Desert and Cloud Palace cost more than one.
 - **Walkers with no look-ahead** (scorpion, bear, yeti, elf) walk into pits at every frame rate. No change.
 
 ## Options
