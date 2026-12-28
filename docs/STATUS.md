@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 2593028): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at ef3ce97): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -21,7 +21,8 @@ The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a 
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
 devices keep full speed after a load or a return to the game (ADR 0017, #73). The rules of play hold down to 10
 frames a second (ADR 0018, #76 to #79 and #81), and the nightly run checks King Karrot at that speed too (#82).
-**This phase:** a silver orb in King Karrot's arena, on `feat/silver-orb` (ADR 0014, amendment 13).
+A silver orb in King Karrot's arena doubles normal attacks for 10 s (ADR 0014, amendment 13, #84).
+**This phase:** none.
 
 ## Open items
 
@@ -41,6 +42,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] In the first Dependabot PR for Phaser, check that it comes on its own (ADR 0005, amendment on pnpm 12, and
       PR #69 review, security #4). The development tools did come together, in #80.
+- [ ] No journey checks the hero falling off the bottom of the world: one hazard hit, then back on the last safe
+      ground (`hazardHit('fall')` in `src/scenes/GameScene.ts`). The gap is older than PR #85 (its review, test #4).
 
 ### Needs its own plan
 
@@ -79,12 +82,7 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 - [ ] With B7: timers at low frame rates, on every boss (PR #42 review). Until #73, Phaser capped the frame
       delta that `delayedCall` counts for about 120 frames after a load or a return to the game. At 15 fps
       the 1300 ms death pause could then take about 5 s, and delayed shots could land during the next move.
-      On the device, check that neither happens. Still open: journeys at 66 ms a frame logged the
-      `stuckDying` warning around TRY AGAIN (2026-12-23). TRY AGAIN didn't start the cap, so it may have
-      another cause. Look for the warning in the next run at 66 ms.
-- [ ] Watch whether lava ever fails to hurt in the Desert. At about 15 fps on CI a hero dropped
-      into lava sometimes lost no hp. The journey now retries the drop, so it no longer shows
-      whether a real fall can miss too (2026-12-19, `tests/e2e/levels.spec.ts`).
+      On the device, check that neither happens.
 - [ ] F6 Mossvine Wilds: fire ants under the touch pads, branch warnings, walking against the
       bark on touch (#32, ADR 0012).
 - [ ] S6 Sugarplum Peaks: gumball warnings beside the touch pads, jumping the Nutcracker's run
@@ -151,6 +149,27 @@ repeat CI, `/review` and `/spec-sync`.
       journey doesn't prevent. It passed 10 of 10 afterwards, with hits logged (found while testing PR 3 of ADR 0018).
 
 ## Finished phases
+
+### One hit per fall (`fix/one-hit-per-fall`)
+
+CI on `main` failed after #84 (run 52221028576), on an older King Karrot journey. It put the hero 5 px inside the
+floor to stand on a heal, and Phaser pushes a body out from 4 px at most, so the hero could sink and take the damage
+of a fall. The journeys now place the hero at standing height. Two open items were measured in the container on
+2026-12-28:
+
+- **Desert lava that did no damage** (2026-12-19): the lava always hurt. A drop that missed was a whirlwind throwing
+  the hero clear of the pit. But the journey's retry hid a real fault: one fall could cost two or three hits, on every
+  world with pits. Phaser added the fall's leftover movement after the hero was put back, so on slow frames the hero
+  sank through the floor. `hazardHit` now moves the body too. New journeys check one hit per fall, and the lava
+  journeys no longer retry.
+- **`stuckDying` around TRY AGAIN** (2026-12-23): 18 deaths took 1.3 to 1.4 s, with no warning. With the old cap back,
+  one took 5.1 s and logged the warning. #73 had already fixed it.
+
+### A silver orb in King Karrot's arena (`feat/silver-orb`)
+
+Merged as #84 (ef3ce97) on 2026-12-28. A new power-up, only there: normal attacks do double damage for 10 s (ADR 0014,
+amendment 13). The user played the fight and accepts how it feels. The review had 13 findings: 12 fixed and 1
+rejected (docs/reviews/2026-12-28-feat-silver-orb-fixes.md).
 
 ### Very slow frames (ADR 0018)
 

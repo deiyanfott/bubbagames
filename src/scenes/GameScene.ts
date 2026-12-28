@@ -1813,8 +1813,9 @@ export class GameScene extends Phaser.Scene {
       this.loseLife('hazard');
       return;
     }
-    this.player.setPosition(this.lastSafe.x, this.lastSafe.y - 20);
-    (this.player.body as Body).setVelocity(0, 0);
+    // `reset` moves the body too. With `setPosition`, Phaser would still add the frame's fall to the new
+    // place, and on a slow frame that pushed the hero through the floor and into a second hit.
+    (this.player.body as Body).reset(this.lastSafe.x, this.lastSafe.y - 20);
     this.invulnUntil = t + 1500;
   }
 

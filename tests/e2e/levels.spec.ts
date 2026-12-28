@@ -3,9 +3,11 @@ import { COMMON_POWERS, GROUND_Y, HP_MAX, T } from '../../src/constants';
 import type { GameScene } from '../../src/scenes/GameScene';
 import { expect, test } from './fixtures';
 import {
+  averageFrameMs,
   BOSS_CYCLE_WAIT_MS,
   bgKeys,
   clearStorage,
+  CLOCK_MARGIN_MS,
   defeatBoss,
   expectArt,
   expectQuickTapsCount,
@@ -24,6 +26,7 @@ import {
   storedSaveV2,
   waitForScene,
   waitFrames,
+  waitGameMs,
   worldArtLog,
   worldTextureCount,
 } from './helpers';
@@ -92,9 +95,6 @@ async function waitForGrounded(page: Page, grounded: boolean) {
   );
 }
 
-/** How long a lava drop gets to cost a life before the journey drops the hero again. */
-const LAVA_DROP_RETRY_MS = 3_000;
-
 test.beforeEach(async ({ page }) => {
   await clearStorage(page);
 });
@@ -141,41 +141,57 @@ test('a strong hero loses half a segment a hit', async ({ page }) => {
 });
 
 /**
- * Drops the hero onto the first lava pit, and again after every retry window until the goal is met.
- * Enemies can't hurt the hero, so only the lava counts. A low frame rate can swallow a drop (the hero is
- * moved, but the lava overlap never fires), so no single drop is trusted to land. The wait is the only
- * timeout. The goal is the first hit, or the number of lives left.
+ * Puts the hero over the first pit, falling at `speedY` px/s, with the feet `above` px over the place that
+ * hurts. Enemies and their shots are cleared, so only the pit can hurt or move the hero. A whirlwind, for
+ * example, can throw the hero clear of the pit. `hp` is set in the same step, because an enemy may have hit
+ * the hero before this. Returns the hit points the fall starts with.
  */
-async function dropIntoLava(page: Page, goal: 'hit' | number) {
+async function placeOverPit(
+  page: Page,
+  fall: { above: number; speedY: number; hp?: number },
+): Promise<number> {
+  return page.evaluate(({ above, speedY, hp }) => {
+    interface Clearable {
+      clear: (removeFromScene: boolean, destroyChild: boolean) => void;
+    }
+    const g = window.__game.scene.getScene('Game') as unknown as {
+      def: { pits: readonly { x: number; w: number }[] };
+      player: Phaser.Physics.Arcade.Sprite;
+      hazards: { getChildren: () => readonly { body: { top: number } }[] };
+      enemies: Clearable;
+      enemyShots: Clearable;
+      nextSpawn: number;
+      hazardCooldownUntil: number;
+      hp: number;
+    };
+    if (hp !== undefined) g.hp = hp;
+    g.nextSpawn = Number.POSITIVE_INFINITY;
+    g.enemies.clear(true, true);
+    g.enemyShots.clear(true, true);
+    g.hazardCooldownUntil = 0;
+    const pit = g.def.pits[0];
+    const { body } = g.player;
+    if (!body) throw new Error('The hero has no body');
+    const feet = body.bottom - g.player.y;
+    const surface = g.hazards.getChildren()[0].body.top;
+    g.player.setPosition(pit.x + pit.w / 2, surface - feet - above);
+    g.player.setVelocity(0, speedY);
+    return g.hp;
+  }, fall);
+}
+
+/** A fall that starts well above the floor. */
+const LAVA_FALL = { above: 126, speedY: 400 };
+
+/**
+ * Drops the hero into the first lava pit once and waits until the lava has hurt. There is no second
+ * try, so a fall that costs nothing fails the journey.
+ */
+async function fallIntoLava(page: Page, hp?: number) {
+  const hpBefore = await placeOverPit(page, { ...LAVA_FALL, hp });
   await page.waitForFunction(
-    ({ retryMs, wanted, fullHp }) => {
-      const w = window as unknown as { __lastDropAt?: number };
-      const g = window.__game.scene.getScene('Game') as unknown as {
-        def: { pits: ({ x: number; w: number } | undefined)[] };
-        player: {
-          setPosition: (x: number, y: number) => void;
-          body: { setVelocity: (x: number, y: number) => void };
-        };
-        invulnUntil: number;
-        hazardCooldownUntil: number;
-        hp: number;
-        lives: number;
-        dying: boolean;
-        time: { now: number };
-      };
-      if (wanted === 'hit' ? g.hp < fullHp : g.lives === wanted) return true;
-      const pit = g.def.pits[0];
-      if (!pit || g.dying) return false;
-      const now = performance.now();
-      if (w.__lastDropAt !== undefined && now - w.__lastDropAt < retryMs) return false;
-      w.__lastDropAt = now;
-      g.invulnUntil = g.time.now + 60_000;
-      g.hazardCooldownUntil = 0;
-      g.player.setPosition(pit.x + pit.w / 2, 300);
-      g.player.body.setVelocity(0, 400);
-      return false;
-    },
-    { retryMs: LAVA_DROP_RETRY_MS, wanted: goal, fullHp: HP_MAX },
+    (before) => (window.__game.scene.getScene('Game') as unknown as { hp: number }).hp < before,
+    hpBefore,
     { timeout: GAME_WAIT_MS, polling: 'raf' },
   );
 }
@@ -183,12 +199,12 @@ async function dropIntoLava(page: Page, goal: 'hit' | number) {
 test('lava costs three hits, so a weak hero loses a life on the second fall', async ({ page }) => {
   await openGame(page, '?map=desert&level=1&char=penguin');
   await waitForScene(page, 'Game');
-  // Wait for the first lava hit, then check its exact cost: 3 hits of the Penguin's 3 hp on its
-  // weak world. Polling for the value 5 itself could pass on a later, different hit.
-  await dropIntoLava(page, 'hit');
+  // 3 hits of the Penguin's 3 hp each on a weak world.
+  await fallIntoLava(page, HP_MAX);
   expect(await gameSnapshot(page)).toMatchObject({ hp: 5, lives: 3 });
 
-  await dropIntoLava(page, 2);
+  await fallIntoLava(page);
+  expect(await gameSnapshot(page)).toMatchObject({ lives: 2 });
 });
 
 test('a fall into lava on the last life leads to GAME OVER', async ({ page }) => {
@@ -197,12 +213,53 @@ test('a fall into lava on the last life leads to GAME OVER', async ({ page }) =>
   // Set-up shortcut: one life left. The damage that takes it is the lava's own.
   await setRunState(page, { lives: 1 });
 
-  await dropIntoLava(page, 0);
+  await fallIntoLava(page, HP_MAX);
+  await fallIntoLava(page);
   await waitForScene(page, 'GameOver');
 
   const deaths = (await logEntries(page)).filter((e) => e.msg === 'loseLife');
   expect(deaths.map((e) => [e.data?.cause, e.data?.lives])).toEqual([['hazard', 0]]);
 });
+
+/** How far a hero falling at `FALL_SPEED` moves in one physics step of a 60th of a second (px). */
+const FALL_STEP_PX = 12;
+const FALL_SPEED = 700;
+/** The physics steps in one of the slowest frames. */
+const STEPS_IN_SLOWEST_FRAME = 6;
+/** Long enough for a hero who sinks through the floor to be hurt a second time. */
+const SECOND_HIT_MS = 1_200;
+
+// Only the slow pair can catch a hero put back inside the floor. At full speed a frame's fall is shorter
+// than the 20 px the hero is put back above it, so that pair checks that a pit hurts once and puts the
+// hero back on the ground.
+for (const map of ['desert', 'cloud'] as const) {
+  for (const { speed, frameMs, falls } of [
+    { speed: 'at full speed', frameMs: 0, falls: 2 },
+    { speed: 'on the slowest frames', frameMs: SLOWEST_FRAME_MS, falls: STEPS_IN_SLOWEST_FRAME },
+  ]) {
+    test(`one fall into a ${map} pit costs one hazard hit ${speed}`, async ({ page }) => {
+      if (frameMs) await holdFrames(page, frameMs);
+      await openGame(page, `?map=${map}&level=1&char=fairy`);
+      await waitForScene(page, 'Game');
+      if (frameMs) {
+        // Without this, a hold that stopped working would let the journey pass at full speed.
+        expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(frameMs - CLOCK_MARGIN_MS);
+      }
+      const hits = async () => (await logEntries(page)).filter((e) => e.msg === 'hazardHit').length;
+
+      // Each fall starts one physics step higher, so the hit comes at a different step of a slow frame.
+      for (let fall = 0; fall < falls; fall++) {
+        const before = await hits();
+        const above = FALL_STEP_PX * (fall + 0.5);
+        await placeOverPit(page, { above, speedY: FALL_SPEED, hp: HP_MAX });
+        await waitGameMs(page, SECOND_HIT_MS);
+
+        expect((await hits()) - before, `hits of fall ${fall + 1}`).toBe(1);
+        await waitForGrounded(page, true);
+      }
+    });
+  }
+}
 
 /** A roll that gives a solved puzzle a common power-up and a beaten enemy nothing (spec, Power-ups). */
 const PUZZLE_ONLY_ROLL = 0.5;

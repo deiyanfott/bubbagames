@@ -259,6 +259,9 @@ export async function defeatKing(page: Page) {
 /** A safe place for the hero: the floor by the left wall, clear of every item spot. */
 export const HOME = { x: 96, y: GROUND_Y - 40 };
 
+/** How far the centre of a standing hero is above the centre of an item on the same surface. */
+const STAND_ABOVE_ITEM_PX = 5;
+
 /** Where King Karrot starts, well beyond the reach of a gift thrown from `HOME`. */
 const KING_START_X = W - 170;
 
@@ -341,19 +344,32 @@ export async function shotLooks(page: Page): Promise<ShotLook[]> {
 }
 
 /**
+ * Stands the hero on the waiting item. An item floats lower than the hero's centre when standing, so
+ * at its own height the feet are 5 px inside the floor. Phaser pushes a body out from 4 px at most,
+ * so the hero would sink through the floor and take the damage of a fall. With `hp`, the life bar is
+ * set in the same step, because a hero already on a heal takes it as soon as the bar isn't full.
+ */
+export async function standOnItem(page: Page, hp?: number) {
+  await page.evaluate(
+    ({ rise, bar }) => {
+      const g = scene();
+      const item = g.arenaPickup;
+      if (!item) throw new Error('No item is waiting');
+      if (bar !== undefined) g.hp = bar;
+      (window as unknown as { __item: unknown }).__item = item;
+      g.player.setPosition(item.x, item.y - rise);
+      g.player.body.setVelocity(0, 0);
+    },
+    { rise: STAND_ABOVE_ITEM_PX, bar: hp },
+  );
+}
+
+/**
  * Puts the hero on the waiting item and waits until it is picked up. A heal can't be taken at a
  * full bar, so the bar is emptied to `hp` first.
  */
 export async function takeItem(page: Page, hp = 1) {
-  await page.evaluate((h) => {
-    const g = scene();
-    const item = g.arenaPickup;
-    if (!item) throw new Error('No item is waiting');
-    g.hp = h;
-    (window as unknown as { __item: unknown }).__item = item;
-    g.player.setPosition(item.x, item.y);
-    g.player.body.setVelocity(0, 0);
-  }, hp);
+  await standOnItem(page, hp);
   await page.waitForFunction(
     () => scene().arenaPickup !== (window as unknown as { __item: unknown }).__item,
     undefined,
