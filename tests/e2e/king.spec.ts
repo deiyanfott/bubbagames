@@ -3,7 +3,7 @@
 // read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
 // Victory is in world-art.spec.ts.
 import type { Page } from '@playwright/test';
-import { CHARACTERS, GROUND_Y, MAP_ORDER, T, W } from '../../src/constants';
+import { CHARACTERS, GROUND_Y, HP_MAX, MAP_ORDER, POWERS, T, W } from '../../src/constants';
 import { expect, test } from './fixtures';
 import {
   activeScenes,
@@ -39,7 +39,9 @@ import {
   keepSafe,
   logged,
   miniHits,
+  recordShotLooks,
   seedKing,
+  shotLooks,
   standMiniInRange,
   startPhase,
   takeItem,
@@ -449,6 +451,36 @@ test('a rainbow and a silver orb run together for 10 s each, and a pause does no
       last = { realMs, ...left };
     });
   });
+  // Counts the frames with and without a silver ring, by the time left on the orb.
+  await page.evaluate(
+    ({ silver, blinkMs, edgeMs }) => {
+      const rings = {
+        steady: { on: 0, off: 0 },
+        blinking: { on: 0, off: 0 },
+        over: { on: 0, off: 0 },
+      };
+      (window as unknown as { __rings: typeof rings }).__rings = rings;
+      const g = scene();
+      g.events.on('postupdate', () => {
+        if (!g.powers.silver) return;
+        const left = g.powers.silver - g.time.now;
+        // The two sides of the 2 s mark are left out, so the check isn't on the edge.
+        let when: keyof typeof rings | undefined;
+        if (left <= 0) when = 'over';
+        else if (left < blinkMs - edgeMs) when = 'blinking';
+        else if (left > blinkMs + edgeMs) when = 'steady';
+        if (!when) return;
+        // What Graphics draws from. A ring is LINE_STYLE (6), width, colour, alpha, BEGIN_PATH,
+        // ARC (0), x, y, radius (Phaser's graphics/Commands.js).
+        const drawn = g.aura.commandBuffer;
+        const ring = drawn.some(
+          (c, i) => c === 6 && drawn[i + 2] === silver && drawn[i + 5] === 0 && drawn[i + 8] === 32,
+        );
+        rings[when][ring ? 'on' : 'off']++;
+      });
+    },
+    { silver: POWERS.silver.color, blinkMs: 2_000, edgeMs: 100 },
+  );
   await takeItem(page);
   expect(await waitingItem(page)).toMatchObject({ kind: 'silver' });
   await takeItem(page);
@@ -474,6 +506,21 @@ test('a rainbow and a silver orb run together for 10 s each, and a pause does no
     expect(to - from, orb).toBeGreaterThan(9_500);
     expect(to - from, orb).toBeLessThan(11_000);
   }
+
+  const rings = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __rings: Record<'steady' | 'blinking' | 'over', { on: number; off: number }>;
+        }
+      ).__rings,
+  );
+  expect(rings.steady.on, 'frames with a ring before the last 2 s').toBeGreaterThan(0);
+  expect(rings.steady.off, 'frames with no ring before the last 2 s').toBe(0);
+  expect(rings.blinking.on, 'frames with a ring in the last 2 s').toBeGreaterThan(0);
+  expect(rings.blinking.off, 'frames with no ring in the last 2 s').toBeGreaterThan(0);
+  expect(rings.over.on, 'frames with a ring after the orb').toBe(0);
+  expect(rings.over.off, 'frames with no ring after the orb').toBeGreaterThan(0);
 });
 
 test('the timer brings only heals while a rainbow is active on the hero', async ({ page }) => {
@@ -629,6 +676,9 @@ const BUBBLE_DAMAGE = 1.8;
 const TIDAL_WAVE_DAMAGE = 3.6;
 /** More health than every shot of the journey can take off a mini boss. */
 const SPARE_HP = 200;
+/** How a shot looks with a silver orb (`tintMode` 1 is FILL), and how it looks without. */
+const SILVER_LOOK = { tint: POWERS.silver.color, tintMode: 1 };
+const PLAIN_LOOK = { tint: 0xffffff, tintMode: 0 };
 
 /** Waits until none of the hero's shots is in the air. */
 async function waitNoShots(page: Page) {
@@ -656,6 +706,7 @@ test('a silver orb doubles normal attacks but not specials, up to the last one t
     if (g.mini) g.mini.hp = health;
   }, SPARE_HP);
   await standMiniInRange(page, 140);
+  await recordShotLooks(page);
 
   // Each check reads its own hit, whatever else the same press threw.
   await press(page, 'q');
@@ -688,6 +739,16 @@ test('a silver orb doubles normal attacks but not specials, up to the last one t
   const hits = await miniHits(page, thrown + 2);
   expect(hits[thrown + 1], 'the next bubble').toBeCloseTo(BUBBLE_DAMAGE);
 
+  const looks = await shotLooks(page);
+  const wave = looks.findIndex((s) => s.key === 'tidal');
+  expect(wave, 'bubbles before the wave').toBeGreaterThan(0);
+  for (const s of looks.slice(0, wave)) expect(s).toEqual({ key: 'bubble', ...SILVER_LOOK });
+  expect(looks[wave]).toEqual({ key: 'tidal', ...PLAIN_LOOK });
+  expect(looks[wave + 1], 'the bubble thrown before the end').toMatchObject(SILVER_LOOK);
+  const after = looks.slice(wave + 2);
+  expect(after, 'bubbles after the end').not.toHaveLength(0);
+  for (const s of after) expect(s).toEqual({ key: 'bubble', ...PLAIN_LOOK });
+
   // Read in one step, so a hit can't land between the two.
   const { left, dealt } = await page.evaluate(() => {
     const { mini } = scene();
@@ -696,6 +757,77 @@ test('a silver orb doubles normal attacks but not specials, up to the last one t
     return { left: mini.hp, dealt: all.reduce((sum, n) => sum + n, 0) };
   });
   expect(left, 'every hit came off his health').toBeCloseTo(SPARE_HP - dealt);
+});
+
+/** The first hit of each hero's normal attack with a silver orb: twice what it does without. */
+const SILVER_HITS = [
+  { hero: 'ant', shot: 'bite', damage: 5.6 },
+  { hero: 'penguin', shot: 'fish', damage: 3.6 },
+  { hero: 'fairy', shot: 'sparkle', damage: 2 },
+  { hero: 'santa', shot: 'gift', damage: 9.6 },
+  { hero: 'mermaid', shot: 'bubble', damage: 3.6 },
+  { hero: 'elfvis', shot: 'wave', damage: 4.8 },
+];
+
+test('a silver orb doubles the normal attack of every hero, and shows on it', async ({ page }) => {
+  // The Baboon King comes first, because he stands on the floor.
+  await openArena(page, ['forest', 'coral', 'desert', 'candy', 'cloud', 'tundra'], 'ant');
+  await waitIntro(page);
+  await startPhase(page, 1);
+
+  // Unlike a heal, the orb can be taken at a full bar.
+  await takeUntil(page, 'phase');
+  await takeItem(page, HP_MAX);
+  const readOrb = () =>
+    page.evaluate(() => {
+      const g = scene();
+      return { hp: g.hp, until: g.powers.silver, left: g.powers.silver - g.time.now };
+    });
+  const first = await readOrb();
+  expect(first.hp).toBe(HP_MAX);
+  expect(first.left).toBeGreaterThan(0);
+
+  await page.evaluate(() => {
+    scene().placeSilver();
+  });
+  await takeUntil(page, 'phase');
+  await takeItem(page, HP_MAX);
+  const second = await readOrb();
+  expect(second.until, 'a second orb starts the time again').toBeGreaterThan(first.until);
+  expect(second.left, 'and adds nothing to it').toBeLessThanOrEqual(10_000);
+
+  // Set-up shortcuts: the orb doesn't run out by itself, and the mini boss stands still with health
+  // to spare. At 60 px the Ant's bite reaches him and the two don't touch.
+  await page.evaluate((health) => {
+    const g = scene();
+    g.powers.silver = g.time.now + 999_999;
+    if (g.mini) g.mini.hp = health;
+  }, SPARE_HP);
+  await standMiniInRange(page, 60);
+  await recordShotLooks(page);
+
+  for (const { hero, damage } of SILVER_HITS) {
+    // The game's own hero switch, from the gold power-up. It cuts the safe time to 1.5 s.
+    await page.evaluate((id) => {
+      scene().finishGoldSwitch(id);
+    }, hero);
+    await keepSafe(page);
+    const before = (await miniHits(page, 0)).length;
+    // Held, because a short press can fall inside the last hero's cooldown.
+    await page.keyboard.down('q');
+    const hits = await miniHits(page, before + 1);
+    await page.keyboard.up('q');
+    expect(hits[before], hero).toBeCloseTo(damage);
+    await waitNoShots(page);
+  }
+  const looks = await shotLooks(page);
+  expect(new Set(looks.map((s) => s.key))).toEqual(new Set(SILVER_HITS.map((h) => h.shot)));
+  for (const s of looks) expect(s).toMatchObject(SILVER_LOOK);
+
+  // Last, because the hip shake replaces the mini boss's long stun with a short one.
+  const before = (await miniHits(page, 0)).length;
+  await press(page, 'e');
+  expect((await miniHits(page, before + 1))[before], "Elfvis's hip shake").toBe(1);
 });
 
 test('a mini boss shot breaks on King Karrot, shielded or not, and costs him nothing', async ({
@@ -1015,10 +1147,10 @@ test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena with the 
   // Phase 1's silver orb is taken, so the slot is free and the orb runs through the lost life.
   await takeUntil(page, 'phase');
   await takeItem(page);
-  // Set-up shortcut: a hurt mini boss, a waiting full heal with a rainbow queued behind it, and
-  // two lives.
   const silverUntil = await page.evaluate(() => scene().powers.silver);
   expect(silverUntil).toBeGreaterThan(0);
+  // Set-up shortcut: a hurt mini boss, a waiting full heal with a rainbow queued behind it, and
+  // two lives.
   const before = await page.evaluate(() => {
     const g = scene();
     g.mini?.takeDamage(10);

@@ -135,6 +135,10 @@ type Shot = Phaser.Physics.Arcade.Sprite & {
   born: number;
 };
 type TimedPower = 'pink' | 'blue' | 'rainbow' | 'silver';
+/** The power-ups the HUD counts down, in the order it shows them. */
+const HUD_POWERS: readonly TimedPower[] = ['pink', 'blue', 'rainbow', 'silver'];
+/** The power-ups that draw a ring around the hero. Rainbow tints the hero instead. */
+const RING_POWERS: readonly TimedPower[] = ['pink', 'blue', 'silver'];
 
 /** Per-map textures and colours. Maps not built yet fall back to the desert look. */
 interface Theme {
@@ -954,10 +958,10 @@ export class GameScene extends Phaser.Scene {
     const played = DIFFICULTIES[difficultyFor(this.map, this.difficulty)].label;
     this.hudText.diff.setText(touchMode ? played : `${played}   [${this.pauseLabel}] PAUSE`);
     const pw: string[] = [];
-    (['pink', 'blue', 'rainbow', 'silver'] as TimedPower[]).forEach((k) => {
+    for (const k of HUD_POWERS) {
       const left = this.powers[k] - t;
       if (left > 0) pw.push(`${POWERS[k].label} ${Math.ceil(left / 1000)}s`);
-    });
+    }
     this.hudText.powers.setText(pw.join('   '));
     if (!touchMode) this.drawSpecialLabel(this.specialReadyAt - t);
     if (this.boss?.active) {
@@ -2553,12 +2557,12 @@ export class GameScene extends Phaser.Scene {
     if (this.dying) return;
     const p = this.player;
     let ring = 0;
-    (['pink', 'blue', 'silver'] as TimedPower[]).forEach((k) => {
+    for (const k of RING_POWERS) {
       const left = this.powers[k] - t;
       if (left > 0 && (left > 2000 || Math.floor(t / 120) % 2)) {
         g.lineStyle(3, POWERS[k].color, 0.85).strokeCircle(p.x, p.y, 32 + ring * 6);
         ring++;
       }
-    });
+    }
   }
 }

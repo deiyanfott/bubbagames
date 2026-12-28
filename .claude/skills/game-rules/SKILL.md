@@ -39,5 +39,6 @@ Full detail: docs/spec/game-design.md. Change a rule there first, with the user'
     always shown whole. The arena is always hard, with no strong or weak heroes. Past bosses return
     one at a time as mini bosses, in the order the worlds were cleared, and shield him. Only small
     heals, full heals, rainbow and the silver orb appear there: one at a time, at a random spot,
-    gone after 10 s. Each mini boss brings an orb, silver and rainbow in turns. Game Over there offers TRY AGAIN and BACK TO TITLE. The user accepted how the fight feels, so
-    any tuning needs their yes (ADR 0014).
+    gone after 10 s. Each mini boss brings an orb, silver and rainbow in turns. Game Over there offers
+    TRY AGAIN and BACK TO TITLE. The user accepted how the fight feels, so any tuning needs their yes
+    (ADR 0014).

@@ -1128,8 +1128,9 @@ event items:
 - An event item that can't take the slot queues. The queue empties in order, one item each time the
   slot is free, and goes before the timer. A queued item's 10 s start when it appears.
 
-So a mini boss beaten while its phase's rainbow or silver orb still waits brings its heal after that orb goes,
-at most 10 s later.
+So a mini boss beaten while its phase's rainbow or silver orb still waits brings its heal after that orb goes.
+With nothing else ahead, that is at most 10 s later. An item that was already waiting or queued, such as a full
+heal from the timer, can add up to 10 s of its own.
 
 A waiting item, the timer and the queue carry on when the hero loses a life. They run on game time,
 so a pause doesn't count (Paused time).

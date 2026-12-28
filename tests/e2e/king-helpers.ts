@@ -36,7 +36,17 @@ export interface KingScene {
   arenaPickup?: { x: number; y: number };
   arena?: { random: () => number };
   pickups: { getLength: () => number };
-  playerShots: { getLength: () => number };
+  playerShots: {
+    getLength: () => number;
+    getChildren: () => readonly {
+      texture: { key: string };
+      tintTopLeft: number;
+      tintMode: number;
+    }[];
+  };
+  /** What the rings around the hero are drawn with. */
+  aura: { commandBuffer: readonly unknown[] };
+  finishGoldSwitch: (id: string) => void;
   enemyShots: {
     getChildren: () => readonly { texture: { key: string }; expireAt: number }[];
   };
@@ -84,6 +94,7 @@ export interface KingShot {
 
 export interface KingBoss {
   active: boolean;
+  body: { setVelocity: (x: number, y: number) => void };
   x: number;
   y: number;
   setPosition: (x: number, y: number) => void;
@@ -263,6 +274,10 @@ export async function standMiniInRange(page: Page, range: number) {
       const { boss: king, mini } = g;
       if (!king || !mini) throw new Error('A boss is missing');
       king.stunnedUntil = mini.stunnedUntil = g.time.now + 999_999;
+      // A stun stops a boss only at his next update. On slow frames, a run or a leap under way would
+      // carry him tens of pixels before that.
+      king.body.setVelocity(0, 0);
+      mini.body.setVelocity(0, 0);
       king.setPosition(kingX, king.y);
       mini.setPosition(home.x + ahead, home.y);
       g.player.setPosition(home.x, home.y);
@@ -292,6 +307,37 @@ export async function miniHits(page: Page, count: number): Promise<number[]> {
     { timeout: GAME_WAIT_MS, polling: 'raf' },
   );
   return page.evaluate(() => [...(window as unknown as { __hits: number[] }).__hits]);
+}
+
+/** One of the hero's shots as it was drawn. */
+export interface ShotLook {
+  key: string;
+  tint: number;
+  tintMode: number;
+}
+
+/**
+ * Records the look of every shot the hero throws from now on, as it was on the shot's last frame.
+ * A shot is thrown in the scene's update and can hit from the next physics step at the earliest, so
+ * each one is seen, however short its life.
+ */
+export async function recordShotLooks(page: Page) {
+  await page.evaluate(() => {
+    const looks = new Map<unknown, ShotLook>();
+    (window as unknown as { __looks: typeof looks }).__looks = looks;
+    scene().events.on('postupdate', () => {
+      for (const s of scene().playerShots.getChildren()) {
+        looks.set(s, { key: s.texture.key, tint: s.tintTopLeft, tintMode: s.tintMode });
+      }
+    });
+  });
+}
+
+/** The shots since `recordShotLooks`, in the order they were thrown. */
+export async function shotLooks(page: Page): Promise<ShotLook[]> {
+  return page.evaluate(() => [
+    ...(window as unknown as { __looks: Map<unknown, ShotLook> }).__looks.values(),
+  ]);
 }
 
 /**
