@@ -16,6 +16,7 @@ import {
   timedGapMs,
   timedItemKind,
   arenaItemSpot,
+  attackDamage,
   kingLog,
   KING_HP,
   KING_PHASE_PERCENTS,
@@ -169,6 +170,25 @@ describe('heals and rainbows', () => {
   });
 });
 
+describe('the silver orb', () => {
+  it('doubles the damage of a normal attack while it runs', () => {
+    expect(attackDamage(1.8, true)).toBe(3.6);
+  });
+
+  it('changes nothing when it does not run', () => {
+    expect(attackDamage(1.8, false)).toBe(1.8);
+  });
+
+  it.each([false, true])('never comes from the timer, with a rainbow running: %s', (rainbow) => {
+    const kinds = new Set<string>();
+    for (let roll = 0; roll < 1; roll += 0.001) kinds.add(timedItemKind(rainbow, () => roll));
+
+    expect([...kinds].sort()).toEqual(
+      rainbow ? ['fullheal', 'heal'] : ['fullheal', 'heal', 'rainbow'],
+    );
+  });
+});
+
 describe("shots at King Karrot's body", () => {
   it.each(['lavaball', 'bullet', 'bolt', 'shock', 'rock', 'quake', 'walnut'])(
     "stops a mini boss's %s",
@@ -228,6 +248,7 @@ describe("the arena's one item slot", () => {
   const half = { kind: 'fullheal', source: 'half' } as const;
   const mini = { kind: 'heal', source: 'mini' } as const;
   const phase = { kind: 'rainbow', source: 'phase' } as const;
+  const silver = { kind: 'silver', source: 'phase' } as const;
   const timedHeal = { kind: 'heal', source: 'timed' };
   /** A slot whose timer always picks a small heal after the shortest wait. */
   const slot = () => new ArenaSlot(0, () => 0);
@@ -288,6 +309,13 @@ describe("the arena's one item slot", () => {
     expect(s.msLeft(9000)).toBe(ITEM_LIFE_MS);
   });
 
+  it('gives a timed heal up to a silver orb', () => {
+    const s = slot();
+    s.update(8000, false);
+
+    expect(s.bring(silver, 9000)).toEqual({ placed: true, replaced: 'heal' });
+  });
+
   it('replaces nothing when the slot is empty', () => {
     expect(slot().bring(mini, 0)).toEqual({ placed: true, replaced: undefined });
   });
@@ -297,6 +325,8 @@ describe("the arena's one item slot", () => {
     ['a phase rainbow', phase, mini],
     ['a phase rainbow, even for the full heal', phase, half],
     ['the below-half full heal', half, mini],
+    ['a silver orb', silver, mini],
+    ['a full heal, even for a silver orb', half, silver],
   ])('queues an event item behind %s', (_, first, second) => {
     const s = slot();
     s.bring(first, 0);
@@ -500,6 +530,13 @@ describe('kingLog', () => {
       },
       'rainbow ended',
       { phase: 2, ms: 10000 },
+    ],
+    [
+      () => {
+        kingLog.silverEnded(1, 10000);
+      },
+      'silver ended',
+      { phase: 1, ms: 10000 },
     ],
     [
       () => {

@@ -2826,6 +2826,29 @@ const HEAL_LEGEND: Record<string, string> = {
   w: '#ffffff',
 };
 
+/** Two chevrons pointing up, so the orb is known by its shape as well as its colour. */
+const SILVER_ORB: Rows = [
+  '....kkkk....',
+  '..kkwwsskk..',
+  '.kwwssssssk.',
+  '.kwssddsssk.',
+  'kwssddddsssk',
+  'kssddssddssk',
+  'kssssddssssk',
+  'ksssddddsssk',
+  '.keddssddek.',
+  '.keesssseek.',
+  '..kkeeeekk..',
+  '....kkkk....',
+];
+const SILVER_LEGEND: Record<string, string> = {
+  k: '#1a1a2e',
+  d: '#1a1a2e',
+  s: '#c0cbdc',
+  e: '#8b9bb4',
+  w: '#ffffff',
+};
+
 /** Draws a pixel map with its own colour legend. */
 function mapCanvas(rows: Rows, legend: Record<string, string>, scale = PX) {
   return pixelCanvas(
@@ -2838,7 +2861,7 @@ function mapCanvas(rows: Rows, legend: Record<string, string>, scale = PX) {
   );
 }
 
-/** King Karrot, the six mini bosses, every shot in the arena and the two heals. */
+/** King Karrot, the six mini bosses, every shot in the arena and the power-ups only it has. */
 function kingSpriteArt(scene: Phaser.Scene) {
   [KARROT_LEAVES, KARROT_LEAVES_LOWERED].forEach((leaves, i) => {
     add(scene, `karrot_${i}`, mapCanvas([...leaves, ...KARROT_BODY], KARROT_LEGEND, PX * 2));
@@ -2861,6 +2884,7 @@ function kingSpriteArt(scene: Phaser.Scene) {
   add(scene, 'leafshield', pixelCanvas(59, 59, leafShieldFrame));
   add(scene, 'pw_heal', mapCanvas(HEAL, HEAL_LEGEND));
   add(scene, 'pw_fullheal', mapCanvas(FULL_HEAL, HEAL_LEGEND));
+  add(scene, 'pw_silver', mapCanvas(SILVER_ORB, SILVER_LEGEND));
 }
 
 /** Tilled garden soil with sprouts, the dark soil below it and the crate shelf. */

@@ -21,7 +21,8 @@ Full detail: docs/spec/game-design.md. Change a rule there first, with the user'
 4. **Heroes:** six, each strong in exactly two maps and weak in exactly two.
 5. **Power-ups:** pink and blue last 10 s and do something different on each map, gold is a
    one-time hero switch, rainbow is 30 s of invincibility (10 s in King Karrot's arena) and also
-   passes through blockers.
+   passes through blockers. King Karrot's arena alone has heals and a silver orb: 10 s of double
+   damage for normal attacks, never for specials.
 6. **Puzzles** at the gate of every normal level, cycling riddle, brain teaser, hangman. A wrong
    answer costs one segment (`HIT`, on every world) but never the last hit point, so never a life.
 7. **Difficulty:** easy, normal, hard change spawn rate, enemies on screen, enemy speed and boss
@@ -37,6 +38,7 @@ Full detail: docs/spec/game-design.md. Change a rule there first, with the user'
     FIGHT") and `LAST FIGHT` on the Title's CONTINUE row, and neither names or shows him. His name is
     always shown whole. The arena is always hard, with no strong or weak heroes. Past bosses return
     one at a time as mini bosses, in the order the worlds were cleared, and shield him. Only small
-    heals, full heals and rainbow appear there: one at a time, at a random spot, gone after 10 s.
-    Game Over there offers TRY AGAIN and BACK TO TITLE. The user accepted how the fight feels, so
-    any tuning needs their yes (ADR 0014).
+    heals, full heals, rainbow and the silver orb appear there: one at a time, at a random spot,
+    gone after 10 s. Each mini boss brings an orb, silver and rainbow in turns. Game Over there offers
+    TRY AGAIN and BACK TO TITLE. The user accepted how the fight feels, so any tuning needs their yes
+    (ADR 0014).

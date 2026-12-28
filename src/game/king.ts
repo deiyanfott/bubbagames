@@ -126,9 +126,20 @@ export function rootWarnMs(i: number): number {
   return 800 + i * 150;
 }
 
-/** True when a rainbow appears as the mini boss of this phase (1 to 6) does. */
+/**
+ * True when a rainbow appears as the mini boss of this phase (1 to 6) does. The other phases bring
+ * a silver orb.
+ */
 export function placesRainbow(phase: number): boolean {
   return phase % 2 === 0;
+}
+
+/** What a silver orb multiplies the damage of a normal attack by. */
+const SILVER_ATTACK_MULT = 2;
+
+/** The damage of a normal attack thrown now. Specials and contact damage never go through here. */
+export function attackDamage(damage: number, silverActive: boolean): number {
+  return silverActive ? damage * SILVER_ATTACK_MULT : damage;
 }
 
 /** Health a small heal restores: three segments. */
@@ -150,7 +161,10 @@ export function healedHp(kind: HealKind, hp: number): number | null {
 }
 
 /** A power-up of King Karrot's arena. */
-export type ArenaItem = HealKind | 'rainbow';
+export type ArenaItem = HealKind | 'rainbow' | 'silver';
+
+/** An item the timer can bring. Silver comes only with a phase. */
+type TimedItem = Exclude<ArenaItem, 'silver'>;
 
 /** What brought an item: the start of the fight, one of its events or the timer. */
 export type ArenaSource = 'start' | 'mini' | 'half' | 'phase' | 'timed';
@@ -177,7 +191,7 @@ export const TIMED_ITEM_GAP_MIN_MS = 4000;
 /** The longest wait for a timed item after the last one has gone, in ms. */
 export const TIMED_ITEM_GAP_MAX_MS = 8000;
 /** How often the timer picks each kind, as shares of 100. */
-export const TIMED_ITEM_SHARES: Readonly<Record<ArenaItem, number>> = {
+export const TIMED_ITEM_SHARES: Readonly<Record<TimedItem, number>> = {
   heal: 65,
   rainbow: 20,
   fullheal: 15,
@@ -195,7 +209,7 @@ export function timedGapMs(random: () => number = Math.random): number {
 export function timedItemKind(
   rainbowActive: boolean,
   random: () => number = Math.random,
-): ArenaItem {
+): TimedItem {
   const { heal, rainbow, fullheal } = TIMED_ITEM_SHARES;
   const rainbowShare = rainbowActive ? 0 : rainbow;
   const roll = random() * (heal + rainbowShare + fullheal);
@@ -325,7 +339,7 @@ function along(spans: readonly Span[], at: number): number {
 }
 
 /**
- * Where a rainbow or heal appears in the arena: a random surface (the floor or one of the two low
+ * Where a power-up appears in the arena: a random surface (the floor or one of the two low
  * side shelves), then a random x on it, clear of the hero. The top shelf is left out, because the
  * hero with the lowest jump and speed can only just reach it. The hero is too narrow to block the
  * whole floor, so there is always a spot.
@@ -379,6 +393,9 @@ export const kingLog = {
   },
   rainbowEnded(phase: number, ms: number) {
     log.info('king', 'rainbow ended', { phase, ms });
+  },
+  silverEnded(phase: number, ms: number) {
+    log.info('king', 'silver ended', { phase, ms });
   },
   itemPlaced({ kind, source }: ArenaEntry, phase: number, x: number, y: number) {
     log.info('king', 'item placed', { kind, source, phase, x, y });

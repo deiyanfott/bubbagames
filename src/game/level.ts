@@ -645,7 +645,7 @@ function buildBossArena(map: MapId): LevelDef {
       { x: W / 2 - 1.5 * T, y: GROUND_Y - 250, w: 3 * T },
     ],
     statics: [],
-    // King Karrot's arena places its heals and rainbows at random while the fight runs
+    // King Karrot's arena places its power-ups at random while the fight runs
     // (arenaItemSpot in king.ts), so it lists none here.
     pickups:
       map === FINAL_MAP ? [] : [{ x: W / 2, y: GROUND_Y - 290, kind: COMMON_POWERS[map][0] }],

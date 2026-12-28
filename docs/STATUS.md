@@ -21,7 +21,7 @@ The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a 
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
 devices keep full speed after a load or a return to the game (ADR 0017, #73). The rules of play hold down to 10
 frames a second (ADR 0018, #76 to #79 and #81), and the nightly run checks King Karrot at that speed too (#82).
-**This phase:** none.
+**This phase:** a silver orb in King Karrot's arena, on `feat/silver-orb` (ADR 0014, amendment 13).
 
 ## Open items
 
@@ -75,6 +75,7 @@ the user picks one (user, 2026-12-23), except what this phase covers.
     on a phone and make it bigger if not.
   - Ground warnings keep flashing up to about 1.4 s after a move is cancelled. The user looks
     at it, then remove them or accept it in a comment (code #4).
+  - With the silver orb running, check that the ring, the silver shots and both HUD timers are easy to see.
 - [ ] With B7: timers at low frame rates, on every boss (PR #42 review). Until #73, Phaser capped the frame
       delta that `delayedCall` counts for about 120 frames after a load or a return to the game. At 15 fps
       the 1300 ms death pause could then take about 5 s, and delayed shots could land during the next move.

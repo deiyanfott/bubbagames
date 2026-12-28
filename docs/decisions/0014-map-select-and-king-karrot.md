@@ -6,7 +6,7 @@ clarifying questions and accepted the proposed defaults the same day, with defau
 user's first name, "The Carrot King", was dropped because an existing game character has it
 (game-design.md, King Karrot, Names). The file name and the branch `feat/carrot-king` keep the
 first title. Amended 2026-12-22 after B1 to B4 were built and the
-user played the fight, and on 2026-12-23 and 2026-12-27 (see Amendments). Where a decision below differs from an amendment, the amendment holds.
+user played the fight, and on 2026-12-23, 2026-12-27 and 2026-12-28 (see Amendments). Where a decision below differs from an amendment, the amendment holds.
 
 ## Context
 
@@ -149,10 +149,10 @@ stays in the save for later worlds. No hero is strong or weak there: every enemy
 (2 hp). The arena is flat with no pits, so there are no hazards.
 
 Power-ups in the arena (default 4, decided by the user on 2026-12-21, changed from the first
-proposal of none): besides the two heals (decision 7), only the rainbow power-up appears, and
-there it lasts **5 seconds** (10 since amendment 5). The short time applies only to King Karrot's
-map. Everywhere else rainbow keeps its 30 s. Pink, blue and gold never appear or drop there, so
-there is no hero switch. Where and when items appear is in amendments 2 to 6.
+proposal of none): besides the two heals (decision 7), only the rainbow power-up appears
+(and a silver orb since amendment 13), and there it lasts **5 seconds** (10 since amendment 5). The
+short time applies only to King Karrot's map. Everywhere else rainbow keeps its 30 s. Pink, blue and gold never appear or drop there, so
+there is no hero switch. Where and when items appear is in amendments 2 to 6 and 13.
 
 ### 5. Minions are smaller copies of the past bosses with their own art keys
 
@@ -232,6 +232,16 @@ The exact rules are in game-design.md (King Karrot, Power-ups, and Health, lives
     CONTINUE straight after a load, it takes 448 to 457 ms (three runs). Before: 1991 ms in the C1 and C2
     results, and 2169 to 2180 ms measured again without the fix. Phaser's cap on the first 120 frames,
     given there as the cause, is gone. Journeys must still not depend on frame rate.
+
+13. **A silver orb, only in the arena** (2026-12-28). Asked for by the user. Normal attacks do double damage
+    for 10 s, the same length as rainbow there. Specials and contact damage don't change. It comes as the
+    mini bosses of phases 1, 3 and 5 appear, as an event item, so the timer's odds stay as they are. Before: only
+    the two heals and rainbow (default 4). Considered: a share of the timer, which cuts either the heals or the
+    timed rainbows and can leave a fight with no silver. Also considered: x1.5, which is hard to notice (the Fairy
+    needs 18 hits on a mini boss instead of 26, and 13 at x2), and x3, which makes the mini bosses too short.
+    The cost: a mini boss's heal can wait up to 10 s behind an unclaimed orb, and longer when other items are
+    already ahead of it. The orb can also replace a waiting starting heal, timed small heal or timed rainbow.
+    The phase rainbows already work that way.
 
 As built, with no change to a decision: hard and rage scaling take his charge from a base of 600
 px/s to 750 px/s, and 975 px/s in rage. The root's texture is 72 px tall, because art pixels are 3 px, and
@@ -491,8 +501,8 @@ works.
 ### Input and budgets
 
 On touch: map select is tap to pick and tap again to start, like hero select, with BACK as a tap
-button. Heals and the rainbow are picked up by walking or jumping into them, with the joystick and
-a tap, held for the side shelves. Nothing in the King Karrot fight needs a new input on either device.
+button. Heals, the rainbow and the silver orb are picked up by walking or jumping into them, with the
+joystick and a tap, held for the side shelves. Nothing in the King Karrot fight needs a new input on either device.
 
 Budgets: CI time at most 2 minutes for PR A and 3 for PR B across the four shards. Bundle at most
 25 kB gzip of game code for both PRs together. King Karrot's art under 300,000 px, the arena draw

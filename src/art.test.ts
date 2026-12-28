@@ -500,14 +500,14 @@ describe("King Karrot's world art", () => {
     ...['king_top', 'king_fill', 'plat_king', 'karrot_0', 'karrot_1'],
     ...minis.flatMap((boss) => [`mini_${boss}_0`, `mini_${boss}_1`]),
     ...miniShots.map((shot) => `mini_${shot}`),
-    ...['babycarrot', 'root', 'soilwave', 'leafshield', 'pw_heal', 'pw_fullheal'],
+    ...['babycarrot', 'root', 'soilwave', 'leafshield', 'pw_heal', 'pw_fullheal', 'pw_silver'],
   ];
   const size = (key: string) => {
     const { width, height } = textures.get(key).source;
     return [width, height];
   };
 
-  it('keeps his frames, tiles, backgrounds, minis, shots and heals resident', () => {
+  it('keeps his frames, tiles, backgrounds, minis, shots and power-ups resident', () => {
     useWorldArt(scene, [FINAL_MAP]);
 
     expect(worldKeys(scene, FINAL_MAP)).toEqual([...kingKeys].sort());

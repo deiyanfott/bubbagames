@@ -201,6 +201,11 @@ describe("King Karrot's map", () => {
     for (const map of MAP_ORDER) expect(powerMs('rainbow', map), map).toBe(30000);
   });
 
+  it('gives a silver orb the same length as rainbow in his arena', () => {
+    expect(powerMs('silver', FINAL_MAP)).toBe(10000);
+    expect(powerMs('silver', FINAL_MAP)).toBe(powerMs('rainbow', FINAL_MAP));
+  });
+
   it('leaves the other power-ups at their usual length', () => {
     expect(powerMs('pink', FINAL_MAP)).toBe(10000);
     expect(powerMs('blue', 'desert')).toBe(10000);

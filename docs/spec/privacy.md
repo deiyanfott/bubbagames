@@ -123,8 +123,8 @@ to 60 characters). The values may only be:
 - King Karrot state (game-design.md, King Karrot, Log points): the chosen and used difficulty,
   phase, shield, mini boss kind, whether a beaten mini boss's heal was placed or queued, hit
   amounts and threshold, and for each arena item its kind, what brought it and why it went. The
-  length in ms is logged for a rainbow only, and the position in game coordinates for placed items
-  only
+  length in ms is logged for a rainbow or a silver orb only, and the position in game coordinates for
+  placed items only
 - hero positions and velocities, enemy, boss, summon and obstacle positions, and enemy
   velocities, in game coordinates (rounded pixels, or pixels per second, in the 960 by 540
   game, never screen or finger positions)

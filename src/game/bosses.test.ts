@@ -593,6 +593,19 @@ function karrotIn(move: string, rage = false) {
   return { fight, boss, body: boss.body as Phaser.Physics.Arcade.Body };
 }
 
+it('brings a silver orb and a rainbow in turns with the six mini bosses of King Karrot', () => {
+  const { fight, boss } = karrotIn('volley');
+
+  for (let phase = 1; phase <= 6; phase++) {
+    boss.takeDamage(999);
+    fight.runUntil(() => boss.state === 'shield');
+    fight.mini = undefined;
+    fight.runUntil(() => boss.state !== 'shield');
+  }
+
+  expect(fight.orbs).toEqual(['silver', 'rainbow', 'silver', 'rainbow', 'silver', 'rainbow']);
+});
+
 /** The moves a boss goes through from the one it is in, until there are `count` of them. */
 function movesMade(fight: InstanceType<typeof FakeFight>, boss: { state: string }, count: number) {
   const moves = [boss.state];
