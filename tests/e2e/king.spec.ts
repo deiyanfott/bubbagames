@@ -35,11 +35,12 @@ import {
   beatMini,
   finalSelect,
   hitKing,
-  HOME,
   installScene,
   keepSafe,
   logged,
+  miniHits,
   seedKing,
+  standMiniInRange,
   startPhase,
   takeItem,
   takeUntil,
@@ -60,8 +61,6 @@ const KING_HP = 195;
 const FLOOR_ITEM_Y = GROUND_Y - 19;
 const SHELF_ITEM_Y = GROUND_Y - 135 - 19;
 
-/** Where King Karrot starts, well beyond the reach of a gift thrown from `HOME`. */
-const KING_START_X = W - 170;
 /** How far in front of Santa a gift comes down on a mini boss, after it has risen and fallen (px). */
 const GIFT_RANGE_PX = 180;
 
@@ -86,8 +85,8 @@ async function selectTexts(page: Page): Promise<string[]> {
   });
 }
 
-/** What the page saw of the rainbow: when it started and ended, and what a pause cost it. */
-interface RainbowSeen {
+/** What the page saw of an orb: when it started and ended, and what a pause cost it. */
+interface OrbSeen {
   from: number;
   to: number;
   lostToPause?: number;
@@ -385,21 +384,26 @@ test('one item waits at a time: 10 s of life, events replace timed items, later 
   expect(expired.tMs - start.tMs).toBeLessThan(11_000);
   expect(timed.tMs - expired.tMs).toBeLessThan(500);
 
-  // An event item replaces the timed heal.
+  // Phase 1 brings a silver orb, an event item, which replaces the timed heal. The mini boss's heal
+  // then waits behind it.
   await startPhase(page, 1);
-  await beatMini(page, 1);
+  await waitForLog(page, 'king', 'item placed', { kind: 'silver', source: 'phase' });
   expect((await logged(page, 'item gone')).at(-1)?.data).toEqual({
     kind: 'heal',
     reason: 'replaced',
   });
-  expect(await waitingItem(page)).toMatchObject({ kind: 'heal', source: 'mini' });
+  await beatMini(page, 1);
+  expect(await waitingItem(page)).toMatchObject({ kind: 'silver', source: 'phase' });
+  await takeItem(page);
+  expect(await waitingItem(page)).toMatchObject({ kind: 'heal', source: 'mini', phase: 1 });
 
-  // Phase 2 brings a rainbow. The mini boss's heal then waits behind it.
+  // Phase 2 brings a rainbow, with the same rules.
   await takeItem(page);
   await startPhase(page, 2);
   await waitForLog(page, 'king', 'item placed', { kind: 'rainbow', source: 'phase' });
   await beatMini(page, 2);
   expect((await logged(page, 'item queued')).map((e) => e.data)).toEqual([
+    { kind: 'heal', source: 'mini' },
     { kind: 'heal', source: 'mini' },
   ]);
   expect((await logged(page, 'mini defeated')).at(-1)?.data?.heal).toBe('queued');
@@ -412,30 +416,46 @@ test('one item waits at a time: 10 s of life, events replace timed items, later 
   ).toBe(1);
 });
 
-test('a rainbow lasts 10 s in his arena, and a pause does not count', async ({ page }) => {
-  // 17 s of game and pause time at 60 fps, so the default 60 s is under 4x.
+test('a rainbow and a silver orb run together for 10 s each, and a pause does not count', async ({
+  page,
+}) => {
+  // 18 s of game and pause time at 60 fps, so the default 60 s is under 4x.
   test.setTimeout(90_000);
   await openArena(page);
   await waitIntro(page);
-  // Set-up shortcut: brings the rainbow without playing to phase 2.
+  // Set-up shortcut: brings both orbs without playing to phase 2. The silver one queues.
   await page.evaluate(() => {
     const g = scene();
     g.placeRainbow();
-    const w = window as unknown as { __rainbow: RainbowSeen };
-    const seen: RainbowSeen = { from: 0, to: 0 };
-    w.__rainbow = seen;
-    let last = { realMs: performance.now(), left: 0 };
+    g.placeSilver();
+    const orbs = ['rainbow', 'silver'] as const;
+    const seen: Record<(typeof orbs)[number], OrbSeen> = {
+      rainbow: { from: 0, to: 0 },
+      silver: { from: 0, to: 0 },
+    };
+    (window as unknown as { __orbs: typeof seen }).__orbs = seen;
+    let last = { realMs: performance.now(), rainbow: 0, silver: 0 };
     g.events.on('update', () => {
-      const left = g.powers.rainbow - g.time.now;
+      const { now } = g.time;
+      const left = { rainbow: g.powers.rainbow - now, silver: g.powers.silver - now };
       const realMs = performance.now();
-      // No update runs while paused, so the pause is the long real gap between two of them.
-      if (seen.from && realMs - last.realMs > 3_000) seen.lostToPause = last.left - left;
-      last = { realMs, left };
-      if (left > 0 && !seen.from) seen.from = g.time.now;
-      if (left <= 0 && seen.from && !seen.to) seen.to = g.time.now;
+      for (const orb of orbs) {
+        const s = seen[orb];
+        // No update runs while paused, so the pause is the long real gap between two of them.
+        if (s.from && realMs - last.realMs > 3_000) s.lostToPause = last[orb] - left[orb];
+        if (left[orb] > 0 && !s.from) s.from = now;
+        if (left[orb] <= 0 && s.from && !s.to) s.to = now;
+      }
+      last = { realMs, ...left };
     });
   });
   await takeItem(page);
+  expect(await waitingItem(page)).toMatchObject({ kind: 'silver' });
+  await takeItem(page);
+  await waitFrames(page);
+  expect(await page.evaluate(() => scene().hudText.powers.text)).toMatch(
+    /^RAINBOW \d+s {3}SILVER \d+s$/,
+  );
 
   await press(page, 'p');
   await waitForScene(page, 'Pause');
@@ -443,15 +463,17 @@ test('a rainbow lasts 10 s in his arena, and a pause does not count', async ({ p
   await press(page, 'p');
   await waitForScene(page, 'Game');
 
-  await waitForLog(page, 'king', 'rainbow ended', {}, SCENE_WAIT_MS * 1.5);
-  const { from, to, lostToPause } = await page.evaluate(
-    () => (window as unknown as { __rainbow: RainbowSeen }).__rainbow,
+  await waitForLog(page, 'king', 'rainbow ended', { ms: 10_000 }, SCENE_WAIT_MS * 1.5);
+  await waitForLog(page, 'king', 'silver ended', { ms: 10_000 });
+  const seen = await page.evaluate(
+    () => (window as unknown as { __orbs: Record<string, OrbSeen> }).__orbs,
   );
-  const span = to - from;
-  // At most the one frame that starts the game again.
-  expect(lostToPause, 'the pause took nothing off the rainbow').toBeLessThan(500);
-  expect(span).toBeGreaterThan(9_500);
-  expect(span).toBeLessThan(11_000);
+  for (const [orb, { from, to, lostToPause }] of Object.entries(seen)) {
+    // At most the one frame that starts the game again.
+    expect(lostToPause, `the pause took nothing off the ${orb}`).toBeLessThan(500);
+    expect(to - from, orb).toBeGreaterThan(9_500);
+    expect(to - from, orb).toBeLessThan(11_000);
+  }
 });
 
 test('the timer brings only heals while a rainbow is active on the hero', async ({ page }) => {
@@ -537,36 +559,23 @@ async function openGiftRange(page: Page) {
   await openArena(page, ['forest', 'coral', 'desert', 'candy', 'cloud', 'tundra'], 'santa');
   await waitIntro(page);
   await startPhase(page, 1);
-  // Set-up shortcuts: the mini boss stands still where the gift comes down. King Karrot stands
-  // still far away, because his shield would break the gift.
-  await page.evaluate(
-    ({ home, kingX, range }) => {
-      const g = scene();
-      const { boss: king, mini } = g;
-      if (!king || !mini) throw new Error('A boss is missing');
-      king.stunnedUntil = mini.stunnedUntil = g.time.now + 999_999;
-      king.setPosition(kingX, king.y);
-      mini.setPosition(home.x + range, home.y);
-      g.player.setPosition(home.x, home.y);
-      g.player.body.setVelocity(0, 0);
-      g.facing = 1;
-      const blasts: GiftBlast[] = [];
-      (window as unknown as { __blasts: typeof blasts }).__blasts = blasts;
-      const explode = g.explode.bind(g);
-      g.explode = (gift) => {
-        const hitMini = gift.hitSet.has(mini);
-        explode(gift);
-        // Read at the end of the frame, so a second hit just after the blast counts too.
-        g.events.once('postupdate', () => {
-          blasts.push({ hitMini, miniHp: mini.hp });
-        });
-      };
-    },
-    { home: HOME, kingX: KING_START_X, range: GIFT_RANGE_PX },
-  );
-  await page.waitForFunction(() => scene().player.body.blocked.down, undefined, {
-    timeout: GAME_WAIT_MS,
-    polling: 'raf',
+  // Set-up shortcut: the mini boss stands still where the gift comes down.
+  await standMiniInRange(page, GIFT_RANGE_PX);
+  await page.evaluate(() => {
+    const g = scene();
+    const { mini } = g;
+    if (!mini) throw new Error('No mini boss');
+    const blasts: GiftBlast[] = [];
+    (window as unknown as { __blasts: typeof blasts }).__blasts = blasts;
+    const explode = g.explode.bind(g);
+    g.explode = (gift) => {
+      const hitMini = gift.hitSet.has(mini);
+      explode(gift);
+      // Read at the end of the frame, so a second hit just after the blast counts too.
+      g.events.once('postupdate', () => {
+        blasts.push({ hitMini, miniHp: mini.hp });
+      });
+    };
   });
 }
 
@@ -613,6 +622,80 @@ test("one of Santa's gifts takes its damage off a mini boss on full health once"
   const blast = await firstBlast(page);
   expect(blast.hitMini, 'the gift went off because it hit him').toBe(true);
   expect(health.maxHp - blast.miniHp).toBeCloseTo(GIFT_DAMAGE);
+});
+
+/** What the Mermaid's shots take off a mini boss: 1.5 and 3, times 1.2 for her attack of 3. */
+const BUBBLE_DAMAGE = 1.8;
+const TIDAL_WAVE_DAMAGE = 3.6;
+/** More health than every shot of the journey can take off a mini boss. */
+const SPARE_HP = 200;
+
+/** Waits until none of the hero's shots is in the air. */
+async function waitNoShots(page: Page) {
+  await page.waitForFunction(() => scene().playerShots.getLength() === 0, undefined, {
+    timeout: GAME_WAIT_MS,
+    polling: 'raf',
+  });
+}
+
+test('a silver orb doubles normal attacks but not specials, up to the last one thrown', async ({
+  page,
+}) => {
+  // The Baboon King comes first, because he stands on the floor.
+  await openArena(page, ['forest', 'coral', 'desert', 'candy', 'cloud', 'tundra'], 'mermaid');
+  await waitIntro(page);
+  await startPhase(page, 1);
+  expect((await takeUntil(page, 'phase')).kind).toBe('silver');
+  await takeItem(page);
+  // Set-up shortcuts: the orb doesn't run out by itself, and the mini boss stands still with health
+  // to spare, because on slow frames one press can throw several bubbles.
+  await page.evaluate((health) => {
+    const g = scene();
+    if (g.powers.silver <= g.time.now) throw new Error('The silver orb does not run');
+    g.powers.silver = g.time.now + 999_999;
+    if (g.mini) g.mini.hp = health;
+  }, SPARE_HP);
+  await standMiniInRange(page, 140);
+
+  // Each check reads its own hit, whatever else the same press threw.
+  await press(page, 'q');
+  const [bubble] = await miniHits(page, 1);
+  expect(bubble, 'a bubble').toBeCloseTo(BUBBLE_DAMAGE * 2);
+  await waitNoShots(page);
+
+  const before = (await miniHits(page, 1)).length;
+  await press(page, 'e');
+  const tidal = (await miniHits(page, before + 1))[before];
+  expect(tidal, 'her tidal wave').toBeCloseTo(TIDAL_WAVE_DAMAGE);
+  await waitNoShots(page);
+
+  // The orb ends while a bubble is in the air.
+  await page.evaluate(() => {
+    const g = scene();
+    const endWithShot = () => {
+      if (g.playerShots.getLength() > 0 && g.powers.silver > g.time.now) {
+        g.powers.silver = g.time.now;
+      }
+    };
+    g.events.on('postupdate', endWithShot);
+  });
+  const thrown = (await miniHits(page, 1)).length;
+  await press(page, 'q');
+  await waitForLog(page, 'king', 'silver ended', { phase: 1 });
+  const last = (await miniHits(page, thrown + 1))[thrown];
+  expect(last, 'a bubble thrown before the end').toBeCloseTo(BUBBLE_DAMAGE * 2);
+  await press(page, 'q');
+  const hits = await miniHits(page, thrown + 2);
+  expect(hits[thrown + 1], 'the next bubble').toBeCloseTo(BUBBLE_DAMAGE);
+
+  // Read in one step, so a hit can't land between the two.
+  const { left, dealt } = await page.evaluate(() => {
+    const { mini } = scene();
+    if (!mini) throw new Error('The mini boss is gone');
+    const all = (window as unknown as { __hits: number[] }).__hits;
+    return { left: mini.hp, dealt: all.reduce((sum, n) => sum + n, 0) };
+  });
+  expect(left, 'every hit came off his health').toBeCloseTo(SPARE_HP - dealt);
 });
 
 test('a mini boss shot breaks on King Karrot, shielded or not, and costs him nothing', async ({
@@ -929,8 +1012,13 @@ test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena with the 
   await openArena(page, cleared);
   await waitIntro(page);
   await startPhase(page, 1);
+  // Phase 1's silver orb is taken, so the slot is free and the orb runs through the lost life.
+  await takeUntil(page, 'phase');
+  await takeItem(page);
   // Set-up shortcut: a hurt mini boss, a waiting full heal with a rainbow queued behind it, and
   // two lives.
+  const silverUntil = await page.evaluate(() => scene().powers.silver);
+  expect(silverUntil).toBeGreaterThan(0);
   const before = await page.evaluate(() => {
     const g = scene();
     g.mini?.takeDamage(10);
@@ -952,9 +1040,10 @@ test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena with the 
       lives: g.lives,
       fight: [g.boss?.hp, g.boss?.phase, g.boss?.invulnerable, g.mini?.hp],
       sameItem: g.arenaPickup === (window as unknown as { __item: unknown }).__item,
+      silverUntil: g.powers.silver,
     };
   });
-  expect(after).toEqual({ lives: 1, fight: before, sameItem: true });
+  expect(after).toEqual({ lives: 1, fight: before, sameItem: true, silverUntil });
   expect((await logged(page, 'item placed')).at(-1)?.data?.kind).toBe('fullheal');
 
   await page.evaluate(() => {
@@ -984,6 +1073,7 @@ test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena with the 
       king: [g.boss?.hp, g.boss?.phase],
       mini: g.mini !== undefined,
       pickups: g.pickups.getLength(),
+      silver: g.powers.silver,
     };
   });
   expect((await gameSnapshot(page)).hero).toBe(HERO_IDS[FAIRY + 1]);
@@ -995,6 +1085,7 @@ test('Game Over offers no MAP SELECT, and TRY AGAIN restarts his arena with the 
     king: [KING_HP, 0],
     mini: false,
     pickups: 1,
+    silver: 0,
   });
   expect(await storedSaveV2(page)).toMatchObject({
     map: 'king',

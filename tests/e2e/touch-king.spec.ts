@@ -29,8 +29,12 @@ import {
   installScene,
   keepSafe,
   logged,
+  miniHits,
   seedKing,
+  standMiniInRange,
+  startPhase,
   takeItem,
+  takeUntil,
   waitFinalSelect,
   waitForLog,
   waitIntro,
@@ -182,6 +186,27 @@ test.describe('hero select before the fight', () => {
 
     expect(await gameSnapshot(page)).toMatchObject({ map: 'king', hero: 'penguin' });
     expect(await storedSaveV2(page)).toMatchObject({ map: 'king', character: 'penguin' });
+  });
+});
+
+test.describe('the silver orb', () => {
+  // The same pad and damage as held upright, so one orientation is enough (CI time).
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < (viewport?.height ?? 0), 'landscape only');
+
+  test('doubles the damage of a fish thrown with the attack pad', async ({ page }) => {
+    await openArena(page);
+    const fingers = await Fingers.on(page);
+    await startPhase(page, 1);
+    expect((await takeUntil(page, 'phase')).kind).toBe('silver');
+    await takeItem(page);
+    await standMiniInRange(page, 140);
+
+    await fingers.down(1, PAD.attack.x, PAD.attack.y);
+    const [fish] = await miniHits(page, 1);
+    await fingers.up(1);
+
+    // 1.5 for the fish, times 1.2 for the Penguin's attack of 3, doubled.
+    expect(fish).toBeCloseTo(3.6);
   });
 });
 

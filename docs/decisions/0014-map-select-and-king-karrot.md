@@ -6,7 +6,7 @@ clarifying questions and accepted the proposed defaults the same day, with defau
 user's first name, "The Carrot King", was dropped because an existing game character has it
 (game-design.md, King Karrot, Names). The file name and the branch `feat/carrot-king` keep the
 first title. Amended 2026-12-22 after B1 to B4 were built and the
-user played the fight, and on 2026-12-23 and 2026-12-27 (see Amendments). Where a decision below differs from an amendment, the amendment holds.
+user played the fight, and on 2026-12-23, 2026-12-27 and 2026-12-28 (see Amendments). Where a decision below differs from an amendment, the amendment holds.
 
 ## Context
 
@@ -232,6 +232,15 @@ The exact rules are in game-design.md (King Karrot, Power-ups, and Health, lives
     CONTINUE straight after a load, it takes 448 to 457 ms (three runs). Before: 1991 ms in the C1 and C2
     results, and 2169 to 2180 ms measured again without the fix. Phaser's cap on the first 120 frames,
     given there as the cause, is gone. Journeys must still not depend on frame rate.
+
+13. **A silver orb, only in the arena** (2026-12-28). Asked for by the user. Normal attacks do double damage
+    for 10 s, the same length as rainbow there. Specials and contact damage don't change. It comes as the
+    mini bosses of phases 1, 3 and 5 appear, as an event item, so the timer's odds stay as they are. Before: only
+    the two heals and rainbow (default 4). Considered: a share of the timer, which cuts either the heals or the
+    timed rainbows and can leave a fight with no silver. Also considered: x1.5, which is hard to notice (the Fairy
+    needs 18 hits on a mini boss instead of 26, and 13 at x2), and x3, which makes the mini bosses too short.
+    The cost: a mini boss's heal can wait up to 10 s behind an unclaimed orb, and the orb can replace a small
+    heal that nobody has picked up. Rainbow already works that way.
 
 As built, with no change to a decision: hard and rage scaling take his charge from a base of 600
 px/s to 750 px/s, and 975 px/s in rage. The root's texture is 72 px tall, because art pixels are 3 px, and

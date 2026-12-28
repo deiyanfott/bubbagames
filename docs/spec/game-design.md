@@ -187,8 +187,9 @@ Each world's boss arena places one common power-up on its top shelf: the first i
 list (`COMMON_POWERS` in `src/constants.ts`). That is pink in the Tundra and the Cloud Palace, and
 blue in the other four worlds.
 
-King Karrot's arena is the exception: it places only the two heal power-ups, which appear nowhere
-else, and rainbow, which lasts 10 s there and 30 s in the six worlds (see King Karrot, Power-ups).
+King Karrot's arena is the exception: it places only the two heal power-ups and the silver orb, which
+appear nowhere else, and rainbow, which lasts 10 s there and 30 s in the six worlds (see King Karrot,
+Power-ups).
 
 ## Puzzles
 
@@ -956,8 +957,8 @@ fight is merged in PR #44 (ADR 0014, amendment 11). Named King Karrot by the use
 Decided by the user on 2026-12-21: King Karrot appears after the sixth world boss is
 beaten, instead of Victory. His map is a boss arena only. It is always hard, with no easy, normal
 or hard choice. He has no weaknesses and passive damage reduction. His arena has heal power-ups,
-partial and full, that appear on no other map, and a shorter rainbow. His minions are the bosses of
-the cleared worlds, one at a time in phases, each a smaller and weaker version with a few of its
+partial and full, that appear on no other map, a shorter rainbow and, since 2026-12-28, a silver orb for
+double attack damage. His minions are the bosses of the cleared worlds, one at a time in phases, each a smaller and weaker version with a few of its
 moves. Victory comes after he is beaten. He is never on map select. The only hint before he appears is
 that a last fight is coming, never who. The hero select before the fight says so, and so does the
 Title's CONTINUE row if the player leaves that screen (user, 2026-12-23).
@@ -1014,15 +1015,15 @@ does nothing. The intro plays in full after any wait on a menu (Paused time).
 The standard one-screen arena: a flat floor, three shelves, no pits, so there are no hazards. Dry
 land, normal walking and jumping. The hero starts with 3 lives and a full bar.
 
-| Rule             | In King Karrot's arena                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| Difficulty       | Always `DIFFICULTIES.hard`, whatever the player chose. The HUD shows HARD. The chosen one stays saved |
-| Strong and weak  | None. Every hero takes `HIT` (2 hp) per enemy hit, as on a normal world. No hero lists `'king'`       |
-| Power-ups        | The two heals and rainbow (10 s here). No pink, blue or gold is placed or dropped, so no hero switch  |
-| Health           | 150 x hard's 1.3 = 195 hp (a world boss on hard has 78)                                               |
-| Damage reduction | Every hit on King Karrot does 75% of its damage (25% passive reduction). Mini bosses take full damage |
-| Contact          | Touching King Karrot or a mini boss is 1 hit                                                          |
-| Rage             | Below 50% health he moves 1.3 times faster, as every boss does. Mini bosses never rage                |
+| Rule             | In King Karrot's arena                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Difficulty       | Always `DIFFICULTIES.hard`, whatever the player chose. The HUD shows HARD. The chosen one stays saved              |
+| Strong and weak  | None. Every hero takes `HIT` (2 hp) per enemy hit, as on a normal world. No hero lists `'king'`                    |
+| Power-ups        | The two heals, and rainbow and silver for 10 s each. No pink, blue or gold is placed or dropped, so no hero switch |
+| Health           | 150 x hard's 1.3 = 195 hp (a world boss on hard has 78)                                                            |
+| Damage reduction | Every hit on King Karrot does 75% of its damage (25% passive reduction). Mini bosses take full damage              |
+| Contact          | Touching King Karrot or a mini boss is 1 hit                                                                       |
+| Rage             | Below 50% health he moves 1.3 times faster, as every boss does. Mini bosses never rage                             |
 
 "No weaknesses" also means no power-up resists any of his attacks.
 
@@ -1089,15 +1090,16 @@ Boss speech). The mini Gingerbread Nutcracker keeps his shout.
 
 ### Power-ups
 
-Only the two heals and rainbow appear in the arena (user, 2026-12-21). The heals are new and only
-this arena places them. A unit test checks that no world level, puzzle reward or enemy drop ever
-gives one.
+Only the two heals and rainbow (user, 2026-12-21) and the silver orb (user, 2026-12-28) appear in the
+arena. Only this arena places the heals and the silver orb. A unit test checks that no world level,
+puzzle reward or enemy drop ever gives one.
 
 | Power-up   | Texture       | Effect                                       | Brought by an event                                           | Timer odds |
 | ---------- | ------------- | -------------------------------------------- | ------------------------------------------------------------- | ---------- |
 | Small heal | `pw_heal`     | Restores 6 hp (3 segments), capped at 14     | Each beaten mini boss (six in all). One also starts the fight | 65%        |
 | Full heal  | `pw_fullheal` | Refills the bar to `HP_MAX` (14)             | King Karrot first falls below 50% (once)                      | 15%        |
 | Rainbow    | `pw_rainbow`  | Invincible for **10 s** (30 s in the worlds) | The mini bosses of phases 2, 4 and 6 appear                   | 20%        |
+| Silver     | `pw_silver`   | Normal attacks do double damage for **10 s** | The mini bosses of phases 1, 3 and 5 appear                   | Never      |
 
 **One at a time.** Only one power-up waits in the arena at any moment. It disappears 10 s after it
 appears and blinks for its last 3 s. At a full bar the hero passes through a heal and it stays
@@ -1114,10 +1116,11 @@ quick tap isn't enough.
 gone if that is later. If an event item has the slot then, the first timed item comes as soon as the
 slot and the queue are empty. After that, the next one comes 4 to 8 s (random) after the last item goes,
 whether it was picked up or ran out. While a rainbow is running on the hero the timer picks only
-between the two heals, by the same weights (65 to 15). A phase rainbow still comes.
+between the two heals, by the same weights (65 to 15). A phase rainbow still comes. A running silver orb
+changes nothing here.
 
-**Event items.** The mini boss heals, the full heal below 50% and the phase rainbows are event
-items:
+**Event items.** The mini boss heals, the full heal below 50%, the phase rainbows and the silver orbs are
+event items:
 
 - An event item replaces a waiting starting or timed item and gets its own 10 s.
 - A full heal is never replaced, whether an event or the timer brought it.
@@ -1125,7 +1128,8 @@ items:
 - An event item that can't take the slot queues. The queue empties in order, one item each time the
   slot is free, and goes before the timer. A queued item's 10 s start when it appears.
 
-So a mini boss beaten while its phase's rainbow still waits brings its heal after the rainbow goes.
+So a mini boss beaten while its phase's rainbow or silver orb still waits brings its heal after that orb goes,
+at most 10 s later.
 
 A waiting item, the timer and the queue carry on when the hero loses a life. They run on game time,
 so a pause doesn't count (Paused time).
@@ -1135,7 +1139,19 @@ sparkle. Neither uses a red cross on white, which is a protected emblem.
 
 Rainbow's length is a lookup by map in `src/constants.ts` (`powerMs`), 10 s for `'king'` and 30 s
 for the worlds. It protects against everything that hurts, King Karrot and the mini bosses
-included, as rainbow does everywhere.
+included, as rainbow does everywhere. The silver orb uses the same 10 s.
+
+**Silver orb.** While it runs, every normal attack (ATTACK) does double damage, to King Karrot, his mini
+bosses and anything else it hits. His damage reduction and phase thresholds still apply. Specials (the
+Mermaid's tidal wave, Elfvis's hip shake) and contact damage (the Penguin's slide, Santa's dash, touching a boss
+with rainbow) don't change. The damage is settled when the attack is thrown, so a shot in the air when the
+orb ends still does double, and one thrown before the pickup doesn't. It can run together with a rainbow.
+A second silver orb starts the 10 s again and never adds up. It keeps running when the hero loses a life, as
+a rainbow does, and TRY AGAIN clears it.
+
+The orb is silver with two dark chevrons pointing up, so its shape tells it apart as well as its colour. While it
+runs, the hero has a silver ring, which blinks for the last 2 s, the attacks are drawn in solid silver and the
+HUD counts down `SILVER`.
 
 ### Losing, Game Over, CONTINUE and Victory
 
@@ -1168,6 +1184,7 @@ All drawn in code in `src/art.ts`, in `WORLD_ART.king`, under the 300,000 px per
 | `babycarrot`, `root`, `soilwave`, `leafshield` | His shots, the root, the stomp shockwave and the shield ring                             |
 | `mini_lavaball` and the other `mini_` shots    | The minis' shots, from the world shots' pixel maps                                       |
 | `pw_heal`, `pw_fullheal`                       | The two heals                                                                            |
+| `pw_silver`                                    | The silver orb, with two dark chevrons                                                   |
 
 Theme: sky `#3b2a4f`, boss bar carrot orange `0xf77622`. Sound reuses the existing effects, plus a
 new `heal` chime (Web Audio, made in code).
@@ -1196,6 +1213,7 @@ The names below are the messages in code (`kingLog` in `src/game/king.ts`).
 | `heal passed`             | Info    | `kind`, `hp`, `result` `full`. Once per pass, not per frame                                            | The full-bar rule                           |
 | `rainbow placed`          | Info    | `phase`, `ms`, `x`, `y`. Follows its `item placed`                                                     | The arena's own length                      |
 | `rainbow ended`           | Info    | `phase`, `ms`                                                                                          | The 10 s rule applies only here             |
+| `silver ended`            | Info    | `phase`, `ms`                                                                                          | The same 10 s for the silver orb            |
 | `mini defeated`           | Info    | `kind`, `heal` (`placed` or `queued`)                                                                  | Each phase ends                             |
 
 A pickup also logs `power-up` under `level`, as in every world. The existing boss rows cover every
@@ -1205,7 +1223,7 @@ move cut short by a phase.
 ### Controls on keyboard and touch
 
 Nothing new in the fight: move, jump, attack (with aim up) and special, on the keyboard and on
-touch. Heals and the rainbow are picked up by walking or jumping into them. The two side shelves
+touch. Heals, the rainbow and the silver orb are picked up by walking or jumping into them. The two side shelves
 need a held jump: hold Jump on the keyboard, or hold the tap on touch. A quick tap isn't enough. No
 item appears on the top shelf. Map select controls are in docs/spec/controls.md.
 

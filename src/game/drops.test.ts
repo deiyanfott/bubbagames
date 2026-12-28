@@ -45,11 +45,11 @@ describe.each(MAP_ORDER)('drops on %s', (map) => {
     expect(rollDrop(map, PUZZLE_REWARDS, rolls(roll))).toBe(drop);
   });
 
-  it('never gives a heal, which only King Karrot places', () => {
+  it('never gives a heal or a silver orb, which only King Karrot places', () => {
     for (const table of [ENEMY_DROPS, PUZZLE_REWARDS]) {
       for (let roll = 0; roll < 1; roll += 0.001) {
         const drop = rollDrop(map, table, () => roll);
-        expect(['heal', 'fullheal']).not.toContain(drop);
+        expect(['heal', 'fullheal', 'silver']).not.toContain(drop);
       }
     }
   });

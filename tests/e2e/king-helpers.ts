@@ -6,7 +6,7 @@
 // the hero on an item are set-up shortcuts. The rule under test then runs in the real game.
 import { type Page } from '@playwright/test';
 import type { LogEntry } from '../../src/log';
-import { GROUND_Y, MAP_ORDER } from '../../src/constants';
+import { GROUND_Y, MAP_ORDER, W } from '../../src/constants';
 import { GAME_WAIT_MS, SCENE_WAIT_MS, seedSaveV2, waitForScene } from './helpers';
 
 /** The private parts of the Game scene the King Karrot journeys read or set. */
@@ -19,7 +19,7 @@ export interface KingScene {
   facing: number;
   invulnUntil: number;
   time: { now: number; delayedCall: (ms: number, fn: () => void) => unknown };
-  powers: { rainbow: number };
+  powers: { rainbow: number; silver: number };
   events: {
     on: (event: string, fn: () => void) => unknown;
     once: (event: string, fn: () => void) => unknown;
@@ -36,6 +36,7 @@ export interface KingScene {
   arenaPickup?: { x: number; y: number };
   arena?: { random: () => number };
   pickups: { getLength: () => number };
+  playerShots: { getLength: () => number };
   enemyShots: {
     getChildren: () => readonly { texture: { key: string }; expireAt: number }[];
   };
@@ -55,11 +56,17 @@ export interface KingScene {
     opts: { explode: boolean },
   ) => KingShot;
   explode: (shot: KingShot) => void;
-  hudText: { diff: { text: string }; boss: { text: string }; mini: { text: string } };
+  hudText: {
+    powers: { text: string };
+    diff: { text: string };
+    boss: { text: string };
+    mini: { text: string };
+  };
   loseLife: (cause: string) => void;
   respawn: () => void;
   placeFullHeal: () => void;
   placeRainbow: () => void;
+  placeSilver: () => void;
 }
 
 /** The left and right edges of a physics body, which move with every physics step. */
@@ -240,6 +247,52 @@ export async function defeatKing(page: Page) {
 
 /** A safe place for the hero: the floor by the left wall, clear of every item spot. */
 export const HOME = { x: 96, y: GROUND_Y - 40 };
+
+/** Where King Karrot starts, well beyond the reach of a gift thrown from `HOME`. */
+const KING_START_X = W - 170;
+
+/**
+ * Stands the hero at `HOME`, facing right, with the mini boss `range` px in front. Both bosses stand
+ * still, King Karrot far away, because his shield would break a shot. Every hit on the mini boss is
+ * recorded for `miniHits`.
+ */
+export async function standMiniInRange(page: Page, range: number) {
+  await page.evaluate(
+    ({ home, kingX, ahead }) => {
+      const g = scene();
+      const { boss: king, mini } = g;
+      if (!king || !mini) throw new Error('A boss is missing');
+      king.stunnedUntil = mini.stunnedUntil = g.time.now + 999_999;
+      king.setPosition(kingX, king.y);
+      mini.setPosition(home.x + ahead, home.y);
+      g.player.setPosition(home.x, home.y);
+      g.player.body.setVelocity(0, 0);
+      g.facing = 1;
+      const hits: number[] = [];
+      (window as unknown as { __hits: number[] }).__hits = hits;
+      const takeDamage = mini.takeDamage.bind(mini);
+      mini.takeDamage = (n) => {
+        hits.push(n);
+        takeDamage(n);
+      };
+    },
+    { home: HOME, kingX: KING_START_X, ahead: range },
+  );
+  await page.waitForFunction(() => scene().player.body.blocked.down, undefined, {
+    timeout: GAME_WAIT_MS,
+    polling: 'raf',
+  });
+}
+
+/** The damage of each hit on the mini boss since `standMiniInRange`, once there are `count`. */
+export async function miniHits(page: Page, count: number): Promise<number[]> {
+  await page.waitForFunction(
+    (n) => (window as unknown as { __hits: number[] }).__hits.length >= n,
+    count,
+    { timeout: GAME_WAIT_MS, polling: 'raf' },
+  );
+  return page.evaluate(() => [...(window as unknown as { __hits: number[] }).__hits]);
+}
 
 /**
  * Puts the hero on the waiting item and waits until it is picked up. A heal can't be taken at a

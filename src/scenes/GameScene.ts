@@ -47,6 +47,7 @@ import {
   REVEAL_MS,
   ArenaSlot,
   arenaItemSpot,
+  attackDamage,
   itemShows,
   bossWorld,
   healedHp,
@@ -133,7 +134,7 @@ type Shot = Phaser.Physics.Arcade.Sprite & {
   resistedByBlue?: boolean;
   born: number;
 };
-type TimedPower = 'pink' | 'blue' | 'rainbow';
+type TimedPower = 'pink' | 'blue' | 'rainbow' | 'silver';
 
 /** Per-map textures and colours. Maps not built yet fall back to the desert look. */
 interface Theme {
@@ -319,7 +320,7 @@ export class GameScene extends Phaser.Scene {
   dashUntil = 0;
   doubleJumped = false;
   lastGroundAt = 0;
-  powers: Record<TimedPower, number> = { pink: 0, blue: 0, rainbow: 0 };
+  powers: Record<TimedPower, number> = { pink: 0, blue: 0, rainbow: 0, silver: 0 };
   checkpointReached = false;
   lastSafe = { x: 0, y: 0 };
   gateSolved = false;
@@ -343,8 +344,9 @@ export class GameScene extends Phaser.Scene {
   private reefWarned = false;
   private passWasOn = false;
   private passWarned = false;
-  /** A rainbow ran in King Karrot's arena on the last frame, so its end can be logged. */
+  /** Which orbs ran in King Karrot's arena on the last frame, so their ends can be logged. */
   private rainbowWasOn = false;
+  private silverWasOn = false;
   /** King Karrot's one power-up slot, and the pickup that is in it. */
   private arena?: ArenaSlot;
   private arenaPickup?: Phaser.Physics.Arcade.Sprite;
@@ -427,10 +429,11 @@ export class GameScene extends Phaser.Scene {
     this.cleared = data.cleared;
     this.hp = HP_MAX; // life bar refills at the start of every level
     this.cracks = [];
-    this.powers = { pink: 0, blue: 0, rainbow: 0 };
+    this.powers = { pink: 0, blue: 0, rainbow: 0, silver: 0 };
     this.passWasOn = false;
     this.passWarned = false;
     this.rainbowWasOn = false;
+    this.silverWasOn = false;
     this.checkpointReached = false;
     this.gateSolved = false;
     this.puzzleOpen = false;
@@ -951,7 +954,7 @@ export class GameScene extends Phaser.Scene {
     const played = DIFFICULTIES[difficultyFor(this.map, this.difficulty)].label;
     this.hudText.diff.setText(touchMode ? played : `${played}   [${this.pauseLabel}] PAUSE`);
     const pw: string[] = [];
-    (['pink', 'blue', 'rainbow'] as TimedPower[]).forEach((k) => {
+    (['pink', 'blue', 'rainbow', 'silver'] as TimedPower[]).forEach((k) => {
       const left = this.powers[k] - t;
       if (left > 0) pw.push(`${POWERS[k].label} ${Math.ceil(left / 1000)}s`);
     });
@@ -1056,14 +1059,18 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** Logs the end of a rainbow in King Karrot's arena. */
-  private checkRainbowEnd() {
+  /** Logs the end of a rainbow or a silver orb in King Karrot's arena. */
+  private checkOrbEnds() {
     if (this.map !== FINAL_MAP) return;
-    const on = this.has('rainbow');
-    if (this.rainbowWasOn && !on) {
-      kingLog.rainbowEnded(this.boss?.phase ?? 0, powerMs('rainbow', this.map));
+    const phase = this.boss?.phase ?? 0;
+    const rainbowOn = this.has('rainbow');
+    const silverOn = this.has('silver');
+    if (this.rainbowWasOn && !rainbowOn) {
+      kingLog.rainbowEnded(phase, powerMs('rainbow', this.map));
     }
-    this.rainbowWasOn = on;
+    if (this.silverWasOn && !silverOn) kingLog.silverEnded(phase, powerMs('silver', this.map));
+    this.rainbowWasOn = rainbowOn;
+    this.silverWasOn = silverOn;
   }
 
   /** Pink and rainbow both let the hero walk through blockers. */
@@ -1561,6 +1568,10 @@ export class GameScene extends Phaser.Scene {
     this.bringArenaItem('rainbow', 'phase');
   }
 
+  placeSilver() {
+    this.bringArenaItem('silver', 'phase');
+  }
+
   /** The starting heal or an event item. It may have to wait its turn in the slot. */
   private bringArenaItem(kind: ArenaItem, source: ArenaSource): 'placed' | 'queued' {
     const entry = { kind, source };
@@ -2026,6 +2037,18 @@ export class GameScene extends Phaser.Scene {
     return s;
   }
 
+  /**
+   * A normal attack's shot. A silver orb doubles its damage and shows on it. That is settled as it is
+   * thrown, so a shot in the air keeps both when the orb ends.
+   */
+  private attackShot(...shot: Parameters<typeof this.playerShot>) {
+    const s = this.playerShot(...shot);
+    const silver = this.has('silver');
+    s.dmg = attackDamage(s.dmg, silver);
+    if (silver) s.setTint(POWERS.silver.color).setTintMode(Phaser.TintModes.FILL);
+    return s;
+  }
+
   private attack(t: number) {
     const id = this.charDef.id;
     const up = this.ctl.isDown('aim');
@@ -2035,38 +2058,38 @@ export class GameScene extends Phaser.Scene {
     let cd = 300;
     switch (id) {
       case 'ant': {
-        const s = this.playerShot('bite', 0, 0, 2, { pierce: true, follow: 1 }, 140);
+        const s = this.attackShot('bite', 0, 0, 2, { pierce: true, follow: 1 }, 140);
         s.setPosition(this.player.x + f * 30, this.player.y);
         cd = 280;
         break;
       }
       case 'penguin': {
         const v = aim(520);
-        this.playerShot('fish', v.vx, v.vy, 1.5).setAngle(up ? -45 * f : 0);
+        this.attackShot('fish', v.vx, v.vy, 1.5).setAngle(up ? -45 * f : 0);
         cd = 340;
         break;
       }
       case 'fairy': {
         const v = aim(640);
-        this.playerShot('sparkle', v.vx, v.vy, 1, {}, 1300);
+        this.attackShot('sparkle', v.vx, v.vy, 1, {}, 1300);
         cd = 220;
         break;
       }
       case 'elfvis': {
         const v = aim(430);
-        this.playerShot('wave', v.vx, v.vy, 2, { pierce: true, grow: true }, 380);
+        this.attackShot('wave', v.vx, v.vy, 2, { pierce: true, grow: true }, 380);
         cd = 420;
         break;
       }
       case 'santa': {
-        const s = this.playerShot('gift', f * 330, up ? -620 : -380, 3, { explode: true }, 3000);
+        const s = this.attackShot('gift', f * 330, up ? -620 : -380, 3, { explode: true }, 3000);
         (s.body as Body).setAllowGravity(true);
         cd = 620;
         break;
       }
       case 'mermaid': {
         const v = aim(470);
-        this.playerShot('bubble', v.vx, v.vy, 1.5);
+        this.attackShot('bubble', v.vx, v.vy, 1.5);
         cd = this.inWater ? 180 : 320;
         break;
       }
@@ -2198,7 +2221,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.checkPassEnd();
-    this.checkRainbowEnd();
+    this.checkOrbEnds();
     this.tickArenaItems(t);
     this.updateShots(t);
     this.enemyList().forEach((e) => {
@@ -2530,7 +2553,7 @@ export class GameScene extends Phaser.Scene {
     if (this.dying) return;
     const p = this.player;
     let ring = 0;
-    (['pink', 'blue'] as TimedPower[]).forEach((k) => {
+    (['pink', 'blue', 'silver'] as TimedPower[]).forEach((k) => {
       const left = this.powers[k] - t;
       if (left > 0 && (left > 2000 || Math.floor(t / 120) % 2)) {
         g.lineStyle(3, POWERS[k].color, 0.85).strokeCircle(p.x, p.y, 32 + ring * 6);

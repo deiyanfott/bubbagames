@@ -240,8 +240,11 @@ export function difficultyFor(map: MapId, chosen: Difficulty): Difficulty {
   return map === FINAL_MAP ? 'hard' : chosen;
 }
 
-/** `heal` and `fullheal` appear only in King Karrot's arena. */
-export type PowerId = 'pink' | 'blue' | 'gold' | 'rainbow' | 'heal' | 'fullheal';
+/** How long a rainbow and a silver orb last in King Karrot's arena (spec, King Karrot). */
+const ARENA_ORB_MS = 10000;
+
+/** `heal`, `fullheal` and `silver` appear only in King Karrot's arena. */
+export type PowerId = 'pink' | 'blue' | 'gold' | 'rainbow' | 'heal' | 'fullheal' | 'silver';
 export const POWERS: Record<PowerId, { label: string; ms: number; color: number; desc: string }> = {
   pink: { label: 'PINK', ms: 10000, color: 0xf6757a, desc: 'Pass through blockers' },
   blue: { label: 'BLUE', ms: 10000, color: 0x0099db, desc: 'Resist the elements' },
@@ -249,10 +252,11 @@ export const POWERS: Record<PowerId, { label: string; ms: number; color: number;
   rainbow: { label: 'RAINBOW', ms: 30000, color: 0xffffff, desc: 'Invincible' },
   heal: { label: 'HEAL', ms: 0, color: 0x63c74d, desc: '3 segments back' },
   fullheal: { label: 'FULL HEAL', ms: 0, color: 0xf7a41d, desc: 'Life bar refilled' },
+  silver: { label: 'SILVER', ms: ARENA_ORB_MS, color: 0xc0cbdc, desc: 'Double attack damage' },
 };
 
 /** Maps where rainbow lasts a different time from `POWERS.rainbow.ms`. */
-const RAINBOW_MS: Partial<Record<MapId, number>> = { king: 10000 };
+const RAINBOW_MS: Partial<Record<MapId, number>> = { king: ARENA_ORB_MS };
 /** How long a power-up lasts on a map. */
 export const powerMs = (kind: PowerId, map: MapId) =>
   (kind === 'rainbow' ? RAINBOW_MS[map] : undefined) ?? POWERS[kind].ms;

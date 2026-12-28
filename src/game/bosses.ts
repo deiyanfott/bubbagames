@@ -1017,12 +1017,13 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  /** The mini boss of this phase appears, and a rainbow with every second one. */
+  /** The mini boss of this phase appears with an orb: silver and rainbow in turns, silver first. */
   private callMini(t: number) {
     const g = this.game2;
     this.enter('shield', t);
     g.spawnMini(this.phase, farWallX(g.player.x));
     if (placesRainbow(this.phase)) g.placeRainbow();
+    else g.placeSilver();
   }
 
   /** Logs the end of a run: where he stopped, why, and whether the hero was against that wall. */

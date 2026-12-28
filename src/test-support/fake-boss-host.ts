@@ -214,6 +214,8 @@ export class FakeFight {
   readonly shots: FakeShot[] = [];
   /** The speech texts bosses asked for, one each at most. */
   readonly speeches: FakeText[] = [];
+  /** The orbs King Karrot's phases brought, in order. */
+  readonly orbs: string[] = [];
   readonly warnings: { x: number; ms: number; at: number }[] = [];
   /** Stops the boss moving sideways, as something he can't pass would. */
   pinned = false;
@@ -266,7 +268,12 @@ export class FakeFight {
       spawnMini: () => {
         this.mini = { active: true };
       },
-      placeRainbow: nothing,
+      placeRainbow: () => {
+        this.orbs.push('rainbow');
+      },
+      placeSilver: () => {
+        this.orbs.push('silver');
+      },
       placeFullHeal: nothing,
       bossSpeech: (use: string) => {
         const text = new FakeText(use);

@@ -600,7 +600,7 @@ describe("King Karrot's arena", () => {
     expect(buildLevel('king', BOSS_LEVEL).pickups).toEqual([]);
   });
 
-  it('is the only map that places or drops a heal', () => {
+  it('is the only map that places or drops a heal or a silver orb', () => {
     for (const map of MAP_ORDER) {
       const kinds: PowerId[] = [...COMMON_POWERS[map]];
       for (let level = 1; level <= BOSS_LEVEL; level++)
@@ -608,6 +608,7 @@ describe("King Karrot's arena", () => {
 
       expect(kinds, map).not.toContain('heal');
       expect(kinds, map).not.toContain('fullheal');
+      expect(kinds, map).not.toContain('silver');
     }
   });
 
