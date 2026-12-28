@@ -176,7 +176,8 @@ lands again. It is not her special, so it has no cooldown. It doesn't apply unde
 Placement: a starter common power-up on level 1, gold on levels 2 and 4, rainbow on levels 3 and
 5, a common power-up just after each checkpoint, a reward for each solved puzzle, and rare drops
 from enemies. A beaten enemy drops one of the world's common power-ups 10% of the time, gold 2% and
-rainbow 0.7%. The puzzle reward drops beside the totem: one of the world's common power-ups 70%
+rainbow 0.7%. A power-up dropped by a beaten enemy disappears after 12 s if nobody picks it up.
+The puzzle reward drops beside the totem: one of the world's common power-ups 70%
 of the time, gold 20% and rainbow 10%. Common power-ups by
 world: Desert blue, Tundra pink, Cloud Palace pink and blue, Coral Reef blue and pink (blue first,
 so the boss arena places blue). The Coral Reef effects are under Coral Reef, Power-ups. Mossvine
