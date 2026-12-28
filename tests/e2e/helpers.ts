@@ -1130,10 +1130,17 @@ export interface WatchedFoe {
  * Spawns one enemy `dx` px right of the hero and `rise` px above the floor, ready to act at once, and
  * makes the hero hittable. The game's own calls do the recording, so a slow page can't miss a short
  * state. The hero is safe again after the first hit, so a second one can't change what is read.
+ * With `isHeroSafe` nothing hits the hero, so the recording goes on past the first attack.
  */
-export async function spawnWatched(page: Page, kind: string, dx: number, rise: number) {
+export async function spawnWatched(
+  page: Page,
+  kind: string,
+  dx: number,
+  rise: number,
+  isHeroSafe = false,
+) {
   await page.evaluate(
-    ([foeKind, offset, y]) => {
+    ([foeKind, offset, y, isSafe]) => {
       const g = window.__game.scene.getScene('Game') as unknown as {
         player: { x: number };
         hp: number;
@@ -1156,7 +1163,7 @@ export async function spawnWatched(page: Page, kind: string, dx: number, rise: n
       };
       const foe = g.spawnEnemy(foeKind, g.player.x + offset, y);
       foe.nextAction = 0;
-      g.invulnUntil = 0;
+      g.invulnUntil = isSafe ? g.time.now + 99_999 : 0;
       const seen: WatchedFoe = { states: [], leaps: [], shots: [] };
       (window as unknown as { __foe: WatchedFoe }).__foe = seen;
 
@@ -1191,7 +1198,7 @@ export async function spawnWatched(page: Page, kind: string, dx: number, rise: n
         return setVelocity(x, y);
       };
     },
-    [kind, dx, GROUND_Y - rise] as const,
+    [kind, dx, GROUND_Y - rise, isHeroSafe] as const,
   );
 }
 

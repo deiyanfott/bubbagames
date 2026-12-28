@@ -124,12 +124,22 @@ export function branchLanded(
  * the earliest.
  */
 export const CHIMP_CROUCH_MS = 300;
-export const CHIMP_LEAP_GAP_MS = 1600;
+const CHIMP_LEAP_GAP_MS = 1600;
 export const CHIMP_LEAP_RANGE_PX = 220;
+
+/** The game time from which a chimpanzee that leaps at `leapAt` may crouch again. */
+export function chimpNextCrouchAt(leapAt: number, enemySpeed: number): number {
+  return leapAt + CHIMP_LEAP_GAP_MS / enemySpeed;
+}
 
 /** Evil fairy (spec): flashes for 400 ms, then fires. The next flash comes 2400 ms after a bolt. */
 export const FAIRY_FLASH_MS = 400;
-export const FAIRY_GAP_MS = 2400;
+const FAIRY_GAP_MS = 2400;
+
+/** The game time from which an evil fairy that fires at `boltAt` may flash again. */
+export function fairyNextFlashAt(boltAt: number, enemySpeed: number): number {
+  return boltAt + FAIRY_GAP_MS / enemySpeed;
+}
 
 /** A hero this close to the wall the bark pushes toward counts as against it (px). */
 export const BARK_WALL_NEAR_PX = 60;

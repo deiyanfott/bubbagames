@@ -8,13 +8,13 @@ import { URCHIN_IN_MS, URCHIN_OUT_MS, crabHeading, urchinCycle } from './reef';
 import {
   BRANCH_SHAKE_MS,
   CHIMP_CROUCH_MS,
-  CHIMP_LEAP_GAP_MS,
   CHIMP_LEAP_RANGE_PX,
   FAIRY_FLASH_MS,
-  FAIRY_GAP_MS,
   FLYTRAP_REACH_PX,
   antHeading,
   branchLanded,
+  chimpNextCrouchAt,
+  fairyNextFlashAt,
   flytrapNext,
   flytrapSees,
   mosquitoPhase,
@@ -1027,7 +1027,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       if (t - this.stateAt >= CHIMP_CROUCH_MS) {
         this.setState2('air', t);
         b.setVelocity(this.dir * CHIMP_LEAP_SPEED * ms, -CHIMP_LEAP_LIFT);
-        this.nextAction = t + CHIMP_LEAP_GAP_MS / ms;
+        this.nextAction = chimpNextCrouchAt(t, ms);
       }
     } else if (this.state === 'air') {
       this.setFrame2(CHIMP_FRAMES, 1);
@@ -1062,7 +1062,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       if (t - this.stateAt >= FAIRY_FLASH_MS) {
         this.clearTint();
         this.setState2('idle', t);
-        this.nextAction = t + FAIRY_GAP_MS / ms;
+        this.nextAction = fairyNextFlashAt(t, ms);
         const ang = Phaser.Math.Angle.Between(this.x, this.y, p.x, p.y);
         this.game2.enemyShot(
           'thornbolt',

@@ -5,14 +5,12 @@ import {
   FLYTRAP_REST_MS,
   FLYTRAP_SNAP_MS,
   FLYTRAP_WARN_MS,
-  MOSQUITO_BACK_MS,
-  MOSQUITO_DART_MS,
-  MOSQUITO_HOVER_MS,
-  MOSQUITO_WARN_MS,
   antHeading,
   barkAgainstWall,
   boxesOverlap,
   branchLanded,
+  chimpNextCrouchAt,
+  fairyNextFlashAt,
   fireAntGroupBase,
   fireAntGroupSize,
   flytrapNext,
@@ -99,23 +97,48 @@ describe('antHeading', () => {
   });
 });
 
+// The times in the next three blocks are the spec's own numbers (Mossvine Wilds, Enemies), not the
+// game's constants, so a wrong constant fails.
 describe('mosquitoPhase', () => {
-  it('hovers, glows for 300 ms, darts for 500 ms, backs off for 400 ms, then repeats', () => {
-    const hover = MOSQUITO_HOVER_MS;
-    expect(mosquitoPhase(0, 1)).toBe('hover');
-    expect(mosquitoPhase(hover - 1, 1)).toBe('hover');
-    expect(mosquitoPhase(hover, 1)).toBe('warn');
-    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS, 1)).toBe('dart');
-    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS + MOSQUITO_DART_MS, 1)).toBe('back');
-    const cycle = hover + MOSQUITO_WARN_MS + MOSQUITO_DART_MS + MOSQUITO_BACK_MS;
-    expect(mosquitoPhase(cycle, 1)).toBe('hover');
+  it.each([
+    [0, 'hover'],
+    [1999, 'hover'],
+    [2000, 'warn'],
+    [2299, 'warn'],
+    [2300, 'dart'],
+    [2799, 'dart'],
+    [2800, 'back'],
+    [3199, 'back'],
+    [3200, 'hover'],
+  ])('at %i ms on normal is in its %s phase', (ageMs, phase) => {
+    expect(mosquitoPhase(ageMs, 1)).toBe(phase);
   });
 
-  it('divides only the hover by enemy speed', () => {
-    const hover = MOSQUITO_HOVER_MS / 1.25;
-    expect(mosquitoPhase(hover - 1, 1.25)).toBe('hover');
-    expect(mosquitoPhase(hover, 1.25)).toBe('warn');
-    expect(mosquitoPhase(hover + MOSQUITO_WARN_MS, 1.25)).toBe('dart');
+  it.each([
+    [1599, 'hover'],
+    [1600, 'warn'],
+    [1900, 'dart'],
+    [2400, 'back'],
+    [2800, 'hover'],
+  ])(
+    'divides only the hover by enemy speed: at %i ms on hard it is in its %s phase',
+    (ageMs, phase) => {
+      expect(mosquitoPhase(ageMs, 1.25)).toBe(phase);
+    },
+  );
+});
+
+describe('chimpNextCrouchAt', () => {
+  it('waits 1600 ms after a leap, divided by enemy speed', () => {
+    expect(chimpNextCrouchAt(5000, 1)).toBe(6600);
+    expect(chimpNextCrouchAt(5000, 1.25)).toBe(6280);
+  });
+});
+
+describe('fairyNextFlashAt', () => {
+  it('waits 2400 ms after a bolt, divided by enemy speed', () => {
+    expect(fairyNextFlashAt(5000, 1)).toBe(7400);
+    expect(fairyNextFlashAt(5000, 1.25)).toBe(6920);
   });
 });
 
