@@ -297,7 +297,7 @@ export const MAP_TITLES: Record<MapId, string> = {
   candy: 'Sugarplum Peaks',
   king: 'Last Fight',
 };
-/** Swatch colour of each world's sky on map select, which draws no world art (ADR 0013). */
+/** Colour that stands for each world on map select, which draws no world art (ADR 0013). */
 export const MAP_SWATCH: Record<MapId, number> = {
   desert: 0xf4b860,
   tundra: 0x9ad1f0,

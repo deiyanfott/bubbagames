@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at abacf2b): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 2593028): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -20,18 +20,13 @@ The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a 
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
 devices keep full speed after a load or a return to the game (ADR 0017, #73). The rules of play hold down to 10
-frames a second (ADR 0018, #76 to #79 and #81).
-**This phase:** the King Karrot journeys in the nightly run, on `ci/nightly-king`.
+frames a second (ADR 0018, #76 to #79 and #81), and the nightly run checks King Karrot at that speed too (#82).
+**This phase:** none.
 
 ## Open items
 
 Each item names the review or PR it came from. Finished work is under Finished phases. On hold until
 the user picks one (user, 2026-12-23), except what this phase covers.
-
-### Tests
-
-- [ ] With the next change to `bossList` or `explode`: correct the comment on `bossList`. King Karrot is spared
-      because his shield stays up until his next update, not because of the order (PR #71 review, code #2).
 
 ### CI and build
 
@@ -168,7 +163,7 @@ list in `docs/reviews/`, dated 2026-12-27.
 - #78 (6c9c214), `fix/boss-runs-on-slow-frames`: three bosses stay on the screen.
 - #79 (bcfb43e), `fix/short-key-taps`: a quick key tap always counts.
 - #81 (4e1cdd3), `fix/short-touch-taps`: a quick tap of ATTACK counts on touch.
-- #82, `ci/nightly-king`: the King Karrot journeys in the nightly run, in a job of their own.
+- #82 (2593028), `ci/nightly-king`: the King Karrot journeys in the nightly run, in a job of their own.
 
 If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game
 isn't at fault.
