@@ -1440,8 +1440,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * The boss, then the mini boss. In that order, a blast that beats the mini boss finds King
-   * Karrot still shielded.
+   * The boss, then the mini boss. The order doesn't matter to a blast that beats the mini boss:
+   * King Karrot's shield stays up until his next update, so the same blast can't hurt him.
    */
   private bossList(): Boss[] {
     return [this.boss, this.mini].filter((b): b is Boss => !!b?.active);
