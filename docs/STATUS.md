@@ -42,6 +42,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] In the first Dependabot PR for Phaser, check that it comes on its own (ADR 0005, amendment on pnpm 12, and
       PR #69 review, security #4). The development tools did come together, in #80.
+- [ ] No journey checks the hero falling off the bottom of the world: one hazard hit, then back on the last safe
+      ground (`hazardHit('fall')` in `src/scenes/GameScene.ts`). The gap is older than PR #85 (its review, test #4).
 
 ### Needs its own plan
 

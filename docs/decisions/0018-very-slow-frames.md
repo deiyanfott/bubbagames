@@ -15,7 +15,7 @@ time. The tables hold or state whole frames.
 
 1. Physics runs every 1/60 s step that fits: 6 or 7 at 100 to 117 ms.
 2. The scene's `update` runs once. Enemies choose a speed for the next frame.
-3. Phaser copies the body's place to the sprite (`World.postUpdate`).
+3. Phaser adds the body's movement in this frame to the sprite (`World.postUpdate`).
 
 So in `update`, `this.x` is still the place from **before** this frame's steps, and a new speed counts from the
 next frame. An enemy that looks ahead can cover two frames of travel past the last place it judged safe:
