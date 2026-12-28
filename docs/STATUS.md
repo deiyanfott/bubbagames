@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 12642a3): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at c9a359b): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -43,6 +43,14 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] In the first Dependabot PR for Phaser, check that it comes on its own (ADR 0005, amendment on pnpm 12, and
       PR #69 review, security #4). The development tools did come together, in #80.
+
+### Tests
+
+- [ ] No test checks the chimpanzee's 1600 ms wait after a leap or the evil fairy's 2400 ms wait after a bolt, nor
+      that enemy speed divides them (`src/game/enemies.ts`). The journeys check only the first attack. Move the rule to
+      `src/game/forest.ts` and unit test it, or record two attacks in a journey (PR #88 review, test #1).
+- [ ] The mosquito test in `src/game/forest.test.ts` takes its times from the game's own constants, so a wrong number
+      would pass. Use the spec's numbers: 2000, 2300, 2800 and 3200 ms (PR #88 review, test #2).
 
 ### Needs its own plan
 
@@ -145,6 +153,16 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Game and specs match (`fix/match-game-and-specs`)
+
+`/spec-sync` on PR #87 found six older mismatches (user, 2026-12-28):
+
+- **Esc on the YOU WIN screen** did nothing, although menus use it to go back. It now opens the title.
+- **Mossvine Wilds timings** of the mosquito, chimpanzee and evil fairy: the spec now says when each wait starts.
+  The game keeps its timings, because shorter ones would make the world harder.
+- **Two wording points:** Sugarplum Peaks has no flying enemies to remove, and the codebase overview names the test
+  for the nightly slow-frames run.
 
 ### A fall off the world and the riddle journey (`test/fall-and-riddle`)
 

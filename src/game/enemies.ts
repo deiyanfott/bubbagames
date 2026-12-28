@@ -1015,7 +1015,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /**
    * Runs at the hero. Within 220 px on the ground it crouches for 300 ms (the warning), then leaps
-   * at the hero. The gap between leaps is a cooldown, so enemy speed divides it.
+   * at the hero. The next crouch comes 1600 ms after a leap at the earliest, divided by enemy
+   * speed.
    */
   private updateChimp(t: number, dx: number, onGround: boolean, ms: number) {
     const b = this.body as Phaser.Physics.Arcade.Body;
@@ -1044,7 +1045,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /**
    * Floats to a point about 220 px from the hero on her side, flashes for 400 ms (the warning),
-   * then fires one thorn bolt. Bolts are 2400 ms apart, divided by enemy speed.
+   * then fires one thorn bolt. The next flash comes 2400 ms after a bolt, divided by enemy speed.
    */
   private updateEvilFairy(t: number, ms: number) {
     const b = this.body as Phaser.Physics.Arcade.Body;
