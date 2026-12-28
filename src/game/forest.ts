@@ -119,12 +119,12 @@ export function branchLanded(
   return false;
 }
 
-/** Chimpanzee (spec): crouches for 300 ms, then leaps. 1600 ms between leaps. */
+/** Chimpanzee (spec): crouches for 300 ms, then leaps. The next crouch comes 1600 ms after a leap at the earliest. */
 export const CHIMP_CROUCH_MS = 300;
 export const CHIMP_LEAP_GAP_MS = 1600;
 export const CHIMP_LEAP_RANGE_PX = 220;
 
-/** Evil fairy (spec): flashes for 400 ms, then fires. 2400 ms between bolts. */
+/** Evil fairy (spec): flashes for 400 ms, then fires. The next flash comes 2400 ms after a bolt. */
 export const FAIRY_FLASH_MS = 400;
 export const FAIRY_GAP_MS = 2400;
 

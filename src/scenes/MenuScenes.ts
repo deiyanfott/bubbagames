@@ -1023,7 +1023,7 @@ export class VictoryScene extends Phaser.Scene {
     super('Victory');
   }
   update() {
-    if (this.pressed('ok')) this.scene.start('Title');
+    if (this.pressed('ok') || this.pressed('back')) this.scene.start('Title');
   }
   create(data: { character: CharId; score: number }) {
     useWorldArt(this, MENU_WORLDS);

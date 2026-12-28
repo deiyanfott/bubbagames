@@ -33,6 +33,7 @@ import {
 } from './helpers';
 import {
   beatMini,
+  defeatKing,
   finalSelect,
   hitKing,
   installScene,
@@ -1015,6 +1016,16 @@ test('King Karrot beaten as the hero dies on the last life still wins', async ({
   await beatBossWhileDying(page);
 
   await waitForScene(page, 'Victory');
+});
+
+test('ESC on the Victory screen goes back to the title', async ({ page }) => {
+  await openArena(page);
+  await defeatKing(page);
+  await waitForScene(page, 'Victory');
+
+  await press(page, 'Escape');
+
+  await waitForScene(page, 'Title');
 });
 
 test('CONTINUE opens hero select, ESC writes nothing, and his entrance then plays in full', async ({
