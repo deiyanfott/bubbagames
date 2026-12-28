@@ -96,7 +96,10 @@ const PULL_MS = 1800;
 const SUMMON_EDGE_X = 40;
 const SUMMON_MAX_ACTIVE = 4;
 
-/** Baboon King (spec, Boss moves). Warnings and action lengths don't scale with speed. */
+/**
+ * Baboon King (spec, Boss moves). Warnings and action lengths don't scale with speed, but the gaps
+ * between rocks do, and the length of the toss with them.
+ */
 const TOSS_GAP_MS = 420;
 const TOSS_END_MS = 600;
 const BARK_WARN_MS = 500;

@@ -224,11 +224,11 @@ clearing a world returns to it with that world marked cleared, cleared worlds
 can be replayed, and progress keeps a list of cleared worlds. King Karrot never appears on it.
 
 The screen shows the six worlds as cards in a 3 by 2 grid in `MAP_ORDER`. Each card has the
-world's name, a swatch in a colour chosen for that world (`MAP_SWATCH`, not always a colour of its
-sky), a CLEARED badge when cleared and STRONG or WEAK when the
-chosen hero is strong or weak there. Menus draw only shared and menu world art (ADR 0013), so the
-cards use colour and text, not world art. The difficulty shows as text. Picking a card starts
-that world's level 1. Controls are in docs/spec/controls.md (Map select).
+world's name, a swatch in a colour chosen for that world (`MAP_SWATCH`, not taken from its sky), a
+CLEARED badge when cleared and STRONG or WEAK when the chosen hero is strong or weak there. Menus
+draw only shared and menu world art (ADR 0013), so the cards use colour and text, not world art. The
+difficulty shows as text. Picking a card starts that world's level 1. Controls are in
+docs/spec/controls.md (Map select).
 
 Rules, accepted by the user on 2026-12-21:
 
@@ -581,8 +581,9 @@ branch falls once he is defeated.
 The two summon moves alternate the helpers, which is how "in turns" works (ADR 0012). Below half
 health he moves 1.3 times faster, as every boss does. His boss bar is leaf green (`0x63c74d`).
 
-The table gives the gap between rocks on Normal. It is divided by the difficulty's enemy speed, and
-by 1.3 again below half health. On Hard that is 336 ms, then about 258 ms.
+The table gives the toss on Normal. The gap between rocks is divided by the difficulty's enemy
+speed, and by 1.3 again below half health. On Hard that is 336 ms, then about 258 ms. The 600 ms
+doesn't scale, so on Hard the toss ends 936 ms after the last rock, then about 858 ms.
 
 ### Power-ups
 
