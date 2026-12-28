@@ -33,7 +33,8 @@ import {
 
 /**
  * Clears the enemies and their shots and stops new ones, so only the level itself can hurt or move the
- * hero. An enemy may have hit the hero before this, so give `hp` or read the hit points after it.
+ * hero. An enemy may have hit the hero before this, so give `hp` or read the hit points after it. New
+ * enemies come again after the hero loses a life.
  */
 async function keepEnemiesAway(page: Page, hp?: number) {
   await page.evaluate((full) => {
@@ -188,8 +189,8 @@ async function placeOverPit(
   page: Page,
   fall: { above: number; speedY: number; hp?: number },
 ): Promise<number> {
-  await keepEnemiesAway(page);
-  return page.evaluate(({ above, speedY, hp }) => {
+  await keepEnemiesAway(page, fall.hp);
+  return page.evaluate(({ above, speedY }) => {
     const g = window.__game.scene.getScene('Game') as unknown as {
       def: { pits: readonly { x: number; w: number }[] };
       player: Phaser.Physics.Arcade.Sprite;
@@ -197,7 +198,6 @@ async function placeOverPit(
       hazardCooldownUntil: number;
       hp: number;
     };
-    if (hp !== undefined) g.hp = hp;
     g.hazardCooldownUntil = 0;
     const pit = g.def.pits[0];
     const { body } = g.player;
@@ -293,6 +293,10 @@ for (const map of ['desert', 'cloud'] as const) {
 
 /** Below the line where the game catches a falling hero (`H + 40`), and clear of the pit's own hazard. */
 const BELOW_WORLD_Y = H + 60;
+/** Where the hero stands before the fall: this far before the first pit, which is always solid ground. */
+const BEFORE_PIT_PX = 2 * T;
+/** The first pit starts at tile 11 or later, so the hero stands at least this far from the level start. */
+const AWAY_FROM_START_PX = 5 * T;
 
 test('on the slowest frames, falling off the bottom of the world costs one hazard hit', async ({
   page,
@@ -301,25 +305,38 @@ test('on the slowest frames, falling off the bottom of the world costs one hazar
   await openGame(page, '?map=desert&level=1&char=penguin');
   await waitForScene(page, 'Game');
   expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
-  await keepEnemiesAway(page);
-  await waitForGrounded(page, true);
+  await keepEnemiesAway(page, HP_MAX);
 
   const heroX = () =>
     page.evaluate(() => (window.__game.scene.getScene('Game') as unknown as GameScene).player.x);
-  const safeX = await heroX();
+  const startX = await heroX();
   await page.evaluate(
-    ({ y, speedY, hp }) => {
+    ({ before, y }) => {
       const g = window.__game.scene.getScene('Game') as unknown as GameScene;
-      g.hp = hp;
+      g.player.setPosition(g.def.pits[0].x - before, y);
+    },
+    { before: BEFORE_PIT_PX, y: GROUND_Y - 40 },
+  );
+  // The hero still counts as standing until the next physics step, so let some frames pass first.
+  await waitFrames(page);
+  await waitForGrounded(page, true);
+
+  const safeX = await page.evaluate(
+    ({ y, speedY }) => {
+      const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+      const standX = g.player.x;
       const pit = g.def.pits[0];
       g.player.setPosition(pit.x + pit.w / 2, y);
       g.player.setVelocity(0, speedY);
+      return standX;
     },
-    { y: BELOW_WORLD_Y, speedY: FALL_SPEED, hp: HP_MAX },
+    { y: BELOW_WORLD_Y, speedY: FALL_SPEED },
   );
+  // Otherwise a hero sent back to the level start would pass too.
+  expect(safeX - startX).toBeGreaterThan(AWAY_FROM_START_PX);
   await waitGameMs(page, SECOND_HIT_MS);
 
-  // Counted before the landing, so a hero caught much later fails too.
+  // Counted before the wait for the landing, so a hero caught later than `SECOND_HIT_MS` fails too.
   const hits = (await logEntries(page)).filter((e) => e.msg === 'hazardHit');
   expect(hits).toHaveLength(1);
   await waitForGrounded(page, true);
