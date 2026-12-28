@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { COMMON_POWERS, GROUND_Y, HP_MAX, T } from '../../src/constants';
+import { COMMON_POWERS, GROUND_Y, H, HP_MAX, T } from '../../src/constants';
 import type { GameScene } from '../../src/scenes/GameScene';
 import { expect, test } from './fixtures';
 import {
@@ -30,6 +30,41 @@ import {
   worldArtLog,
   worldTextureCount,
 } from './helpers';
+
+/**
+ * Clears the enemies and their shots and stops new ones, so only the level itself can hurt or move the
+ * hero. An enemy may have hit the hero before this, so give `hp` or read the hit points after it. New
+ * enemies come again after the hero loses a life.
+ */
+async function keepEnemiesAway(page: Page, hp?: number) {
+  await page.evaluate((full) => {
+    const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+    if (full !== undefined) g.hp = full;
+    g.nextSpawn = Number.POSITIVE_INFINITY;
+    g.enemies.clear(true, true);
+    g.enemyShots.clear(true, true);
+  }, hp);
+}
+
+/**
+ * Keeps the hit points of the level's first frame on `window`, before any enemy can hit the hero. Call it
+ * before the game opens.
+ */
+async function recordStartHp(page: Page) {
+  await page.addInitScript(() => {
+    const look = () => {
+      const game = (window as { __game?: Phaser.Game }).__game;
+      if (!game?.scene.isActive('Game')) {
+        requestAnimationFrame(look);
+        return;
+      }
+      (window as unknown as { __startHp: number }).__startHp = (
+        game.scene.getScene('Game') as unknown as GameScene
+      ).hp;
+    };
+    requestAnimationFrame(look);
+  });
+}
 
 /** Moves the hero just before a point and makes them safe from enemies for the test. */
 async function placeHero(page: Page, where: 'totem' | 'exit') {
@@ -115,9 +150,13 @@ test('a weak hero has 14 hp, loses a life on the fifth hit and respawns with a f
   page,
 }) => {
   // The Penguin is weak in the Desert: each hit costs 3 of the 14 hit points.
+  await recordStartHp(page);
   await openGame(page, '?map=desert&level=1&char=penguin');
   await waitForScene(page, 'Game');
-  expect(await gameSnapshot(page)).toMatchObject({ hp: 14, lives: 3, dying: false });
+  const startHp = () =>
+    page.evaluate(() => (window as unknown as { __startHp?: number }).__startHp);
+  await expect.poll(startHp, { timeout: GAME_WAIT_MS }).toBe(14);
+  await keepEnemiesAway(page, HP_MAX);
 
   for (let i = 0; i < 4; i++) await hitHero(page);
   expect(await gameSnapshot(page)).toMatchObject({ hp: 2, lives: 3, dying: false });
@@ -134,6 +173,7 @@ test('a strong hero loses half a segment a hit', async ({ page }) => {
   // The Ant is strong in the Desert: each hit costs 1 hit point.
   await openGame(page, '?map=desert&level=1&char=ant');
   await waitForScene(page, 'Game');
+  await keepEnemiesAway(page, HP_MAX);
 
   await hitHero(page);
 
@@ -142,32 +182,22 @@ test('a strong hero loses half a segment a hit', async ({ page }) => {
 
 /**
  * Puts the hero over the first pit, falling at `speedY` px/s, with the feet `above` px over the place that
- * hurts. Enemies and their shots are cleared, so only the pit can hurt or move the hero. A whirlwind, for
- * example, can throw the hero clear of the pit. `hp` is set in the same step, because an enemy may have hit
- * the hero before this. Returns the hit points the fall starts with.
+ * hurts. Enemies are kept away: a whirlwind, for example, can throw the hero clear of the pit. Returns the
+ * hit points the fall starts with.
  */
 async function placeOverPit(
   page: Page,
   fall: { above: number; speedY: number; hp?: number },
 ): Promise<number> {
-  return page.evaluate(({ above, speedY, hp }) => {
-    interface Clearable {
-      clear: (removeFromScene: boolean, destroyChild: boolean) => void;
-    }
+  await keepEnemiesAway(page, fall.hp);
+  return page.evaluate(({ above, speedY }) => {
     const g = window.__game.scene.getScene('Game') as unknown as {
       def: { pits: readonly { x: number; w: number }[] };
       player: Phaser.Physics.Arcade.Sprite;
       hazards: { getChildren: () => readonly { body: { top: number } }[] };
-      enemies: Clearable;
-      enemyShots: Clearable;
-      nextSpawn: number;
       hazardCooldownUntil: number;
       hp: number;
     };
-    if (hp !== undefined) g.hp = hp;
-    g.nextSpawn = Number.POSITIVE_INFINITY;
-    g.enemies.clear(true, true);
-    g.enemyShots.clear(true, true);
     g.hazardCooldownUntil = 0;
     const pit = g.def.pits[0];
     const { body } = g.player;
@@ -260,6 +290,60 @@ for (const map of ['desert', 'cloud'] as const) {
     });
   }
 }
+
+/** Below the line where the game catches a falling hero (`H + 40`), and clear of the pit's own hazard. */
+const BELOW_WORLD_Y = H + 60;
+/** Where the hero stands before the fall: this far before the first pit, which is always solid ground. */
+const BEFORE_PIT_PX = 2 * T;
+/** The first pit starts at tile 11 or later, so the hero stands at least this far from the level start. */
+const AWAY_FROM_START_PX = 5 * T;
+
+test('on the slowest frames, falling off the bottom of the world costs one hazard hit', async ({
+  page,
+}) => {
+  await holdFrames(page, SLOWEST_FRAME_MS);
+  await openGame(page, '?map=desert&level=1&char=penguin');
+  await waitForScene(page, 'Game');
+  expect(await averageFrameMs(page)).toBeGreaterThanOrEqual(SLOWEST_FRAME_MS - CLOCK_MARGIN_MS);
+  await keepEnemiesAway(page, HP_MAX);
+
+  const heroX = () =>
+    page.evaluate(() => (window.__game.scene.getScene('Game') as unknown as GameScene).player.x);
+  const startX = await heroX();
+  await page.evaluate(
+    ({ before, y }) => {
+      const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+      g.player.setPosition(g.def.pits[0].x - before, y);
+    },
+    { before: BEFORE_PIT_PX, y: GROUND_Y - 40 },
+  );
+  // The hero still counts as standing until the next physics step, so let some frames pass first.
+  await waitFrames(page);
+  await waitForGrounded(page, true);
+
+  const safeX = await page.evaluate(
+    ({ y, speedY }) => {
+      const g = window.__game.scene.getScene('Game') as unknown as GameScene;
+      const standX = g.player.x;
+      const pit = g.def.pits[0];
+      g.player.setPosition(pit.x + pit.w / 2, y);
+      g.player.setVelocity(0, speedY);
+      return standX;
+    },
+    { y: BELOW_WORLD_Y, speedY: FALL_SPEED },
+  );
+  // Otherwise a hero sent back to the level start would pass too.
+  expect(safeX - startX).toBeGreaterThan(AWAY_FROM_START_PX);
+  await waitGameMs(page, SECOND_HIT_MS);
+
+  // Counted before the wait for the landing, so a hero caught later than `SECOND_HIT_MS` fails too.
+  const hits = (await logEntries(page)).filter((e) => e.msg === 'hazardHit');
+  expect(hits).toHaveLength(1);
+  await waitForGrounded(page, true);
+  // 3 hits of the Penguin's 3 hp each on a weak world.
+  expect(await gameSnapshot(page)).toMatchObject({ hp: 5, lives: 3 });
+  expect(Math.abs((await heroX()) - safeX)).toBeLessThan(1);
+});
 
 /** A roll that gives a solved puzzle a common power-up and a beaten enemy nothing (spec, Power-ups). */
 const PUZZLE_ONLY_ROLL = 0.5;
@@ -499,6 +583,7 @@ test('solving the riddle opens the gate, a wrong answer costs one hit and held k
 }) => {
   await openGame(page, '?map=desert&level=1&char=ant&diff=easy');
   await waitForScene(page, 'Game');
+  await keepEnemiesAway(page);
   const hpBefore = (await gameSnapshot(page)).hp;
 
   // Space and D stay down from the walk into the totem. The jump has to land first, or the hero

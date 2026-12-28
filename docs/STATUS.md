@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at ef3ce97): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at 12642a3): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -22,6 +22,7 @@ files under `/assets/` for one day (#68). Claude asks before pnpm approves packa
 devices keep full speed after a load or a return to the game (ADR 0017, #73). The rules of play hold down to 10
 frames a second (ADR 0018, #76 to #79 and #81), and the nightly run checks King Karrot at that speed too (#82).
 A silver orb in King Karrot's arena doubles normal attacks for 10 s (ADR 0014, amendment 13, #84).
+One fall into lava or a gap costs one hazard hit, on slow frames too (#85).
 **This phase:** none.
 
 ## Open items
@@ -42,8 +43,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] In the first Dependabot PR for Phaser, check that it comes on its own (ADR 0005, amendment on pnpm 12, and
       PR #69 review, security #4). The development tools did come together, in #80.
-- [ ] No journey checks the hero falling off the bottom of the world: one hazard hit, then back on the last safe
-      ground (`hazardHit('fall')` in `src/scenes/GameScene.ts`). The gap is older than PR #85 (its review, test #4).
 
 ### Needs its own plan
 
@@ -144,11 +143,17 @@ repeat CI, `/review` and `/spec-sync`.
       `?diag=1` panel on the live site (ADR 0010, #18) to see whether the browser, Phaser or
       the touch controls lost the touch. Open question: does it happen with only two fingers
       down?
-- [ ] The riddle journey in `levels.spec.ts` failed once at `E2E_FRAME_MS=100`: the hero ended with 11 hp, not 12. The
-      Ant loses 1 hp to an enemy in the desert and the log shows no hazard, so an enemy probably hit him, which the
-      journey doesn't prevent. It passed 10 of 10 afterwards, with hits logged (found while testing PR 3 of ADR 0018).
 
 ## Finished phases
+
+### A fall off the world and the riddle journey (`test/fall-and-riddle`)
+
+- **Falling off the bottom of the world:** a new journey checks that it costs one hazard hit and puts the hero back on
+  the last safe ground, at 100 ms a frame (PR #85 review, test #4).
+- **The riddle journey,** which once ended with 11 hp and not 12: an enemy could hit the hero between the first
+  reading of the hit points and the walk to the totem. The journey now keeps enemies away from the start.
+  So do the two journeys that count hits on a weak and a strong hero. The first of them failed the same way at
+  100 ms a frame.
 
 ### One hit per fall (`fix/one-hit-per-fall`)
 
