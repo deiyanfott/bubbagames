@@ -1,7 +1,7 @@
 // King Karrot journeys (docs/decisions/0014-map-select-and-king-karrot.md, B5 journeys, and
 // docs/spec/game-design.md, King Karrot). Item spots, timed kinds and gaps are random, so they are
-// read from the `king` log entries. Every test stands alone (ADR 0011). His defeat leading to
-// Victory is in world-art.spec.ts.
+// read from the `king` log entries. Every test stands alone (ADR 0011). The Victory screen's art
+// and the erased save are checked in world-art.spec.ts.
 import type { Page } from '@playwright/test';
 import { CHARACTERS, GROUND_Y, HP_MAX, MAP_ORDER, POWERS, T, W } from '../../src/constants';
 import { expect, test } from './fixtures';

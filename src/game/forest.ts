@@ -119,7 +119,10 @@ export function branchLanded(
   return false;
 }
 
-/** Chimpanzee (spec): crouches for 300 ms, then leaps. The next crouch comes 1600 ms after a leap at the earliest. */
+/**
+ * Chimpanzee (spec): crouches for 300 ms, then leaps. The next crouch comes 1600 ms after a leap at
+ * the earliest.
+ */
 export const CHIMP_CROUCH_MS = 300;
 export const CHIMP_LEAP_GAP_MS = 1600;
 export const CHIMP_LEAP_RANGE_PX = 220;

@@ -514,6 +514,8 @@ no cracked ice, so nothing new to learn on either input mode.
 
 Speeds are multiplied by the difficulty's enemy speed and cooldowns are divided by it, as
 elsewhere. Flying enemies are removed when they are more than 1100 px from the camera centre.
+A new chimpanzee or evil fairy waits 800 to 2000 ms, at random and on every difficulty, before its
+first crouch or flash.
 
 | Enemy          | Levels       | hp            | Contact               | Score | Behaviour                                                                                                                                                                                                                                                                                                                                                                                    | Spawns                                                                                                                                                                                                                       |
 | -------------- | ------------ | ------------- | --------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

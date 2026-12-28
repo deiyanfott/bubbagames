@@ -44,6 +44,14 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 - [ ] In the first Dependabot PR for Phaser, check that it comes on its own (ADR 0005, amendment on pnpm 12, and
       PR #69 review, security #4). The development tools did come together, in #80.
 
+### Tests
+
+- [ ] No test checks the chimpanzee's 1600 ms wait after a leap or the evil fairy's 2400 ms wait after a bolt, nor
+      that enemy speed divides them (`src/game/enemies.ts`). The journeys check only the first attack. Move the rule to
+      `src/game/forest.ts` and unit test it, or record two attacks in a journey (PR #88 review, test #1).
+- [ ] The mosquito test in `src/game/forest.test.ts` takes its times from the game's own constants, so a wrong number
+      would pass. Use the spec's numbers: 2000, 2300, 2800 and 3200 ms (PR #88 review, test #2).
+
 ### Needs its own plan
 
 - [ ] On a slow device, a visible game whose window isn't in focus still runs in slow motion. Phaser caps the
