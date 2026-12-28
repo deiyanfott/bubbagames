@@ -1113,8 +1113,11 @@ export async function setRunState(page: Page, state: { score?: number; lives?: n
 
 /** What `spawnWatched` records about one enemy, in the game's own updates and calls. */
 export interface WatchedFoe {
-  /** Every state it entered up to the first hit, in order, with the game time. */
-  states: { name: string; atMs: number }[];
+  /**
+   * Every state it entered up to the first hit, in order, with the game time. `readyAtMs` is the
+   * time from which it could act again, as the game had it on entering the state.
+   */
+  states: { name: string; atMs: number; readyAtMs: number }[];
   /**
    * Each leap or hop up to the first hit: when it left the floor, and whether it went toward the hero.
    * Means nothing for a flyer, which also moves up when it only climbs.
@@ -1169,7 +1172,7 @@ export async function spawnWatched(
 
       const setState2 = foe.setState2.bind(foe);
       foe.setState2 = (s, t) => {
-        if (!seen.hit) seen.states.push({ name: s, atMs: t });
+        if (!seen.hit) seen.states.push({ name: s, atMs: t, readyAtMs: foe.nextAction });
         setState2(s, t);
       };
       const enemyShot = g.enemyShot.bind(g);

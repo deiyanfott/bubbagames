@@ -764,7 +764,7 @@ test('an evil fairy flashes, then fires one thorn bolt that costs the hero 1 hit
 const EASY_SPEED = DIFFICULTIES.easy.enemySpeed;
 
 // On Easy the waits are longer than on normal, so a wait that isn't divided by the enemy speed
-// fails, as does one that starts at the warning. The exact waits are unit tested in forest.test.ts.
+// fails, as does one that starts at the warning or the landing.
 for (const { kind, name, dx, rise, warning, attack, waitMs } of [
   {
     kind: 'chimp',
@@ -801,12 +801,12 @@ for (const { kind, name, dx, rise, warning, attack, waitMs } of [
     const { states } = await page.evaluate(
       () => (window as unknown as { __foe: WatchedFoe }).__foe,
     );
-    const attackAt = states.findIndex((s) => s.name === attack);
-    const nextWarning = states.find((s, i) => i > attackAt && s.name === warning);
-
     expect(states.slice(0, 2).map((s) => s.name)).toEqual([warning, attack]);
-    expect((nextWarning?.atMs ?? 0) - states[attackAt].atMs).toBeGreaterThanOrEqual(
-      waitMs / EASY_SPEED,
-    );
+    const attackAt = states[1].atMs;
+    const nextWarning = states.filter((s) => s.name === warning)[1];
+
+    // The wait the game set, so neither a frame's length nor the way back to the hero counts.
+    expect(nextWarning.readyAtMs - attackAt).toBeCloseTo(waitMs / EASY_SPEED, 3);
+    expect(nextWarning.atMs).toBeGreaterThanOrEqual(nextWarning.readyAtMs);
   });
 }

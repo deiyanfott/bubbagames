@@ -8,9 +8,9 @@ import { GROUND_Y } from '../constants';
 import type { LevelDef } from './level';
 
 /** Venus flytrap (spec): warns for 350 ms, snaps for 250 ms, then rests closed for 1400 ms. */
-export const FLYTRAP_WARN_MS = 350;
-export const FLYTRAP_SNAP_MS = 250;
-export const FLYTRAP_REST_MS = 1400;
+const FLYTRAP_WARN_MS = 350;
+const FLYTRAP_SNAP_MS = 250;
+const FLYTRAP_REST_MS = 1400;
 /** Flyers enter off-screen at a height between these y values (spec, Enemies table). */
 export const MOSQUITO_SPAWN_Y: readonly [number, number] = [140, 260];
 export const EVILFAIRY_SPAWN_Y: readonly [number, number] = [150, 230];
@@ -74,10 +74,10 @@ export function antHeading(toward: number, floorAhead: boolean): number {
 }
 
 /** Mosquito (spec): glows for 300 ms, darts for 500 ms, backs off for 400 ms, then hovers. */
-export const MOSQUITO_HOVER_MS = 2000;
-export const MOSQUITO_WARN_MS = 300;
-export const MOSQUITO_DART_MS = 500;
-export const MOSQUITO_BACK_MS = 400;
+const MOSQUITO_HOVER_MS = 2000;
+const MOSQUITO_WARN_MS = 300;
+const MOSQUITO_DART_MS = 500;
+const MOSQUITO_BACK_MS = 400;
 
 export type MosquitoPhase = 'hover' | 'warn' | 'dart' | 'back';
 

@@ -748,8 +748,8 @@ Ordinary land levels with the normal walking and jumping rules. No water, wind o
 ### Enemies
 
 Speeds and cooldowns follow the difficulty as elsewhere. A new cream shooter, reindeer, marshmallow
-monster, evil elf or gingerbread mini waits 800 to 2000 ms, at random and on every difficulty, before
-its first attack or hop.
+monster, evil elf or gingerbread mini waits 800 to 2000 ms, at random and on every difficulty,
+before its first attack or hop.
 
 | Enemy                 | Levels       | hp            | Contact | Score | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Spawns                                                                                                            |
 | --------------------- | ------------ | ------------- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |

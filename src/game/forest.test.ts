@@ -2,9 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../constants';
 import {
   BARK_WALL_NEAR_PX,
-  FLYTRAP_REST_MS,
-  FLYTRAP_SNAP_MS,
-  FLYTRAP_WARN_MS,
   antHeading,
   barkAgainstWall,
   boxesOverlap,
@@ -18,6 +15,8 @@ import {
   mosquitoPhase,
 } from './forest';
 
+// The times in this file are the spec's own numbers (Mossvine Wilds, Enemies), not the game's
+// constants, so a wrong constant fails.
 describe('flytrapSees', () => {
   it('sees a hero within 110 px across and 80 px up or down', () => {
     expect(flytrapSees(110, 80)).toBe(true);
@@ -34,23 +33,25 @@ describe('flytrapNext', () => {
   });
 
   it('opens for 350 ms, snaps for 250 ms, then rests closed for 1400 ms', () => {
-    expect(flytrapNext('warn', FLYTRAP_WARN_MS - 1, true, 1)).toBe('warn');
-    expect(flytrapNext('warn', FLYTRAP_WARN_MS, true, 1)).toBe('snap');
-    expect(flytrapNext('snap', FLYTRAP_SNAP_MS - 1, true, 1)).toBe('snap');
-    expect(flytrapNext('snap', FLYTRAP_SNAP_MS, true, 1)).toBe('rest');
-    expect(flytrapNext('rest', FLYTRAP_REST_MS - 1, true, 1)).toBe('rest');
-    expect(flytrapNext('rest', FLYTRAP_REST_MS, true, 1)).toBe('idle');
+    expect(flytrapNext('warn', 349, true, 1)).toBe('warn');
+    expect(flytrapNext('warn', 350, true, 1)).toBe('snap');
+    expect(flytrapNext('snap', 249, true, 1)).toBe('snap');
+    expect(flytrapNext('snap', 250, true, 1)).toBe('rest');
+    expect(flytrapNext('rest', 1399, true, 1)).toBe('rest');
+    expect(flytrapNext('rest', 1400, true, 1)).toBe('idle');
   });
 
   it('keeps the warning and snap fixed and divides the rest by enemy speed', () => {
-    expect(flytrapNext('warn', FLYTRAP_WARN_MS, true, 1.25)).toBe('snap');
-    expect(flytrapNext('snap', FLYTRAP_SNAP_MS, true, 0.75)).toBe('rest');
-    expect(flytrapNext('rest', FLYTRAP_REST_MS / 1.25, true, 1.25)).toBe('idle');
-    expect(flytrapNext('rest', FLYTRAP_REST_MS / 0.75 - 1, true, 0.75)).toBe('rest');
+    expect(flytrapNext('warn', 349, true, 1.25)).toBe('warn');
+    expect(flytrapNext('warn', 350, true, 1.25)).toBe('snap');
+    expect(flytrapNext('snap', 249, true, 1.25)).toBe('snap');
+    expect(flytrapNext('snap', 250, true, 0.75)).toBe('rest');
+    expect(flytrapNext('rest', 1120, true, 1.25)).toBe('idle');
+    expect(flytrapNext('rest', 1866, true, 0.75)).toBe('rest');
   });
 
   it('still finishes the snap when the hero walks away mid-warning', () => {
-    expect(flytrapNext('warn', FLYTRAP_WARN_MS, false, 1)).toBe('snap');
+    expect(flytrapNext('warn', 350, false, 1)).toBe('snap');
   });
 
   it('takes the same steps however long each update is, because it reads only ages', () => {
@@ -97,8 +98,6 @@ describe('antHeading', () => {
   });
 });
 
-// The times in the next three blocks are the spec's own numbers (Mossvine Wilds, Enemies), not the
-// game's constants, so a wrong constant fails.
 describe('mosquitoPhase', () => {
   it.each([
     [0, 'hover'],
@@ -117,8 +116,11 @@ describe('mosquitoPhase', () => {
   it.each([
     [1599, 'hover'],
     [1600, 'warn'],
+    [1899, 'warn'],
     [1900, 'dart'],
+    [2399, 'dart'],
     [2400, 'back'],
+    [2799, 'back'],
     [2800, 'hover'],
   ])(
     'divides only the hover by enemy speed: at %i ms on hard it is in its %s phase',

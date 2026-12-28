@@ -151,7 +151,7 @@ repeat CI, `/review` and `/spec-sync`.
 - **Chimpanzee and evil fairy** (PR #88 review, test #1): the rule for the next crouch or flash is in
   `src/game/forest.ts` with unit tests. Two journeys check that the wait starts at the leap or the bolt and is divided
   by enemy speed. The timings did not change.
-- **Mosquito** (PR #88 review, test #2): its unit tests use the spec's numbers.
+- **Mosquito** (PR #88 review, test #2) and flytrap: their unit tests use the spec's numbers.
 - **Wording** (`/spec-sync` on PR #88): the spec gives the first wait of six more enemies, and the README says that
   only normal levels have a checkpoint and a puzzle gate.
 
