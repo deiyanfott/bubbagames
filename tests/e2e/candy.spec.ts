@@ -1229,8 +1229,9 @@ test('the Baboon King returns to map select, and Sugarplum Peaks starts with onl
 /** How much longer than asked a frame may take on average before the job tests something else. */
 const FRAME_SLACK = 1.1;
 
-// Guards the slow-frame job (.github/workflows/slow-frames.yml). If the slow-down stopped working,
-// every other journey would pass there at full speed and the job would prove nothing.
+// Guards the slow-frame job that runs the three worlds (.github/workflows/slow-frames.yml). If the
+// slow-down stopped working, every other journey would pass there at full speed and the job would
+// prove nothing. The King Karrot job has no such check of its own, but uses the same setting.
 test('each frame takes as long as E2E_FRAME_MS asks, and not much longer', async ({ page }) => {
   const frameMs = slowDownSetting('E2E_FRAME_MS');
   test.skip(frameMs === undefined, 'E2E_FRAME_MS is not set');

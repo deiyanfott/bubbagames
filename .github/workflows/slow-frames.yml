@@ -1,10 +1,10 @@
 name: Slow frames
 
-# Runs the candy, forest and reef journeys with every game frame made to last 100 ms (at most 10
-# frames a second, the slowest the rules of play are promised for, ADR 0018), to find journeys and
-# rules of play that only work at a fast frame rate. It is not a required check, so it never blocks a
-# merge. See docs/decisions/0011-parallel-ci-tests.md, fourth
-# amendment and the note on the reef journeys.
+# Runs the candy, forest, reef and King Karrot journeys with every game frame made to last 100 ms
+# (at most 10 frames a second, the slowest the rules of play are promised for, ADR 0018), to find
+# journeys and rules of play that only work at a fast frame rate. It is not a required check, so it
+# never blocks a merge. See docs/decisions/0011-parallel-ci-tests.md, fourth amendment and the notes
+# on the reef and King Karrot journeys.
 on:
   schedule:
     - cron: '43 15 * * *' # 15:43 UTC, the middle of the night in Victoria
@@ -24,6 +24,17 @@ jobs:
   slow-frames:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # A failure in one job says nothing about the other, so both finish.
+      fail-fast: false
+      matrix:
+        # Two jobs side by side. In a single job, a slow runner could run past the global timeout
+        # (ADR 0011, note on the King Karrot journeys).
+        include:
+          - group: worlds
+            specs: candy.spec.ts forest.spec.ts reef.spec.ts
+          - group: king
+            specs: king.spec.ts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,7 +48,7 @@ jobs:
       # No --with-deps, for the reason given in ci.yml.
       - run: pnpm exec playwright install chromium
         timeout-minutes: 5
-      # The names also match touch-candy, touch-forest and touch-reef. No retries, because a journey
+      # Each name also matches its touch spec, such as touch-candy. No retries, because a journey
       # that passes only sometimes on slow frames is what this job looks for. The global timeout is
       # shorter than the job's, so Playwright still writes its report when the run is too slow.
       - run: |
@@ -47,7 +58,7 @@ jobs:
             echo '::error::E2E_FRAME_MS must be 100 or more, or this job proves nothing.'
             exit 1
           fi
-          pnpm test:e2e candy.spec.ts forest.spec.ts reef.spec.ts --retries=0 \
+          pnpm test:e2e ${{ matrix.specs }} --retries=0 \
             --reporter=list,html --global-timeout=1320000
         env:
           # Not E2E_CPU_THROTTLE, which barely changes the frame time (tests/e2e/helpers.ts).
@@ -56,7 +67,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: slow-frames-report
+          name: slow-frames-report-${{ matrix.group }}
           path: playwright-report
           retention-days: 7
           if-no-files-found: ignore

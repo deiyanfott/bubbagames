@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at bcfb43e): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at abacf2b): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -19,45 +19,9 @@ it is broken (#61) or doesn't know the call (#62). pnpm is 12.31.0 (ADR 0005, am
 The journeys run in five shards (ADR 0011, fifth amendment, #65). wrangler is a dev dependency at exactly
 4.177.0 (ADR 0005, #66). Ten missing browser journeys are in, with new shard weights (#67). Browsers keep
 files under `/assets/` for one day (#68). Claude asks before pnpm approves packages (#70). Slow
-devices keep full speed after a load or a return to the game (ADR 0017, #73).
-**This phase:** very slow frames (ADR 0018), last PR on `fix/short-touch-taps`.
-
-## Very slow frames (ADR 0018)
-
-On slow devices enemies run over pit edges, bosses leave the screen and a quick key tap can be lost. #73 uncovered
-it. The user said yes to all five questions on 2026-12-27. One PR after the other:
-
-- [x] PR 1, `test/slow-frame-journeys`: repairs four journeys, and `E2E_FRAME_MS` states the whole frame. Merged as
-      #76 (bd0e57c) on 2026-12-27
-- [x] PR 2, `fix/edges-on-slow-frames`: reindeer, fire ants and crabs stop at pit edges. Merged as #77 (709ccd9) on
-      2026-12-27
-- [x] PR #75, `ci/nightly-reef`: the reef journeys in the nightly run, at 100 ms a frame. Its first `Slow frames`
-      run failed (52038625076), which started this phase. Merged as #75 (23cd5ff) on 2026-12-27
-- [x] PR 3, `fix/boss-runs-on-slow-frames`: three bosses stay on the screen. Also repairs two `king.spec.ts` journeys
-      that failed at 100 ms (the tests were at fault). Merged as #78 (6c9c214) on 2026-12-27
-- [x] PR 4, `fix/short-key-taps`: a quick key tap always counts. Merged as #79 (bcfb43e) on 2026-12-27
-- [ ] PR 5, `fix/short-touch-taps`: a quick tap of ATTACK counts on touch (PR #79 review, test #1)
-
-If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game
-isn't at fault.
-
-Review of PR #76: 18 findings, 15 fixed, 2 for PR #75 and 1 rejected
-(docs/reviews/2026-12-27-test-slow-frame-journeys-fixes.md).
-
-Review of PR #77 (PR 2): 8 findings, 7 fixed and 1 rejected
-(docs/reviews/2026-12-27-fix-edges-on-slow-frames-fixes.md).
-
-Review of PR #75: 12 findings, 8 fixed, 1 for later and 3 rejected
-(docs/reviews/2026-12-27-ci-nightly-reef-fixes.md).
-
-Review of PR #78 (PR 3): 11 findings, 6 fixed, 2 decided by the CI times (no change needed) and 3 rejected
-(docs/reviews/2026-12-27-fix-boss-runs-on-slow-frames-fixes.md).
-
-Review of PR #79 (PR 4): 18 findings, 12 fixed, 1 for PR 5 and 5 rejected
-(docs/reviews/2026-12-27-fix-short-key-taps-fixes.md).
-
-Review of PR #81 (PR 5): 8 findings, 7 fixed and 1 rejected
-(docs/reviews/2026-12-27-fix-short-touch-taps-fixes.md).
+devices keep full speed after a load or a return to the game (ADR 0017, #73). The rules of play hold down to 10
+frames a second (ADR 0018, #76 to #79 and #81).
+**This phase:** the King Karrot journeys in the nightly run, on `ci/nightly-king`.
 
 ## Open items
 
@@ -71,8 +35,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### CI and build
 
-- [ ] Add `king.spec.ts` to the nightly run, in a PR of its own after PR 3 of ADR 0018, once it is timed
-      (PR #75 review, test #5).
 - [ ] Watch the shard times with five shards. When the same shard's whole job passes 12 minutes on two full
       runs in a row, work out new weights first (docs/spec/deployment.md, CI).
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
@@ -82,8 +44,8 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       PR #48 review, sec #2).
 - [ ] Bundle check blind spot: `scripts/check-bundle-size.mjs` counts `.js` files only. If CSS
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
-- [ ] In the first Dependabot PR for packages after #69, check the groups: development tools together,
-      Phaser in a PR of its own (ADR 0005, amendment on pnpm 12, and PR #69 review, security #4).
+- [ ] In the first Dependabot PR for Phaser, check that it comes on its own (ADR 0005, amendment on pnpm 12, and
+      PR #69 review, security #4). The development tools did come together, in #80.
 
 ### Needs its own plan
 
@@ -193,6 +155,23 @@ repeat CI, `/review` and `/spec-sync`.
       journey doesn't prevent. It passed 10 of 10 afterwards, with hits logged (found while testing PR 3 of ADR 0018).
 
 ## Finished phases
+
+### Very slow frames (ADR 0018)
+
+On slow devices enemies ran over pit edges, bosses left the screen and quick taps were lost. #73 uncovered it, and
+the first `Slow frames` run of #75 failed on it (52038625076). Finished on 2026-12-27. Each PR has its review and fix
+list in `docs/reviews/`, dated 2026-12-27.
+
+- #76 (bd0e57c), `test/slow-frame-journeys`: repairs four journeys, and `E2E_FRAME_MS` states the whole frame.
+- #77 (709ccd9), `fix/edges-on-slow-frames`: reindeer, fire ants and crabs stop at pit edges.
+- #75 (23cd5ff), `ci/nightly-reef`: the reef journeys in the nightly run, at 100 ms a frame.
+- #78 (6c9c214), `fix/boss-runs-on-slow-frames`: three bosses stay on the screen.
+- #79 (bcfb43e), `fix/short-key-taps`: a quick key tap always counts.
+- #81 (4e1cdd3), `fix/short-touch-taps`: a quick tap of ATTACK counts on touch.
+- #82, `ci/nightly-king`: the King Karrot journeys in the nightly run, in a job of their own.
+
+If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game
+isn't at fault.
 
 ### Two test gaps (`test/gift-damage-and-safe-spot`)
 
