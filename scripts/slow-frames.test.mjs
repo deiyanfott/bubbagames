@@ -23,8 +23,18 @@ describe('the nightly run on slow frames', () => {
   });
 
   it('gives each job its own specs', () => {
-    // Without them the command would run every journey, in both jobs.
-    expect(workflow).toContain('pnpm test:e2e ${{ matrix.specs }} ');
+    // Without them the command would run every journey, in that job. The whole command is compared,
+    // so a filter such as -g or --project can't be added unseen.
+    expect(workflow).toContain(
+      'pnpm test:e2e ${{ matrix.specs }} --retries=0 \\\n' +
+        '            --reporter=list,html --global-timeout=1320000\n',
+    );
+    expect(workflow.match(/^ +- group: /gm)).toHaveLength(nightlyJobs().length);
+  });
+
+  it('runs at 100 ms a frame and refuses less', () => {
+    expect(workflow).toMatch(/^ +E2E_FRAME_MS: '100'$/m);
+    expect(workflow).toContain('if ! [ "${E2E_FRAME_MS:-0}" -ge 100 ]; then');
   });
 
   it('names only specs that exist, each with its touch spec', () => {

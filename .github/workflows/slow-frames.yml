@@ -28,8 +28,8 @@ jobs:
       # A failure in one job says nothing about the other, so both finish.
       fail-fast: false
       matrix:
-        # Two jobs side by side. In one, a slow runner could pass the global timeout (ADR 0011, note
-        # on the King Karrot journeys).
+        # Two jobs side by side. In a single job, a slow runner could run past the global timeout
+        # (ADR 0011, note on the King Karrot journeys).
         include:
           - group: worlds
             specs: candy.spec.ts forest.spec.ts reef.spec.ts

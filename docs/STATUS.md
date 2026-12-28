@@ -35,7 +35,6 @@ the user picks one (user, 2026-12-23), except what this phase covers.
 
 ### CI and build
 
-- [ ] Add `king.spec.ts` to the nightly run, on `ci/nightly-king` (PR #75 review, test #5).
 - [ ] Watch the shard times with five shards. When the same shard's whole job passes 12 minutes on two full
       runs in a row, work out new weights first (docs/spec/deployment.md, CI).
 - [ ] CODEOWNERS for `.github/`, `scripts/ci-changes.sh`, `scripts/e2e-gate.sh` and their tests,
@@ -169,6 +168,7 @@ list in `docs/reviews/`, dated 2026-12-27.
 - #78 (6c9c214), `fix/boss-runs-on-slow-frames`: three bosses stay on the screen.
 - #79 (bcfb43e), `fix/short-key-taps`: a quick key tap always counts.
 - #81 (4e1cdd3), `fix/short-touch-taps`: a quick tap of ATTACK counts on touch.
+- #82, `ci/nightly-king`: the King Karrot journeys in the nightly run, in a job of their own.
 
 If the frame time journey fails with "the runner is too slow for this check", the runner is slow and the game
 isn't at fault.
