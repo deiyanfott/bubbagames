@@ -60,6 +60,8 @@ cleared. The rebindable game actions don't apply on menus, as on every other men
 Game Over (ADR 0014, built in PR A): UP and DOWN (or W and S) choose TRY AGAIN, MAP SELECT or
 BACK TO TITLE, and Enter or Space confirms. Enter on its own still means TRY AGAIN, because it is
 selected first, and Esc still means BACK TO TITLE. In King Karrot's arena there is no MAP SELECT.
+On a world the first choice reads TRY AGAIN FROM (the world's name) LEVEL 1. In his arena it is only
+TRY AGAIN.
 
 Hero select before the final fight (ADR 0014, amendment 11) uses the hero select keys: Left
 and Right (or A and D) choose, Enter or Space starts and Esc goes to the Title. The current hero is
@@ -163,6 +165,9 @@ In development, `?touch=1` forces touch mode and `?touch=0` forces keyboard mode
   150 game pixels, well over `TAP_MIN`. Game Over shows TRY AGAIN, MAP SELECT (not in King
   Karrot's arena) and BACK TO TITLE as tap buttons. The button that a physical keyboard's
   Up and Down select is highlighted, like the keyboard rows.
+- Hero select for a new game has a BACK tap button in the top left corner, which goes to the Title.
+  After YES to a gold power-up the button there reads KEEP. It keeps the current hero and returns to
+  the level.
 - Hero select before the final fight (ADR 0014, amendment 11): the current hero is already
   picked, so one tap on it starts. Another hero takes a tap to pick and a second to start. BACK, top
   left, goes to the Title. As on the keyboard, no tap starts the fight for the first 500 ms.
