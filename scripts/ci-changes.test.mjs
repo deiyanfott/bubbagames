@@ -518,6 +518,17 @@ describe('ci-changes.sh, push events', () => {
 describe('ci.yml wiring', () => {
   const text = readFileSync(workflow, 'utf8');
 
+  it('cancels an older run on a pull request, and never one on main', () => {
+    // On main a docs push skips the journeys, so it must not cancel those of the push before it.
+    expect(text).toContain(
+      'concurrency:\n' +
+        "  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}\n" +
+        '  cancel-in-progress: true\n',
+    );
+    // A block on a single job could cancel that job on main again.
+    expect(text.match(/^ *concurrency:/gm)).toHaveLength(1);
+  });
+
   it('maps the changes job outputs from the diff step', () => {
     for (const name of ['code', 'reason', 'run_url']) {
       expect(text).toContain(`${name}: \${{ steps.diff.outputs.${name} }}`);

@@ -75,8 +75,9 @@ opened, pushed to or reopened, and on every push to `main`. `PR title`
 `TypeScript 7 watch` (`.github/workflows/typescript-7-watch.yml`) runs weekly or by hand (ADR 0006).
 `Slow frames` (`.github/workflows/slow-frames.yml`) runs every night, by hand, and on a pull request
 that changes its own file.
-Actions are pinned to commit SHAs and Dependabot keeps them current. A newer push to the same branch
-cancels the older run. `CI`, `PR title` and `Slow frames` use separate concurrency groups, so one
+Actions are pinned to commit SHAs and Dependabot keeps them current. A newer push to the same pull
+request cancels the older run. On `main`, every `CI` run finishes, also when another merge follows
+(ADR 0011, sixth amendment). `CI`, `PR title` and `Slow frames` use separate concurrency groups, so one
 never cancels another. On `main`, a `Slow frames` run by hand and the nightly one do cancel each
 other.
 
