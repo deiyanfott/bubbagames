@@ -10,7 +10,8 @@ since PR #36 (note of 2026-12-21, ADR 0012 Sugarplum Peaks plan step 0). Amended
 2026-12-21 (second amendment, accepted) by the user's request that a docs-only push to a PR
 doesn't rerun the journeys. A third amendment (2026-12-23) balances the shards by time and
 closes the gap in the gate for a normal cancel. A fourth (2026-12-24) adds a nightly run on slow
-frames. A fifth (2026-12-26) adds a fifth shard. See the amendments and notes at the end.
+frames. A fifth (2026-12-26) adds a fifth shard. A sixth (2026-12-29) lets every run on `main` finish. See
+the amendments and notes at the end.
 
 ## Context
 
@@ -1275,3 +1276,38 @@ the limit.
 - **One frame time journey.** It is in `candy.spec.ts`, so it guards the first job only. The second has the shell check
   and the frame time of each journey in its log.
 - **`fail-fast: false`,** so a failure in one job doesn't stop the other.
+
+## Amendment 2026-12-29 (sixth): every run on `main` finishes
+
+Status: accepted (user, 2026-12-29).
+
+### Context
+
+Two rules worked against each other. A newer push to a branch cancelled the older `CI` run, and a push to `main`
+that changes only docs skips the journeys. #89 changed code. #90 changed docs and was merged nine minutes later,
+while the journeys of #89 still ran on `main`. Run 52412986500 was cancelled, and run 52414281289 skipped the
+journeys. No run on `main` finished them for that code.
+
+It did no harm. The last commit of #89 has the same files as its merge commit, and the journeys passed on it (run
+52411175582). That doesn't hold when `main` moves between a PR's own run and its merge.
+
+### Options
+
+| Option                                                       | Result                                                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| 1. Wait for `main` before a docs merge                       | No change to CI, but someone has to remember it                                                                    |
+| 2. `cancel-in-progress: false` on `main`                     | GitHub keeps one waiting run in a group, so a third quick merge drops the second. Each run also waits for the last |
+| 3. A concurrency group for each run on `main` (chosen)       | Every run finishes, side by side                                                                                   |
+| 4. Compare a docs push with the last green run, not the push | Also right, but more logic in `scripts/ci-changes.sh`                                                              |
+
+### Decision
+
+In `ci.yml` the group is `github.run_id` on `main` and `github.ref` everywhere else. A pull request keeps its rule: a
+newer push cancels the older run. `Slow frames` and `PR title` don't change. A test in
+`scripts/ci-changes.test.mjs` holds the setting.
+
+### Consequences
+
+- Two quick merges of code run the journeys twice at the same time. Runners are free for a public repo, but some
+  jobs may wait for a free one.
+- Only a real pair of quick merges on `main` shows that GitHub handles the group as meant. The next pair is the check.

@@ -20,9 +20,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch cancels the older run, so CI minutes aren't wasted.
+# A newer push to the same pull request cancels the older run, so CI minutes aren't wasted. On main
+# each run has a group of its own, so it always finishes. A docs merge would otherwise cancel the
+# journeys of the code merged just before it, and then skip them itself (ADR 0011, sixth amendment).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
