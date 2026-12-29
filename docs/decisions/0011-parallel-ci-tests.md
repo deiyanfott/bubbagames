@@ -1293,12 +1293,13 @@ It did no harm. The last commit of #89 has the same files as its merge commit, a
 
 ### Options
 
-| Option                                                       | Result                                                                                                             |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| 1. Wait for `main` before a docs merge                       | No change to CI, but someone has to remember it                                                                    |
-| 2. `cancel-in-progress: false` on `main`                     | GitHub keeps one waiting run in a group, so a third quick merge drops the second. Each run also waits for the last |
-| 3. A concurrency group for each run on `main` (chosen)       | Every run finishes, side by side                                                                                   |
-| 4. Compare a docs push with the last green run, not the push | Also right, but more logic in `scripts/ci-changes.sh`                                                              |
+| Option                                                       | Result                                                                                                                                                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Wait for `main` before a docs merge                       | No change to CI, but someone has to remember it                                                                                                                                           |
+| 2. `cancel-in-progress: false` on `main`                     | By default GitHub keeps one waiting run in a group, so a third quick merge drops the second. Each run also waits for the last                                                             |
+| 3. A concurrency group for each run on `main` (chosen)       | Every run finishes, side by side                                                                                                                                                          |
+| 4. Compare a docs push with the last green run, not the push | Also right, but more logic in `scripts/ci-changes.sh`                                                                                                                                     |
+| 5. One group for `main` with `queue: max`                    | Up to 100 runs can wait, so none is dropped, but each waits for the last. It can't be combined with `cancel-in-progress: true`, so `main` and pull requests would need different settings |
 
 ### Decision
 
@@ -1308,6 +1309,6 @@ newer push cancels the older run. `Slow frames` and `PR title` don't change. A t
 
 ### Consequences
 
-- Two quick merges of code run the journeys twice at the same time. Runners are free for a public repo, but some
-  jobs may wait for a free one.
+- Two quick merges of code run the journeys twice at the same time. Runners are free for a public repo, and a full
+  run uses at most 6 at once (`check` and five shards), but some jobs may wait for a free one.
 - Only a real pair of quick merges on `main` shows that GitHub handles the group as meant. The next pair is the check.

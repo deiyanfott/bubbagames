@@ -43,6 +43,9 @@ the user picks one (user, 2026-12-23), except what this phase covers.
       or files in `public/` ever ship, add them to the check (PR #31 review, perf #4).
 - [ ] In the first Dependabot PR for Phaser, check that it comes on its own (ADR 0005, amendment on pnpm 12, and
       PR #69 review, security #4). The development tools did come together, in #80.
+- [ ] The next time a merge follows a code merge while its `CI` run on `main` is still going, check that both
+      runs finish and neither is cancelled. The test only reads the setting (ADR 0011, sixth amendment, and
+      PR #91 review, code #1).
 
 ### Needs its own plan
 

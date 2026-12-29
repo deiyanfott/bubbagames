@@ -525,6 +525,8 @@ describe('ci.yml wiring', () => {
         "  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}\n" +
         '  cancel-in-progress: true\n',
     );
+    // A block on a single job could cancel that job on main again.
+    expect(text.match(/^ *concurrency:/gm)).toHaveLength(1);
   });
 
   it('maps the changes job outputs from the diff step', () => {
