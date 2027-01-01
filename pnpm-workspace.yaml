@@ -23,6 +23,7 @@ skills:
   dirs: []
 
 # miniflare comes with wrangler and asks for exactly ws 8.23.1, which has four known high severity
-# faults. 8.23.4 fixes them. Remove this when wrangler brings a fixed ws itself (ADR 0005).
+# faults. 8.23.4 fixes them. The rule stops applying when miniflare asks for another version.
+# Remove it then (ADR 0005).
 overrides:
-  'miniflare>ws': 8.23.4
+  'miniflare>ws@8.23.1': 8.23.4

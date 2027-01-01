@@ -133,8 +133,8 @@ repeat CI, `/review` and `/spec-sync`.
       limit.
 - [ ] Only if CI shows a retry in them: two King Karrot journeys need several round trips
       within an item's 10 s (PR #42 review, tests #13).
-- [ ] When `wrangler` is updated, check which `ws` its `miniflare` asks for. At 8.23.4 or later, remove the
-      override in `pnpm-workspace.yaml` (ADR 0005, amendment of 2027-01-01).
+- [ ] When `wrangler` is updated, check which `ws` its `miniflare` asks for. If it isn't 8.23.1, remove the
+      override in `pnpm-workspace.yaml`, which does nothing by then (ADR 0005, amendment of 2027-01-01).
 - [ ] Upgrade to TypeScript 7 as soon as typescript-eslint supports it. The weekly
       `typescript-7-watch` workflow opens an issue when that happens (ADR 0006).
 
@@ -153,8 +153,8 @@ repeat CI, `/review` and `/spec-sync`.
 
 ### Fixed versions of two tool packages (`build/audit-fixes`)
 
-`ws` and `minimatch` had known faults, and the audit blocked every PR. Both come with development tools, not the game
-(ADR 0005, amendment of 2027-01-01).
+Four high faults in `ws` made the audit block every PR. `minimatch` had moderate ones and was updated along with it.
+Both come with development tools, not the game (ADR 0005, amendment of 2027-01-01).
 
 ### Runs on `main` always finish (`ci/keep-main-runs`)
 

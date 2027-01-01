@@ -7,7 +7,7 @@ pnpm 12) and 2027-01-01 (an override for `ws`)
 
 - pnpm (pinned in `packageManager`), like the Fuel + EV Finder project, so both repos use the same
   commands and agent setup. Cloudflare Workers Builds picks pnpm from the lockfile and its version
-  from `packageManager`. It was 10.28 at first and is 12.31.0 since the last amendment below.
+  from `packageManager`. It was 10.28 at first and is 12.31.0 since the amendment on pnpm 12 below.
 - ESLint with typescript-eslint `strict-type-checked` and `stylistic-type-checked` (Google
   TypeScript style), Prettier, and EditorConfig.
 - Vitest unit tests for game logic with coverage tiers (85% overall, 95% for saves, key bindings,
@@ -141,9 +141,14 @@ high ones fail the `check` job, so they block every PR. All of them come with de
 ship with the game have none, and the build is the same, byte for byte.
 
 - **`ws` 8.23.4, through `overrides` in `pnpm-workspace.yaml`.** `miniflare`, which comes with `wrangler`, asks for
-  exactly 8.23.1, also in the newest release (4.177.0). The rule covers `miniflare` only.
+  exactly 8.23.1, also in the newest release (4.177.0). The rule,
+  `miniflare>ws@8.23.1`, covers only `miniflare`, and only while it asks for 8.23.1.
 - **`minimatch` 11.0.31, in the lockfile only.** ESLint and typescript-eslint already accept it.
 - **Not chosen:** a lower audit level, or an exception for these faults. Both would hide later ones too, or stay
   behind unnoticed.
-- **Remove the override** when a `wrangler` update brings `ws` 8.23.4 or later. Until then it would hold `ws` back
-  if a newer fault is found, and the audit would show that.
+- **Other keys not chosen:** `miniflare>ws` would also hold back a later `ws` that a new `miniflare` asks for.
+  `miniflare@5.20261217.1>ws` would stop at any `miniflare` update, even one that still asks for 8.23.1.
+- **Remove the override** when a `wrangler` update brings a `miniflare` that asks for another `ws`. The rule does
+  nothing from then on, but stays in the file, and `pnpm install` warns that it matched no dependency (tried with
+  `miniflare>ws@8.23.0`). Until then `ws` stays at 8.23.4. If a new fault is found in it, CI fails only if that
+  fault is high or critical.
