@@ -21,3 +21,9 @@ allowBuilds:
 # instructions for Claude, and a package update could change them without a review (ADR 0005).
 skills:
   dirs: []
+
+# miniflare comes with wrangler and asks for exactly ws 8.23.1, which has four known high severity
+# faults. 8.23.4 fixes them. The rule stops applying when miniflare asks for another version.
+# Remove it then (ADR 0005).
+overrides:
+  'miniflare>ws@8.23.1': 8.23.4
