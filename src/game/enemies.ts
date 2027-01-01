@@ -74,7 +74,6 @@ interface KindDef {
   score: number;
   /** Damage dealt on contact, in hits. 0 = harmless on contact. */
   contact: number;
-  /** Enemy belongs to the desert/heat side (for ant/penguin resistances). */
 }
 
 /**
