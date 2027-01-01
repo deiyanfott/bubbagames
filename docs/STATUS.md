@@ -6,7 +6,7 @@ King Karrot, on keyboard and touch. Every merge to `main` deploys (docs/spec/dep
 Coral Reef in #21, Mossvine Wilds in #32, Sugarplum Peaks in #39, map select in #41, King Karrot
 in #42, hero select before every attempt at King Karrot in #44, held key fixes in #45, touches
 beside the game in #49.
-**On `main`** (at 9135d69): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
+**On `main`** (at c5679a8): also the 7-segment life bar (`HP_MAX` 14), the diagnostics log with
 the `?diag=1` panel (ADR 0010, #18), the pen-test container (#33), which agents also run the
 journeys in (ADR 0015, #47), the docs-only e2e skip (ADR 0011, second amendment, #40),
 weighted CI shards with a gate that survives a cancelled run (ADR 0011, third amendment, #48),
@@ -148,6 +148,11 @@ repeat CI, `/review` and `/spec-sync`.
       down?
 
 ## Finished phases
+
+### Small clean-ups (`docs/small-cleanups`)
+
+Removed a comment in `src/game/enemies.ts` about a field that no longer exists. The README no longer names the final
+boss (`/spec-sync` on PR #91).
 
 ### Runs on `main` always finish (`ci/keep-main-runs`)
 
