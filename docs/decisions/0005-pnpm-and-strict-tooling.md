@@ -1,7 +1,7 @@
 # 0005 pnpm, strict linting and tests in CI
 
-Status: accepted (2026-12-14), amended 2026-12-25 (pnpm 11) and 2026-12-26 (wrangler, then
-pnpm 12)
+Status: accepted (2026-12-14), amended 2026-12-25 (pnpm 11), 2026-12-26 (wrangler, then
+pnpm 12) and 2027-01-01 (an override for `ws`)
 
 ## Decision
 
@@ -131,3 +131,19 @@ copy of the repo:
   by that label, so Phaser could arrive inside the weekly tooling PR, or a tool outside it.
 - **The first deploy after the merge is the real test**, as before. If the build fails, revert the PR. It
   succeeded, and the log shows pnpm 12.31.0 (user, 2026-12-26).
+
+## Amendment (2027-01-01): an override for `ws`
+
+Status: accepted (the user asked for the fix, 2027-01-01).
+
+`pnpm audit` found four high faults in `ws` 8.23.1 and four moderate ones in `minimatch` and its helper package. The
+high ones fail the `check` job, so they block every PR. All of them come with development tools. The packages that
+ship with the game have none, and the build is the same, byte for byte.
+
+- **`ws` 8.23.4, through `overrides` in `pnpm-workspace.yaml`.** `miniflare`, which comes with `wrangler`, asks for
+  exactly 8.23.1, also in the newest release (4.177.0). The rule covers `miniflare` only.
+- **`minimatch` 11.0.31, in the lockfile only.** ESLint and typescript-eslint already accept it.
+- **Not chosen:** a lower audit level, or an exception for these faults. Both would hide later ones too, or stay
+  behind unnoticed.
+- **Remove the override** when a `wrangler` update brings `ws` 8.23.4 or later. Until then it would hold `ws` back
+  if a newer fault is found, and the audit would show that.
